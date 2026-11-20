@@ -20,13 +20,11 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@storybook/addon-ondevice-actions": "catalog:",
     "react-cookie": "catalog:"
   },
   "devDependencies": {
     "@repo/config": "workspace:*",
     "@repo/platform": "workspace:*",
-    "@repo/test-utils": "workspace:*",
     "@repo/theme": "workspace:*",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",

@@ -30,7 +30,6 @@
   "devDependencies": {
     "@react-navigation/native": "catalog:",
     "@repo/config": "workspace:*",
-    "@repo/test-utils": "workspace:*",
     "@testing-library/react": "catalog:",
     "@typescript/native-preview": "catalog:",
     "@vitejs/plugin-react": "catalog:",

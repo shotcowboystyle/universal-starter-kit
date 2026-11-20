@@ -20,10 +20,6 @@ apps/web/
 │   │   │       ├── layout.tsx          # Wraps children in RootWrapper (Suspense + sidebar shell)
 │   │   │       ├── boards/page.tsx     # Boards overview (RSC, renders BoardOverview)
 │   │   │       └── boards/[boardId]/page.tsx  # Board detail (client, sets currentBoardId in store)
-│   │   ├── actions/
-│   │   │   ├── board-actions.ts        # "use server" CRUD for boards (reads jwt cookie)
-│   │   │   ├── project-actions.ts      # "use server" CRUD + getProjects
-│   │   │   └── task-actions.ts         # "use server" CRUD + moveTask + getTasks
 │   │   └── global-error.tsx
 │   ├── components/
 │   │   ├── auth/
@@ -88,8 +84,6 @@ apps/web/
 │   │   ├── auth/
 │   │   │   ├── authService.ts   # AuthService class: login, getProfile, getSession, logout
 │   │   │   └── authChecker.ts   # "use server" — checks jwt cookie for SSR auth
-│   │   ├── config/
-│   │   │   └── env.ts           # Centralized config (databaseUrl, nodeEnv, baseUrl, flags)
 │   │   └── get-cached-messages.ts  # "use cache" + cacheLife("days"), interpolates {appName}
 │   ├── providers/
 │   │   └── client-providers.tsx    # Single QueryClient (staleTime 5min) + ThemeProvider + SyncAuthStore
@@ -142,9 +136,7 @@ Client-side auth uses two mechanisms in parallel:
 
 `useAuthStore` (Zustand, `@repo/store` factory, no explicit adapter) persists via Zustand's default — `localStorage`. `useWorkspaceStore` persists only `currentBoardId` and `filter` via `zustand/middleware persist`.
 
-### Server Actions vs API Clients
-
-**Server actions** (`app/actions/*.ts`) — called from form submissions or RSC contexts. They read the `jwt` cookie via `next/headers` and call the API directly.
+### API Clients
 
 **Client API clients** (`lib/api/*.ts`) — plain objects (`boardApi`, `projectApi`, etc.) wrapping `fetchWithAuth`. Used exclusively by TanStack Query hooks. Never call these directly from components — always go through the query hooks.
 
@@ -265,7 +257,7 @@ Import from `@repo/ui/components/<name>` (package export path), not from relativ
 
 ### Environment variables
 
-All env vars accessed via `src/lib/config/env.ts` (`config` export) for server-side use. Client-side public vars (`NEXT_PUBLIC_*`) are accessed directly where needed (e.g., `API_URL` in `src/constants/routes.ts`).
+The only env var the app reads is `NEXT_PUBLIC_API_URL`, centralized in `src/constants/routes.ts` (`API_URL`).
 
 Required for local dev:
 

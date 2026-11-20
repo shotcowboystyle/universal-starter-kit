@@ -30,7 +30,6 @@
   },
   "devDependencies": {
     "@repo/config": "workspace:*",
-    "@repo/test-utils": "workspace:*",
     "@types/chrome": "^0.1.40",
     "@types/firefox-webext-browser": "^143.0.0",
     "@typescript/native-preview": "catalog:",

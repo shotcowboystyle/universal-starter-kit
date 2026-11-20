@@ -58,6 +58,7 @@
     "vitest": "catalog:"
   },
   "devDependencies": {
+    "@tamagui/web": "catalog:",
     "@typescript/native-preview": "catalog:",
     "typescript": "catalog:"
   },

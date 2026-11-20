@@ -40,8 +40,8 @@ jobs:
       - name: Lint GitHub Actions
         uses: raven-actions/actionlint@v2
 
-      - name: Knip
-        run: pnpm knip
+      - name: Fallow
+        run: pnpm fallow
 
   secrets-scan:
     runs-on: ubuntu-26.04

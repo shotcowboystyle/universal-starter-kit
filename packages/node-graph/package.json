@@ -81,7 +81,9 @@
   "devDependencies": {
     "@repo/config": "workspace:*",
     "@repo/test-utils": "workspace:*",
+    "@storybook/react-native-web-vite": "catalog:",
     "@tamagui/build": "catalog:",
+    "@tamagui/themes": "catalog:",
     "@testing-library/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
@@ -89,7 +91,6 @@
     "esbuild": "^0.28.2",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "subset-font": "^2.7.0",
     "vitest": "catalog:"
   },
   "peerDependencies": {

@@ -1,13 +1,11 @@
 // Catalog Button (LC-56 story honesty): stories compose catalog controls, never raw tamagui ones.
 import { Button } from '@repo/forms';
-import { DataTable } from '@repo/table';
-import type { DataTableColumn } from '@repo/table';
 /**
  * Storybook stories for RichTextEditor
  *
  * Stories: Main, WithInitialContent, WithoutToolbar, BubbleToolbarOnly,
  * MinimalToolbar, ReadOnly, WithError, WithMaxHeight, Interactive,
- * FormIntegrated, Skeleton, InTable
+ * FormIntegrated, Skeleton
  */
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useForm } from '@tanstack/react-form';
@@ -558,51 +556,4 @@ export const WithUploadHooks: Story = {
         }, 150);
       }),
   },
-};
-
-// ---------------------------------------------------------------------------
-// InTable (colocated DataTable cell — SB-KS-02 sized parent, no pagination)
-// ---------------------------------------------------------------------------
-
-interface InTableRow {
-  id: string;
-  label: string;
-  value: string;
-}
-
-const InTableStory = () => {
-  const [data, setData] = useState<InTableRow[]>([
-    { id: '1', label: 'Alpha', value: '<p>Hello <strong>world</strong></p>' },
-    { id: '2', label: 'Beta', value: '' },
-    {
-      id: '3',
-      label: 'Gamma',
-      value: '<ul><li>Draft</li><li>Review</li><li>Ship</li></ul>',
-    },
-  ]);
-  const columns: DataTableColumn<InTableRow>[] = [
-    { accessorKey: 'label', header: 'Row' },
-    {
-      accessorKey: 'value',
-      header: 'Rich text',
-      field: 'richtexteditor',
-    },
-  ];
-  return (
-    <YStack
-      width="100%"
-      height={360}>
-      <DataTable
-        data={data}
-        columns={columns}
-        enablePagination={false}
-        onDataChange={setData}
-      />
-    </YStack>
-  );
-};
-
-export const InTable: Story = {
-  name: 'In table',
-  render: () => <InTableStory />,
 };

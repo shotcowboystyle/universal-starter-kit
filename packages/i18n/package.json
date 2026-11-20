@@ -23,7 +23,6 @@
   },
   "devDependencies": {
     "@repo/config": "workspace:*",
-    "@repo/test-utils": "workspace:*",
     "@typescript/native-preview": "catalog:",
     "happy-dom": "catalog:",
     "i18next": "catalog:",

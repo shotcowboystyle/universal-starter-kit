@@ -29,7 +29,6 @@
     "@tamagui/animations-react-native": "catalog:",
     "@tamagui/colors": "catalog:",
     "@tamagui/config": "catalog:",
-    "@tamagui/get-token": "catalog:",
     "@tamagui/shorthands": "catalog:",
     "@tamagui/theme-builder": "catalog:",
     "@tamagui/themes": "catalog:",

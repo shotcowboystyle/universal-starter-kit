@@ -226,10 +226,9 @@ Run tests: `pnpm test` (from repo root) or `vitest run --coverage` (from `apps/a
 
 ### Adding a cascade delete
 
-1. Create an event class in `src/common/events/`.
-2. Export it from `src/common/events/index.ts`.
-3. In the emitting service, inject `EventEmitter2` and call `this.eventEmitter.emit("event.name", new MyEvent(...))`.
-4. In the listening service, implement `OnModuleInit` and register the listener in `onModuleInit()`.
+1. Create an event class in `src/common/events/` and import it from its own file (no barrel).
+2. In the emitting service, inject `EventEmitter2` and call `this.eventEmitter.emit("event.name", new MyEvent(...))`.
+3. In the listening service, implement `OnModuleInit` and register the listener in `onModuleInit()`.
 
 ### Adding a protected route
 

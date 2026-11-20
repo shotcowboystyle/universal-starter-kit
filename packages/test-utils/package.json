@@ -27,12 +27,16 @@
   },
   "dependencies": {
     "@floating-ui/react": "catalog:",
+    "@react-navigation/native": "catalog:",
     "@repo/theme": "workspace:*",
+    "@tamagui/animations-reanimated": "catalog:",
     "@tamagui/config": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
     "matchmedia-polyfill": "catalog:",
+    "one": "^1.27.1",
+    "react-native-reanimated": "catalog:",
     "tamagui": "catalog:"
   },
   "devDependencies": {

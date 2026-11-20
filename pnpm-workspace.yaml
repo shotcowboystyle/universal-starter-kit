@@ -18,10 +18,8 @@ catalog:
   '@floating-ui/react': '^0.27.19'
   '@phosphor-icons/react': '^2.1.10'
   '@react-navigation/native': '^7.2.2'
-  '@storybook/addon-ondevice-actions': '^10.6.0'
   '@storybook/react-native': '^10.6.0'
   '@storybook/react-native-web-vite': '^10.6.1'
-  '@storybook/react-vite': '^10.6.1'
   '@tamagui/animations-css': '2.7.6'
   '@tamagui/animations-react-native': '2.7.6'
   '@tamagui/animations-reanimated': '2.7.6'
@@ -34,10 +32,7 @@ catalog:
   '@tamagui/get-font-sized': '2.7.6'
   '@tamagui/get-token': '2.7.6'
   '@tamagui/linear-gradient': '2.7.6'
-  '@tamagui/logo': '2.7.6'
   '@tamagui/lucide-icons-2': '2.7.6'
-  '@tamagui/metro-plugin': '2.7.6'
-  '@tamagui/react-native-media-driver': '2.7.6'
   '@tamagui/react-native-svg': '2.7.6'
   '@tamagui/roving-focus': '2.7.6'
   '@tamagui/shorthands': '2.7.6'
@@ -81,6 +76,17 @@ catalog:
   vitest: '^4.1.5'
   zod: '^4.3.6'
   zustand: '^5.0.12'
+
+minimumReleaseAgeExclude:
+  - '@fallow-cli/darwin-arm64@3.45.0'
+  - '@fallow-cli/darwin-x64@3.45.0'
+  - '@fallow-cli/linux-arm64-gnu@3.45.0'
+  - '@fallow-cli/linux-arm64-musl@3.45.0'
+  - '@fallow-cli/linux-x64-gnu@3.45.0'
+  - '@fallow-cli/linux-x64-musl@3.45.0'
+  - '@fallow-cli/win32-arm64-msvc@3.45.0'
+  - '@fallow-cli/win32-x64-msvc@3.45.0'
+  - fallow@3.45.0
 
 nodeLinker: hoisted
 

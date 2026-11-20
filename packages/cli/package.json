@@ -53,6 +53,7 @@
   "devDependencies": {
     "@types/inquirer": "^9.0.9",
     "@types/node": "catalog:",
+    "tsdown": "^0.23.7",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
