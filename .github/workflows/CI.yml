@@ -84,7 +84,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           NODE_ENV: ${{ vars.NODE_ENV }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
-        run: pnpm test
+        run: pnpm test --continue
 
       # Fallow's CRAP scores read the merged vitest coverage, so it runs after the tests.
       - name: Merge Coverage
