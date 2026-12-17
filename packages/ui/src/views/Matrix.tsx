@@ -230,19 +230,8 @@ const useCellPressProps = (onPress: (() => void) | undefined) => {
   return { ringProps, pressProps };
 };
 
-const MatrixCellBox = ({
-  row,
-  bucket,
-  summary,
-  intensity,
-  fill,
-  text,
-  name,
-  width,
-  height,
-  lastColumn,
-  onPress,
-}: MatrixCellBoxProps) => {
+const MatrixCellBox = (props: MatrixCellBoxProps) => {
+  const { row, bucket, summary, intensity, fill, text, name, width, height, lastColumn, onPress } = props;
   const { knobProps } = useResolvedKnobs();
   const readable = useReadableTextOn(fill);
   const { ringProps, pressProps } = useCellPressProps(onPress);
@@ -733,6 +722,69 @@ const MatrixLegend = ({ legendItems }: { legendItems: MatrixLegendItem[] | undef
 
 // ── MatrixView ────────────────────────────────────────────────
 
+/** The grouping rule (day / week / month) and its change report. */
+const useMatrixRule = (initialRule: MatrixBucketRule, onRuleChange: ((rule: MatrixBucketRule) => void) | undefined) => {
+  const [rule, setRule] = useState<MatrixBucketRule>(initialRule);
+  const changeRule = useCallback(
+    (next: MatrixBucketRule) => {
+      setRule(next);
+      onRuleChange?.(next);
+    },
+    [onRuleChange],
+  );
+  return { rule, changeRule };
+};
+
+interface MatrixAxisOptions {
+  rows: MatrixRow[];
+  cells: MatrixCell[];
+  rangeProp: MatrixViewProps['range'] | undefined;
+  rule: MatrixBucketRule;
+  firstDayOfWeek: 0 | 1;
+  columnWidth: number;
+}
+
+/** The generated column axis and the per-cell summaries scaled against the grid's max. */
+const useMatrixAxis = ({ rows, cells, rangeProp, rule, firstDayOfWeek, columnWidth }: MatrixAxisOptions) => {
+  const range = useMemo(
+    () =>
+      rangeProp
+        ? alignMatrixRange(rangeProp, rule, firstDayOfWeek)
+        : computeMatrixRange(
+            cells.map((cell) => cell.date),
+            rule,
+            firstDayOfWeek,
+          ),
+    [rangeProp, cells, rule, firstDayOfWeek],
+  );
+  const buckets = useMemo(() => generateBuckets(range, rule, firstDayOfWeek), [range, rule, firstDayOfWeek]);
+  const summaries = useMemo(() => summarizeMatrixCells(cells, rule, firstDayOfWeek), [cells, rule, firstDayOfWeek]);
+  const maxValue = useMemo(() => {
+    const rowIds = new Set(rows.map((row) => row.id));
+    const bucketKeys = new Set(buckets.map((bucket) => bucket.key));
+    return matrixMaxValue(
+      [...summaries.values()].filter((summary) => rowIds.has(summary.rowId) && bucketKeys.has(summary.bucketKey)),
+    );
+  }, [summaries, rows, buckets]);
+  const rangeLabel = useMemo(() => formatRangeLabel(range), [range]);
+  return { buckets, summaries, maxValue, rangeLabel, gridWidth: buckets.length * columnWidth };
+};
+
+/** Cell text: the caller's formatter, else the cell label, else the summed value (or count). */
+const useCellText = (formatCell: MatrixViewProps['formatCell'] | undefined) =>
+  useCallback(
+    (summary: MatrixCellSummary): string => {
+      if (formatCell) {
+        return formatCell(summary);
+      }
+      if (summary.label !== undefined) {
+        return summary.label;
+      }
+      return formatNumber(summary.value ?? summary.count);
+    },
+    [formatCell],
+  );
+
 /**
  * Generic matrix view: one row per subject, one column per time bucket, one
  * cell per intersection carrying a value and a paint strength rather than a
@@ -764,32 +816,33 @@ const MatrixLegend = ({ legendItems }: { legendItems: MatrixLegendItem[] | undef
  * />
  * ```
  */
-export const MatrixView = ({
-  rows,
-  cells,
-  rule: initialRule = 'month',
-  onRuleChange,
-  range: rangeProp,
-  firstDayOfWeek = 0,
-  onCellPress,
-  formatCell,
-  isLoading = false,
-  error = null,
-  onRetry,
-  emptyTitle,
-  emptyDescription,
-  height: heightProp,
-  labelWidth = 180,
-  columnWidth: columnWidthProp,
-  subjectLabel,
-  showRuleSwitcher = true,
-  showLegend = true,
-  legendItems,
-  ...stackProps
-}: MatrixViewProps) => {
+export const MatrixView = (props: MatrixViewProps) => {
+  const {
+    rows,
+    cells,
+    rule: initialRule = 'month',
+    onRuleChange,
+    range: rangeProp,
+    firstDayOfWeek = 0,
+    onCellPress,
+    formatCell,
+    isLoading = false,
+    error = null,
+    onRetry,
+    emptyTitle,
+    emptyDescription,
+    height: heightProp,
+    labelWidth = 180,
+    columnWidth: columnWidthProp,
+    subjectLabel,
+    showRuleSwitcher = true,
+    showLegend = true,
+    legendItems,
+    ...stackProps
+  } = props;
   const { t } = useTranslation();
   const { knobProps } = useResolvedKnobs();
-  const [rule, setRule] = useState<MatrixBucketRule>(initialRule);
+  const { rule, changeRule } = useMatrixRule(initialRule, onRuleChange);
   if (typeof document !== 'undefined') {
     ensureKeyboardModalityTracking();
   }
@@ -801,49 +854,15 @@ export const MatrixView = ({
   const { axisHeight } = steps;
 
   // ── Axis + cells ─────────────────────────────────────────────────────────
-  const range = useMemo(
-    () =>
-      rangeProp
-        ? alignMatrixRange(rangeProp, rule, firstDayOfWeek)
-        : computeMatrixRange(
-            cells.map((cell) => cell.date),
-            rule,
-            firstDayOfWeek,
-          ),
-    [rangeProp, cells, rule, firstDayOfWeek],
-  );
-  const buckets = useMemo(() => generateBuckets(range, rule, firstDayOfWeek), [range, rule, firstDayOfWeek]);
-  const summaries = useMemo(() => summarizeMatrixCells(cells, rule, firstDayOfWeek), [cells, rule, firstDayOfWeek]);
-  const maxValue = useMemo(() => {
-    const rowIds = new Set(rows.map((row) => row.id));
-    const bucketKeys = new Set(buckets.map((bucket) => bucket.key));
-    return matrixMaxValue(
-      [...summaries.values()].filter((summary) => rowIds.has(summary.rowId) && bucketKeys.has(summary.bucketKey)),
-    );
-  }, [summaries, rows, buckets]);
-  const gridWidth = buckets.length * columnWidth;
-  const rangeLabel = useMemo(() => formatRangeLabel(range), [range]);
-
-  const changeRule = useCallback(
-    (next: MatrixBucketRule) => {
-      setRule(next);
-      onRuleChange?.(next);
-    },
-    [onRuleChange],
-  );
-
-  const cellText = useCallback(
-    (summary: MatrixCellSummary): string => {
-      if (formatCell) {
-        return formatCell(summary);
-      }
-      if (summary.label !== undefined) {
-        return summary.label;
-      }
-      return formatNumber(summary.value ?? summary.count);
-    },
-    [formatCell],
-  );
+  const { buckets, summaries, maxValue, rangeLabel, gridWidth } = useMatrixAxis({
+    rows,
+    cells,
+    rangeProp,
+    rule,
+    firstDayOfWeek,
+    columnWidth,
+  });
+  const cellText = useCellText(formatCell);
 
   // ── Pinned-axis sync (the Gantt follower) ────────────────────────────────
   const { axisScrollRef, handleCanvasScroll } = usePinnedAxisScroll();

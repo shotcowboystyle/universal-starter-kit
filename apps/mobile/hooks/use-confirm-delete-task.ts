@@ -1,7 +1,8 @@
 import { NotificationFeedbackType, notificationAsync } from 'expo-haptics';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert } from 'react-native';
+
+import { confirmDelete, translateOr } from '@/lib/confirm-delete';
 
 /** Returns a function that asks for confirmation before running `onConfirm` to delete a task. */
 export const useConfirmDeleteTask = () => {
@@ -9,20 +10,22 @@ export const useConfirmDeleteTask = () => {
 
   return useCallback(
     (taskTitle: string | undefined, onConfirm: () => void) => {
-      Alert.alert(
-        t('kanban.task.confirmDeleteTitle', { title: taskTitle }) || 'Delete Task',
-        t('kanban.task.confirmDeleteDescription', { title: taskTitle }) || 'Are you sure you want to delete this task?',
-        [
-          { text: t('common.cancel') || 'Cancel', style: 'cancel' },
-          {
-            text: t('common.delete') || 'Delete',
-            style: 'destructive',
-            onPress: () => {
-              void notificationAsync(NotificationFeedbackType.Success);
-              onConfirm();
-            },
-          },
-        ],
+      confirmDelete(
+        {
+          title: translateOr(t, 'kanban.task.confirmDeleteTitle', 'Delete Task', { title: taskTitle }),
+          message: translateOr(
+            t,
+            'kanban.task.confirmDeleteDescription',
+            'Are you sure you want to delete this task?',
+            { title: taskTitle },
+          ),
+          cancelLabel: translateOr(t, 'common.cancel', 'Cancel'),
+          deleteLabel: translateOr(t, 'common.delete', 'Delete'),
+        },
+        () => {
+          void notificationAsync(NotificationFeedbackType.Success);
+          onConfirm();
+        },
       );
     },
     [t],

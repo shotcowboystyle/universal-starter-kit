@@ -177,6 +177,8 @@ export const ToolbarMode: Story = {
   ),
 };
 
+type LassoEvent = Extract<GraphEventWire, { t: 'lasso' }>;
+
 const LongPressStory = () => {
   const [mode, setMode] = useState<GraphInteractionMode>('pan');
   const [selected, setSelected] = useState<readonly NodeId[]>([]);
@@ -189,10 +191,7 @@ const LongPressStory = () => {
    * The whole readout, off ONE channel. It is the same union on web and across
    * the bridge, which is why this story file is not two story files.
    */
-  const onGraphEvent = useCallback((event: GraphEventWire) => {
-    if (event.t !== 'lasso') {
-      return;
-    }
+  const onLasso = useCallback((event: LassoEvent) => {
     if (event.haptic) {
       setHaptics((count) => count + 1);
     }
@@ -208,6 +207,14 @@ const LongPressStory = () => {
       setCancels((count) => count + 1);
     }
   }, []);
+  const onGraphEvent = useCallback(
+    (event: GraphEventWire) => {
+      if (event.t === 'lasso') {
+        onLasso(event);
+      }
+    },
+    [onLasso],
+  );
 
   return (
     <LassoFrame

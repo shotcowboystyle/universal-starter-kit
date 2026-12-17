@@ -332,6 +332,47 @@ describe('ColorPicker', () => {
     expect(document.body.querySelector('[aria-label="Hue"]')).toBeNull();
   });
 
+  it('renders a read-only value without a popover trigger', async () => {
+    const ColorPicker = await loadColorPicker();
+    const result = renderWithProviders(
+      <ColorPicker
+        label="Color"
+        name={undefined as never}
+        readOnly
+        required
+        value="#112233"
+      />,
+    );
+    const input = result.container.querySelector('input, textarea');
+    expect(input?.getAttribute('aria-readonly')).toBe('true');
+    expect(input?.getAttribute('aria-required')).toBe('true');
+    expect(input?.getAttribute('aria-invalid')).toBeNull();
+    expect((input as HTMLInputElement | null)?.value).toBe('#112233');
+    await act(async () => {
+      if (input) {
+        fireEvent.click(input);
+      }
+    });
+    expect(document.body.querySelector('[aria-label="Hue"]')).toBeNull();
+  });
+
+  it('flags a read-only value as invalid when it carries an error', async () => {
+    const ColorPicker = await loadColorPicker();
+    const result = renderWithProviders(
+      <ColorPicker
+        label="Color"
+        name={undefined as never}
+        readOnly
+        error="Bad color"
+        placeholder="Pick a color"
+      />,
+    );
+    const input = result.container.querySelector('input, textarea');
+    expect(input?.getAttribute('aria-invalid')).toBe('true');
+    expect(input?.getAttribute('aria-required')).toBeNull();
+    expect((input as HTMLInputElement | null)?.value).toBe('Pick a color');
+  });
+
   describe('gradient backgrounds', () => {
     it('web path keeps CSS linear-gradient on saturation / hue / alpha', () => {
       const result = renderWithProviders(

@@ -20,13 +20,13 @@
 
 import { FloatingPanel } from '@repo/forms';
 import { ensureKeyboardModalityTracking } from '@repo/theme';
-import { createContext, isValidElement, useCallback, useContext, useMemo, useRef } from 'react';
+import { createContext, isValidElement, useContext, useMemo, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import type { TamaguiElement } from 'tamagui';
-import { YStack, isWeb, useControllableState, withStaticProperties } from 'tamagui';
+import { YStack, isWeb, withStaticProperties } from 'tamagui';
 
 import type { DropdownMenuEntry, DropdownMenuItemSpec } from '../DropdownMenu';
-import { MenuLabel, createMenuParts, useMenuListKeyboard } from '../shared/menu-parts';
+import { MenuLabel, createMenuParts, useMenuListKeyboard, useMenuOpenState } from '../shared/menu-parts';
 import type { MenuCheckboxItemProps, MenuItemProps, MenuLabelProps, MenuSeparatorProps } from '../shared/menu-parts';
 
 export type ContextMenuEntry = DropdownMenuEntry;
@@ -121,61 +121,70 @@ export interface ContextMenuContentProps {
 
 const isNodeArray = (node: ReactNode): node is ReactNode[] => Array.isArray(node);
 
-const ContextMenuRoot = ({
-  children,
-  items,
-  open: openProp,
-  defaultOpen = false,
-  onOpenChange,
-  maxHeight,
-  closeOnSelect,
-  // oxlint-disable-next-line sonarjs/cognitive-complexity -- one controller: open state, focus handoff and positioning share the root's refs
-}: ContextMenuProps) => {
-  const [open, setOpen] = useControllableState({
-    prop: openProp,
-    defaultProp: defaultOpen,
-    onChange: onOpenChange,
-  });
-  const pendingFocusRef = useRef<'first' | 'last'>('first');
+const pickTrigger = (parts: ReactNode[], fallback: ReactNode): ReactNode => {
+  if (parts.length === 0) {
+    return fallback;
+  }
+  return parts.length === 1 ? parts[0] : parts;
+};
 
-  const close = useCallback(() => {
-    setOpen(false);
-  }, [setOpen]);
+interface ChildPart {
+  slot: 'trigger' | 'content';
+  node: ReactNode;
+}
+
+interface ScannedChildren {
+  trigger: ReactNode;
+  body: ReactNode;
+}
+
+/** Content/Trigger wrappers contribute their children; anything else is trigger. */
+const partOf = (child: ReactNode): ChildPart => {
+  if (isValidElement<{ children?: ReactNode }>(child)) {
+    if (child.type === ContextMenuContent) {
+      return { slot: 'content', node: child.props.children };
+    }
+    if (child.type === ContextMenuTrigger) {
+      return { slot: 'trigger', node: child.props.children };
+    }
+  }
+  return { slot: 'trigger', node: child };
+};
+
+const asChildList = (children: ReactNode): ReactNode[] | null => {
+  if (isNodeArray(children)) {
+    return children;
+  }
+  return isValidElement(children) ? [children] : null;
+};
+
+/** Splits composable children into the trigger parts and the Content body. */
+const scanChildren = (children: ReactNode): ScannedChildren => {
+  const list = asChildList(children);
+  if (!list) {
+    return { trigger: children, body: null };
+  }
+  const parts: Record<ChildPart['slot'], ReactNode[]> = { trigger: [], content: [] };
+  for (const child of list) {
+    const { slot, node } = partOf(child);
+    parts[slot].push(node);
+  }
+  return {
+    trigger: pickTrigger(parts.trigger, children),
+    body: parts.content.length > 0 ? parts.content : null,
+  };
+};
+
+const ContextMenuRoot = (allProps: ContextMenuProps) => {
+  const { children, items, open: openProp, defaultOpen = false, onOpenChange, maxHeight, closeOnSelect } = allProps;
+  const { open, setOpen, close, pendingFocusRef } = useMenuOpenState({ open: openProp, defaultOpen, onOpenChange });
 
   const ctx = useMemo<ContextMenuContextValue>(
     () => ({ open, setOpen, close, closeOnSelect, pendingFocusRef }),
-    [open, setOpen, close, closeOnSelect],
+    [open, setOpen, close, closeOnSelect, pendingFocusRef],
   );
 
-  let trigger: ReactNode = children;
-  let body: ReactNode = null;
-  if (items) {
-    body = items.map(renderEntry);
-  } else if (isNodeArray(children) || isValidElement(children)) {
-    const list = isNodeArray(children) ? children : [children];
-    const triggerParts: ReactNode[] = [];
-    const contentParts: ReactNode[] = [];
-    for (const child of list) {
-      if (!isValidElement<{ children?: ReactNode }>(child)) {
-        triggerParts.push(child);
-        continue;
-      }
-      const { type } = child;
-      if (type === ContextMenuTrigger) {
-        triggerParts.push(child.props.children);
-      } else if (type === ContextMenuContent) {
-        contentParts.push(child.props.children);
-      } else {
-        triggerParts.push(child);
-      }
-    }
-    if (triggerParts.length) {
-      trigger = triggerParts.length === 1 ? triggerParts[0] : triggerParts;
-    }
-    if (contentParts.length) {
-      body = contentParts;
-    }
-  }
+  const { trigger, body } = items ? { trigger: children, body: items.map(renderEntry) } : scanChildren(children);
 
   return (
     <ContextMenuContext.Provider value={ctx}>

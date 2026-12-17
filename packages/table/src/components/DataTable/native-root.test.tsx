@@ -167,7 +167,7 @@ const propNames = (source: string, component: string): Set<string> => {
 describe('native DataTable root parity with web', () => {
   it('hands useDataTable every option the web root does, through one shared options builder', () => {
     // Both roots build their table state with useDataTableRootTable, so the native root cannot drop an option the web root passes.
-    for (const file of ['DataTableRoot.tsx', 'index.native.tsx']) {
+    for (const file of ['use-root-model.ts', 'native-model.tsx']) {
       const source = read(file);
       expect(source).toContain('useDataTableRootTable(');
       expect(source).not.toContain('useDataTable({');
@@ -175,7 +175,7 @@ describe('native DataTable root parity with web', () => {
   });
 
   it.each(['DataTableBulkActions', 'DataTableInfiniteTail'])('renders %s with every prop web passes', (component) => {
-    const web = propNames(read('DataTableRoot.tsx'), component);
+    const web = propNames(read('grid-view.tsx'), component);
     const native = propNames(read('index.native.tsx'), component);
     expect(web.size).toBeGreaterThan(0);
     expect([...web].filter((prop) => !native.has(prop)).toSorted()).toStrictEqual([]);

@@ -1,9 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { stackNavigator } from './navigator';
-import { usePathname } from './one-adapter';
+import { Link, usePathname } from './one-adapter';
 
 /**
  * Mirrors CreateRootLayout.native: the consumer root layout renders around
@@ -39,5 +39,46 @@ describe('usePathname (native seam, first render)', () => {
 
     expect(screen.getByTestId('pathname').textContent).toBe('/');
     expect(screen.getByTestId('slot')).toBeTruthy();
+  });
+});
+
+describe('Link (native seam)', () => {
+  beforeEach(() => {
+    stackNavigator.configure([]);
+    vi.restoreAllMocks();
+  });
+
+  it('renders its children in place without a route manifest or href', () => {
+    const { container, rerender } = render(<Link href="/a">child</Link>);
+    expect(container.querySelector('a')).toBeNull();
+    expect(container.textContent).toBe('child');
+
+    stackNavigator.configure([{ pattern: '/', tag: 'home', title: 'Home' }]);
+    rerender(<Link>child</Link>);
+    expect(container.querySelector('a')).toBeNull();
+    expect(container.textContent).toBe('child');
+  });
+
+  it('pushes through the seam on click, or replaces with `replace`', () => {
+    stackNavigator.configure([{ pattern: '/', tag: 'home', title: 'Home' }]);
+    const push = vi.spyOn(stackNavigator, 'push').mockImplementation(() => {});
+    const replace = vi.spyOn(stackNavigator, 'replace').mockImplementation(() => {});
+    const { rerender } = render(<Link href="/next">go</Link>);
+    const anchor = screen.getByText('go');
+
+    expect(anchor.dataset.seamLink).toBe('/next');
+    fireEvent.click(anchor);
+    expect(push).toHaveBeenCalledWith('/next');
+    expect(replace).not.toHaveBeenCalled();
+
+    rerender(
+      <Link
+        href="/next"
+        replace>
+        go
+      </Link>,
+    );
+    fireEvent.click(screen.getByText('go'));
+    expect(replace).toHaveBeenCalledWith('/next');
   });
 });

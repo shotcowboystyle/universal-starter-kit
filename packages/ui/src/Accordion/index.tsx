@@ -256,17 +256,19 @@ const elevationKeyAlias = new Map<string, string>([
   ['44', '$4'],
 ]);
 
+const resolveCardShadow = (token: string | number): CardShadow =>
+  cardElevationShadow.get(elevationKeyAlias.get(String(token)) ?? String(token)) ?? CARD_SHADOW_2;
+
 const getCardElevationProps = (token: string | number | undefined): Partial<CardShadow> => {
   if (token == null) {
     return {};
   }
-  const key = elevationKeyAlias.get(String(token)) ?? String(token);
-  const shadow = cardElevationShadow.get(key) ?? CARD_SHADOW_2;
-  if (isWeb) {
-    const { shadowColor, shadowOffset, shadowOpacity, shadowRadius } = shadow;
-    return { shadowColor, shadowOffset, shadowOpacity, shadowRadius };
+  const shadow = resolveCardShadow(token);
+  if (!isWeb) {
+    return shadow;
   }
-  return shadow;
+  const { shadowColor, shadowOffset, shadowOpacity, shadowRadius } = shadow;
+  return { shadowColor, shadowOffset, shadowOpacity, shadowRadius };
 };
 
 // ── Chevron ───────────────────────────────────────────────────
@@ -381,7 +383,9 @@ const AccordionItem = forwardRef<TamaguiElement, AccordionItemProps>(function Ac
 
 // ── Root ──────────────────────────────────────────────────────
 
-const toOpenValues = (current: string | string[] | undefined): string[] => {
+type OpenValue = string | string[] | undefined;
+
+const toOpenValues = (current: OpenValue): string[] => {
   if (Array.isArray(current)) {
     return current;
   }
@@ -418,7 +422,38 @@ const PlainItemGroup = ({ children }: { children?: ReactNode }) => {
   });
 };
 
-const AccordionRoot = forwardRef<TamaguiElement, AccordionProps>(function Accordion(props, ref) {
+/**
+ * Controlled-or-uncontrolled shim: the house component always drives the tamagui primitive
+ * as controlled so items can render open state (chevron, card styling).
+ */
+const useAccordionValue = ({
+  type,
+  valueProp,
+  defaultValue,
+  onValueChange,
+}: {
+  type: 'single' | 'multiple';
+  valueProp: OpenValue;
+  defaultValue: OpenValue;
+  onValueChange: ((next: string | string[]) => void) | undefined;
+}) => {
+  const isControlled = valueProp !== undefined;
+  const [internalValue, setInternalValue] = useState<string | string[]>(
+    defaultValue ?? (type === 'multiple' ? [] : ''),
+  );
+  const handleValueChange = useCallback(
+    (next: string | string[]) => {
+      if (!isControlled) {
+        setInternalValue(next);
+      }
+      onValueChange?.(next);
+    },
+    [isControlled, onValueChange],
+  );
+  return { current: isControlled ? valueProp : internalValue, handleValueChange };
+};
+
+const AccordionRoot = forwardRef<TamaguiElement, AccordionProps>(function Accordion(allProps, ref) {
   // SAFETY: AccordionProps is the discriminated union of the two modes; AccordionAnyModeProps is their non-discriminated merge and only widens the callback/value shapes the handlers below re-narrow by `type`.
   const {
     type = 'single',
@@ -433,7 +468,7 @@ const AccordionRoot = forwardRef<TamaguiElement, AccordionProps>(function Accord
     children,
     ...stackProps
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the two mode interfaces cannot be intersected (disjoint `type` literals), so the merged shape is narrower than the union by construction
-  } = props as AccordionAnyModeProps;
+  } = allProps as AccordionAnyModeProps;
   const collapsible = type === 'single' ? (collapsibleProp ?? true) : true;
   const parent = useContext(AccordionCtx);
   // Nested accordions only step DOWN (compact density). A nested root cannot
@@ -445,23 +480,7 @@ const AccordionRoot = forwardRef<TamaguiElement, AccordionProps>(function Accord
   const headingLevel = Math.min(6, 2 + nestLevel);
   const { knobProps } = useResolvedKnobs({ component: 'Accordion', compact, size });
 
-  // Controlled-or-uncontrolled shim: the house component always drives the tamagui primitive
-  // as controlled so items can render open state (chevron, card styling).
-  const isControlled = valueProp !== undefined;
-  const [internalValue, setInternalValue] = useState<string | string[]>(
-    defaultValue ?? (type === 'multiple' ? [] : ''),
-  );
-  const current = isControlled ? valueProp : internalValue;
-
-  const handleValueChange = useCallback(
-    (next: string | string[]) => {
-      if (!isControlled) {
-        setInternalValue(next);
-      }
-      onValueChange?.(next);
-    },
-    [isControlled, onValueChange],
-  );
+  const { current, handleValueChange } = useAccordionValue({ type, valueProp, defaultValue, onValueChange });
 
   const openValues = useMemo<string[]>(() => toOpenValues(current), [current]);
 
@@ -548,14 +567,128 @@ const triggerTitleColor = (
 
 const hasRenderableIcon = (icon: ReactNode) => icon != null && icon !== false && icon !== '' && icon !== 0;
 
-const AccordionTrigger = forwardRef<TamaguiElement, AccordionTriggerProps>(function AccordionTrigger(
-  { children, description, icon, onFocus, onBlur, type = 'button', ...props },
-  ref,
-) {
+const TriggerIcon = ({ icon }: { icon: ReactNode }) =>
+  hasRenderableIcon(icon) ? (
+    <View
+      alignItems="center"
+      justifyContent="center"
+      flexShrink={0}>
+      {icon}
+    </View>
+  ) : null;
+
+type TriggerFills = ReturnType<typeof triggerFills>;
+
+const triggerStateProps = (
+  item: AccordionItemCtxValue,
+  kbFocus: boolean,
+  cornerProps: ReturnType<typeof triggerCornerProps>,
+  { restFill, hoverFill, pressFill }: TriggerFills,
+) => ({
+  cursor: item.disabled ? ('not-allowed' as const) : ('pointer' as const),
+  outlineWidth: 0,
+  'data-group-position': item.position,
+  'data-selected': item.open ? 'true' : undefined,
+  'data-keyboard-focus': kbFocus ? 'true' : undefined,
+  // Interaction rows follow the radius knob through the
+  // stacked-group corner fragment above — never a uniform radius,
+  // which would seat a rounded highlight against a straight seam.
+  ...cornerProps,
+  ...restFill,
+  ...(!item.disabled && {
+    hoverStyle: { ...hoverFill, ...cornerProps },
+    pressStyle: { ...pressFill, ...cornerProps },
+  }),
+  focusStyle: { outlineWidth: 0, ...restFill, ...cornerProps },
+  focusVisibleStyle: { outlineWidth: 0 },
+  ...(kbFocus ? keyboardFocusRingProps : undefined),
+});
+
+const useTriggerFocus = (onFocus: AccordionTriggerProps['onFocus'], onBlur: AccordionTriggerProps['onBlur']) => {
+  const [kbFocus, setKbFocus] = useState(false);
+  if (!isWeb) {
+    return { kbFocus, focusHandlers: { onFocus, onBlur } };
+  }
+  const focusHandlers = {
+    onFocus: (event: TriggerFocusEvent) => {
+      if (wasKeyboardFocus()) {
+        setKbFocus(true);
+      }
+      onFocus?.(event);
+    },
+    onBlur: (event: TriggerFocusEvent) => {
+      setKbFocus(false);
+      onBlur?.(event);
+    },
+  };
+  return { kbFocus, focusHandlers };
+};
+
+const TriggerLabels = ({
+  children,
+  description,
+  labelProps,
+  titleColor,
+  descriptionColor,
+}: {
+  children: ReactNode;
+  description: ReactNode;
+  labelProps: Knobs['knobProps']['label'];
+  titleColor: ReturnType<typeof triggerTitleColor>;
+  descriptionColor: ReturnType<typeof triggerTitleColor>;
+}) => (
+  <YStack
+    flex={1}
+    minWidth={0}
+    alignItems="flex-start">
+    {/* TEXT-RIDES-TEXT: wrap ALL bare string/number children
+        (coalesced runs), not just the singleton case. */}
+    {/* Label weight rides the fontWeight knob (400 / 700). Never 500
+        or 600 — those are not house label weights (text-node trap).
+        Selected state is fill, not a heavier weight. */}
+    {wrapBareTextChildren(children, (label, key) => (
+      <Text
+        key={key}
+        {...labelProps}
+        textAlign="left"
+        color={titleColor}>
+        {label}
+      </Text>
+    ))}
+    {description != null &&
+      wrapBareTextChildren(description, (label, key) => (
+        <Text
+          key={key}
+          {...labelProps}
+          textAlign="left"
+          color={descriptionColor}>
+          {label}
+        </Text>
+      ))}
+  </YStack>
+);
+
+const useTriggerColors = (
+  item: AccordionItemCtxValue,
+  selectedTint: ReturnType<typeof useAccentTintedSurface>,
+  disabledColor: Knobs['disabledState']['textKnobProps']['color'],
+  accentColor: Knobs['knobProps']['textAccentColor'],
+) => {
+  const onSelectedTint = useReadableTextOn(selectedTint);
+  const openDescriptionInk = useLegibleInkOn(item.open ? selectedTint : undefined, accentColor);
+  return {
+    titleColor: triggerTitleColor(item, disabledColor, onSelectedTint),
+    descriptionColor: item.disabled ? disabledColor : openDescriptionInk,
+    chevronColor: (item.disabled ? disabledColor : accentColor) ?? accentColor,
+  };
+};
+
+const AccordionTrigger = forwardRef<TamaguiElement, AccordionTriggerProps>(function AccordionTrigger(allProps, ref) {
+  const { children, description, icon, onFocus, onBlur, type = 'button', ...props } = allProps;
   const { knobProps, control, disabledState } = useAccordionKnobs();
   const { headingLevel } = useContext(AccordionCtx);
   const item = useContext(AccordionItemCtx);
-  const [kbFocus, setKbFocus] = useState(false);
+  const { kbFocus, focusHandlers } = useTriggerFocus(onFocus, onBlur);
   if (isWeb) {
     ensureKeyboardModalityTracking();
   }
@@ -571,28 +704,14 @@ const AccordionTrigger = forwardRef<TamaguiElement, AccordionTriggerProps>(funct
   // rows stay transparent (list-row family) and mute via textKnobProps —
   // a surface wash here collides with the selected fill.
   const selectedTint = useAccentTintedSurface();
-  const onSelectedTint = useReadableTextOn(selectedTint);
-  const { restFill, hoverFill, pressFill } = triggerFills(item.open, selectedTint, control);
-  const titleColor = triggerTitleColor(item, disabledState.textKnobProps.color, onSelectedTint);
-  const openDescriptionInk = useLegibleInkOn(item.open ? selectedTint : undefined, knobProps.textAccentColor);
-  const descriptionColor = item.disabled ? disabledState.textKnobProps.color : openDescriptionInk;
+  const fills = triggerFills(item.open, selectedTint, control);
+  const { titleColor, descriptionColor, chevronColor } = useTriggerColors(
+    item,
+    selectedTint,
+    disabledState.textKnobProps.color,
+    knobProps.textAccentColor,
+  );
   const visualPx = tokenPx(knobProps.sizeToken, MIN_PRESS_TARGET, 'size');
-  const chevronColor =
-    (item.disabled ? disabledState.textKnobProps.color : knobProps.textAccentColor) ?? knobProps.textAccentColor;
-  const focusHandlers = isWeb
-    ? {
-        onFocus: (event: TriggerFocusEvent) => {
-          if (wasKeyboardFocus()) {
-            setKbFocus(true);
-          }
-          onFocus?.(event);
-        },
-        onBlur: (event: TriggerFocusEvent) => {
-          setKbFocus(false);
-          onBlur?.(event);
-        },
-      }
-    : { onFocus, onBlur };
   const chevronPx = tokenPx(knobProps.label.fontSize, Math.round(knobProps.nestedControl.px / 2), 'fontSize');
 
   return (
@@ -622,23 +741,7 @@ const AccordionTrigger = forwardRef<TamaguiElement, AccordionTriggerProps>(funct
         hitSlop={pressTargetHitSlop(visualPx)}
         {...knobProps.panelPadding}
         borderWidth={0}
-        cursor={item.disabled ? 'not-allowed' : 'pointer'}
-        outlineWidth={0}
-        data-group-position={item.position}
-        {...(item.open ? { 'data-selected': 'true' } : {})}
-        {...(kbFocus ? { 'data-keyboard-focus': 'true' } : {})}
-        // Interaction rows follow the radius knob through the
-        // stacked-group corner fragment above — never a uniform radius,
-        // which would seat a rounded highlight against a straight seam.
-        {...cornerProps}
-        {...restFill}
-        {...(!item.disabled && {
-          hoverStyle: { ...hoverFill, ...cornerProps },
-          pressStyle: { ...pressFill, ...cornerProps },
-        })}
-        focusStyle={{ outlineWidth: 0, ...restFill, ...cornerProps }}
-        focusVisibleStyle={{ outlineWidth: 0 }}
-        {...(kbFocus ? keyboardFocusRingProps : undefined)}
+        {...triggerStateProps(item, kbFocus, cornerProps, fills)}
         {...focusHandlers}
         {...transitionProps(knobProps.transition)}
         {...props}>
@@ -648,44 +751,15 @@ const AccordionTrigger = forwardRef<TamaguiElement, AccordionTriggerProps>(funct
           color={chevronColor}
           transition={knobProps.transition}
         />
-        {hasRenderableIcon(icon) ? (
-          <View
-            alignItems="center"
-            justifyContent="center"
-            flexShrink={0}>
-            {icon}
-          </View>
-        ) : null}
+        <TriggerIcon icon={icon} />
         <AccordionTriggerFillCtx.Provider value={item.open ? selectedTint : undefined}>
-          <YStack
-            flex={1}
-            minWidth={0}
-            alignItems="flex-start">
-            {/* TEXT-RIDES-TEXT: wrap ALL bare string/number children
-                (coalesced runs), not just the singleton case. */}
-            {/* Label weight rides the fontWeight knob (400 / 700). Never 500
-                or 600 — those are not house label weights (text-node trap).
-                Selected state is fill, not a heavier weight. */}
-            {wrapBareTextChildren(children, (label, key) => (
-              <Text
-                key={key}
-                {...knobProps.label}
-                textAlign="left"
-                color={titleColor}>
-                {label}
-              </Text>
-            ))}
-            {description != null &&
-              wrapBareTextChildren(description, (label, key) => (
-                <Text
-                  key={key}
-                  {...knobProps.label}
-                  textAlign="left"
-                  color={descriptionColor}>
-                  {label}
-                </Text>
-              ))}
-          </YStack>
+          <TriggerLabels
+            description={description}
+            labelProps={knobProps.label}
+            titleColor={titleColor}
+            descriptionColor={descriptionColor}>
+            {children}
+          </TriggerLabels>
         </AccordionTriggerFillCtx.Provider>
       </TamaguiAccordion.Trigger>
     </View>

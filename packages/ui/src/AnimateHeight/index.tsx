@@ -1,6 +1,6 @@
 import { isWeb } from '@repo/platform';
 import { transitionProps, useResolvedKnobs } from '@repo/theme';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
 // tamagui 2.0.0-rc dropped the StackProps alias; YStackProps is the same shape.
@@ -80,55 +80,163 @@ export const settleMs = (transition: TransitionProp | undefined): number => {
   return (ms ?? 600) + 80;
 };
 
-const WebAnimateHeight = forwardRef<TamaguiElement, AnimateHeightProps>(function AnimateHeight(
-  { open, children, transition: transitionProp, ...props },
-  ref,
-) {
-  const { knobProps } = useResolvedKnobs();
-  // knob transition is undefined under reduced motion / animation="none"
-  const transition = transitionProp ?? knobProps.transition;
-  const collapsible = open !== undefined;
+interface HeightRefs {
+  /** Set on closed → open: hold height 0 until the first measurement so the expand tweens 0 → px instead of snapping to auto. */
+  openingRef: RefObject<boolean>;
+  measuredRef: RefObject<number | null>;
+}
 
-  // null = natural (auto) height: initial open/follower render before the
-  // first measurement, so there is never a flash of collapsed content.
-  const [displayHeight, setDisplayHeight] = useState<number | null>(collapsible && !open ? 0 : null);
-  // Children stay mounted through the exit tween, then unmount at rest.
+/**
+ * Children stay mounted through the exit tween, then unmount at rest.
+ *
+ * Adjusts state during render (React's usePrevious pattern) so children
+ * mount in the SAME commit `open` flips true, and stay mounted for the
+ * exit tween when it flips false.
+ */
+const useExiting = ({
+  collapsible,
+  open,
+  openingRef,
+}: {
+  collapsible: boolean;
+  open: boolean | undefined;
+  openingRef: RefObject<boolean>;
+}) => {
   const [exiting, setExiting] = useState(false);
   const [prevOpen, setPrevOpen] = useState(open);
-
-  const measuredRef = useRef<number | null>(null);
-  // Set on closed → open: hold height 0 until the first measurement so the
-  // expand tweens 0 → px instead of snapping to auto.
-  const openingRef = useRef(false);
-  const unmountTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const rafRef = useRef<number | null>(null);
-  const innerRef = useRef<TamaguiElement | null>(null);
-
-  // Adjust state during render (React's usePrevious pattern) so children
-  // mount in the SAME commit `open` flips true, and stay mounted for the
-  // exit tween when it flips false.
   if (collapsible && open !== prevOpen) {
     setPrevOpen(open);
     if (open) {
       // Hold at 0 until measurement only when children were unmounted (at
       // rest). Re-opening mid-exit keeps the existing measurement — the
-      // observer will not re-fire for unchanged content — so the effect
-      // below retargets it directly and the tween reverses in place.
+      // observer will not re-fire for unchanged content — so the drive
+      // effect retargets it directly and the tween reverses in place.
       // oxlint-disable-next-line react/refs -- intentional render-phase write inside the usePrevious state-adjust block so children mount in the same commit
       openingRef.current = !exiting;
-      if (exiting) {
-        setExiting(false);
-      }
+      setExiting(false);
     } else {
       // oxlint-disable-next-line react/refs -- intentional render-phase write inside the usePrevious state-adjust block
       openingRef.current = false;
       setExiting(true);
     }
   }
+  return [exiting, setExiting] as const;
+};
 
-  const shouldRenderChildren = !collapsible || open || exiting;
-  const atRestClosed = collapsible && !open && !exiting;
+/** Web: ResizeObserver on the content wrapper — fires on observe (initial measure) and on any intrinsic size change while mounted. */
+const useContentObserver = (
+  innerRef: RefObject<TamaguiElement | null>,
+  enabled: boolean,
+  handleMeasuredRef: RefObject<(height: number) => void>,
+) => {
+  useLayoutEffect(() => {
+    const node = innerRef.current;
+    const canObserve = isWeb && enabled && typeof ResizeObserver !== 'undefined';
+    const observer =
+      canObserve && node instanceof HTMLElement
+        ? new ResizeObserver(() => {
+            // getBoundingClientRect keeps fractional text heights exact.
+            handleMeasuredRef.current(node.getBoundingClientRect().height);
+          })
+        : null;
+    if (observer !== null && node instanceof HTMLElement) {
+      observer.observe(node);
+    }
+    return () => {
+      observer?.disconnect();
+    };
+  }, [enabled, innerRef, handleMeasuredRef]);
+};
 
+/** Drive the open/close targets after commit. */
+const useHeightTargets = ({
+  collapsible,
+  open,
+  clearPending,
+  refs,
+  transitionRef,
+  setDisplayHeight,
+  setExiting,
+}: {
+  collapsible: boolean;
+  open: boolean | undefined;
+  clearPending: () => void;
+  refs: HeightRefs & { unmountTimerRef: RefObject<ReturnType<typeof setTimeout> | null> };
+  transitionRef: RefObject<TransitionProp | undefined>;
+  setDisplayHeight: (height: number) => void;
+  setExiting: (exiting: boolean) => void;
+}) => {
+  const { openingRef, measuredRef, unmountTimerRef } = refs;
+  // oxlint-disable-next-line react-doctor/effect-needs-cleanup -- clearPending (run on unmount by the effect below) owns unmountTimerRef
+  useEffect(() => {
+    if (!collapsible) {
+      return;
+    }
+    clearPending();
+    if (open) {
+      // Opening from closed holds 0 until measurement (openingRef); if a
+      // measurement already exists (close interrupted mid-tween), retarget
+      // it immediately so the tween reverses from wherever it is.
+      if (!openingRef.current && measuredRef.current != null) {
+        // oxlint-disable-next-line react-doctor/no-pass-live-state-to-parent -- setDisplayHeight is the owning hook's own state setter, handed down for the open/close drive
+        setDisplayHeight(measuredRef.current);
+      }
+      return;
+    }
+    // Closing: tween px → 0, then unmount at rest. When nothing can tween
+    // (no transition token — reduced motion — or no real measurement, as in
+    // non-layout test environments), finalize immediately. The transition is
+    // read through a ref at close time only — mid-tween knob changes should
+    // not restart the exit timer.
+    setDisplayHeight(0);
+    const closeTransition = transitionRef.current;
+    const canTween = Boolean(closeTransition) && (measuredRef.current ?? 0) > 0;
+    if (canTween) {
+      unmountTimerRef.current = setTimeout(() => {
+        unmountTimerRef.current = null;
+        setExiting(false);
+      }, settleMs(closeTransition));
+    } else {
+      setExiting(false);
+    }
+  }, [
+    collapsible,
+    open,
+    clearPending,
+    openingRef,
+    measuredRef,
+    unmountTimerRef,
+    transitionRef,
+    setDisplayHeight,
+    setExiting,
+  ]);
+
+  useEffect(() => clearPending, [clearPending]);
+};
+
+const useHeightRefs = () => ({
+  measuredRef: useRef<number | null>(null),
+  openingRef: useRef(false),
+  unmountTimerRef: useRef<ReturnType<typeof setTimeout> | null>(null),
+  rafRef: useRef<number | null>(null),
+  innerRef: useRef<TamaguiElement | null>(null),
+});
+
+/** Measurement plumbing: pending-work cleanup, the measured-height handler and the native onLayout source. */
+const useHeightMeasure = ({
+  collapsible,
+  open,
+  transition,
+  refs,
+  setDisplayHeight,
+}: {
+  collapsible: boolean;
+  open: boolean | undefined;
+  transition: TransitionProp | undefined;
+  refs: ReturnType<typeof useHeightRefs>;
+  setDisplayHeight: (height: number) => void;
+}) => {
+  const { measuredRef, openingRef, unmountTimerRef, rafRef } = refs;
   const clearPending = useCallback(() => {
     if (unmountTimerRef.current != null) {
       clearTimeout(unmountTimerRef.current);
@@ -138,7 +246,7 @@ const WebAnimateHeight = forwardRef<TamaguiElement, AnimateHeightProps>(function
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
-  }, []);
+  }, [unmountTimerRef, rafRef]);
 
   const handleMeasured = useCallback(
     (height: number) => {
@@ -161,7 +269,7 @@ const WebAnimateHeight = forwardRef<TamaguiElement, AnimateHeightProps>(function
       }
       setDisplayHeight(height);
     },
-    [collapsible, open],
+    [collapsible, open, measuredRef, openingRef, rafRef, setDisplayHeight],
   );
   const handleMeasuredRef = useRef(handleMeasured);
   const transitionRef = useRef(transition);
@@ -171,67 +279,57 @@ const WebAnimateHeight = forwardRef<TamaguiElement, AnimateHeightProps>(function
     transitionRef.current = transition;
   });
 
-  // Web: ResizeObserver on the content wrapper — fires on observe (initial
-  // measure) and on any intrinsic size change while mounted.
-  useLayoutEffect(() => {
-    const node = innerRef.current;
-    const canObserve = isWeb && shouldRenderChildren && typeof ResizeObserver !== 'undefined';
-    const observer =
-      canObserve && node instanceof HTMLElement
-        ? new ResizeObserver(() => {
-            // getBoundingClientRect keeps fractional text heights exact.
-            handleMeasuredRef.current(node.getBoundingClientRect().height);
-          })
-        : null;
-    if (observer !== null && node instanceof HTMLElement) {
-      observer.observe(node);
-    }
-    return () => {
-      observer?.disconnect();
-    };
-  }, [shouldRenderChildren]);
-
   // Native: onLayout on the content wrapper is the measurement source.
   const onInnerLayout = useCallback((event: LayoutChangeEvent) => {
     handleMeasuredRef.current(event.nativeEvent.layout.height);
   }, []);
-  const innerLayoutProps = isWeb ? {} : { onLayout: onInnerLayout };
 
-  // Drive the open/close targets after commit.
-  useEffect(() => {
-    if (!collapsible) {
-      return;
-    }
-    clearPending();
-    if (open) {
-      // Opening from closed holds 0 until measurement (openingRef); if a
-      // measurement already exists (close interrupted mid-tween), retarget
-      // it immediately so the tween reverses from wherever it is.
-      if (!openingRef.current && measuredRef.current != null) {
-        setDisplayHeight(measuredRef.current);
-      }
-      return;
-    }
-    // Closing: tween px → 0, then unmount at rest. When nothing can tween
-    // (no transition token — reduced motion — or no real measurement, as in
-    // non-layout test environments), finalize immediately. The transition is
-    // read through a ref at close time only — mid-tween knob changes should
-    // not restart the exit timer.
-    // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- close target must land after commit so the px -> 0 tween starts from the painted height
-    setDisplayHeight(0);
-    const closeTransition = transitionRef.current;
-    const canTween = Boolean(closeTransition) && (measuredRef.current ?? 0) > 0;
-    if (canTween) {
-      unmountTimerRef.current = setTimeout(() => {
-        unmountTimerRef.current = null;
-        setExiting(false);
-      }, settleMs(closeTransition));
-    } else {
-      setExiting(false);
-    }
-  }, [collapsible, open, clearPending]);
+  return { clearPending, transitionRef, handleMeasuredRef, onInnerLayout };
+};
 
-  useEffect(() => clearPending, [clearPending]);
+type HeightTransition = Parameters<typeof useHeightMeasure>[0]['transition'];
+
+/** Measurement, open/close sequencing and visibility for the web height tween. */
+const useAnimateHeightState = ({ open, transition }: { open: boolean | undefined; transition: HeightTransition }) => {
+  const collapsible = open !== undefined;
+
+  // null = natural (auto) height: initial open/follower render before the
+  // first measurement, so there is never a flash of collapsed content.
+  const [displayHeight, setDisplayHeight] = useState<number | null>(collapsible && !open ? 0 : null);
+  const refs = useHeightRefs();
+  const [exiting, setExiting] = useExiting({ collapsible, open, openingRef: refs.openingRef });
+
+  const shouldRenderChildren = !collapsible || open || exiting;
+  const atRestClosed = collapsible && !open && !exiting;
+
+  const { clearPending, transitionRef, handleMeasuredRef, onInnerLayout } = useHeightMeasure({
+    collapsible,
+    open,
+    transition,
+    refs,
+    setDisplayHeight,
+  });
+  useContentObserver(refs.innerRef, shouldRenderChildren, handleMeasuredRef);
+  useHeightTargets({ collapsible, open, clearPending, refs, transitionRef, setDisplayHeight, setExiting });
+
+  return {
+    displayHeight,
+    innerRef: refs.innerRef,
+    shouldRenderChildren,
+    atRestClosed,
+    innerLayoutProps: isWeb ? {} : { onLayout: onInnerLayout },
+  };
+};
+
+const WebAnimateHeight = forwardRef<TamaguiElement, AnimateHeightProps>(function AnimateHeight(allProps, ref) {
+  const { open, children, transition: transitionProp, ...props } = allProps;
+  const { knobProps } = useResolvedKnobs();
+  // knob transition is undefined under reduced motion / animation="none"
+  const transition = transitionProp ?? knobProps.transition;
+  const { displayHeight, innerRef, shouldRenderChildren, atRestClosed, innerLayoutProps } = useAnimateHeightState({
+    open,
+    transition,
+  });
 
   return (
     <View

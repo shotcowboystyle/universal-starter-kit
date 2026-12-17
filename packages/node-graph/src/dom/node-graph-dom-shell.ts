@@ -213,6 +213,28 @@ interface InnerModule {
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- receives whatever a catch or boundary was handed; narrowed right here
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- receives whatever a catch or boundary was handed; narrowed right here
+const stackOf = (error: unknown): string | undefined => (error instanceof Error ? error.stack : undefined);
+
+/**
+ * Written INLINE, not through `recordGraphError`, for the same reason the boot
+ * stage is: this file may carry no top-level import of ours that could itself
+ * throw (design 9.4 layer 3), and a dynamic import inside the handler for a
+ * failed dynamic import is not a place to put faith. `diagnostics/last-error.ts`
+ * exports the key, and `use-graph-diagnostics.test.tsx` asserts this literal
+ * still matches it.
+ *
+ * First-write-wins, matching the reader: a module-eval throw drags a train of
+ * render errors behind it, and the cause is the one worth reporting.
+ */
+const recordModuleErrorSlot = (message: string, stack: string | undefined): void => {
+  // oxlint-disable-next-line anti-slop/no-reflect-get -- an ad-hoc global slot; only its presence is read
+  const existing: unknown = Reflect.get(globalThis, '__mp_graph_error');
+  if (existing === undefined || existing === null) {
+    Reflect.set(globalThis, '__mp_graph_error', { phase: 'module', message, stack, at: Date.now() });
+  }
+};
+
 interface BoundaryProps {
   readonly report: (event: GraphEventWire) => void;
   readonly children?: ReactNode;
@@ -363,33 +385,10 @@ export const NodeGraphDomShell = <N extends NodeKindDefs = NodeKindDefs, E exten
           return;
         }
         const message = messageOf(error);
+        const stack = stackOf(error);
         setModuleError(message);
-        // Written INLINE, not through `recordGraphError`, for the same reason
-        // the boot stage is: this file may carry no top-level import of ours
-        // that could itself throw (design 9.4 layer 3), and a dynamic import
-        // inside the handler for a failed dynamic import is not a place to put
-        // faith. `diagnostics/last-error.ts` exports the key, and
-        // `use-graph-diagnostics.test.tsx` asserts this literal still matches it.
-        //
-        // First-write-wins, matching the reader: a module-eval throw drags a
-        // train of render errors behind it, and the cause is the one worth
-        // reporting.
-        // oxlint-disable-next-line anti-slop/no-reflect-get -- an ad-hoc global slot; only its presence is read
-        const existing: unknown = Reflect.get(globalThis, '__mp_graph_error');
-        if (existing === undefined || existing === null) {
-          Reflect.set(globalThis, '__mp_graph_error', {
-            phase: 'module',
-            message,
-            stack: error instanceof Error ? error.stack : undefined,
-            at: Date.now(),
-          });
-        }
-        report({
-          t: 'error',
-          phase: 'module',
-          message,
-          stack: error instanceof Error ? error.stack : undefined,
-        });
+        recordModuleErrorSlot(message, stack);
+        report({ t: 'error', phase: 'module', message, stack });
       }
     })();
     return () => {

@@ -24,13 +24,15 @@ import { DataTableCell } from './index';
 
 // Custom renderers receive the cell's honest state as the 4th argument and
 // must go non-interactive while read-only (commits are blocked there).
+const isInert = (context?: DataTableCellRenderContext) => context?.readOnly === true || context?.disabled === true;
+
 const customCellRender = (
   value: any,
   _row: any,
   onChange: (value: any) => void,
   context?: DataTableCellRenderContext,
 ) =>
-  context?.readOnly || context?.disabled ? (
+  isInert(context) ? (
     <Text fontSize="$2">{String(value)}</Text>
   ) : (
     <Text

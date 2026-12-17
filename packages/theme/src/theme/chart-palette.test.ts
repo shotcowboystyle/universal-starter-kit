@@ -3,7 +3,7 @@ import * as Colors from '@tamagui/colors';
 import { themes as stockThemes } from '@tamagui/themes';
 import { describe, expect, it } from 'vitest';
 
-import { accentIdentityCandidates, resolveChartPalette } from './chart-palette';
+import { accentIdentityCandidates, chartThemeInputs, resolveChartPalette } from './chart-palette';
 import { contrastRatio, normalizeToHex, relativeLuminance } from './color-rules';
 import { tintHueNames } from './create-themes';
 
@@ -70,25 +70,46 @@ const adjacentDistinguishable = (a: string, b: string): boolean => {
 
 const colorRamps: Record<string, Record<string, string>> = Colors;
 
+const tintCardSurfaces = (scheme: 'light' | 'dark'): string[] =>
+  Object.entries(stockThemes).flatMap(([name, theme]) => {
+    const parts = name.split('_');
+    const isTintCard =
+      name.startsWith(`${scheme}_`) && name.endsWith('_Card') && parts.length === 3 && tintHueNames.has(parts[1]);
+    return isTintCard ? [theme.background] : [];
+  });
+
+const floorSurfaces = (scheme: 'light' | 'dark'): string[] =>
+  scheme === 'light'
+    ? ['#ffffff', Colors.gray.gray2, Colors.mauve.mauve2]
+    : [Colors.grayDark.gray2, Colors.mauveDark.mauve2];
+
+const expectAdjacentDistinguishable = (label: string, categorical: string[]): void => {
+  for (const [i, paint] of categorical.entries()) {
+    expect(
+      adjacentDistinguishable(paint, categorical[(i + 1) % categorical.length]),
+      `${label}: adjacent series ${i}`,
+    ).toBe(true);
+  }
+};
+
+const expectContrastFloor = (label: string, paints: string[], surfaces: string[]): void => {
+  for (const paint of paints) {
+    for (const surface of surfaces) {
+      const ratio = contrastRatio(
+        relativeLuminance(normalizeToHex(paint)!),
+        relativeLuminance(normalizeToHex(surface)!),
+      );
+      expect(ratio, `${label}: ${paint} on ${surface}`).toBeGreaterThanOrEqual(3);
+    }
+  }
+};
+
 describe(resolveChartPalette, () => {
   it('floors every categorical mark across the registered tint identities', () => {
     for (const scheme of ['light', 'dark'] as const) {
-      const cardSurfaces = Object.entries(stockThemes)
-        .filter(
-          ([name]) =>
-            name.startsWith(`${scheme}_`) &&
-            name.endsWith('_Card') &&
-            tintHueNames.has(name.split('_')[1]) &&
-            name.split('_').length === 3,
-        )
-        .map(([, theme]) => theme.background);
+      const cardSurfaces = tintCardSurfaces(scheme);
       expect(cardSurfaces.length).toBeGreaterThan(0);
-      const surfaces = [
-        ...cardSurfaces,
-        ...(scheme === 'light'
-          ? ['#ffffff', Colors.gray.gray2, Colors.mauve.mauve2]
-          : [Colors.grayDark.gray2, Colors.mauveDark.mauve2]),
-      ];
+      const surfaces = [...cardSurfaces, ...floorSurfaces(scheme)];
       for (const hue of tintHueNames) {
         const ramp = colorRamps[scheme === 'dark' ? `${hue}Dark` : hue];
         const palette = resolveChartPalette({
@@ -96,21 +117,8 @@ describe(resolveChartPalette, () => {
           identitySolid: ramp[`${hue}9`],
           identityCandidates: [ramp[`${hue}10`], ramp[`${hue}11`]],
         });
-        for (let i = 0; i < palette.categorical.length; i += 1) {
-          expect(
-            adjacentDistinguishable(palette.categorical[i], palette.categorical[(i + 1) % palette.categorical.length]),
-            `${scheme}/${hue}: adjacent series ${i}`,
-          ).toBe(true);
-        }
-        for (const paint of [...palette.categorical, ...Object.values(palette.semantic)]) {
-          for (const surface of surfaces) {
-            const ratio = contrastRatio(
-              relativeLuminance(normalizeToHex(paint)!),
-              relativeLuminance(normalizeToHex(surface)!),
-            );
-            expect(ratio, `${scheme}/${hue}: ${paint} on ${surface}`).toBeGreaterThanOrEqual(3);
-          }
-        }
+        expectAdjacentDistinguishable(`${scheme}/${hue}`, palette.categorical);
+        expectContrastFloor(`${scheme}/${hue}`, [...palette.categorical, ...Object.values(palette.semantic)], surfaces);
       }
     }
   });
@@ -308,5 +316,41 @@ describe('chart identity under the held dark accent', () => {
       '#3c2d86',
     ]);
     expect(accentIdentityCandidates(undefined, ['#7766cc'])).toStrictEqual([]);
+  });
+});
+
+describe(chartThemeInputs, () => {
+  const theme = {
+    color9: { val: 'tint9' },
+    color10: { val: 'tint10' },
+    color11: { val: 'tint11' },
+    accentBackground: { val: 'accent' },
+    accent3: { val: 'accent-3' },
+  };
+
+  it('reads scheme, identity and ramp steps off the active theme', () => {
+    const inputs = chartThemeInputs('dark_red', theme);
+    expect(inputs).toMatchObject({
+      scheme: 'dark',
+      isTint: true,
+      identitySolid: 'tint9',
+      color10: 'tint10',
+      color11: 'tint11',
+    });
+    expect(inputs.accentSolids).toHaveLength(10);
+    expect(inputs.accentSolids[2]).toBe('accent-3');
+  });
+
+  it('takes the accent as identity outside a tint, and falls back across the pair', () => {
+    expect(chartThemeInputs('light', theme)).toMatchObject({ scheme: 'light', isTint: false, identitySolid: 'accent' });
+    expect(chartThemeInputs(undefined, { color9: { val: 'only' } })).toMatchObject({
+      isTint: false,
+      identitySolid: 'only',
+    });
+    expect(chartThemeInputs('light_red', { accentBackground: { val: 'only' } }).identitySolid).toBe('only');
+  });
+
+  it('does not treat a non-tint sub-theme as a tint', () => {
+    expect(chartThemeInputs('light_Card', theme).isTint).toBe(false);
   });
 });

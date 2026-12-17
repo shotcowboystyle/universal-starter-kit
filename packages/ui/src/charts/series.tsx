@@ -32,25 +32,24 @@ interface DatumTargetCallbacks extends ChartDatumEvents {
   datumLabel?: (datum: ChartDatum, index: number) => string;
 }
 
+const bindDatum = (
+  handler: ((datum: ChartDatum, index: number) => void) | undefined,
+  datum: ChartDatum,
+  index: number,
+) =>
+  handler
+    ? () => {
+        handler(datum, index);
+      }
+    : undefined;
+
 const targetPropsFor = (callbacks: DatumTargetCallbacks, datum: ChartDatum, index: number) => {
   const { onDatumPress, onDatumHoverIn, onDatumHoverOut, datumLabel } = callbacks;
   return datumTargetProps({
     label: datumLabel?.(datum, index),
-    onPress: onDatumPress
-      ? () => {
-          onDatumPress(datum, index);
-        }
-      : undefined,
-    onHoverIn: onDatumHoverIn
-      ? () => {
-          onDatumHoverIn(datum, index);
-        }
-      : undefined,
-    onHoverOut: onDatumHoverOut
-      ? () => {
-          onDatumHoverOut(datum, index);
-        }
-      : undefined,
+    onPress: bindDatum(onDatumPress, datum, index),
+    onHoverIn: bindDatum(onDatumHoverIn, datum, index),
+    onHoverOut: bindDatum(onDatumHoverOut, datum, index),
   });
 };
 

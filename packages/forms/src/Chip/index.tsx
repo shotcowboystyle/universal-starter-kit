@@ -555,19 +555,55 @@ const ChipDismissButton = ({
 
 // ── Chip Component ────────────────────────────────────────────
 
-export const Chip = ({
-  children,
-  size,
-  variant: variantProp = 'subtle',
-  color = 'gray',
-  onDismiss,
-  disabled,
-  selected = false,
-  onPress,
-  icon,
-  groupPosition,
-  groupOrientation = 'horizontal',
-}: ChipProps) => {
+type ChipColors = (typeof colorMap)[ChipColor];
+
+/** Label ink, glyph ink and dismiss geometry for the current selected state. */
+const useChipInk = (colors: ChipColors, selected: boolean, resolvedSize: string, borderRadiusToken: string) => {
+  // Selected paints the family's step 8, where step-12 ink misses AA in dark
+  // (#c2e6ff on #2870bd, 3.88:1); the fill keeps its ink only while it reads.
+  const selectedInk = useLegibleInkOn(colors.fill, colors.text);
+  const textColor = selected ? selectedInk : colors.text;
+  // The ✕ glyph ink must be a RESOLVED color: the raw token string passed as
+  // the SVG `fill` attribute never resolved (invalid CSS ⇒ initial black ⇒
+  // 1.32:1 on the dark tint — the "invisible ✕" regression). useTheme gives
+  // the scheme-aware value for the same step-12 ink the label uses.
+  const glyphInk = useGlyphInk(textColor);
+  return {
+    textColor,
+    glyphInk,
+    iconSize: chipIconSize(resolvedSize),
+    // CIRCULAR-AT-FULL. The end-cap stretches to the pill's height,
+    // so full is a circle of whatever box it lays out to (1000 paints h/2).
+    dismissRadius: resolveDismissRadius(borderRadiusToken),
+  };
+};
+
+/** Undifferentiated "Remove" fails when a row holds many chips (UX-019); interpolate whenever the label is plain text. */
+const chipDismissLabel = (children: ReactNode) =>
+  isTextNode(children) ? t('Remove {{label}}', { label: String(children) }) : t('Remove');
+
+/** Chip-frame law: borderWidth is pinned at 1 (ignore the knob); a selected fill drops the stroke. */
+const chipOutline = (selected: boolean, variant: ChipVariant, colors: ChipColors) => ({
+  borderColor: !selected && variant === 'outline' ? colors.border : 'transparent',
+  borderWidth: selected ? 0 : 1,
+});
+
+// ── Chip Component ────────────────────────────────────────────
+
+export const Chip = (props: ChipProps) => {
+  const {
+    children,
+    size,
+    variant: variantProp = 'subtle',
+    color = 'gray',
+    onDismiss,
+    disabled,
+    selected = false,
+    onPress,
+    icon,
+    groupPosition,
+    groupOrientation = 'horizontal',
+  } = props;
   const { knobProps, disabledState } = useResolvedKnobs();
   const variant = resolveVariant(variantProp);
   const colors = colorMap[color];
@@ -581,25 +617,12 @@ export const Chip = ({
   }
 
   const interactive = Boolean(!disabled && (onPress || onDismiss));
-  const label = isStringNode(children) ? children : undefined;
-
-  // Selected paints the family's step 8, where step-12 ink misses AA in dark
-  // (#c2e6ff on #2870bd, 3.88:1); the fill keeps its ink only while it reads.
-  const selectedInk = useLegibleInkOn(colors.fill, colors.text);
-  const textColor = selected ? selectedInk : colors.text;
-  const iconSize = chipIconSize(resolvedSize);
-  // CIRCULAR-AT-FULL. The end-cap stretches to the pill's height,
-  // so full is a circle of whatever box it lays out to (1000 paints h/2).
-  const dismissRadius = resolveDismissRadius(knobProps.borderRadius.borderRadius);
-  // The ✕ glyph ink must be a RESOLVED color: the raw token string passed as
-  // the SVG `fill` attribute never resolved (invalid CSS ⇒ initial black ⇒
-  // 1.32:1 on the dark tint — the "invisible ✕" regression). useTheme gives
-  // the scheme-aware value for the same step-12 ink the label uses.
-  const glyphInk = useGlyphInk(textColor);
-  // Undifferentiated "Remove" fails when a row holds many chips (UX-019);
-  // interpolate the label whenever it is a plain string.
-  const dismissLabel = isTextNode(children) ? t('Remove {{label}}', { label: String(children) }) : t('Remove');
-  const leading = chipLeading(icon, selected, iconSize, glyphInk);
+  const { textColor, glyphInk, iconSize, dismissRadius } = useChipInk(
+    colors,
+    selected,
+    resolvedSize,
+    knobProps.borderRadius.borderRadius,
+  );
 
   const frameProps = chipFrameProps({
     groupPosition,
@@ -612,7 +635,7 @@ export const Chip = ({
   });
   const labelRow = (
     <>
-      {leading}
+      {chipLeading(icon, selected, iconSize, glyphInk)}
       <ChipText
         size={resolvedSize}
         color={textColor}
@@ -630,12 +653,9 @@ export const Chip = ({
       backgroundColor={chipBackground(selected, variant, colors)}
       {...knobProps.borderRadius}
       {...frameProps.group}
-      borderColor={!selected && variant === 'outline' ? colors.border : 'transparent'}
-      // Chip-frame law: borderWidth is pinned at 1 (ignore the knob). The
-      // radius fragment also carries borderWidth, so this must land AFTER
-      // `{...knobProps.borderRadius}` or large would paint 2 and grow the
-      // box. Selected fill drops the stroke.
-      borderWidth={selected ? 0 : 1}
+      // The radius fragment also carries borderWidth, so this must land AFTER
+      // `{...knobProps.borderRadius}` or large would paint 2 and grow the box.
+      {...chipOutline(selected, variant, colors)}
       // DISABLED-VISIBLE: hue tint washes to the muted neutral tiers
       // while the label pins to the lowest AA step (keepLabel); dimWhole
       // dims the chip as its own assembly.
@@ -654,7 +674,7 @@ export const Chip = ({
       {...frameProps.press}>
       {isWeb && interactive ? (
         <ChipPressBody
-          label={label}
+          label={isStringNode(children) ? children : undefined}
           selected={selected}
           onPress={onPress}
           onDismiss={onDismiss}>
@@ -666,7 +686,7 @@ export const Chip = ({
       {onDismiss && !disabled && (
         <ChipDismissButton
           onDismiss={onDismiss}
-          label={dismissLabel}
+          label={chipDismissLabel(children)}
           size={resolvedSize}
           radius={dismissRadius}
           iconSize={iconSize}

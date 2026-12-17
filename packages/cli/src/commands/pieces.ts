@@ -71,35 +71,49 @@ export interface JsonObject {
 export const isJsonObject = (value: JsonValue | undefined): value is JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** Union of two arrays: base order first, then fragment items not already present (compared by JSON text). */
+const unionArrays = (base: JsonValue[], fragment: JsonValue[]): JsonValue[] => {
+  const seen = new Set(base.map((item) => JSON.stringify(item)));
+  const added = fragment.filter((item) => {
+    const key = JSON.stringify(item);
+    const isNew = !seen.has(key);
+    seen.add(key);
+    return isNew;
+  });
+  return [...base, ...added];
+};
+
+/** Objects merge key by key; `mergeValue` resolves keys both sides have. */
+const mergeJsonObjects = (
+  base: JsonObject,
+  fragment: JsonObject,
+  mergeValue: (base: JsonValue, fragment: JsonValue) => JsonValue,
+): JsonObject => {
+  const merged = { ...base };
+  for (const [key, value] of Object.entries(fragment)) {
+    merged[key] = key in merged ? mergeValue(merged[key], value) : value;
+  }
+  return merged;
+};
+
+/** Two objects merge key by key (`mergeValue` resolves keys both sides have); anything else takes the fragment. */
+const mergeObjectsOrReplace = (
+  base: JsonValue,
+  fragment: JsonValue,
+  mergeValue: (base: JsonValue, fragment: JsonValue) => JsonValue,
+): JsonValue =>
+  isJsonObject(base) && isJsonObject(fragment) ? mergeJsonObjects(base, fragment, mergeValue) : fragment;
+
 /**
  * Deep-merge for JSON partials: objects merge recursively (fragment keys
  * append after base keys, so e.g. package.json script order stays stable),
  * arrays union (base order first), scalars/type-mismatches take the
  * fragment value.
  */
-const mergeJsonValues = (base: JsonValue, fragment: JsonValue): JsonValue => {
-  if (Array.isArray(base) && Array.isArray(fragment)) {
-    const merged = [...base];
-    const seen = new Set(base.map((item) => JSON.stringify(item)));
-    for (const item of fragment) {
-      const key = JSON.stringify(item);
-      if (seen.has(key)) {
-        continue;
-      }
-      seen.add(key);
-      merged.push(item);
-    }
-    return merged;
-  }
-  if (isJsonObject(base) && isJsonObject(fragment)) {
-    const merged = { ...base };
-    for (const [key, value] of Object.entries(fragment)) {
-      merged[key] = key in merged ? mergeJsonValues(merged[key], value) : value;
-    }
-    return merged;
-  }
-  return fragment;
-};
+const mergeJsonValues = (base: JsonValue, fragment: JsonValue): JsonValue =>
+  Array.isArray(base) && Array.isArray(fragment)
+    ? unionArrays(base, fragment)
+    : mergeObjectsOrReplace(base, fragment, mergeJsonValues);
 
 /** Code-unit order (not locale order), so the bytes do not depend on the machine's locale. */
 const compareCodeUnits = (a: string, b: string): number => {

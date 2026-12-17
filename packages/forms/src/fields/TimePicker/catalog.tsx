@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { useCallback, useMemo } from 'react';
 import { isWeb } from 'tamagui';
 
@@ -51,31 +51,167 @@ const triggerLabel = (label: ReactNode): string => {
   return text ?? t('Time');
 };
 
-export const TimePicker = ({
-  name,
-  form: formProp,
-  validators,
-  label,
-  labelProps,
-  helperText,
-  error,
-  required,
+interface TimeShared {
+  id: string;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  readOnly?: boolean;
+  disabled?: boolean;
+  required?: boolean;
+  label: ReactNode;
+  hasLabel: boolean;
+  helperText?: string;
+  placeholder: string;
+  clockIcon?: ReactNode;
+  timeFormat: TimeFormat;
+  minuteStep: number;
+  showSeconds: boolean;
+  onTimeChange: (time: string, fieldChange?: FieldChange) => void;
+}
+
+interface TimeFieldControlProps {
+  shared: TimeShared;
+  triggerValue: string;
+  hasError: boolean;
+  /** Current time string shown in the panel. */
+  panelValue: string;
+  blurHandler?: () => void;
+  fieldChange?: FieldChange;
+}
+
+/** Closing the panel counts as a blur. */
+const openChangeHandler = (setOpen: (open: boolean) => void, blurHandler?: () => void) => (isOpen: boolean) => {
+  setOpen(isOpen);
+  if (!isOpen) {
+    blurHandler?.();
+  }
+};
+
+const TimeFieldControl = ({
+  shared,
+  triggerValue,
+  hasError,
+  panelValue,
+  blurHandler,
+  fieldChange,
+}: TimeFieldControlProps) => {
+  const { id, open, setOpen, readOnly, disabled, required, label, hasLabel, helperText, placeholder, clockIcon } =
+    shared;
+  const renderTrigger = (readonly = false) => (
+    <TimePickerInputTrigger
+      value={triggerValue}
+      placeholder={placeholder}
+      disabled={disabled}
+      error={hasError}
+      id={id}
+      clockIcon={clockIcon}
+      onOpen={() => {
+        setOpen(true);
+      }}
+      onClear={() => {
+        shared.onTimeChange('', fieldChange);
+      }}
+      aria-label={hasLabel ? undefined : t('Time')}
+      aria-readonly={readonly || undefined}
+      aria-required={required === true || undefined}
+      aria-invalid={hasError || undefined}
+    />
+  );
+  if (readOnly) {
+    return renderTrigger(true);
+  }
+  return (
+    <FloatingPanel
+      open={open}
+      onOpenChange={openChangeHandler(setOpen, blurHandler)}
+      disabled={disabled}
+      sizing="grow"
+      widthMode="at-least-trigger"
+      contentPadding="none"
+      triggerA11y={{
+        label: triggerLabel(label),
+        value: triggerValue === '' ? placeholder : triggerValue,
+        hint: helperText,
+      }}
+      trigger={renderTrigger()}
+      triggerEnd={
+        !isWeb && triggerValue !== '' ? (
+          <TimePickerClearButton
+            onClear={() => {
+              shared.onTimeChange('', fieldChange);
+            }}
+            disabled={disabled}
+          />
+        ) : undefined
+      }>
+      <TimePanel
+        value={panelValue === '' ? '00:00' : panelValue}
+        onChange={(time) => {
+          shared.onTimeChange(time, fieldChange);
+        }}
+        timeFormat={shared.timeFormat}
+        minuteStep={shared.minuteStep}
+        showSeconds={shared.showSeconds}
+      />
+    </FloatingPanel>
+  );
+};
+
+const TimeSkeleton = ({
+  id,
   size,
-  id: idProp,
-  value: valueProp,
-  defaultValue,
-  onChange,
-  onBlur,
-  disabled,
-  readOnly,
-  timeFormat = '12h',
-  minuteStep = 5,
-  showSeconds = false,
-  placeholder = t('Select time'),
-  clockIcon,
-  skeleton,
-  compact,
-}: TimePickerProps) => {
+  knobProps,
+}: Pick<ComponentProps<typeof FieldLayout>, 'id' | 'size'> & {
+  knobProps: NonNullable<ComponentProps<typeof FieldLayout>['knobProps']>;
+}) => (
+  <FieldLayout
+    id={id}
+    size={size}
+    knobProps={knobProps}>
+    <Skeleton
+      variant="rounded"
+      width="100%"
+      height={knobProps.sizeToken}
+    />
+  </FieldLayout>
+);
+
+/** Display string + validity of a bound field's raw time value. */
+const describeFieldTime = (fieldValue: string, timeFormat: TimeFormat, showSeconds: boolean) => {
+  const invalid = !!fieldValue.trim() && !isValidTimeString(fieldValue);
+  return {
+    invalid,
+    formatError: invalid ? t('Invalid time value') : undefined,
+    display: invalid ? '' : formatTimeDisplay(fieldValue, timeFormat, showSeconds),
+  };
+};
+
+export const TimePicker = (props: TimePickerProps) => {
+  const {
+    name,
+    form: formProp,
+    validators,
+    label,
+    labelProps,
+    helperText,
+    error,
+    required,
+    size,
+    id: idProp,
+    value: valueProp,
+    defaultValue,
+    onChange,
+    onBlur,
+    disabled,
+    readOnly,
+    timeFormat = '12h',
+    minuteStep = 5,
+    showSeconds = false,
+    placeholder = t('Select time'),
+    clockIcon,
+    skeleton,
+    compact,
+  } = props;
   const {
     resolvedForm,
     knobProps,
@@ -114,104 +250,32 @@ export const TimePicker = ({
     [onChange, setInternalValue],
   );
 
-  const handleClear = useCallback(
-    (fieldChange?: FieldChange) => {
-      handleChange('', fieldChange);
-    },
-    [handleChange],
-  );
-
-  const renderTrigger = (triggerValue: string, hasError = false, fieldChange?: FieldChange, readonly = false) => (
-    <TimePickerInputTrigger
-      value={triggerValue}
-      placeholder={placeholder}
-      disabled={disabled}
-      error={hasError}
-      id={id}
-      clockIcon={clockIcon}
-      onOpen={() => {
-        setOpen(true);
-      }}
-      onClear={() => {
-        handleClear(fieldChange);
-      }}
-      aria-label={hasLabel ? undefined : t('Time')}
-      aria-readonly={readonly || undefined}
-      aria-required={required === true || undefined}
-      aria-invalid={hasError || undefined}
-    />
-  );
-
-  const panelContent = (currentValue: string, onValueChange: (next: string) => void) => (
-    <TimePanel
-      value={currentValue === '' ? '00:00' : currentValue}
-      onChange={onValueChange}
-      timeFormat={timeFormat}
-      minuteStep={minuteStep}
-      showSeconds={showSeconds}
-    />
-  );
-
   if (skeleton) {
     return (
-      <FieldLayout
+      <TimeSkeleton
         id={id}
-        label={label}
         size={size}
-        knobProps={knobProps}>
-        <Skeleton
-          variant="rounded"
-          width="100%"
-          height={knobProps.sizeToken}
-        />
-      </FieldLayout>
+        knobProps={knobProps}
+      />
     );
   }
 
-  const renderField = (
-    triggerValue: string,
-    hasError = false,
-    blurHandler?: () => void,
-    fieldChange?: FieldChange,
-    fieldValue?: string,
-  ) => {
-    if (readOnly) {
-      return renderTrigger(triggerValue, hasError, undefined, true);
-    }
-    return (
-      <FloatingPanel
-        open={open}
-        onOpenChange={(isOpen) => {
-          setOpen(isOpen);
-          if (!isOpen) {
-            blurHandler?.();
-          }
-        }}
-        disabled={disabled}
-        sizing="grow"
-        widthMode="at-least-trigger"
-        contentPadding="none"
-        triggerA11y={{
-          label: triggerLabel(label),
-          value: triggerValue === '' ? placeholder : triggerValue,
-          hint: helperText,
-        }}
-        trigger={renderTrigger(triggerValue, hasError, fieldChange)}
-        triggerEnd={
-          !isWeb && triggerValue !== '' ? (
-            <TimePickerClearButton
-              onClear={() => {
-                handleClear(fieldChange);
-              }}
-              disabled={disabled}
-            />
-          ) : undefined
-        }>
-        {panelContent(fieldValue ?? value, (time) => {
-          handleChange(time, fieldChange);
-        })}
-      </FloatingPanel>
-    );
+  const shared: TimeShared = {
+    id,
+    open,
+    setOpen,
+    readOnly,
+    disabled,
+    required,
+    label,
+    hasLabel,
+    helperText,
+    placeholder,
+    clockIcon,
+    timeFormat,
+    minuteStep,
+    showSeconds,
+    onTimeChange: handleChange,
   };
 
   if (!resolvedForm || name === undefined || name === '') {
@@ -228,7 +292,13 @@ export const TimePicker = ({
         onBlur={onBlur}
         disabled={disabled}>
         <InputParts size={size ?? knobProps.sizeToken}>
-          {renderField(displayValue, Boolean(error) || valueIsInvalid, onBlur)}
+          <TimeFieldControl
+            shared={shared}
+            triggerValue={displayValue}
+            hasError={Boolean(error) || valueIsInvalid}
+            panelValue={value}
+            blurHandler={onBlur}
+          />
         </InputParts>
       </FieldLayout>
     );
@@ -243,15 +313,13 @@ export const TimePicker = ({
       {(field) => {
         const resolvedError = getFieldError(field, error);
         const fieldValue = field.state.value ?? '';
-        const fieldIsInvalid = !!fieldValue.trim() && !isValidTimeString(fieldValue);
-        const fieldFormatError = fieldIsInvalid ? t('Invalid time value') : undefined;
-        const fieldDisplay = fieldIsInvalid ? '' : formatTimeDisplay(fieldValue, timeFormat, showSeconds);
+        const fieldTime = describeFieldTime(fieldValue, timeFormat, showSeconds);
         return (
           <FieldLayout
             id={id}
             label={label}
             labelProps={labelProps}
-            error={firstError(resolvedError, fieldFormatError)}
+            error={firstError(resolvedError, fieldTime.formatError)}
             helperText={helperText}
             required={required}
             size={size}
@@ -259,15 +327,16 @@ export const TimePicker = ({
             onBlur={mergeFieldHandler(field, 'handleBlur', onBlur)}
             disabled={disabled}>
             <InputParts size={size ?? knobProps.sizeToken}>
-              {renderField(
-                fieldDisplay,
-                Boolean(resolvedError) || fieldIsInvalid,
-                mergeFieldHandler(field, 'handleBlur', onBlur),
-                (v) => {
+              <TimeFieldControl
+                shared={shared}
+                triggerValue={fieldTime.display}
+                hasError={Boolean(resolvedError) || fieldTime.invalid}
+                panelValue={fieldValue}
+                blurHandler={mergeFieldHandler(field, 'handleBlur', onBlur)}
+                fieldChange={(v) => {
                   field.handleChange(v);
-                },
-                fieldValue,
-              )}
+                }}
+              />
             </InputParts>
           </FieldLayout>
         );

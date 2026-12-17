@@ -26,7 +26,7 @@ import {
   wasKeyboardFocus,
 } from '@repo/theme';
 import { useCallback, useEffect, useRef } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { Dialog, Paragraph, XStack, YStack, isWeb } from 'tamagui';
 import type { TamaguiElement } from 'tamagui';
 
@@ -150,40 +150,66 @@ export interface ConfirmDialogProps {
   allowManyActions?: boolean;
 }
 
-export const ConfirmDialog = ({
+const MAX_OPEN_FOCUS_FRAMES = 8;
+
+/** Focuses the dialog panel once its portal ref resolves; returns the canceller. */
+const scheduleOpenFocus = (contentRef: RefObject<TamaguiElement | null>) => {
+  // RN 0.83 also exposes HTMLElement, but native refs have no DOM query API.
+  let cancelled = false;
+  let frames = 0;
+  const run = () => {
+    if (cancelled) {
+      return;
+    }
+    const panel = panelNode(contentRef.current);
+    if (!panel) {
+      if (frames < MAX_OPEN_FOCUS_FRAMES) {
+        requestAnimationFrame(run);
+      }
+      frames += 1;
+      return;
+    }
+    applyOpenFocus(panel);
+  };
+  run();
+  return () => {
+    cancelled = true;
+  };
+};
+
+type ConfirmKnobs = ReturnType<typeof useResolvedKnobs>['knobProps'];
+
+const ConfirmBody = ({ description, knobProps }: { description: ReactNode; knobProps: ConfirmKnobs }) => {
+  if (description == null) {
+    return null;
+  }
+  return (
+    <Dialog.Description asChild>
+      {isPlainText(description) ? (
+        <Paragraph
+          {...knobProps.body}
+          {...knobProps.label}
+          color="$color12">
+          {description}
+        </Paragraph>
+      ) : (
+        <YStack {...knobProps.gap}>{description}</YStack>
+      )}
+    </Dialog.Description>
+  );
+};
+
+const useConfirmDialogWarnings = ({
   open,
-  onOpenChange,
-  title,
-  body,
-  children,
-  confirmLabel: confirmLabelProp,
-  cancelLabel: cancelLabelProp,
-  onConfirm,
-  onCancel,
-  destructive = false,
-  warning = false,
-  confirmDisabled = false,
-  confirmDisabledReason,
-  cancelDisabled = false,
-  allowManyActions = false,
-}: ConfirmDialogProps) => {
-  const { t } = useTranslation();
-  const { knobProps } = useResolvedKnobs();
-  const confirmLabel = confirmLabelProp ?? t('Confirm');
-  const keyboardInset = useKeyboardInset();
-  const cancelLabel = cancelLabelProp ?? t('Cancel');
-  const description = body ?? children;
-  const contentRef = useRef<TamaguiElement | null>(null);
-  /** Distinguishes confirm close from Escape/cancel so onCancel isn't double-fired. */
-  const closeReason = useRef<'confirm' | 'cancel' | null>(null);
-
-  ensureKeyboardModalityTracking();
-
-  // ConfirmDialog is always opened programmatically
-  // (no Dialog.Trigger), so Tamagui's focus scope cannot restore focus on
-  // close — without this, Escape/cancel dropped focus on <body>.
-  useReturnFocusOnClose(open);
-
+  cancelDisabled,
+  description,
+  allowManyActions,
+}: {
+  open: boolean;
+  cancelDisabled: boolean;
+  description: ReactNode;
+  allowManyActions: boolean;
+}) => {
   // Cancel is never disabled — the prop is deliberately not wired.
   useEffect(() => {
     warnCancelDisabled({ disabled: cancelDisabled, component: 'ConfirmDialog' });
@@ -201,6 +227,39 @@ export const ConfirmDialog = ({
       component: 'ConfirmDialog',
     });
   }, [open, description, allowManyActions]);
+};
+
+/** Returns Radix's `onOpenAutoFocus` handler and runs the fallback focus effect. */
+const useOpenFocus = (open: boolean, contentRef: RefObject<TamaguiElement | null>) => {
+  const handleOpenAutoFocus = useCallback(
+    (event: Event) => {
+      if (!isWeb) {
+        return;
+      }
+      event.preventDefault();
+      const panel = panelNode(contentRef.current);
+      if (panel) {
+        applyOpenFocus(panel);
+      }
+    },
+    [contentRef],
+  );
+
+  // Radix onOpenAutoFocus is the web path; this effect covers jsdom and the
+  // frame where the portal ref is not ready in the auto-focus callback.
+  useEffect(() => (open && isWeb ? scheduleOpenFocus(contentRef) : undefined), [open, contentRef]);
+
+  return handleOpenAutoFocus;
+};
+
+/** Open/close plumbing: tells a confirm close apart from Escape/cancel so `onCancel` is not double-fired. */
+const useConfirmFlow = ({
+  confirmDisabled,
+  onCancel,
+  onConfirm,
+  onOpenChange,
+}: Pick<ConfirmDialogProps, 'onCancel' | 'onConfirm' | 'onOpenChange'> & { confirmDisabled: boolean }) => {
+  const closeReason = useRef<'confirm' | 'cancel' | null>(null);
 
   const handleOpenChange = (next: boolean) => {
     if (!next) {
@@ -212,44 +271,120 @@ export const ConfirmDialog = ({
     onOpenChange?.(next);
   };
 
-  const handleOpenAutoFocus = useCallback((event: Event) => {
-    if (!isWeb) {
+  const handleCancelPress = () => {
+    closeReason.current = 'cancel';
+    handleOpenChange(false);
+  };
+
+  const handleConfirmPress = () => {
+    if (confirmDisabled) {
       return;
     }
-    event.preventDefault();
-    const panel = panelNode(contentRef.current);
-    if (panel) {
-      applyOpenFocus(panel);
-    }
-  }, []);
+    closeReason.current = 'confirm';
+    onConfirm?.();
+    handleOpenChange(false);
+  };
 
-  // Radix onOpenAutoFocus is the web path; this effect covers jsdom and the
-  // frame where the portal ref is not ready in the auto-focus callback.
-  useEffect(() => {
-    // RN 0.83 also exposes HTMLElement, but native refs have no DOM query API.
-    let cancelled = false;
-    let frames = 0;
-    const run = () => {
-      if (cancelled) {
-        return;
-      }
-      const panel = panelNode(contentRef.current);
-      if (!panel) {
-        if (frames < 8) {
-          requestAnimationFrame(run);
-        }
-        frames += 1;
-        return;
-      }
-      applyOpenFocus(panel);
-    };
-    if (open && isWeb) {
-      run();
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
+  return { handleOpenChange, handleCancelPress, handleConfirmPress };
+};
+
+const ConfirmActions = (allProps: {
+  knobProps: ReturnType<typeof useResolvedKnobs>['knobProps'];
+  confirmLabel: string | undefined;
+  cancelLabel: string | undefined;
+  destructive: boolean;
+  warning: boolean;
+  confirmDisabled: boolean;
+  confirmDisabledReason: ConfirmDialogProps['confirmDisabledReason'];
+  cancelDisabled: boolean;
+  onCancelPress: () => void;
+  onConfirmPress: () => void;
+}) => {
+  const {
+    knobProps,
+    confirmLabel,
+    cancelLabel,
+    destructive,
+    warning,
+    confirmDisabled,
+    confirmDisabledReason,
+    cancelDisabled,
+    onCancelPress,
+    onConfirmPress,
+  } = allProps;
+  const { t } = useTranslation();
+  return (
+    <XStack
+      {...knobProps.gap}
+      justifyContent="flex-end"
+      alignItems="flex-start"
+      flexWrap="wrap">
+      <Button
+        chromeless
+        compact
+        // Never disabled; `cancelDisabled` requests are ignored.
+        data-mp-cancel-disabled-ignored={cancelDisabled ? 'true' : undefined}
+        onPress={onCancelPress}>
+        {cancelLabel ?? t('Cancel')}
+      </Button>
+      <Button
+        compact
+        accent={!destructive && !warning}
+        error={destructive}
+        warning={!destructive && warning}
+        actionRole="primary"
+        disabled={confirmDisabled || undefined}
+        // Gated confirm explains itself (visible reason,
+        // no hover) instead of dangling as a bare-disabled dead end.
+        disabledReason={confirmDisabled ? confirmDisabledReason : undefined}
+        aria-disabled={confirmDisabled || undefined}
+        data-mp-confirm-disabled={confirmDisabled ? 'true' : undefined}
+        onPress={onConfirmPress}>
+        {confirmLabel ?? t('Confirm')}
+      </Button>
+    </XStack>
+  );
+};
+
+export const ConfirmDialog = (allProps: ConfirmDialogProps) => {
+  const {
+    open,
+    onOpenChange,
+    title,
+    body,
+    children,
+    confirmLabel,
+    cancelLabel,
+    onConfirm,
+    onCancel,
+    destructive = false,
+    warning = false,
+    confirmDisabled = false,
+    confirmDisabledReason,
+    cancelDisabled = false,
+    allowManyActions = false,
+  } = allProps;
+  const { knobProps } = useResolvedKnobs();
+  const keyboardInset = useKeyboardInset();
+  const description = body ?? children;
+  const contentRef = useRef<TamaguiElement | null>(null);
+  const { handleOpenChange, handleCancelPress, handleConfirmPress } = useConfirmFlow({
+    confirmDisabled,
+    onCancel,
+    onConfirm,
+    onOpenChange,
+  });
+
+  ensureKeyboardModalityTracking();
+
+  // ConfirmDialog is always opened programmatically
+  // (no Dialog.Trigger), so Tamagui's focus scope cannot restore focus on
+  // close — without this, Escape/cancel dropped focus on <body>.
+  useReturnFocusOnClose(open);
+
+  useConfirmDialogWarnings({ open, cancelDisabled, description, allowManyActions });
+
+  const handleOpenAutoFocus = useOpenFocus(open, contentRef);
 
   return (
     <Dialog
@@ -291,59 +426,22 @@ export const ConfirmDialog = ({
             color="$color12">
             {title}
           </Dialog.Title>
-          {description == null ? null : (
-            <Dialog.Description asChild>
-              {isPlainText(description) ? (
-                <Paragraph
-                  {...knobProps.body}
-                  {...knobProps.label}
-                  color="$color12">
-                  {description}
-                </Paragraph>
-              ) : (
-                <YStack {...knobProps.gap}>{description}</YStack>
-              )}
-            </Dialog.Description>
-          )}
-          <XStack
-            {...knobProps.gap}
-            justifyContent="flex-end"
-            alignItems="flex-start"
-            flexWrap="wrap">
-            <Button
-              chromeless
-              compact
-              // Never disabled; `cancelDisabled` requests are ignored.
-              data-mp-cancel-disabled-ignored={cancelDisabled ? 'true' : undefined}
-              onPress={() => {
-                closeReason.current = 'cancel';
-                handleOpenChange(false);
-              }}>
-              {cancelLabel}
-            </Button>
-            <Button
-              compact
-              accent={!destructive && !warning}
-              error={destructive}
-              warning={!destructive && warning}
-              actionRole="primary"
-              disabled={confirmDisabled || undefined}
-              // Gated confirm explains itself (visible reason,
-              // no hover) instead of dangling as a bare-disabled dead end.
-              disabledReason={confirmDisabled ? confirmDisabledReason : undefined}
-              aria-disabled={confirmDisabled || undefined}
-              data-mp-confirm-disabled={confirmDisabled ? 'true' : undefined}
-              onPress={() => {
-                if (confirmDisabled) {
-                  return;
-                }
-                closeReason.current = 'confirm';
-                onConfirm?.();
-                handleOpenChange(false);
-              }}>
-              {confirmLabel}
-            </Button>
-          </XStack>
+          <ConfirmBody
+            description={description}
+            knobProps={knobProps}
+          />
+          <ConfirmActions
+            knobProps={knobProps}
+            confirmLabel={confirmLabel}
+            cancelLabel={cancelLabel}
+            destructive={destructive}
+            warning={warning}
+            confirmDisabled={confirmDisabled}
+            confirmDisabledReason={confirmDisabledReason}
+            cancelDisabled={cancelDisabled}
+            onCancelPress={handleCancelPress}
+            onConfirmPress={handleConfirmPress}
+          />
         </DialogContent>
       </Dialog.Portal>
     </Dialog>

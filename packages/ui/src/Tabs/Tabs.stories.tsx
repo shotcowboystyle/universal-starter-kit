@@ -525,6 +525,18 @@ export const EqualSmall: Story = {
   ),
 };
 
+const FlagButton = ({
+  flag,
+  whenOn,
+  whenOff,
+  onToggle,
+}: {
+  flag: boolean;
+  whenOn: string;
+  whenOff: string;
+  onToggle: () => void;
+}) => <Button onPress={onToggle}>{flag ? whenOn : whenOff}</Button>;
+
 const InitialSixthActiveDemo = (args: React.ComponentProps<typeof Tabs>) => {
   const [wide, setWide] = React.useState(false);
   const [fullLabels, setFullLabels] = React.useState(true);
@@ -545,24 +557,30 @@ const InitialSixthActiveDemo = (args: React.ComponentProps<typeof Tabs>) => {
       <XStack
         gap="$2"
         flexWrap="wrap">
-        <Button
-          onPress={() => {
+        <FlagButton
+          flag={wide}
+          whenOn="Set width to 390px"
+          whenOff="Set width to 800px"
+          onToggle={() => {
             setWide((value) => !value);
-          }}>
-          {wide ? 'Set width to 390px' : 'Set width to 800px'}
-        </Button>
-        <Button
-          onPress={() => {
+          }}
+        />
+        <FlagButton
+          flag={fullLabels}
+          whenOn="Use short labels"
+          whenOff="Load full labels"
+          onToggle={() => {
             setFullLabels((value) => !value);
-          }}>
-          {fullLabels ? 'Use short labels' : 'Load full labels'}
-        </Button>
-        <Button
-          onPress={() => {
+          }}
+        />
+        <FlagButton
+          flag={hidden}
+          whenOn="Show strip"
+          whenOff="Hide strip"
+          onToggle={() => {
             setHidden((value) => !value);
-          }}>
-          {hidden ? 'Show strip' : 'Hide strip'}
-        </Button>
+          }}
+        />
         <Button
           onPress={() => {
             setMount((value) => value + 1);

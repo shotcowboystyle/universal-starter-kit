@@ -20,6 +20,7 @@ import { MonthPanel, useDualCalendarLayout } from './month-panel';
 import type { CalendarData } from './parts';
 import { CalendarDays, DatePickerInputTrigger, DatePickerPopoverShell, isSameDay, useDateNavigation } from './parts';
 import { PickerFieldShell } from './PickerFieldShell';
+import { isOutOfBounds, resolveRangePress } from './selection';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -370,40 +371,40 @@ const formatRange = (start: Date | null, end: Date | null): string => {
   return `${formatDate(start)} – ${formatDate(end)}`;
 };
 
+interface RangeOpenChangeDeps {
+  rangeStart: Date | null;
+  setDisplayDate: (date: Date) => void;
+  setOpen: (open: boolean) => void;
+  blurHandler?: () => void;
+}
+
+const applyRangeOpenChange = (
+  isOpen: boolean,
+  { rangeStart, setDisplayDate, setOpen, blurHandler }: RangeOpenChangeDeps,
+): void => {
+  // Re-seed the visible month from the current range on every open.
+  if (isOpen && rangeStart !== null) {
+    setDisplayDate(rangeStart);
+  }
+  setOpen(isOpen);
+  if (!isOpen) {
+    blurHandler?.();
+  }
+};
+
 // ---------------------------------------------------------------------------
 // DateRangePicker — main component
 // ---------------------------------------------------------------------------
 
-export const DateRangePicker = <
-  TParentData,
-  TName extends DeepKeys<TParentData>,
-  TFieldValidator extends Validator<DeepValue<TParentData, TName>> = undefined,
-  TFormValidator extends Validator<TParentData> = undefined,
-  TData extends DeepValue<TParentData, TName> = DeepValue<TParentData, TName>,
->(
-  props: DateRangePickerProps<TParentData, TName, TFieldValidator, TFormValidator, TData>,
-) => {
-  const hydrationTouch = useTouchSurface();
-  const bound = useBoundField(props);
-  const {
-    defaultValue,
-    value: valueProp,
-    onChange,
-    placeholder = t('Start date – End date'),
-    minDate,
-    maxDate,
-    disabled,
-    readOnly,
-    label,
-    required,
-    size,
-    knobProps,
-    id,
-  } = bound;
-  // SAFETY: `size` is a SizeTokens prop and knobProps.sizeToken is a size token; the union is only widened by the knob typing.
-  const resolvedSize = (size ?? knobProps.sizeToken) as SizeTokens;
-  const visualHeight = getFieldHeight(resolvedSize, 1, hydrationTouch);
+interface RangeSelectionInput {
+  valueProp: unknown;
+  defaultValue: unknown;
+  minDate: Date | undefined;
+  maxDate: Date | undefined;
+}
 
+/** Open state, picked range, month navigation and the press/clear handlers. */
+const useRangeSelection = ({ valueProp, defaultValue, minDate, maxDate }: RangeSelectionInput) => {
   const initialRange = parseDateRange(valueProp ?? defaultValue);
   const [open, setOpen] = useState(false);
   const [rangeStart, setRangeStart] = useState<Date | null>(() => initialRange?.start ?? null);
@@ -461,37 +462,28 @@ export const DateRangePicker = <
 
   const handleSelectDate = useCallback(
     (date: Date, fieldChange?: RangeChange) => {
-      if (minDate && date < minDate) {
+      if (isOutOfBounds(date, minDate, maxDate)) {
         return;
       }
-      if (maxDate && date > maxDate) {
-        return;
-      }
-
-      if (rangeStart === null || rangeEnd !== null) {
+      const press = resolveRangePress(rangeStart, rangeEnd, date);
+      pickingRangeRef.current = press.kind === 'begin';
+      if (press.kind === 'begin') {
         // Begin a new range locally only — do not commit null to a controlled
         // parent (that would sync-wipe rangeStart before the end date is picked).
-        pickingRangeRef.current = true;
         setRangeStart(date);
         setRangeEnd(null);
         return;
       }
-
-      pickingRangeRef.current = false;
-      if (date < rangeStart) {
-        setRangeEnd(rangeStart);
-        setRangeStart(date);
-        fieldChange?.({ start: date, end: rangeStart });
-        closePopover();
-      } else if (isSameDay(date, rangeStart)) {
+      if (press.kind === 'cancel') {
         setRangeStart(null);
         setRangeEnd(null);
         fieldChange?.(null);
-      } else {
-        setRangeEnd(date);
-        fieldChange?.({ start: rangeStart, end: date });
-        closePopover();
+        return;
       }
+      setRangeStart(press.start);
+      setRangeEnd(press.end);
+      fieldChange?.({ start: press.start, end: press.end });
+      closePopover();
     },
     [rangeStart, rangeEnd, minDate, maxDate, closePopover],
   );
@@ -502,6 +494,67 @@ export const DateRangePicker = <
     setRangeEnd(null);
     fieldChange?.(null);
   }, []);
+
+  return {
+    open,
+    setOpen,
+    rangeStart,
+    rangeEnd,
+    displayDate,
+    setDisplayDate,
+    navigateMonth,
+    popoverRef,
+    openPicker,
+    adoptExternalValue,
+    handleSelectDate,
+    handleClear,
+  };
+};
+
+export const DateRangePicker = <
+  TParentData,
+  TName extends DeepKeys<TParentData>,
+  TFieldValidator extends Validator<DeepValue<TParentData, TName>> = undefined,
+  TFormValidator extends Validator<TParentData> = undefined,
+  TData extends DeepValue<TParentData, TName> = DeepValue<TParentData, TName>,
+>(
+  props: DateRangePickerProps<TParentData, TName, TFieldValidator, TFormValidator, TData>,
+) => {
+  const hydrationTouch = useTouchSurface();
+  const bound = useBoundField(props);
+  const {
+    defaultValue,
+    value: valueProp,
+    onChange,
+    placeholder = t('Start date – End date'),
+    minDate,
+    maxDate,
+    disabled,
+    readOnly,
+    label,
+    required,
+    size,
+    knobProps,
+    id,
+  } = bound;
+  // SAFETY: `size` is a SizeTokens prop and knobProps.sizeToken is a size token; the union is only widened by the knob typing.
+  const resolvedSize = (size ?? knobProps.sizeToken) as SizeTokens;
+  const visualHeight = getFieldHeight(resolvedSize, 1, hydrationTouch);
+
+  const {
+    open,
+    setOpen,
+    rangeStart,
+    rangeEnd,
+    displayDate,
+    setDisplayDate,
+    navigateMonth,
+    popoverRef,
+    openPicker,
+    adoptExternalValue,
+    handleSelectDate,
+    handleClear,
+  } = useRangeSelection({ valueProp, defaultValue, minDate, maxDate });
 
   const calendarContent = (fieldChange?: RangeChange) => (
     <DualCalendarBody
@@ -530,14 +583,7 @@ export const DateRangePicker = <
       );
     }
     const handleOpenChange = (isOpen: boolean) => {
-      // Re-seed the visible month from the current range on every open.
-      if (isOpen && rangeStart !== null) {
-        setDisplayDate(rangeStart);
-      }
-      setOpen(isOpen);
-      if (!isOpen) {
-        blurHandler?.();
-      }
+      applyRangeOpenChange(isOpen, { rangeStart, setDisplayDate, setOpen, blurHandler });
     };
     return (
       <DatePickerPopoverShell

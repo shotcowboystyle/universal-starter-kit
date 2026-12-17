@@ -41,15 +41,12 @@ export const thumbnailPx = (size: ImageThumbnailSize | number, nestedPx: number,
   return 80;
 };
 
-export const isSvgUri = (uri: string | undefined, svgFlag = false): boolean => {
-  if (svgFlag) {
-    return true;
-  }
-  if (uri === undefined || uri === '') {
-    return false;
-  }
-  return /\.svg(?:[?#]|$)/u.test(uri) || uri.startsWith('data:image/svg+xml');
-};
+const SVG_EXTENSION = /\.svg(?:[?#]|$)/u;
+
+const isSvgSource = (uri: string): boolean => SVG_EXTENSION.test(uri) || uri.startsWith('data:image/svg+xml');
+
+export const isSvgUri = (uri: string | undefined, svgFlag = false): boolean =>
+  svgFlag || (uri !== undefined && isSvgSource(uri));
 
 type ImageSourceValue = ImageURISource | ImageURISource[];
 

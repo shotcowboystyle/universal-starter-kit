@@ -109,16 +109,71 @@ interface MonthPickerBodyProps {
   maxYear?: number;
 }
 
-const MonthPickerBody = ({
-  displayDate,
-  selectedValue,
-  onSelectMonth,
-  onSetDisplayDate,
-  minYear,
-  maxYear,
-}: MonthPickerBodyProps) => {
+interface YearHeaderProps {
+  year: number;
+  prevDisabled: boolean;
+  nextDisabled: boolean;
+  onPrevYear: () => void;
+  onNextYear: () => void;
+  onOpenYears: () => void;
+}
+
+/** Prev / current-year / next row above the month grid. */
+const YearHeader = ({ year, prevDisabled, nextDisabled, onPrevYear, onNextYear, onOpenYears }: YearHeaderProps) => {
   const { knobProps } = useCalendarKnobs();
   const glyphColor = useGlyphColor();
+  const { px } = knobProps.nestedControl;
+  return (
+    <View
+      flexDirection="row"
+      width={px * 7}
+      alignItems="center"
+      justifyContent="space-between">
+      <CalendarChromeButton
+        onPress={() => {
+          if (!prevDisabled) {
+            onPrevYear();
+          }
+        }}
+        label={t('Previous year')}>
+        <View opacity={prevDisabled ? 0.4 : 1}>
+          <ChevronLeft
+            size={knobProps.controlIcon.width}
+            color={glyphColor}
+          />
+        </View>
+      </CalendarChromeButton>
+
+      <CalendarTextButton onPress={onOpenYears}>
+        <Text
+          color="$color"
+          {...knobProps.label}
+          {...knobProps.textWeight}>
+          {year}
+        </Text>
+      </CalendarTextButton>
+
+      <CalendarChromeButton
+        onPress={() => {
+          if (!nextDisabled) {
+            onNextYear();
+          }
+        }}
+        label={t('Next year')}>
+        <View opacity={nextDisabled ? 0.4 : 1}>
+          <ChevronRight
+            size={knobProps.controlIcon.width}
+            color={glyphColor}
+          />
+        </View>
+      </CalendarChromeButton>
+    </View>
+  );
+};
+
+const MonthPickerBody = (props: MonthPickerBodyProps) => {
+  const { displayDate, selectedValue, onSelectMonth, onSetDisplayDate, minYear, maxYear } = props;
+  const { knobProps } = useCalendarKnobs();
   const { px } = knobProps.nestedControl;
   const [viewMode, setViewMode] = useState<ViewMode>('month');
   const year = displayDate.getFullYear();
@@ -195,53 +250,16 @@ const MonthPickerBody = ({
         width={px * 7}
         {...animation}
         transition={knobProps.transition}>
-        <View
-          flexDirection="row"
-          width={px * 7}
-          alignItems="center"
-          justifyContent="space-between">
-          <CalendarChromeButton
-            onPress={() => {
-              if (!prevDisabled) {
-                handlePrevYear();
-              }
-            }}
-            label={t('Previous year')}>
-            <View opacity={prevDisabled ? 0.4 : 1}>
-              <ChevronLeft
-                size={knobProps.controlIcon.width}
-                color={glyphColor}
-              />
-            </View>
-          </CalendarChromeButton>
-
-          <CalendarTextButton
-            onPress={() => {
-              setViewMode('year');
-            }}>
-            <Text
-              color="$color"
-              {...knobProps.label}
-              {...knobProps.textWeight}>
-              {year}
-            </Text>
-          </CalendarTextButton>
-
-          <CalendarChromeButton
-            onPress={() => {
-              if (!nextDisabled) {
-                handleNextYear();
-              }
-            }}
-            label={t('Next year')}>
-            <View opacity={nextDisabled ? 0.4 : 1}>
-              <ChevronRight
-                size={knobProps.controlIcon.width}
-                color={glyphColor}
-              />
-            </View>
-          </CalendarChromeButton>
-        </View>
+        <YearHeader
+          year={year}
+          prevDisabled={prevDisabled}
+          nextDisabled={nextDisabled}
+          onPrevYear={handlePrevYear}
+          onNextYear={handleNextYear}
+          onOpenYears={() => {
+            setViewMode('year');
+          }}
+        />
 
         <MonthGrid
           currentYear={year}

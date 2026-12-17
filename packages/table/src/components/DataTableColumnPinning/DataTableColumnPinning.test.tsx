@@ -396,3 +396,151 @@ describe(useColumnPinning, () => {
     });
   });
 });
+
+const TogglePinHarness = ({
+  onPinChange,
+  maxPinnedColumns,
+}: {
+  onPinChange: (columnId: string, position?: 'left' | 'right') => void;
+  maxPinnedColumns: number;
+}) => {
+  const [pinnedColumns, setPinnedColumns] = React.useState<{ left: string[]; right: string[] }>({
+    left: [],
+    right: [],
+  });
+
+  // oxlint-disable-next-line react/incompatible-library -- test harness; TanStack's mutable table instance is the API under test
+  const table = useReactTable({
+    data: mockData,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+    state: { columnPinning: pinnedColumns },
+    onColumnPinningChange: (updater) => {
+      const newState = functionalUpdate(updater, pinnedColumns);
+      setPinnedColumns({ left: newState.left ?? [], right: newState.right ?? [] });
+    },
+  });
+
+  const pinning = DataTableColumnPinning({ table, onPinChange, maxPinnedColumns });
+
+  return (
+    <div>
+      {table.getAllColumns().map((column) => (
+        <div key={column.id}>
+          <button
+            type="button"
+            data-testid={`left-${column.id}`}
+            aria-label={`left ${column.id}`}
+            onClick={() => {
+              pinning.togglePin(column.id, 'left');
+            }}
+          />
+          <button
+            type="button"
+            data-testid={`right-${column.id}`}
+            aria-label={`right ${column.id}`}
+            onClick={() => {
+              pinning.togglePin(column.id, 'right');
+            }}
+          />
+          <button
+            type="button"
+            data-testid={`none-${column.id}`}
+            aria-label={`none ${column.id}`}
+            onClick={() => {
+              pinning.togglePin(column.id);
+            }}
+          />
+        </div>
+      ))}
+      <div data-testid="left-ids">{pinnedColumns.left.join(',')}</div>
+      <div data-testid="right-ids">{pinnedColumns.right.join(',')}</div>
+    </div>
+  );
+};
+
+describe('togglePin', () => {
+  it('pins to the requested side and reports it', async () => {
+    const onPinChange = vi.fn<(columnId: string, position?: 'left' | 'right') => void>();
+    renderWithProviders(
+      <TogglePinHarness
+        onPinChange={onPinChange}
+        maxPinnedColumns={3}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('left-name'));
+    fireEvent.click(screen.getByTestId('right-email'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('left-ids')).toHaveTextContent('name');
+      expect(screen.getByTestId('right-ids')).toHaveTextContent('email');
+    });
+    expect(onPinChange).toHaveBeenNthCalledWith(1, 'name', 'left');
+    expect(onPinChange).toHaveBeenNthCalledWith(2, 'email', 'right');
+  });
+
+  it('unpins an already pinned column and reports it without a position', async () => {
+    const onPinChange = vi.fn<(columnId: string, position?: 'left' | 'right') => void>();
+    renderWithProviders(
+      <TogglePinHarness
+        onPinChange={onPinChange}
+        maxPinnedColumns={3}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('right-name'));
+    await waitFor(() => {
+      expect(screen.getByTestId('right-ids')).toHaveTextContent('name');
+    });
+    // Unpinning ignores the requested side: the column leaves whichever side holds it.
+    fireEvent.click(screen.getByTestId('left-name'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('right-ids')).toBeEmptyDOMElement();
+    });
+    expect(screen.getByTestId('left-ids')).toBeEmptyDOMElement();
+    expect(onPinChange).toHaveBeenLastCalledWith('name');
+    expect(onPinChange.mock.lastCall).toHaveLength(1);
+  });
+
+  it('refuses to pin past maxPinnedColumns on that side', async () => {
+    const onPinChange = vi.fn<(columnId: string, position?: 'left' | 'right') => void>();
+    renderWithProviders(
+      <TogglePinHarness
+        onPinChange={onPinChange}
+        maxPinnedColumns={1}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('left-id'));
+    await waitFor(() => {
+      expect(screen.getByTestId('left-ids')).toHaveTextContent('id');
+    });
+    fireEvent.click(screen.getByTestId('left-name'));
+    // The other side still has room.
+    fireEvent.click(screen.getByTestId('right-name'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('right-ids')).toHaveTextContent('name');
+    });
+    expect(screen.getByTestId('left-ids')).toHaveTextContent(/^id$/u);
+    expect(onPinChange).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves pinning untouched, and silent, when no side is given', async () => {
+    const onPinChange = vi.fn<(columnId: string, position?: 'left' | 'right') => void>();
+    renderWithProviders(
+      <TogglePinHarness
+        onPinChange={onPinChange}
+        maxPinnedColumns={3}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('none-name'));
+
+    expect(screen.getByTestId('left-ids')).toBeEmptyDOMElement();
+    expect(screen.getByTestId('right-ids')).toBeEmptyDOMElement();
+    expect(onPinChange).not.toHaveBeenCalled();
+  });
+});

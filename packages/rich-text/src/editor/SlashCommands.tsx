@@ -48,41 +48,53 @@ interface SlashCommandItem {
   command: (props: { editor: Editor; range: Range }) => void;
 }
 
-const insertImageFromSlash = (editor: Editor, range: Range) => {
-  const handlers = editor.storage.mediaUpload?.handlers ?? {};
-  const upload = handlers.onImageUpload;
-  if (upload && typeof document !== 'undefined') {
-    // Upload hook wired: offer the OS file picker and insert the uploaded URL
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'image/*';
-    // oxlint-disable-next-line typescript/no-misused-promises, typescript/strict-void-return -- the listener catches its own errors; DOM ignores the return value
-    input.addEventListener('change', async () => {
-      const file = input.files?.[0];
-      if (!file) {
-        return;
-      }
-      try {
-        const src = await upload(file);
-        editor
-          .chain()
-          .focus()
-          .deleteRange(range)
-          .setImage({ src, alt: file.name.replace(/\.[a-z0-9]+$/iu, '') })
-          .run();
-      } catch (error) {
-        console.warn('[rich-text] image upload failed:', error);
-      }
-    });
-    input.click();
-    return;
-  }
-  // No uploader: fall back to a URL prompt
+type ImageUpload = (file: File) => Promise<string>;
+
+const onImageUploadOf = (editor: Editor): ImageUpload | undefined =>
+  (editor.storage.mediaUpload?.handlers ?? {}).onImageUpload;
+
+/** Upload hook wired: offer the OS file picker and insert the uploaded URL. */
+const insertImageFromPicker = (editor: Editor, range: Range, upload: ImageUpload) => {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/*';
+  // oxlint-disable-next-line typescript/no-misused-promises, typescript/strict-void-return -- the listener catches its own errors; DOM ignores the return value
+  input.addEventListener('change', async () => {
+    const file = input.files?.[0];
+    if (!file) {
+      return;
+    }
+    try {
+      const src = await upload(file);
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .setImage({ src, alt: file.name.replace(/\.[a-z0-9]+$/iu, '') })
+        .run();
+    } catch (error) {
+      console.warn('[rich-text] image upload failed:', error);
+    }
+  });
+  input.click();
+};
+
+/** No uploader: fall back to a URL prompt. */
+const insertImageFromPrompt = (editor: Editor, range: Range) => {
   // oxlint-disable-next-line no-alert -- documented last-resort fallback when the host wires no upload handler
   const url = window.prompt(t('Image URL:'));
   if (url !== null && url !== '') {
     editor.chain().focus().deleteRange(range).setImage({ src: url }).run();
   }
+};
+
+const insertImageFromSlash = (editor: Editor, range: Range) => {
+  const upload = onImageUploadOf(editor);
+  if (upload && typeof document !== 'undefined') {
+    insertImageFromPicker(editor, range, upload);
+    return;
+  }
+  insertImageFromPrompt(editor, range);
 };
 
 const ICON_SIZE = 16;

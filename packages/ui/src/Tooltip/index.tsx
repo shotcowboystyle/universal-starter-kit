@@ -58,6 +58,9 @@ interface WebTriggerProps extends TooltipTriggerProps {
 // Open on keyboard (focus-visible) focus of the trigger, close on blur —
 // attached to the child directly because Trigger asChild does not forward
 // focus handlers to the wrapped element. Keyboard warmup is 0 (Spectrum).
+// Environments without `:focus-visible` support treat every focus as keyboard focus.
+const isKeyboardFocus = (e: React.FocusEvent<HTMLElement>) => e.target?.matches?.(':focus-visible') ?? true;
+
 const withFocusHandlers = (children: ReactNode, setOpen: (open: boolean) => void): ReactNode => {
   if (!React.isValidElement<WebTriggerProps>(children)) {
     return children;
@@ -66,7 +69,7 @@ const withFocusHandlers = (children: ReactNode, setOpen: (open: boolean) => void
   return React.cloneElement(children, {
     onFocus: (e: React.FocusEvent<HTMLElement>) => {
       children.props.onFocus?.(e);
-      if (e.target?.matches?.(':focus-visible') ?? true) {
+      if (isKeyboardFocus(e)) {
         setOpen(true);
       }
     },

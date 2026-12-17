@@ -21,17 +21,42 @@ interface Html5QrcodeScanner {
   getState?: () => number;
 }
 
+const CAMERA_ERROR_RULES: readonly { needles: readonly string[]; message: () => string }[] = [
+  { needles: ['Permission', 'NotAllowed'], message: () => t('Camera permission denied. Please allow camera access.') },
+  { needles: ['NotFound', 'no camera'], message: () => t('No camera found on this device.') },
+  { needles: ['NotReadable', 'in use'], message: () => t('Camera is in use by another application.') },
+];
+
 const mapCameraError = (message: string): string => {
-  if (message.includes('Permission') || message.includes('NotAllowed')) {
-    return t('Camera permission denied. Please allow camera access.');
-  }
-  if (message.includes('NotFound') || message.includes('no camera')) {
-    return t('No camera found on this device.');
-  }
-  if (message.includes('NotReadable') || message.includes('in use')) {
-    return t('Camera is in use by another application.');
+  for (const rule of CAMERA_ERROR_RULES) {
+    if (rule.needles.some((needle) => message.includes(needle))) {
+      return rule.message();
+    }
   }
   return t('Scanner error: {{message}}', { message });
+};
+
+/** User-facing reason when the browser cannot offer a camera at all, else null. */
+const unsupportedReason = (): string | null => {
+  // `navigator.mediaDevices` is typed as always present but is undefined in insecure contexts.
+  const mediaDevices: MediaDevices | undefined = typeof navigator === 'undefined' ? undefined : navigator.mediaDevices;
+  if (mediaDevices !== undefined && 'getUserMedia' in mediaDevices) {
+    return null;
+  }
+  const insecure = typeof window !== 'undefined' && !window.isSecureContext;
+  return insecure
+    ? t('Camera unavailable: insecure context (HTTPS required).')
+    : t('Camera unavailable: not supported in this browser.');
+};
+
+const hasNoVideoInput = async (): Promise<boolean> => {
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    return !devices.some((d) => d.kind === 'videoinput');
+  } catch {
+    // enumerateDevices unavailable — let the permission check decide.
+    return false;
+  }
 };
 
 /**
@@ -43,27 +68,12 @@ const mapCameraError = (message: string): string => {
  */
 // oxlint-disable-next-line react-doctor/only-export-components -- the pre-flight is part of the scanner's public contract; the native module exports the same name
 export const preflightCamera = async (): Promise<CameraPreflightResult> => {
-  // `navigator.mediaDevices` is typed as always present but is undefined in insecure contexts.
-  const mediaDevices: MediaDevices | undefined = typeof navigator === 'undefined' ? undefined : navigator.mediaDevices;
-  if (mediaDevices === undefined || !('getUserMedia' in mediaDevices)) {
-    const insecure = typeof window !== 'undefined' && !window.isSecureContext;
-    return {
-      ok: false,
-      reason: insecure
-        ? t('Camera unavailable: insecure context (HTTPS required).')
-        : t('Camera unavailable: not supported in this browser.'),
-    };
+  const unsupported = unsupportedReason();
+  if (unsupported !== null) {
+    return { ok: false, reason: unsupported };
   }
-  try {
-    const devices = await navigator.mediaDevices.enumerateDevices();
-    if (!devices.some((d) => d.kind === 'videoinput')) {
-      return {
-        ok: false,
-        reason: t('Camera unavailable: no camera found on this device.'),
-      };
-    }
-  } catch {
-    // enumerateDevices unavailable — let the permission check below decide.
+  if (await hasNoVideoInput()) {
+    return { ok: false, reason: t('Camera unavailable: no camera found on this device.') };
   }
   const permission = await queryPermissionState('camera');
   if (permission === 'denied') {
@@ -99,32 +109,112 @@ const stopScannerQuietly = async (scanner: Html5QrcodeScanner): Promise<void> =>
   }
 };
 
-/** Stop (when running) and clear a scanner during teardown; every step tolerates an already-dead scanner. */
-const teardownScanner = (scanner: Html5QrcodeScanner): void => {
-  try {
-    const state = scanner.getState?.();
-    if (state === 2 || state === undefined) {
-      void stopScannerQuietly(scanner);
-    }
-  } catch {
-    /* ignore */
-  }
-  try {
-    scanner.clear();
-  } catch {
-    /* ignore */
+const stopIfRunning = (scanner: Html5QrcodeScanner): void => {
+  const state = scanner.getState?.();
+  if (state === 2 || state === undefined) {
+    void stopScannerQuietly(scanner);
   }
 };
 
-export const BarcodeScanner = ({
-  active,
-  onScan,
-  onError,
-  onClose,
-  knobProps,
-  formats,
-  compact,
-}: BarcodeScannerProps) => {
+const ignoreErrors = (step: () => void): void => {
+  try {
+    step();
+  } catch {
+    // Safe to continue: every teardown step tolerates an already-dead scanner.
+  }
+};
+
+/** Stop (when running) and clear a scanner during teardown; every step tolerates an already-dead scanner. */
+const teardownScanner = (scanner: Html5QrcodeScanner): void => {
+  ignoreErrors(() => {
+    stopIfRunning(scanner);
+  });
+  ignoreErrors(() => {
+    scanner.clear();
+  });
+};
+
+interface ScannerCallbacks {
+  onScan: (value: string) => void;
+  onError: (message: string | null) => void;
+  onClose: () => void;
+  formats: string[] | undefined;
+}
+
+const SCAN_FPS = 10;
+const MIN_QRBOX = 120;
+const MAX_QRBOX = 220;
+const QRBOX_ASPECT = 0.6;
+
+/** Construct the html5-qrcode instance for the container, restricted to the requested symbologies. */
+const createScanner = async (containerId: string, formats: string[] | undefined): Promise<Html5QrcodeScanner> => {
+  const { Html5Qrcode, Html5QrcodeSupportedFormats } = await loadHtml5Qrcode();
+  const formatsToSupport = resolveHtml5FormatIds(formats, Html5QrcodeSupportedFormats);
+  return new Html5Qrcode(containerId, formatsToSupport ? { formatsToSupport, verbose: false } : undefined);
+};
+
+const startCamera = async (
+  scanner: Html5QrcodeScanner,
+  viewportPx: number,
+  onDecoded: (decodedText: string) => void,
+): Promise<void> => {
+  const qrbox = Math.min(MAX_QRBOX, Math.max(MIN_QRBOX, viewportPx - 40));
+  await scanner.start(
+    { facingMode: 'environment' },
+    {
+      fps: SCAN_FPS,
+      qrbox: { width: qrbox, height: Math.round(qrbox * QRBOX_ASPECT) },
+      aspectRatio: 1.5,
+    },
+    onDecoded,
+    () => {
+      // Per-frame decode misses are expected while scanning; only start() failures matter.
+    },
+  );
+};
+
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a caught value is unknown by definition; this narrows it to text
+const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+interface ScannerErrorPanelProps {
+  knobProps: BarcodeScannerProps['knobProps'];
+  message: string | null;
+  onRetry: () => void;
+  onClose: () => void;
+}
+
+const ScannerErrorPanel = ({ knobProps, message, onRetry, onClose }: ScannerErrorPanelProps) => (
+  <YStack
+    padding="$4"
+    gap="$3"
+    alignItems="center"
+    minHeight={120}
+    justifyContent="center">
+    <Text
+      {...knobProps.body}
+      color={formCommonColors.error}
+      textAlign="center">
+      {message}
+    </Text>
+    <XStack gap="$2">
+      <Button
+        size={knobProps.sizeToken}
+        onPress={onRetry}
+        aria-label={t('Retry camera')}>
+        {t('Retry')}
+      </Button>
+      <Button
+        size={knobProps.sizeToken}
+        onPress={onClose}
+        aria-label={t('Close scanner')}>
+        {t('Close')}
+      </Button>
+    </XStack>
+  </YStack>
+);
+
+export const BarcodeScanner = (props: BarcodeScannerProps) => {
+  const { active, onScan, onError, onClose, knobProps, formats, compact } = props;
   const scannerRef = useRef<Html5QrcodeScanner | null>(null);
   // Strip characters useId may emit (":", "«", "»") that are not valid in an unescaped CSS id selector.
   const containerId = `barcode-scanner-${useId().replaceAll(/[^\w-]/gu, '')}`;
@@ -135,7 +225,7 @@ export const BarcodeScanner = ({
   const formatKey = formats?.join(',') ?? '';
   // The scan session restarts only on active/attempt/format/viewport changes; the
   // latest callbacks are read through this ref so a new inline callback never restarts the camera.
-  const latestRef = useRef({ onScan, onError, onClose, formats });
+  const latestRef = useRef<ScannerCallbacks>({ onScan, onError, onClose, formats });
   useLayoutEffect(() => {
     latestRef.current = { onScan, onError, onClose, formats };
   });
@@ -149,44 +239,32 @@ export const BarcodeScanner = ({
     setStatus('starting');
     setErrorMessage(null);
     latestRef.current.onError(null);
+    // Late results of a torn-down session must not touch the status.
+    const ifLive = (update: () => void) => {
+      if (!cancelled) {
+        update();
+      }
+    };
     const startScanner = async () => {
       try {
-        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await loadHtml5Qrcode();
+        const scanner = await createScanner(containerId, latestRef.current.formats);
         if (cancelled) {
           return;
         }
-        const formatsToSupport = resolveHtml5FormatIds(latestRef.current.formats, Html5QrcodeSupportedFormats);
-        const scanner: Html5QrcodeScanner = new Html5Qrcode(
-          containerId,
-          formatsToSupport ? { formatsToSupport, verbose: false } : undefined,
-        );
         scannerRef.current = scanner;
-        const qrbox = Math.min(220, Math.max(120, viewportPx - 40));
-        await scanner.start(
-          { facingMode: 'environment' },
-          {
-            fps: 10,
-            qrbox: { width: qrbox, height: Math.round(qrbox * 0.6) },
-            aspectRatio: 1.5,
-          },
-          (decodedText: string) => {
-            latestRef.current.onScan(decodedText);
-            latestRef.current.onClose();
-          },
-          () => {
-            // Per-frame decode misses are expected while scanning; only start() failures matter.
-          },
-        );
-        if (!cancelled) {
+        await startCamera(scanner, viewportPx, (decodedText: string) => {
+          latestRef.current.onScan(decodedText);
+          latestRef.current.onClose();
+        });
+        ifLive(() => {
           setStatus('streaming');
-        }
+        });
       } catch (error) {
-        if (cancelled) {
-          return;
-        }
         // The panel stays OPEN: error renders inside with Retry + Close.
-        setStatus('error');
-        setErrorMessage(mapCameraError(error instanceof Error ? error.message : String(error)));
+        ifLive(() => {
+          setStatus('error');
+          setErrorMessage(mapCameraError(errorText(error)));
+        });
       }
     };
     void startScanner();
@@ -222,35 +300,14 @@ export const BarcodeScanner = ({
       borderColor={formInputColors.border.base}
       overflow="hidden">
       {status === 'error' ? (
-        <YStack
-          padding="$4"
-          gap="$3"
-          alignItems="center"
-          minHeight={120}
-          justifyContent="center">
-          <Text
-            {...knobProps.body}
-            color={formCommonColors.error}
-            textAlign="center">
-            {errorMessage}
-          </Text>
-          <XStack gap="$2">
-            <Button
-              size={knobProps.sizeToken}
-              onPress={() => {
-                setAttempt((a) => a + 1);
-              }}
-              aria-label={t('Retry camera')}>
-              {t('Retry')}
-            </Button>
-            <Button
-              size={knobProps.sizeToken}
-              onPress={onClose}
-              aria-label={t('Close scanner')}>
-              {t('Close')}
-            </Button>
-          </XStack>
-        </YStack>
+        <ScannerErrorPanel
+          knobProps={knobProps}
+          message={errorMessage}
+          onRetry={() => {
+            setAttempt((a) => a + 1);
+          }}
+          onClose={onClose}
+        />
       ) : (
         <>
           {status === 'starting' && (

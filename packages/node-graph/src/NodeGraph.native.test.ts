@@ -140,7 +140,8 @@ describe('what the Hermes side loads', () => {
   });
 });
 
-describe('NodeGraphDomInner.tsx', () => {
+// The schema resolution moved out of NodeGraphDomInner.tsx into its hooks module; the rules are unchanged.
+describe('dom-inner-hooks.ts', () => {
   /**
    * STATIC, and deliberately so after measuring. A second dynamic import makes
    * Metro emit a shared `__common` chunk, and `expo export`'s html serializer
@@ -148,7 +149,7 @@ describe('NodeGraphDomInner.tsx', () => {
    * writing nothing. The chunk it bought was 5.6 KB.
    */
   it('reaches demoNodeBody through a static import, not a dynamic one', () => {
-    const source = read('dom/NodeGraphDomInner.tsx');
+    const source = read('dom/dom-inner-hooks.ts');
     expect(staticSpecifiers(source).filter((s) => s.includes('demo-node-body'))).toStrictEqual([
       '../react-flow/demo-node-body',
     ]);
@@ -161,7 +162,7 @@ describe('NodeGraphDomInner.tsx', () => {
    * nobody would enjoy.
    */
   it('only supplies the demo schema when the lookup missed', () => {
-    const source = read('dom/NodeGraphDomInner.tsx');
+    const source = read('dom/dom-inner-hooks.ts');
     expect(source).toMatch(/schemaId === demoGraphSchemaId \? \(demoGraphSchema\(\)/u);
     expect(source).toMatch(/getGraphSchema\(schemaId\)[\s\S]{0,80}\?\? demoSchema/u);
   });

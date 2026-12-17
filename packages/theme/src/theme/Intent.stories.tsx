@@ -21,18 +21,19 @@ export default {
 const intents: IntentProps['name'][] = ['accent', 'error', 'warning', 'success'];
 
 const Probe = ({ label }: { label: string }) => {
-  const intent = useIntentContext();
+  const intent = useIntentContext() ?? 'none';
   const { knobProps } = useResolvedKnobs();
+  const { outlined } = knobProps;
   const attrs = {
-    'data-intent': intent ?? 'none',
-    'data-outlined': String(knobProps.outlined),
-    'data-fill-style': knobProps.outlined ? 'outlined' : 'filled',
+    'data-intent': intent,
+    'data-outlined': String(outlined),
+    'data-fill-style': outlined ? 'outlined' : 'filled',
   };
   return (
     <YStack
       {...knobProps.surface}
       {...knobProps.borderRadius}
-      backgroundColor={knobProps.outlined ? 'transparent' : '$background'}
+      backgroundColor={outlined ? 'transparent' : '$background'}
       borderColor="$borderColor"
       padding="$3"
       minWidth={140}
@@ -46,7 +47,7 @@ const Probe = ({ label }: { label: string }) => {
       <SizableText
         color="$color11"
         fontSize="$2">
-        context: {intent ?? 'none'}
+        context: {intent}
       </SizableText>
     </YStack>
   );

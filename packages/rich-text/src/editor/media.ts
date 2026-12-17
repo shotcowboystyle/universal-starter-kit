@@ -102,6 +102,12 @@ const actionableFiles = (editor: Editor, files: File[]): boolean => {
   return files.some((f) => f.type.startsWith('image/') || handlers.onFileUpload !== undefined);
 };
 
+/** The transferred files when there is anything to upload, or null to leave the event to the default handler. */
+const filesToUpload = (editor: Editor, list: FileList | undefined): File[] | null => {
+  const files = [...(list ?? [])];
+  return files.length === 0 || !actionableFiles(editor, files) ? null : files;
+};
+
 export const MediaUpload = Extension.create({
   name: 'mediaUpload',
 
@@ -117,8 +123,8 @@ export const MediaUpload = Extension.create({
         key: new PluginKey('mediaUpload'),
         props: {
           handlePaste(_view, event) {
-            const files = [...(event.clipboardData?.files ?? [])];
-            if (files.length === 0 || !actionableFiles(editor, files)) {
+            const files = filesToUpload(editor, event.clipboardData?.files);
+            if (!files) {
               return false;
             }
             event.preventDefault();
@@ -126,8 +132,8 @@ export const MediaUpload = Extension.create({
             return true;
           },
           handleDrop(view, event) {
-            const files = [...(event.dataTransfer?.files ?? [])];
-            if (files.length === 0 || !actionableFiles(editor, files)) {
+            const files = filesToUpload(editor, event.dataTransfer?.files);
+            if (!files) {
               return false;
             }
             event.preventDefault();

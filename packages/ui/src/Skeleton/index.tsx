@@ -107,16 +107,35 @@ const boneRadiusProps = (variant: SkeletonVariant, themedRadius: number | string
   return { borderRadius: themedRadius };
 };
 
-export const Skeleton = ({
-  variant = 'text',
-  width,
-  height,
-  animate = true,
-  style,
-  label,
+const skeletonBoneClass = ({
+  variant,
+  pulsing,
+  smoothingClass,
   className,
-  ...props
-}: SkeletonProps) => {
+}: {
+  variant: SkeletonVariant;
+  pulsing: boolean;
+  smoothingClass: string | undefined;
+  className: string | undefined;
+}) =>
+  [
+    'mp-skeleton-bone',
+    pulsing ? 'mp-skeleton-pulse' : 'mp-skeleton-static',
+    // Corner-smoothing is an R-SCALE arc. Circular is R-PILL (a
+    // squircle would break 1:1); rectangular is square by variant.
+    variant === 'text' || variant === 'rounded' ? smoothingClass : undefined,
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+const resolveDataHeight = (height: SkeletonProps['height'], textHeight: number | undefined) => {
+  const resolved = height ?? textHeight;
+  return resolved === undefined ? undefined : String(resolved);
+};
+
+export const Skeleton = (allProps: SkeletonProps) => {
+  const { variant = 'text', width, height, animate = true, style, label, className, ...props } = allProps;
   const { t } = useTranslation();
   const { knobProps } = useResolvedKnobs({ component: 'Skeleton' });
   const shouldAnnounce = useContext(AnnounceCtx);
@@ -126,26 +145,16 @@ export const Skeleton = ({
   }
 
   const decorative = props['aria-hidden'] === true || !shouldAnnounce;
-  // Corner-smoothing is an R-SCALE arc. Circular is R-PILL (a
-  // squircle would break 1:1); rectangular is square by variant.
-  const smoothingClass = variant === 'text' || variant === 'rounded' ? knobProps.borderRadius.className : undefined;
-  const boneClass = [
-    'mp-skeleton-bone',
-    pulsing ? 'mp-skeleton-pulse' : 'mp-skeleton-static',
-    smoothingClass,
+  const boneClass = skeletonBoneClass({
+    variant,
+    pulsing,
+    smoothingClass: knobProps.borderRadius.className,
     className,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  });
 
   const radiusProps = boneRadiusProps(variant, knobProps.borderRadius.borderRadius);
   const textHeight = variant === 'text' ? resolveTextHeight(knobProps.sizeToken, 'body') : undefined;
-  let dataHeight: string | undefined;
-  if (height != null) {
-    dataHeight = String(height);
-  } else if (textHeight !== undefined) {
-    dataHeight = String(textHeight);
-  }
+  const dataHeight = resolveDataHeight(height, textHeight);
 
   return (
     <SkeletonFrame
@@ -168,24 +177,30 @@ export const Skeleton = ({
   );
 };
 
-export const SkeletonText = ({
-  lines = 1,
-  gap: gapProp,
-  lastLineWidth = '70%',
-  size: textSize = 'body',
-  label,
-  width,
-  height,
-  animate,
-  style,
-  variant: _variant,
-  ...props
-}: SkeletonProps & {
-  lines?: number;
-  gap?: string | number;
-  lastLineWidth?: string | number;
-  size?: SkeletonTextSize;
-}) => {
+/** SkeletonText always paints text bones, so a caller's `variant` is dropped. */
+const withoutVariant = ({ variant: _variant, ...rest }: SkeletonProps) => rest;
+
+export const SkeletonText = (
+  allProps: SkeletonProps & {
+    lines?: number;
+    gap?: string | number;
+    lastLineWidth?: string | number;
+    size?: SkeletonTextSize;
+  },
+) => {
+  const {
+    lines = 1,
+    gap: gapProp,
+    lastLineWidth = '70%',
+    size: textSize = 'body',
+    label,
+    width,
+    height,
+    animate,
+    style,
+    ...rest
+  } = allProps;
+  const props = withoutVariant(rest);
   const { t } = useTranslation();
   const { knobProps } = useResolvedKnobs({ component: 'Skeleton' });
   const shouldAnnounce = useContext(AnnounceCtx);

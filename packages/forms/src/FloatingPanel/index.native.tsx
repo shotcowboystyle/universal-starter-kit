@@ -188,34 +188,17 @@ const PointPanel = ({
 
 const isPresent = (value: string | undefined): value is string => value !== undefined && value !== '';
 
-// oxlint-disable-next-line eslint/complexity -- one component owns the sheet's shared animation refs; splitting would thread them through props
-export const FloatingPanel = ({
-  open,
-  onOpenChange,
-  onNativeShow,
-  trigger,
-  triggerEnd,
-  triggerSizing = 'stretch',
-  children,
-  scrollable,
-  disabled,
-  contentPadding = 'default',
-  header,
-  scrollViewProps,
-  triggerA11y,
-  sheetFill,
-  openOn = 'press',
-}: FloatingPanelProps) => {
-  const { knobProps } = useResolvedKnobs();
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  // The sheet must end ABOVE the keyboard, not run under it.
-  const keyboardInset = useKeyboardInset();
-  const safeArea = useContext(SafeAreaInsetsContext) ?? initialWindowMetrics?.insets;
-  const topInset = safeArea?.top ?? 0;
+type TriggerA11y = FloatingPanelProps['triggerA11y'];
+
+const triggerA11yProps = (a11y: TriggerA11y) => ({
+  ...(isPresent(a11y?.label) ? { accessibilityLabel: a11y.label } : undefined),
+  ...(isPresent(a11y?.value) ? { accessibilityValue: { text: a11y.value } } : undefined),
+  ...(isPresent(a11y?.hint) ? { accessibilityHint: a11y.hint } : undefined),
+});
+
+/** Tap toggles; a ContextMenu long-press opens at the press point. */
+const useTriggerHandlers = (open: boolean, onOpenChange: (open: boolean) => void, disabled = false) => {
   const [pressPoint, setPressPoint] = useState<PanelPoint | null>(null);
-  const close = useCallback(() => {
-    onOpenChange(false);
-  }, [onOpenChange]);
   const handleTriggerPress = useCallback(() => {
     if (!disabled) {
       onOpenChange(!open);
@@ -232,28 +215,359 @@ export const FloatingPanel = ({
     },
     [disabled, onOpenChange],
   );
-  const isContextMenu = openOn === 'contextmenu';
-  const atPoint = isContextMenu && pressPoint !== null && windowWidth > OVERLAY_BREAKPOINT;
+  return { pressPoint, handleTriggerPress, handleTriggerLongPress };
+};
 
-  const framePadding = contentPadding === 'none' ? '$0' : knobProps.panelPadding.padding;
-  const frameGap = contentPadding === 'none' ? undefined : knobProps.gapLg.gap;
-  /*
-   * Two numbers, both of which have to know about the keyboard:
-   *
-   *   - the sheet may never be taller than the space between the status bar
-   *     and the keyboard, less a strip of backdrop so it still reads as a sheet
-   *     and the scrim stays tappable. Without this the frame extends under the
-   *     keyboard, the last row is clipped mid-glyph, and the rounded top edge
-   *     is drawn over the autocomplete suggestion strip.
-   *   - the bottom padding is home-indicator clearance. The keyboard already
-   *     covers the home indicator, so keeping 24pt there just wastes a row.
-   */
+/**
+ * Two numbers, both of which have to know about the keyboard:
+ *
+ *   - the sheet may never be taller than the space between the status bar
+ *     and the keyboard, less a strip of backdrop so it still reads as a sheet
+ *     and the scrim stays tappable. Without this the frame extends under the
+ *     keyboard, the last row is clipped mid-glyph, and the rounded top edge
+ *     is drawn over the autocomplete suggestion strip.
+ *   - the bottom padding is home-indicator clearance. The keyboard already
+ *     covers the home indicator, so keeping 24pt there just wastes a row.
+ */
+const sheetHeights = (windowHeight: number, keyboardInset: number, topInset: number) => {
   const available = Math.max(0, windowHeight - keyboardInset);
-  const maxHeight = Math.max(
-    minSheetHeight,
-    Math.round(Math.min(windowHeight * sheetMaxHeightRatio, available - topInset - backdropStrip)),
+  return {
+    maxHeight: Math.max(
+      minSheetHeight,
+      Math.round(Math.min(windowHeight * sheetMaxHeightRatio, available - topInset - backdropStrip)),
+    ),
+    sheetBottomPadding: keyboardInset > 0 ? 8 : bottomInset,
+  };
+};
+
+/**
+ * A content-sized picker has exactly one useful resting height; only a sheet
+ * that owns a scrollport can meaningfully sit half-open.
+ */
+const sheetDetents = (travel: number, ownsScrollport: boolean) => {
+  if (!ownsScrollport) {
+    return [travel];
+  }
+  const points = [travel, Math.round(travel * mediumDetent)].filter((h) => h >= Math.min(minSheetHeight, travel));
+  return [...new Set(points)].toSorted((a, b) => b - a);
+};
+
+interface NativeTriggerProps {
+  trigger: ReactNode;
+  triggerEnd: ReactNode;
+  contentSized: boolean;
+  isContextMenu: boolean;
+  disabled: boolean | undefined;
+  open: boolean;
+  triggerA11y: TriggerA11y;
+  onPress: () => void;
+  onLongPress: (event?: GestureResponderEvent) => void;
+}
+
+const NativeTrigger = ({
+  trigger,
+  triggerEnd,
+  contentSized,
+  isContextMenu,
+  disabled,
+  open,
+  triggerA11y,
+  onPress,
+  onLongPress,
+}: NativeTriggerProps) => (
+  <RNView
+    style={{
+      flexDirection: 'row',
+      alignItems: 'center',
+      width: contentSized ? undefined : '100%',
+    }}>
+    <Pressable
+      {...(isContextMenu ? { onLongPress, delayLongPress: 500 } : { onPress })}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled, expanded: open }}
+      {...triggerA11yProps(triggerA11y)}
+      // Whole-field triggers stretch; composite adornments hug their
+      // content so sibling inputs retain their editable space.
+      style={{
+        flex: contentSized ? undefined : 1,
+        minWidth: 0,
+        alignSelf: 'stretch',
+        width: contentSized ? undefined : '100%',
+        opacity: disabled ? 0.5 : 1,
+      }}>
+      {/* Own the hit target — see file header for why pointerEvents="none". */}
+      <RNView
+        pointerEvents="none"
+        collapsable={false}
+        style={{ width: contentSized ? undefined : '100%' }}>
+        {trigger}
+      </RNView>
+    </Pressable>
+    {triggerEnd}
+  </RNView>
+);
+
+type DetentSheet = ReturnType<typeof useDetentSheet>;
+
+interface BottomSheetProps {
+  sheet: DetentSheet;
+  header: ReactNode;
+  content: ReactNode;
+  maxHeight: number;
+  sheetFill: boolean | undefined;
+  sheetBottomPadding: number;
+  framePadding: string;
+  frameGap: string | undefined;
+  keyboardInset: number;
+  onBackdropPress: () => void;
+  onEscape: () => void;
+}
+
+/**
+ * A plain padded column, not KeyboardAvoidingView: inside a Modal the
+ * latter pads the container while the sheet keeps its own fixed height,
+ * so the sheet overflows off the TOP instead of shrinking.
+ */
+const BottomSheet = ({
+  sheet,
+  header,
+  content,
+  maxHeight,
+  sheetFill,
+  sheetBottomPadding,
+  framePadding,
+  frameGap,
+  keyboardInset,
+  onBackdropPress,
+  onEscape,
+}: BottomSheetProps) => {
+  const { knobProps } = useResolvedKnobs();
+  const { frameCap, onFrameLayout, panHandlers, translateY } = sheet;
+  return (
+    <RNView style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: keyboardInset }}>
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={onBackdropPress}
+        accessibilityRole="button"
+        accessibilityLabel={t('Close')}>
+        <View
+          flex={1}
+          backgroundColor="$shadow6"
+        />
+      </Pressable>
+      {/*
+      Sheet sits above the absoluteFill backdrop in z-order (later sibling).
+      Do NOT claim the responder on a wrapper here — that steals presses
+      from option rows / calendar days and blocks commit.
+    */}
+      <Animated.View
+        testID="floating-panel-sheet"
+        onLayout={onFrameLayout}
+        style={{
+          // A flex child defaults to flexShrink 0, so without this
+          // the sheet cannot give way to the keyboard at all.
+          flexShrink: 1,
+          minHeight: 0,
+          maxHeight: frameCap,
+          transform: [{ translateY }],
+        }}>
+        <YStack
+          {...knobProps.elevatedSurface}
+          borderBottomLeftRadius={0}
+          borderBottomRightRadius={0}
+          maxHeight={maxHeight}
+          flexShrink={1}
+          minHeight={0}
+          // sheetFill opens at full sheet height (flexShrink keeps the
+          // keyboard from pushing the top of the sheet off-screen).
+          {...(sheetFill ? { height: maxHeight } : undefined)}
+          paddingTop="$2"
+          paddingBottom={sheetBottomPadding}
+          // VoiceOver escape gesture (two-finger Z) dismisses the sheet.
+          onAccessibilityEscape={onEscape}>
+          {/*
+          The grab ZONE, not just the 4pt pill: a 4pt tall target is
+          unhittable. The gesture lives here rather than on the whole
+          sheet so it never fights the ScrollView inside it, which is the
+          same division iOS uses.
+        */}
+          <RNView
+            {...panHandlers}
+            accessibilityRole="adjustable"
+            accessibilityLabel={t('Drag to resize')}
+            style={{
+              alignSelf: 'stretch',
+              alignItems: 'center',
+              paddingTop: 4,
+              paddingBottom: 12,
+            }}>
+            <View
+              width={40}
+              height={4}
+              borderRadius={2}
+              backgroundColor="$color8"
+            />
+          </RNView>
+          <YStack
+            padding={framePadding}
+            gap={frameGap}
+            flexShrink={1}
+            {...(sheetFill ? { flex: 1, minHeight: 0 } : undefined)}>
+            <Surface size="md">
+              {header}
+              {content}
+            </Surface>
+          </YStack>
+        </YStack>
+      </Animated.View>
+    </RNView>
   );
-  const sheetBottomPadding = keyboardInset > 0 ? 8 : bottomInset;
+};
+
+interface NativeModalBodyProps {
+  sheet: DetentSheet;
+  pressPoint: PanelPoint | null;
+  atPoint: boolean;
+  header: ReactNode;
+  children: ReactNode;
+  content: ReactNode;
+  sheetFill: boolean | undefined;
+  geometry: SheetGeometry;
+  onEscape: () => void;
+}
+
+const NativeModalBody = ({
+  sheet,
+  pressPoint,
+  atPoint,
+  header,
+  children,
+  content,
+  sheetFill,
+  geometry,
+  onEscape,
+}: NativeModalBodyProps) => {
+  if (atPoint && pressPoint !== null) {
+    return (
+      <PointPanel
+        key={`${pressPoint.x},${pressPoint.y}`}
+        point={pressPoint}
+        bounds={geometry.bounds}
+        framePadding={geometry.framePadding}
+        frameGap={geometry.frameGap}
+        onBackdropPress={sheet.handleBackdropPress}
+        onEscape={onEscape}>
+        {header}
+        {children}
+      </PointPanel>
+    );
+  }
+  return (
+    <BottomSheet
+      sheet={sheet}
+      header={header}
+      content={content}
+      maxHeight={geometry.maxHeight}
+      sheetFill={sheetFill}
+      sheetBottomPadding={geometry.sheetBottomPadding}
+      framePadding={geometry.framePadding}
+      frameGap={geometry.frameGap}
+      keyboardInset={geometry.keyboardInset}
+      onBackdropPress={sheet.handleBackdropPress}
+      onEscape={onEscape}
+    />
+  );
+};
+
+interface SafeAreaEdges {
+  top: number;
+  left: number;
+  right: number;
+  bottom: number;
+}
+
+const NO_INSETS: SafeAreaEdges = { top: 0, left: 0, right: 0, bottom: 0 };
+
+const useSafeAreaEdges = (): SafeAreaEdges =>
+  useContext(SafeAreaInsetsContext) ?? initialWindowMetrics?.insets ?? NO_INSETS;
+
+/** The viewport the point panel may occupy: inside the safe area, above the keyboard, with the viewport padding. */
+const pointBounds = (insets: SafeAreaEdges, window: { width: number; height: number }, keyboardInset: number) => ({
+  top: insets.top + panelViewportPadding,
+  left: insets.left + panelViewportPadding,
+  right: window.width - insets.right - panelViewportPadding,
+  bottom: window.height - Math.max(insets.bottom, keyboardInset) - panelViewportPadding,
+});
+
+const framePaddingFor = (
+  knobProps: ReturnType<typeof useResolvedKnobs>['knobProps'],
+  contentPadding: FloatingPanelProps['contentPadding'],
+): { framePadding: string; frameGap?: string } =>
+  contentPadding === 'none'
+    ? { framePadding: '$0' }
+    : { framePadding: knobProps.panelPadding.padding, frameGap: knobProps.gapLg.gap };
+
+/** Everything the sheet and point panel measure from the window, keyboard, safe area and padding knobs. */
+const useSheetGeometry = (contentPadding: FloatingPanelProps['contentPadding']) => {
+  const { knobProps } = useResolvedKnobs();
+  const window = useWindowDimensions();
+  // The sheet must end ABOVE the keyboard, not run under it.
+  const keyboardInset = useKeyboardInset();
+  const safeArea = useSafeAreaEdges();
+  return {
+    windowWidth: window.width,
+    keyboardInset,
+    ...framePaddingFor(knobProps, contentPadding),
+    ...sheetHeights(window.height, keyboardInset, safeArea.top),
+    bounds: pointBounds(safeArea, window, keyboardInset),
+  };
+};
+
+type SheetGeometry = ReturnType<typeof useSheetGeometry>;
+
+interface PanelScrollProps {
+  sheetFill: boolean | undefined;
+  scrollViewProps: FloatingPanelProps['scrollViewProps'];
+  children: ReactNode;
+}
+
+const PanelScroll = ({ sheetFill, scrollViewProps, children }: PanelScrollProps) => (
+  <RNScrollView
+    // sheetFill: the list scrollport fills the fixed-height sheet; default:
+    // content-sized (flexGrow 0) so small pickers hug their content.
+    style={sheetFill ? { flexGrow: 1, flexShrink: 1 } : { flexGrow: 0 }}
+    keyboardShouldPersistTaps="handled"
+    {...scrollViewProps}>
+    {children}
+  </RNScrollView>
+);
+
+export const FloatingPanel = (props: FloatingPanelProps) => {
+  const {
+    open,
+    onOpenChange,
+    onNativeShow,
+    trigger,
+    triggerEnd,
+    triggerSizing = 'stretch',
+    children,
+    scrollable,
+    disabled,
+    contentPadding,
+    header,
+    scrollViewProps,
+    triggerA11y,
+    sheetFill,
+    openOn = 'press',
+  } = props;
+  const geometry = useSheetGeometry(contentPadding ?? 'default');
+  const close = useCallback(() => {
+    onOpenChange(false);
+  }, [onOpenChange]);
+  const { pressPoint, handleTriggerPress, handleTriggerLongPress } = useTriggerHandlers(open, onOpenChange, disabled);
+  const isContextMenu = openOn === 'contextmenu';
+  const atPoint = isContextMenu && pressPoint !== null && geometry.windowWidth > OVERLAY_BREAKPOINT;
 
   /*
    * Drag and detents.
@@ -271,193 +585,63 @@ export const FloatingPanel = ({
    * sheet at full height and `travel` is fully off-screen. A detent is a
    * visible height; its resting translate is `travel - height`.
    */
-  const getDetents = useCallback(
-    (travel: number) => {
-      // A content-sized picker has exactly one useful resting height; only a sheet
-      // that owns a scrollport can meaningfully sit half-open.
-      if (!scrollable && !sheetFill) {
-        return [travel];
-      }
-      const points = [travel, Math.round(travel * mediumDetent)].filter((h) => h >= Math.min(minSheetHeight, travel));
-      return [...new Set(points)].toSorted((a, b) => b - a);
-    },
-    [scrollable, sheetFill],
-  );
-  const { activeRef, enter, frameCap, handleBackdropPress, onFrameLayout, panHandlers, translateY } = useDetentSheet({
+  const ownsScrollport = scrollable === true || sheetFill === true;
+  const getDetents = useCallback((travel: number) => sheetDetents(travel, ownsScrollport), [ownsScrollport]);
+  const sheet = useDetentSheet({
     open,
     onClose: close,
-    maxHeight,
+    maxHeight: geometry.maxHeight,
     getDetents,
     parkedAt: FAR_OFFSCREEN,
   });
-
-  const sheetFrameSizing = sheetFill ? { height: maxHeight } : undefined;
-  const sheetBodySizing = sheetFill ? { flex: 1, minHeight: 0 } : undefined;
-
   const content = scrollable ? (
-    <RNScrollView
-      // sheetFill: the list scrollport fills the fixed-height sheet; default:
-      // content-sized (flexGrow 0) so small pickers hug their content.
-      style={sheetFill ? { flexGrow: 1, flexShrink: 1 } : { flexGrow: 0 }}
-      keyboardShouldPersistTaps="handled"
-      {...scrollViewProps}>
+    <PanelScroll
+      sheetFill={sheetFill}
+      scrollViewProps={scrollViewProps}>
       {children}
-    </RNScrollView>
+    </PanelScroll>
   ) : (
     children
   );
+  const onShow = () => {
+    if (!sheet.activeRef.current) {
+      return;
+    }
+    sheet.enter();
+    onNativeShow?.();
+  };
 
   return (
     <>
-      <RNView
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          width: triggerSizing === 'content' ? undefined : '100%',
-        }}>
-        <Pressable
-          {...(isContextMenu
-            ? { onLongPress: handleTriggerLongPress, delayLongPress: 500 }
-            : { onPress: handleTriggerPress })}
-          disabled={disabled}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !!disabled, expanded: open }}
-          {...(isPresent(triggerA11y?.label) ? { accessibilityLabel: triggerA11y.label } : undefined)}
-          {...(isPresent(triggerA11y?.value) ? { accessibilityValue: { text: triggerA11y.value } } : undefined)}
-          {...(isPresent(triggerA11y?.hint) ? { accessibilityHint: triggerA11y.hint } : undefined)}
-          // Whole-field triggers stretch; composite adornments hug their
-          // content so sibling inputs retain their editable space.
-          style={{
-            flex: triggerSizing === 'content' ? undefined : 1,
-            minWidth: 0,
-            alignSelf: 'stretch',
-            width: triggerSizing === 'content' ? undefined : '100%',
-            opacity: disabled ? 0.5 : 1,
-          }}>
-          {/* Own the hit target — see file header for why pointerEvents="none". */}
-          <RNView
-            pointerEvents="none"
-            collapsable={false}
-            style={{ width: triggerSizing === 'content' ? undefined : '100%' }}>
-            {trigger}
-          </RNView>
-        </Pressable>
-        {triggerEnd}
-      </RNView>
+      <NativeTrigger
+        trigger={trigger}
+        triggerEnd={triggerEnd}
+        contentSized={triggerSizing === 'content'}
+        isContextMenu={isContextMenu}
+        disabled={disabled}
+        open={open}
+        triggerA11y={triggerA11y}
+        onPress={handleTriggerPress}
+        onLongPress={handleTriggerLongPress}
+      />
       <Modal
         visible={open}
         transparent
         animationType="fade"
         statusBarTranslucent
         onRequestClose={close}
-        onShow={() => {
-          if (!activeRef.current) {
-            return;
-          }
-          enter();
-          onNativeShow?.();
-        }}>
-        {atPoint && pressPoint !== null ? (
-          <PointPanel
-            key={`${pressPoint.x},${pressPoint.y}`}
-            point={pressPoint}
-            bounds={{
-              top: topInset + panelViewportPadding,
-              left: (safeArea?.left ?? 0) + panelViewportPadding,
-              right: windowWidth - (safeArea?.right ?? 0) - panelViewportPadding,
-              bottom: windowHeight - Math.max(safeArea?.bottom ?? 0, keyboardInset) - panelViewportPadding,
-            }}
-            framePadding={framePadding}
-            frameGap={frameGap}
-            onBackdropPress={handleBackdropPress}
-            onEscape={close}>
-            {header}
-            {children}
-          </PointPanel>
-        ) : (
-          /*
-          A plain padded column, not KeyboardAvoidingView: inside a Modal the
-          latter pads the container while the sheet keeps its own fixed height,
-          so the sheet overflows off the TOP instead of shrinking.
-        */
-          <RNView style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: keyboardInset }}>
-            <Pressable
-              style={StyleSheet.absoluteFill}
-              onPress={handleBackdropPress}
-              accessibilityRole="button"
-              accessibilityLabel={t('Close')}>
-              <View
-                flex={1}
-                backgroundColor="$shadow6"
-              />
-            </Pressable>
-            {/*
-            Sheet sits above the absoluteFill backdrop in z-order (later sibling).
-            Do NOT claim the responder on a wrapper here — that steals presses
-            from option rows / calendar days and blocks commit.
-          */}
-            <Animated.View
-              testID="floating-panel-sheet"
-              onLayout={onFrameLayout}
-              style={{
-                // A flex child defaults to flexShrink 0, so without this
-                // the sheet cannot give way to the keyboard at all.
-                flexShrink: 1,
-                minHeight: 0,
-                maxHeight: frameCap,
-                transform: [{ translateY }],
-              }}>
-              <YStack
-                {...knobProps.elevatedSurface}
-                borderBottomLeftRadius={0}
-                borderBottomRightRadius={0}
-                maxHeight={maxHeight}
-                flexShrink={1}
-                minHeight={0}
-                // sheetFill opens at full sheet height (flexShrink keeps the
-                // keyboard from pushing the top of the sheet off-screen).
-                {...sheetFrameSizing}
-                paddingTop="$2"
-                paddingBottom={sheetBottomPadding}
-                // VoiceOver escape gesture (two-finger Z) dismisses the sheet.
-                onAccessibilityEscape={close}>
-                {/*
-                The grab ZONE, not just the 4pt pill: a 4pt tall target is
-                unhittable. The gesture lives here rather than on the whole
-                sheet so it never fights the ScrollView inside it, which is the
-                same division iOS uses.
-              */}
-                <RNView
-                  {...panHandlers}
-                  accessibilityRole="adjustable"
-                  accessibilityLabel={t('Drag to resize')}
-                  style={{
-                    alignSelf: 'stretch',
-                    alignItems: 'center',
-                    paddingTop: 4,
-                    paddingBottom: 12,
-                  }}>
-                  <View
-                    width={40}
-                    height={4}
-                    borderRadius={2}
-                    backgroundColor="$color8"
-                  />
-                </RNView>
-                <YStack
-                  padding={framePadding}
-                  gap={frameGap}
-                  flexShrink={1}
-                  {...sheetBodySizing}>
-                  <Surface size="md">
-                    {header}
-                    {content}
-                  </Surface>
-                </YStack>
-              </YStack>
-            </Animated.View>
-          </RNView>
-        )}
+        onShow={onShow}>
+        <NativeModalBody
+          sheet={sheet}
+          pressPoint={pressPoint}
+          atPoint={atPoint}
+          header={header}
+          content={content}
+          sheetFill={sheetFill}
+          geometry={geometry}
+          onEscape={close}>
+          {children}
+        </NativeModalBody>
       </Modal>
     </>
   );

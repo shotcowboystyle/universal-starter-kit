@@ -173,33 +173,61 @@ interface PopupBodyProps {
   children: ReactNode;
 }
 
+interface PopupHeaderProps {
+  title: ReactNode;
+  showCloseButton: boolean;
+  closePx: number;
+}
+
+const PopupHeader = ({ title, showCloseButton, closePx }: PopupHeaderProps) => {
+  const { knobProps } = useResolvedKnobs();
+  const hasTitle = Boolean(title);
+  if (!(hasTitle || showCloseButton)) {
+    return null;
+  }
+  return (
+    <Unspaced>
+      <XStack
+        justifyContent="space-between"
+        alignItems="center"
+        paddingRight={showCloseButton ? closePx : undefined}
+        minHeight={showCloseButton ? closePx : undefined}>
+        {hasTitle ? (
+          <YStack flex={1}>
+            <Dialog.Title {...knobProps.heading}>{title}</Dialog.Title>
+          </YStack>
+        ) : null}
+      </XStack>
+    </Unspaced>
+  );
+};
+
+const PopupDescription = ({ description }: { description: ReactNode }) => {
+  const { knobProps } = useResolvedKnobs();
+  const hasDescription = Boolean(description);
+  if (!hasDescription) {
+    return (
+      <VisuallyHidden>
+        <Dialog.Description> </Dialog.Description>
+      </VisuallyHidden>
+    );
+  }
+  return (
+    <Dialog.Description
+      {...knobProps.body}
+      {...knobProps.label}
+      color={formCommonColors.muted}>
+      {description}
+    </Dialog.Description>
+  );
+};
+
 const PopupBody = ({ title, description, footer, size, showCloseButton, onClose, children }: PopupBodyProps) => {
   const { knobProps } = useResolvedKnobs();
   const { knobProps: nestedKnobs } = useResolvedKnobs({ compact: true });
-  const closePx = nestedKnobs.nestedControl.px;
-  const hasTitle = Boolean(title);
-  const hasDescription = Boolean(description);
-  const hasFooter = Boolean(footer);
   const fill = size === 'fullscreen' ? 1 : undefined;
-
-  const headerContent =
-    hasTitle || showCloseButton ? (
-      <Unspaced>
-        <XStack
-          justifyContent="space-between"
-          alignItems="center"
-          paddingRight={showCloseButton ? closePx : undefined}
-          minHeight={showCloseButton ? closePx : undefined}>
-          {hasTitle ? (
-            <YStack flex={1}>
-              <Dialog.Title {...knobProps.heading}>{title}</Dialog.Title>
-            </YStack>
-          ) : null}
-        </XStack>
-      </Unspaced>
-    ) : null;
-
-  const footerContent = hasFooter ? <YStack paddingTop="$2">{footer}</YStack> : null;
+  const hasTitle = Boolean(title);
+  const hasFooter = Boolean(footer);
 
   return (
     <YStack
@@ -211,21 +239,14 @@ const PopupBody = ({ title, description, footer, size, showCloseButton, onClose,
           <Dialog.Title>Dialog</Dialog.Title>
         </VisuallyHidden>
       )}
-      {headerContent}
-      {hasDescription ? (
-        <Dialog.Description
-          {...knobProps.body}
-          {...knobProps.label}
-          color={formCommonColors.muted}>
-          {description}
-        </Dialog.Description>
-      ) : (
-        <VisuallyHidden>
-          <Dialog.Description> </Dialog.Description>
-        </VisuallyHidden>
-      )}
+      <PopupHeader
+        title={title}
+        showCloseButton={showCloseButton}
+        closePx={nestedKnobs.nestedControl.px}
+      />
+      <PopupDescription description={description} />
       <YStack flex={fill}>{children}</YStack>
-      {footerContent}
+      {hasFooter ? <YStack paddingTop="$2">{footer}</YStack> : null}
       {showCloseButton ? <PopupCloseButton onPress={onClose} /> : null}
     </YStack>
   );
@@ -509,6 +530,50 @@ const DialogFace = ({ open, onOpenChange, trigger, disabled, size, body }: Popup
   );
 };
 
+/** Picks sheet / drawer / dialog from the viewport; the media query is the SSR fallback. */
+const useRenderedFace = (face: AdaptivePopupProps['face'], size: AdaptivePopupSize) => {
+  const media = useMedia();
+  const viewportGtSm = useViewportGtSm();
+  // `media.sm` = v5 minWidth 640 (`gtSm` died with the v5 media map)
+  // — SSR fallback only; the viewport hook wins on client.
+  const isDesktop = typeof window === 'undefined' ? media.sm : viewportGtSm;
+  return pickAdaptivePopupFace({
+    face,
+    size,
+    viewportWidth: isDesktop ? OVERLAY_BREAKPOINT + 1 : OVERLAY_BREAKPOINT,
+  });
+};
+
+// Compact: sheet. Regular: modal dialog (form sheet). Drawer is the third
+// face: edge-anchored companion above the overlay breakpoint. Same 860
+// pivot as FloatingPanel (useViewportGtSm) — never Tamagui Adapt. Popover
+// is the wrong desktop primitive here — AdaptivePopup is a titled form
+// with a footer, not a small anchored bubble (that's FloatingPanel).
+const PopupFaceSwitch = ({
+  renderedFace,
+  sheetFrameRef,
+  label,
+  ...faceProps
+}: PopupFaceProps & {
+  renderedFace: ReturnType<typeof pickAdaptivePopupFace>;
+  sheetFrameRef: RefObject<HTMLElement | null>;
+  label: string;
+}) => {
+  if (renderedFace === 'sheet') {
+    return (
+      <SheetFace
+        {...faceProps}
+        frameRef={sheetFrameRef}
+        label={label}
+      />
+    );
+  }
+  if (renderedFace === 'drawer') {
+    return <DrawerFace {...faceProps} />;
+  }
+  return <DialogFace {...faceProps} />;
+};
+
 export const AdaptivePopup = ({
   open,
   onOpenChange,
@@ -522,16 +587,7 @@ export const AdaptivePopup = ({
   footer,
   disabled,
 }: AdaptivePopupProps) => {
-  const media = useMedia();
-  const viewportGtSm = useViewportGtSm();
-  // `media.sm` = v5 minWidth 640 (`gtSm` died with the v5 media map)
-  // — SSR fallback only; the viewport hook wins on client.
-  const isDesktop = typeof window === 'undefined' ? media.sm : viewportGtSm;
-  const renderedFace = pickAdaptivePopupFace({
-    face,
-    size,
-    viewportWidth: isDesktop ? OVERLAY_BREAKPOINT + 1 : OVERLAY_BREAKPOINT,
-  });
+  const renderedFace = useRenderedFace(face, size);
   // Sheet mode only: the desktop Dialog already dismisses via Dismissable.
   useSheetEscapeDismiss(open && renderedFace === 'sheet', () => {
     onOpenChange(false);
@@ -557,24 +613,18 @@ export const AdaptivePopup = ({
       {children}
     </PopupBody>
   );
-  const faceProps = { open, onOpenChange, trigger, disabled, size, body };
 
-  // Compact: sheet. Regular: modal dialog (form sheet). Drawer is the third
-  // face: edge-anchored companion above the overlay breakpoint. Same 860
-  // pivot as FloatingPanel (useViewportGtSm) — never Tamagui Adapt. Popover
-  // is the wrong desktop primitive here — AdaptivePopup is a titled form
-  // with a footer, not a small anchored bubble (that's FloatingPanel).
-  if (renderedFace === 'sheet') {
-    return (
-      <SheetFace
-        {...faceProps}
-        frameRef={sheetFrameRef}
-        label={dialogLabel(title)}
-      />
-    );
-  }
-  if (renderedFace === 'drawer') {
-    return <DrawerFace {...faceProps} />;
-  }
-  return <DialogFace {...faceProps} />;
+  return (
+    <PopupFaceSwitch
+      open={open}
+      onOpenChange={onOpenChange}
+      trigger={trigger}
+      disabled={disabled}
+      size={size}
+      body={body}
+      renderedFace={renderedFace}
+      sheetFrameRef={sheetFrameRef}
+      label={dialogLabel(title)}
+    />
+  );
 };

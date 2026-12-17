@@ -150,6 +150,8 @@ export const cloneTileSizeInputs = <T extends Partial<TileSizeInputs>>(inputs: T
   return clone;
 };
 
+const copyTable = <T extends object>(table: T | undefined): T | undefined => (table ? { ...table } : undefined);
+
 /**
  * Fill defaults. `{ baseWidth: 280 }` (any scaling override without explicit
  * tables) drops the measured rungWidths/widthFactors/rungMaxWidths so every
@@ -169,21 +171,22 @@ export const resolveTileSizeInputs = (partial: Partial<TileSizeInputs> = {}): Ti
   };
 
   if (hasRungWidths) {
-    resolved.rungWidths = partial.rungWidths ? { ...partial.rungWidths } : undefined;
-    if (hasWidthFactors) {
-      resolved.widthFactors = partial.widthFactors ? { ...partial.widthFactors } : undefined;
-    }
-  } else if (hasWidthFactors) {
-    resolved.widthFactors = partial.widthFactors ? { ...partial.widthFactors } : undefined;
-  } else if (!scalingOverride) {
-    resolved.rungWidths = { ...defaultTileSizeInputs.rungWidths };
-    resolved.widthFactors = { ...defaultTileSizeInputs.widthFactors };
+    resolved.rungWidths = copyTable(partial.rungWidths);
+  }
+  if (hasWidthFactors) {
+    resolved.widthFactors = copyTable(partial.widthFactors);
+  }
+  if (hasRungMaxWidths) {
+    resolved.rungMaxWidths = copyTable(partial.rungMaxWidths);
   }
 
-  if (hasRungMaxWidths) {
-    resolved.rungMaxWidths = partial.rungMaxWidths ? { ...partial.rungMaxWidths } : undefined;
-  } else if (!scalingOverride && !hasRungWidths && !hasWidthFactors) {
-    resolved.rungMaxWidths = { ...defaultTileSizeInputs.rungMaxWidths };
+  // Without any scaling override or explicit table, the measured defaults apply.
+  if (!scalingOverride && !hasRungWidths && !hasWidthFactors) {
+    resolved.rungWidths = { ...defaultTileSizeInputs.rungWidths };
+    resolved.widthFactors = { ...defaultTileSizeInputs.widthFactors };
+    if (!hasRungMaxWidths) {
+      resolved.rungMaxWidths = { ...defaultTileSizeInputs.rungMaxWidths };
+    }
   }
 
   return resolved;

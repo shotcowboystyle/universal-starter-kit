@@ -22,6 +22,7 @@
 
 import type { ColumnFiltersState } from '@tanstack/react-table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Dispatch, RefObject, SetStateAction } from 'react';
 
 import type { DataTablePageLoader, PageLoadResult, TableFilter, TableSorting } from '../types';
 
@@ -75,6 +76,307 @@ const isLastPage = (result: PageLoadResult, pagesLoaded: number, pageSize: numbe
   return false;
 };
 
+interface PageQuery {
+  sorting: TableSorting[];
+  filters: TableFilter[];
+  columnFilters: ColumnFiltersState;
+  globalFilter?: string;
+  pageSize: number;
+}
+
+/** Loader-mode state setters (all stable identities, so effects and callbacks may close over them). */
+interface LoaderActions<TData> {
+  setPages: Dispatch<SetStateAction<TData[][]>>;
+  setTotalCount: Dispatch<SetStateAction<number | undefined>>;
+  setExhausted: Dispatch<SetStateAction<boolean>>;
+  setIsInitialLoading: Dispatch<SetStateAction<boolean>>;
+  setIsFetching: Dispatch<SetStateAction<boolean>>;
+  setIsPlaceholderData: Dispatch<SetStateAction<boolean>>;
+  setIsAppending: Dispatch<SetStateAction<boolean>>;
+}
+
+/** The page cache: in-flight promises, resolved results, and the generation that drops stale responses. */
+interface PageFetcher<TData> {
+  generationRef: RefObject<number>;
+  cacheRef: RefObject<Map<number, Promise<PageLoadResult<TData>>>>;
+  /** Pages whose promise already resolved — appended synchronously (no tail skeleton). */
+  resolvedRef: RefObject<Map<number, PageLoadResult<TData>>>;
+  appendPendingRef: RefObject<boolean>;
+  ensurePage: (pageIndex: number) => Promise<PageLoadResult<TData>>;
+}
+
+interface LoaderContext<TData> {
+  fetcher: PageFetcher<TData>;
+  actions: LoaderActions<TData>;
+  queryRef: RefObject<PageQuery>;
+}
+
+/** Records a settled page; a failed load is evicted so the next loadMore retries instead of caching the rejection. */
+const trackSettled = async <TData>(
+  fetcher: Pick<PageFetcher<TData>, 'generationRef' | 'cacheRef' | 'resolvedRef'>,
+  pageIndex: number,
+  promise: Promise<PageLoadResult<TData>>,
+  generation: number,
+) => {
+  try {
+    const result = await promise;
+    if (generation === fetcher.generationRef.current) {
+      fetcher.resolvedRef.current.set(pageIndex, result);
+    }
+  } catch {
+    // The caller's await surfaces the error; eviction is all this tracker owes.
+    if (fetcher.cacheRef.current.get(pageIndex) === promise) {
+      fetcher.cacheRef.current.delete(pageIndex);
+    }
+  }
+};
+
+const usePageFetcher = <TData>(
+  loadPageRef: RefObject<DataTablePageLoader<TData> | undefined>,
+  queryRef: RefObject<PageQuery>,
+): PageFetcher<TData> => {
+  const generationRef = useRef(0);
+  const cacheRef = useRef<Map<number, Promise<PageLoadResult<TData>>>>(new Map());
+  const resolvedRef = useRef<Map<number, PageLoadResult<TData>>>(new Map());
+  const appendPendingRef = useRef(false);
+
+  const ensurePage = useCallback(
+    async (pageIndex: number): Promise<PageLoadResult<TData>> => {
+      const cached = cacheRef.current.get(pageIndex);
+      if (cached) {
+        return await cached;
+      }
+      const loader = loadPageRef.current;
+      if (!loader) {
+        return { rows: [] };
+      }
+      const generation = generationRef.current;
+      const promise = loader({ pageIndex, ...queryRef.current });
+      cacheRef.current.set(pageIndex, promise);
+      void trackSettled({ generationRef, cacheRef, resolvedRef }, pageIndex, promise, generation);
+      return await promise;
+    },
+    [loadPageRef, queryRef],
+  );
+
+  return useMemo(() => ({ generationRef, cacheRef, resolvedRef, appendPendingRef, ensurePage }), [ensurePage]);
+};
+
+const useLoaderState = <TData>() => {
+  const [pages, setPages] = useState<TData[][]>([]);
+  const [totalCount, setTotalCount] = useState<number | undefined>();
+  const [exhausted, setExhausted] = useState(false);
+  const [isInitialLoading, setIsInitialLoading] = useState(false);
+  const [isFetching, setIsFetching] = useState(false);
+  const [isPlaceholderData, setIsPlaceholderData] = useState(false);
+  const [isAppending, setIsAppending] = useState(false);
+  const actions = useMemo<LoaderActions<TData>>(
+    () => ({
+      setPages,
+      setTotalCount,
+      setExhausted,
+      setIsInitialLoading,
+      setIsFetching,
+      setIsPlaceholderData,
+      setIsAppending,
+    }),
+    [],
+  );
+  return { pages, totalCount, exhausted, isInitialLoading, isFetching, isPlaceholderData, isAppending, actions };
+};
+
+/**
+ * A query-key change keeps the previous rows as placeholderData until the new
+ * page 0 arrives (keepPreviousData). Only the very first load (no prior rows)
+ * blanks the body and sets isInitialLoading.
+ */
+const resetLoaderState = <TData>(actions: LoaderActions<TData>, keepPlaceholder: boolean) => {
+  actions.setExhausted(false);
+  actions.setIsAppending(false);
+  if (keepPlaceholder) {
+    actions.setIsFetching(true);
+    actions.setIsPlaceholderData(true);
+    return;
+  }
+  actions.setPages([]);
+  actions.setTotalCount(undefined);
+  actions.setIsInitialLoading(true);
+  actions.setIsFetching(false);
+  actions.setIsPlaceholderData(false);
+};
+
+const loadFirstPage = async <TData>(
+  { fetcher, actions, queryRef }: LoaderContext<TData>,
+  generation: number,
+  hasLoadedRef: RefObject<boolean>,
+) => {
+  try {
+    const result = await fetcher.ensurePage(0);
+    if (generation !== fetcher.generationRef.current) {
+      return;
+    }
+    actions.setPages([result.rows]);
+    if (result.totalCount != null) {
+      actions.setTotalCount(result.totalCount);
+    }
+    const done = isLastPage(result, 1, queryRef.current.pageSize);
+    actions.setExhausted(done);
+    hasLoadedRef.current = true;
+    actions.setIsInitialLoading(false);
+    actions.setIsFetching(false);
+    actions.setIsPlaceholderData(false);
+    // Prefetch-ahead: page 1 starts loading while the user views page 0.
+    if (!done) {
+      void fetcher.ensurePage(1);
+    }
+  } catch {
+    // Safe to continue: a failed page 0 only clears the loading flags; the next query change or loadMore retries.
+    if (generation === fetcher.generationRef.current) {
+      actions.setIsInitialLoading(false);
+      actions.setIsFetching(false);
+    }
+  }
+};
+
+interface FirstPageLoadOptions<TData> extends LoaderContext<TData> {
+  enabled: boolean;
+  isLoaderMode: boolean;
+  queryKey: string;
+  loadPageRef: RefObject<DataTablePageLoader<TData> | undefined>;
+  setClientPages: Dispatch<SetStateAction<number>>;
+}
+
+/** Reset + initial load (page 0) + prefetch page 1 as soon as page 0 lands. */
+const useFirstPageLoad = <TData>({
+  enabled,
+  isLoaderMode,
+  queryKey,
+  loadPageRef,
+  setClientPages,
+  fetcher,
+  actions,
+  queryRef,
+}: FirstPageLoadOptions<TData>) => {
+  /** True after the first successful page-0 settle — later query-key changes keep the previous rows (or an empty body) mounted. */
+  const hasLoadedRef = useRef(false);
+  const { generationRef, cacheRef, resolvedRef, appendPendingRef } = fetcher;
+
+  useEffect(() => {
+    setClientPages(1);
+    if (!enabled || !loadPageRef.current) {
+      return;
+    }
+    generationRef.current += 1;
+    const generation = generationRef.current;
+    cacheRef.current = new Map();
+    resolvedRef.current = new Map();
+    appendPendingRef.current = false;
+    resetLoaderState(actions, hasLoadedRef.current);
+    void loadFirstPage({ fetcher, actions, queryRef }, generation, hasLoadedRef);
+  }, [
+    enabled,
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- isLoaderMode flips when a loader is first supplied; that must restart page 0
+    isLoaderMode,
+    queryKey,
+    fetcher,
+    generationRef,
+    cacheRef,
+    resolvedRef,
+    appendPendingRef,
+    actions,
+    queryRef,
+    loadPageRef,
+    setClientPages,
+  ]);
+};
+
+/** Settles one fetched page into state and keeps one page ahead of the viewport. */
+const appendLoadedPage = <TData>(
+  { fetcher, actions, queryRef }: LoaderContext<TData>,
+  nextPage: number,
+  result: PageLoadResult<TData>,
+) => {
+  fetcher.appendPendingRef.current = false;
+  actions.setIsAppending(false);
+  actions.setPages((prev) => (prev.length === nextPage ? [...prev, result.rows] : prev));
+  if (result.totalCount != null) {
+    actions.setTotalCount(result.totalCount);
+  }
+  if (isLastPage(result, nextPage + 1, queryRef.current.pageSize)) {
+    actions.setExhausted(true);
+  } else {
+    void fetcher.ensurePage(nextPage + 1);
+  }
+};
+
+const appendFetchedPage = async <TData>(context: LoaderContext<TData>, nextPage: number, generation: number) => {
+  const { fetcher, actions } = context;
+  try {
+    const result = await fetcher.ensurePage(nextPage);
+    if (generation === fetcher.generationRef.current) {
+      appendLoadedPage(context, nextPage, result);
+    }
+  } catch {
+    // Safe to continue: a failed append clears the pending flag so the next loadMore retries.
+    if (generation === fetcher.generationRef.current) {
+      fetcher.appendPendingRef.current = false;
+      actions.setIsAppending(false);
+    }
+  }
+};
+
+interface LoadMoreOptions<TData> extends LoaderContext<TData> {
+  enabled: boolean;
+  loadPageRef: RefObject<DataTablePageLoader<TData> | undefined>;
+  pagesLoaded: number;
+  exhausted: boolean;
+  isInitialLoading: boolean;
+}
+
+const useLoadMore = <TData>({
+  enabled,
+  loadPageRef,
+  pagesLoaded,
+  exhausted,
+  isInitialLoading,
+  fetcher,
+  actions,
+  queryRef,
+}: LoadMoreOptions<TData>) => {
+  // Latest-value refs: the stable loadMore callback reads current state synchronously.
+  const pagesLoadedRef = useRef(0);
+  // oxlint-disable-next-line react/refs -- latest-value ref synced during render so async loaders and stable callbacks read current props
+  pagesLoadedRef.current = pagesLoaded;
+  const exhaustedRef = useRef(false);
+  // oxlint-disable-next-line react/refs -- latest-value ref synced during render so async loaders and stable callbacks read current props
+  exhaustedRef.current = exhausted;
+  const { generationRef, appendPendingRef, resolvedRef } = fetcher;
+  const initialLoadingRef = useRef(false);
+  // oxlint-disable-next-line react/refs -- latest-value ref synced during render so async loaders and stable callbacks read current props
+  initialLoadingRef.current = isInitialLoading;
+
+  return useCallback(() => {
+    const blocked = exhaustedRef.current || initialLoadingRef.current || appendPendingRef.current;
+    if (!enabled || !loadPageRef.current || blocked) {
+      return;
+    }
+    const generation = generationRef.current;
+    const nextPage = pagesLoadedRef.current;
+    appendPendingRef.current = true;
+
+    // Prefetched and resolved — append synchronously, no tail skeleton.
+    const resolved = resolvedRef.current.get(nextPage);
+    if (resolved) {
+      appendLoadedPage({ fetcher, actions, queryRef }, nextPage, resolved);
+      return;
+    }
+
+    // Cache miss or prefetch still in flight — honest loading affordance.
+    actions.setIsAppending(true);
+    void appendFetchedPage({ fetcher, actions, queryRef }, nextPage, generation);
+  }, [enabled, loadPageRef, fetcher, generationRef, appendPendingRef, resolvedRef, actions, queryRef]);
+};
+
 export const useInfiniteRows = <TData = unknown>({
   enabled,
   loadPage,
@@ -96,7 +398,7 @@ export const useInfiniteRows = <TData = unknown>({
     () => JSON.stringify({ sorting, filters, columnFilters, globalFilter, pageSize }),
     [sorting, filters, columnFilters, globalFilter, pageSize],
   );
-  const queryRef = useRef({ sorting, filters, columnFilters, globalFilter, pageSize });
+  const queryRef = useRef<PageQuery>({ sorting, filters, columnFilters, globalFilter, pageSize });
   // oxlint-disable-next-line react/refs -- latest-value ref synced during render so async loaders and stable callbacks read current props
   queryRef.current = { sorting, filters, columnFilters, globalFilter, pageSize };
 
@@ -114,206 +416,21 @@ export const useInfiniteRows = <TData = unknown>({
   );
 
   // ---- Loader mode ----
-  const [pages, setPages] = useState<TData[][]>([]);
-  const [totalCount, setTotalCount] = useState<number | undefined>();
-  const [exhausted, setExhausted] = useState(false);
-  const [isInitialLoading, setIsInitialLoading] = useState(false);
-  const [isFetching, setIsFetching] = useState(false);
-  const [isPlaceholderData, setIsPlaceholderData] = useState(false);
-  const [isAppending, setIsAppending] = useState(false);
-  /** True after the first successful page-0 settle — later query-key
-   * changes keep the previous rows (or an empty body) mounted. */
-  const hasLoadedRef = useRef(false);
-
-  const generationRef = useRef(0);
-  const cacheRef = useRef<Map<number, Promise<PageLoadResult<TData>>>>(new Map());
-  /** Pages whose promise already resolved — appended synchronously (no tail skeleton). */
-  const resolvedRef = useRef<Map<number, PageLoadResult<TData>>>(new Map());
-  const appendPendingRef = useRef(false);
-
-  const ensurePage = useCallback(async (pageIndex: number): Promise<PageLoadResult<TData>> => {
-    const cached = cacheRef.current.get(pageIndex);
-    if (cached) {
-      return await cached;
-    }
-    const loader = loadPageRef.current;
-    if (!loader) {
-      return { rows: [] };
-    }
-    const q = queryRef.current;
-    const generation = generationRef.current;
-    const promise = loader({
-      pageIndex,
-      pageSize: q.pageSize,
-      sorting: q.sorting,
-      filters: q.filters,
-      columnFilters: q.columnFilters,
-      globalFilter: q.globalFilter,
-    });
-    cacheRef.current.set(pageIndex, promise);
-    const track = async () => {
-      try {
-        const result = await promise;
-        if (generation !== generationRef.current) {
-          return;
-        }
-        resolvedRef.current.set(pageIndex, result);
-      } catch {
-        // Failed loads are evicted so the next loadMore retries instead of
-        // permanently caching the rejection. The caller's await surfaces the error.
-        if (cacheRef.current.get(pageIndex) === promise) {
-          cacheRef.current.delete(pageIndex);
-        }
-      }
-    };
-    void track();
-    return await promise;
-  }, []);
-
-  // Reset + initial load (page 0) + prefetch page 1 as soon as page 0 lands.
-  // Query-key changes (filter/sort/search/pageSize) must NOT blank the body:
-  // previous rows stay as placeholderData until the new page 0 arrives
-  // (keepPreviousData). Only the very first load (no prior rows) may set
-  // isInitialLoading and clear the page cache visually.
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect, react-doctor/no-adjust-state-on-prop-change -- a query-key change resets the revealed chunks; documented reset semantics
-    setClientPages(1);
-    if (!enabled || !loadPageRef.current) {
-      return;
-    }
-    generationRef.current += 1;
-    const generation = generationRef.current;
-    cacheRef.current = new Map();
-    resolvedRef.current = new Map();
-    appendPendingRef.current = false;
-    // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- a query-key change resets loader state; documented reset semantics
-    setExhausted(false);
-    // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- part of the documented query-key reset above
-    setIsAppending(false);
-    const keepPlaceholder = hasLoadedRef.current;
-    if (keepPlaceholder) {
-      // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- part of the documented query-key reset above
-      setIsFetching(true);
-      // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- part of the documented query-key reset above
-      setIsPlaceholderData(true);
-    } else {
-      // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- part of the documented query-key reset above
-      setPages([]);
-      // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- part of the documented query-key reset above
-      setTotalCount(undefined);
-      // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- part of the documented query-key reset above
-      setIsInitialLoading(true);
-      // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- part of the documented query-key reset above
-      setIsFetching(false);
-      // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- part of the documented query-key reset above
-      setIsPlaceholderData(false);
-    }
-    const loadFirstPage = async () => {
-      try {
-        const result = await ensurePage(0);
-        if (generation !== generationRef.current) {
-          return;
-        }
-        setPages([result.rows]);
-        if (result.totalCount != null) {
-          setTotalCount(result.totalCount);
-        }
-        const done = isLastPage(result, 1, queryRef.current.pageSize);
-        setExhausted(done);
-        hasLoadedRef.current = true;
-        setIsInitialLoading(false);
-        setIsFetching(false);
-        setIsPlaceholderData(false);
-        // Prefetch-ahead: page 1 starts loading while the user views page 0.
-        if (!done) {
-          void ensurePage(1);
-        }
-      } catch {
-        // Safe to continue: a failed page 0 only clears the loading flags; the next query change or loadMore retries.
-        if (generation !== generationRef.current) {
-          return;
-        }
-        setIsInitialLoading(false);
-        setIsFetching(false);
-      }
-    };
-    void loadFirstPage();
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- isLoaderMode flips when a loader is first supplied; that must restart page 0
-  }, [enabled, isLoaderMode, queryKey, ensurePage]);
-
+  const { pages, totalCount, exhausted, isInitialLoading, isFetching, isPlaceholderData, isAppending, actions } =
+    useLoaderState<TData>();
+  const fetcher = usePageFetcher(loadPageRef, queryRef);
+  useFirstPageLoad({ enabled, isLoaderMode, queryKey, loadPageRef, setClientPages, fetcher, actions, queryRef });
   const rows = useMemo(() => pages.flat(), [pages]);
-  const rowsLoadedRef = useRef(0);
-  // oxlint-disable-next-line react/refs -- latest-value ref synced during render so async loaders and stable callbacks read current props
-  rowsLoadedRef.current = rows.length;
-  const pagesLoadedRef = useRef(0);
-  // oxlint-disable-next-line react/refs -- latest-value ref synced during render so async loaders and stable callbacks read current props
-  pagesLoadedRef.current = pages.length;
-  const exhaustedRef = useRef(false);
-  // oxlint-disable-next-line react/refs -- latest-value ref synced during render so async loaders and stable callbacks read current props
-  exhaustedRef.current = exhausted;
-  const initialLoadingRef = useRef(false);
-  // oxlint-disable-next-line react/refs -- latest-value ref synced during render so async loaders and stable callbacks read current props
-  initialLoadingRef.current = isInitialLoading;
-
-  const loadMore = useCallback(() => {
-    if (!enabled || !loadPageRef.current) {
-      return;
-    }
-    if (exhaustedRef.current || initialLoadingRef.current || appendPendingRef.current) {
-      return;
-    }
-    const generation = generationRef.current;
-    const nextPage = pagesLoadedRef.current;
-    appendPendingRef.current = true;
-
-    const appendResult = (result: PageLoadResult<TData>) => {
-      appendPendingRef.current = false;
-      setIsAppending(false);
-      setPages((prev) => {
-        if (prev.length !== nextPage) {
-          return prev;
-        }
-        return [...prev, result.rows];
-      });
-      if (result.totalCount != null) {
-        setTotalCount(result.totalCount);
-      }
-      const done = isLastPage(result, nextPage + 1, queryRef.current.pageSize);
-      if (done) {
-        setExhausted(true);
-      } else {
-        // Keep one page ahead of the viewport.
-        void ensurePage(nextPage + 1);
-      }
-    };
-
-    // Prefetched and resolved — append synchronously, no tail skeleton.
-    const resolved = resolvedRef.current.get(nextPage);
-    if (resolved) {
-      appendResult(resolved);
-      return;
-    }
-
-    // Cache miss or prefetch still in flight — honest loading affordance.
-    setIsAppending(true);
-    const appendNextPage = async () => {
-      try {
-        const result = await ensurePage(nextPage);
-        if (generation !== generationRef.current) {
-          return;
-        }
-        appendResult(result);
-      } catch {
-        // Safe to continue: a failed append clears the pending flag so the next loadMore retries.
-        if (generation !== generationRef.current) {
-          return;
-        }
-        appendPendingRef.current = false;
-        setIsAppending(false);
-      }
-    };
-    void appendNextPage();
-  }, [enabled, ensurePage]);
+  const loadMore = useLoadMore({
+    enabled,
+    loadPageRef,
+    pagesLoaded: pages.length,
+    exhausted,
+    isInitialLoading,
+    fetcher,
+    actions,
+    queryRef,
+  });
 
   return {
     isLoaderMode,

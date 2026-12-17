@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import type { ReactNode } from 'react';
 import { Image as TamaguiImage, useStyle } from 'tamagui';
 import type { ViewProps } from 'tamagui';
 
@@ -97,67 +96,12 @@ const scaledDimension = (
   return other !== undefined && hasRatio(aspectRatio) ? Math.round(scale(other, aspectRatio)) : undefined;
 };
 
-// oxlint-disable-next-line eslint/complexity -- the branches are prop defaults and the RN Image props passed straight through
-export const Image = ({
-  alt = '',
-  blurRadius,
-  capInsets,
-  crossOrigin: _crossOrigin,
-  defaultSource,
-  fadeDuration,
-  loadingIndicatorSource,
-  objectFit: objectFitProp,
-  objectPosition,
-  onError,
-  onLoad,
-  onLoadEnd,
-  onLoadStart,
-  onPartialLoad,
-  onProgress,
-  progressiveRenderingEnabled,
-  referrerPolicy: _referrerPolicy,
-  resizeMethod,
-  // oxlint-disable-next-line typescript/no-deprecated -- `source` is still a supported input (RN-style assets); useResolvedImageSource normalizes it with `src`
-  source: sourceProp,
-  src,
-  srcSet,
-  svg,
-  tintColor,
-  fill = false,
-  sizes: _sizes,
-  loading: _loading,
-  priority: _priority,
-  placeholder = 'empty',
-  placeholderSrc,
-  fallback,
-  framed,
-  size,
-  compact = false,
-  groupPosition,
-  groupOrientation,
-  decoding: _decoding,
-  onPress,
-  disabled,
-  width,
-  height,
-  aspectRatio: aspectRatioProp,
-  borderRadius,
-  ...props
-}: ImageProps) => {
-  const { source, imageUriSource, resolvedSrc } = useResolvedImageSource(sourceProp, src);
-  const hasSource = hasImageSource(imageUriSource, resolvedSrc, source);
-  const thumbnail = hasThumbnailSize(size);
-  const isFramed = framed ?? thumbnail;
-  const objectFit = resolveObjectFit(objectFitProp, fill || thumbnail);
-  // SAFETY: only ViewProps-compatible style keys (width/height/aspectRatio and the rest-props) are read back via `style`.
-  const style = useStyle({ width, height, aspectRatio: aspectRatioProp, ...props } as ViewProps);
-
-  const { status, handleLoad, handleError } = useImageStatus(hasSource, resolvedSrc, { onLoad, onError });
-
-  const isSvg = useMemo(() => isSvgUri(resolvedSrc, svg), [resolvedSrc, svg]);
-
-  const aspectRatio = useAspectRatio(aspectRatioProp, style.aspectRatio, imageUriSource);
-
+const useCalculatedSize = (
+  style: Pick<ViewProps, 'width' | 'height' | 'aspectRatio'>,
+  width: Dimension,
+  height: Dimension,
+  aspectRatio: number | undefined,
+) => {
   const calculatedHeight = useMemo(
     () =>
       scaledDimension(
@@ -180,67 +124,198 @@ export const Image = ({
     [style.height, style.width, height, width, aspectRatio],
   );
 
+  return { calculatedWidth, calculatedHeight };
+};
+
+type NativeImagePassThrough = Pick<
+  ImageProps,
+  | 'blurRadius'
+  | 'capInsets'
+  | 'defaultSource'
+  | 'fadeDuration'
+  | 'loadingIndicatorSource'
+  | 'onLoadEnd'
+  | 'onLoadStart'
+  | 'onPartialLoad'
+  | 'onProgress'
+  | 'progressiveRenderingEnabled'
+  | 'resizeMethod'
+  | 'srcSet'
+  | 'tintColor'
+>;
+
+interface NativeMediaProps {
+  alt: string;
+  svgUri: string | undefined;
+  freeSize: { width: number | undefined; height: number | undefined } | null;
+  objectFit: ReturnType<typeof resolveObjectFit>;
+  onError: ReturnType<typeof useImageStatus>['handleError'];
+  onLoad: ReturnType<typeof useImageStatus>['handleLoad'];
+  source: ReturnType<typeof useResolvedImageSource>['imageUriSource'];
+  rnProps: NativeImagePassThrough;
+  mediaProps: ReturnType<typeof mediaFillProps>;
+}
+
+const NativeMedia = ({
+  alt,
+  svgUri,
+  freeSize,
+  objectFit,
+  onError,
+  onLoad,
+  source,
+  rnProps,
+  mediaProps,
+}: NativeMediaProps) => {
+  if (svgUri !== undefined && svgUri !== '') {
+    return (
+      <SvgUri
+        accessibilityLabel={alt}
+        height={freeSize?.height}
+        onError={onError}
+        onLoad={onLoad}
+        preserveAspectRatio={svgPreserveAspectRatio(objectFit)}
+        uri={svgUri}
+        width={freeSize?.width}
+      />
+    );
+  }
   // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, anti-slop/no-known-value-widening -- handlers are RN-shaped (ImageProps) but the underlying RN Image events differ; no shared event type exists to key this by
-  const loadHandlers: Record<string, unknown> = { onError: handleError, onLoad: handleLoad };
+  const loadHandlers: Record<string, unknown> = { onError, onLoad };
+  return (
+    <TamaguiImage
+      alt={alt}
+      {...rnProps}
+      {...loadHandlers}
+      // oxlint-disable-next-line typescript/no-deprecated -- RN Image still needs resizeMode; objectFit is not honored on native
+      resizeMode={objectFitToResizeMode(objectFit)}
+      // oxlint-disable-next-line typescript/no-deprecated -- RN Image requires `source`; Tamagui's `src` is web-only
+      source={source}
+      {...mediaProps}
+      {...freeSize}
+    />
+  );
+};
+
+/** The URI to hand the SVG renderer: only a single (non-array) source of an SVG image qualifies. */
+const svgUriOf = (isSvg: boolean, imageUriSource: ReturnType<typeof useResolvedImageSource>['imageUriSource']) =>
+  isSvg && !Array.isArray(imageUriSource) ? imageUriSource?.uri : undefined;
+
+/** Web-only props React Native's Image has no use for. */
+const withoutWebOnly = ({
+  crossOrigin: _crossOrigin,
+  referrerPolicy: _referrerPolicy,
+  sizes: _sizes,
+  loading: _loading,
+  priority: _priority,
+  decoding: _decoding,
+  ...rest
+}: ImageProps) => rest;
+
+export const Image = (allProps: ImageProps) => {
+  const {
+    alt = '',
+    blurRadius,
+    capInsets,
+    defaultSource,
+    fadeDuration,
+    loadingIndicatorSource,
+    objectFit: objectFitProp,
+    objectPosition,
+    onError,
+    onLoad,
+    onLoadEnd,
+    onLoadStart,
+    onPartialLoad,
+    onProgress,
+    progressiveRenderingEnabled,
+    resizeMethod,
+    // oxlint-disable-next-line typescript/no-deprecated -- `source` is still a supported input (RN-style assets); useResolvedImageSource normalizes it with `src`
+    source: sourceProp,
+    src,
+    srcSet,
+    svg,
+    tintColor,
+    fill = false,
+    placeholder = 'empty',
+    placeholderSrc,
+    fallback,
+    framed,
+    size,
+    compact = false,
+    groupPosition,
+    groupOrientation,
+    onPress,
+    disabled,
+    width,
+    height,
+    aspectRatio: aspectRatioProp,
+    borderRadius,
+    ...rest
+  } = allProps;
+  const props = withoutWebOnly(rest);
+  const { source, imageUriSource, resolvedSrc } = useResolvedImageSource(sourceProp, src);
+  const hasSource = hasImageSource(imageUriSource, resolvedSrc, source);
+  const thumbnail = hasThumbnailSize(size);
+  const isFramed = framed ?? thumbnail;
+  const fillsFrame = fill || thumbnail;
+  const objectFit = resolveObjectFit(objectFitProp, fillsFrame);
+  // SAFETY: only ViewProps-compatible style keys (width/height/aspectRatio and the rest-props) are read back via `style`.
+  const style = useStyle({ width, height, aspectRatio: aspectRatioProp, ...props } as ViewProps);
+
+  const { status, handleLoad, handleError } = useImageStatus(hasSource, resolvedSrc, { onLoad, onError });
+
+  const isSvg = useMemo(() => isSvgUri(resolvedSrc, svg), [resolvedSrc, svg]);
+
+  const aspectRatio = useAspectRatio(aspectRatioProp, style.aspectRatio, imageUriSource);
+
+  const { calculatedWidth, calculatedHeight } = useCalculatedSize(style, width, height, aspectRatio);
 
   if (isEmptyImage({ hasSource, isFramed, fallback, fill, size })) {
     return null;
   }
 
+  const frameAspectRatio = aspectRatioProp ?? aspectRatio;
   const mediaProps = mediaFillProps({
     fill,
     thumbnail,
     width,
     height,
-    aspectRatio: aspectRatioProp ?? aspectRatio,
+    aspectRatio: frameAspectRatio,
     objectFit,
     objectPosition,
   });
 
-  const svgUri = isSvg && !Array.isArray(imageUriSource) ? imageUriSource?.uri : undefined;
-  const hasSvgUri = svgUri !== undefined && svgUri !== '';
-  const dimensionsFree = fill || thumbnail;
-  const freeSize = dimensionsFree ? null : { width: calculatedWidth, height: calculatedHeight };
+  const freeSize = fillsFrame ? null : { width: calculatedWidth, height: calculatedHeight };
 
-  let media: ReactNode = null;
-  if (hasSource && status !== 'error') {
-    media = hasSvgUri ? (
-      <SvgUri
-        accessibilityLabel={alt}
-        height={freeSize?.height}
+  const media =
+    hasSource && status !== 'error' ? (
+      <NativeMedia
+        alt={alt}
+        svgUri={svgUriOf(isSvg, imageUriSource)}
+        freeSize={freeSize}
+        objectFit={objectFit}
         onError={handleError}
         onLoad={handleLoad}
-        preserveAspectRatio={svgPreserveAspectRatio(objectFit)}
-        uri={svgUri}
-        width={freeSize?.width}
-      />
-    ) : (
-      <TamaguiImage
-        alt={alt}
-        blurRadius={blurRadius}
-        capInsets={capInsets}
-        defaultSource={defaultSource}
-        fadeDuration={fadeDuration}
-        loadingIndicatorSource={loadingIndicatorSource}
-
-        {...loadHandlers}
-        onLoadEnd={onLoadEnd}
-        onLoadStart={onLoadStart}
-        onPartialLoad={onPartialLoad}
-        onProgress={onProgress}
-        progressiveRenderingEnabled={progressiveRenderingEnabled}
-        resizeMethod={resizeMethod}
-        // oxlint-disable-next-line typescript/no-deprecated -- RN Image still needs resizeMode; objectFit is not honored on native
-        resizeMode={objectFitToResizeMode(objectFit)}
-        // oxlint-disable-next-line typescript/no-deprecated -- RN Image requires `source`; Tamagui's `src` is web-only
         source={imageUriSource}
-        srcSet={srcSet}
-        tintColor={tintColor}
-        {...mediaProps}
-        {...freeSize}
+        rnProps={{
+          blurRadius,
+          capInsets,
+          defaultSource,
+          fadeDuration,
+          loadingIndicatorSource,
+          onLoadEnd,
+          onLoadStart,
+          onPartialLoad,
+          onProgress,
+          progressiveRenderingEnabled,
+          resizeMethod,
+          srcSet,
+          tintColor,
+        }}
+        mediaProps={mediaProps}
       />
-    );
-  }
+    ) : null;
 
   return (
     <ImageFrame
@@ -253,7 +328,7 @@ export const Image = ({
       size={size}
       width={width}
       height={height}
-      aspectRatio={aspectRatioProp ?? aspectRatio}
+      aspectRatio={frameAspectRatio}
       borderRadius={borderRadius}
       objectFit={objectFit}
       objectPosition={objectPosition}

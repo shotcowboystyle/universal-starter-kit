@@ -52,35 +52,39 @@ const settableNames = (css: string): string[] => {
   return [...names].toSorted();
 };
 
-/**
- * The selector of the rule a given offset sits inside: walk back to the
- * unmatched `{`, then back again to the end of the previous block.
- */
-const enclosingSelector = (css: string, index: number): string => {
+/** Index of the `{` that opens the block containing `index`, or -1 at top level. */
+const openingBrace = (css: string, index: number): number => {
   let depth = 0;
-  let open = -1;
   for (let i = index; i >= 0; i -= 1) {
     if (css[i] === '}') {
       depth += 1;
     } else if (css[i] === '{') {
       if (depth === 0) {
-        open = i;
-        break;
+        return i;
       }
       depth -= 1;
     }
   }
-  if (open === -1) {
-    return '';
-  }
-  let start = 0;
+  return -1;
+};
+
+/** Offset just past the previous `}` / `{` / `;` before `open`, i.e. where its selector begins. */
+const selectorStart = (css: string, open: number): number => {
   for (let i = open - 1; i >= 0; i -= 1) {
     if (css[i] === '}' || css[i] === '{' || css[i] === ';') {
-      start = i + 1;
-      break;
+      return i + 1;
     }
   }
-  return css.slice(start, open).trim();
+  return 0;
+};
+
+/**
+ * The selector of the rule a given offset sits inside: walk back to the
+ * unmatched `{`, then back again to the end of the previous block.
+ */
+const enclosingSelector = (css: string, index: number): string => {
+  const open = openingBrace(css, index);
+  return open === -1 ? '' : css.slice(selectorStart(css, open), open).trim();
 };
 
 // ── A theme fixture with HEX raws, so the hex ban is not vacuous ──────────────

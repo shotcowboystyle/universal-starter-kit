@@ -1,3 +1,4 @@
+import { NextRequest } from 'next/server';
 import { describe, expect, it, vi } from 'vitest';
 
 import { routing } from '@/i18n/routing';
@@ -38,5 +39,39 @@ describe('Middleware', () => {
 
   it('should use routing config from i18n', () => {
     expect(routing).toBeDefined();
+  });
+
+  describe('auth gate', () => {
+    const request = (path: string, cookie?: string) =>
+      new NextRequest(`http://localhost${path}`, cookie === undefined ? undefined : { headers: { cookie } });
+
+    it.each(['/en/login', '/api/health', '/_next/static/x.js'])('lets the public route %s through to i18n routing', async (path) => {
+      const response = await middleware(request(path));
+
+      expect(response).toStrictEqual({ routingConfig: routing });
+    });
+
+    it.each(['jwt=abc', 'isAuthenticated=true'])('lets a request with the %s cookie through', async (cookie) => {
+      const response = await middleware(request('/en/boards', cookie));
+
+      expect(response).toStrictEqual({ routingConfig: routing });
+    });
+
+    it('redirects an anonymous request to the login page of its locale, remembering the path', async () => {
+      const response = await middleware(request('/en/boards'));
+
+      expect(response).toBeInstanceOf(Response);
+      const location = new URL((response as Response).headers.get('location') ?? '');
+      expect(location.pathname).toBe('/en/login');
+      expect(location.searchParams.get('callbackUrl')).toBe('/en/boards');
+    });
+
+    it('uses the default locale when the path has no known locale prefix', async () => {
+      const response = await middleware(request('/boards', 'jwt='));
+
+      const location = new URL((response as Response).headers.get('location') ?? '');
+      expect(location.pathname).toBe(`/${routing.defaultLocale}/login`);
+      expect(location.searchParams.get('callbackUrl')).toBe('/boards');
+    });
   });
 });

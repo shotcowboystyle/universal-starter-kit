@@ -66,19 +66,115 @@ export interface CodeBlockProps {
   size?: string;
 }
 
-export const CodeBlock = ({
-  children = '',
-  language = 'tsx',
-  theme,
-  showLineNumbers: propShowLineNumbers,
-  highlightLines = NO_HIGHLIGHT_LINES,
-  disableCopy,
-  size,
-}: CodeBlockProps) => {
+const canTweenReveal = (
+  transition: Parameters<typeof settleMs>[0],
+  fullHeight: number | null,
+  clampHeight: number,
+): fullHeight is number => transition != null && transition !== '' && fullHeight != null && fullHeight > clampHeight;
+
+/**
+ * Reveal tween: "Show more" measures the clamped wrapper's full content
+ * height and tweens maxHeight (size-derived) → measured px on the knob
+ * transition (revealing to intrinsic height cannot tween — the
+ * AnimationLab auto-height defect), then releases the clamp once settled.
+ */
+const useRevealClamp = (isLong: boolean, transition: Parameters<typeof settleMs>[0], clampHeight: number) => {
+  const [isCutoff, setIsCutoff] = useState(isLong);
+  const [expandTarget, setExpandTarget] = useState<number | null>(null);
+  const clampRef = useRef<(TamaguiElement & { scrollHeight?: number }) | null>(null);
+  const revealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (revealTimerRef.current != null) {
+        clearTimeout(revealTimerRef.current);
+      }
+    },
+    [],
+  );
+  const revealAll = () => {
+    // scrollHeight exists on web DOM nodes only; native elements leave it undefined.
+    const fullHeight = clampRef.current?.scrollHeight ?? null;
+    // No tween possible (reduced motion / animation=none, native — the RN
+    // driver applies layout props directly — or nothing to grow): reveal now.
+    if (!canTweenReveal(transition, fullHeight, clampHeight)) {
+      setIsCutoff(false);
+      return;
+    }
+    setExpandTarget(fullHeight);
+    revealTimerRef.current = setTimeout(() => {
+      revealTimerRef.current = null;
+      // content height equals the clamp by now — removing it is invisible
+      setExpandTarget(null);
+      setIsCutoff(false);
+    }, settleMs(transition));
+  };
+  return { isCutoff, expandTarget, clampRef, revealAll };
+};
+
+const RevealFade = ({ height, label, onReveal }: { height: number; label: string; onReveal: () => void }) => (
+  <LinearGradient
+    position="absolute"
+    bottom={0}
+    left={0}
+    right={0}
+    height={height}
+    colors={['$backgroundTransparent', '$background']}
+    zIndex={zIndex.localTop}>
+    <Spacer flex={1} />
+    <Button
+      onPress={onReveal}
+      alignSelf="center">
+      {label}
+    </Button>
+    <Spacer size="$4" />
+  </LinearGradient>
+);
+
+const CopyCap = ({ size, onActivate }: { size: FontSizeTokens; onActivate: () => void }) => {
+  const touch = useTouchSurface();
+  const capSquare = sizeRecipeForToken(String(size), { touch }).height;
+  return (
+    <XStack
+      position="absolute"
+      top={0}
+      insetInlineEnd={0}
+      zIndex={zIndex.localTop}>
+      <Input.Button
+        glyphRing
+        size={size}
+        type="button"
+        aria-label="Copy to clipboard"
+        data-press-min={MIN_PRESS_TARGET}
+        hitSlop={capSquare < MIN_PRESS_TARGET ? pressTargetHitSlop(capSquare) : undefined}
+        onPress={onActivate}
+        onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            onActivate();
+          }
+        }}>
+        <Input.Icon aria-hidden>
+          <ClipboardIcon />
+        </Input.Icon>
+      </Input.Button>
+    </XStack>
+  );
+};
+
+export const CodeBlock = (props: CodeBlockProps) => {
+  const {
+    children = '',
+    language = 'tsx',
+    theme,
+    showLineNumbers: propShowLineNumbers,
+    highlightLines = NO_HIGHLIGHT_LINES,
+    disableCopy,
+    size,
+  } = props;
   const { region, copy } = useCopyFeedback();
   const { t } = useTranslation();
   const { knobProps } = useResolvedKnobs();
-  const touch = useTouchSurface();
   // Content type scale follows the size knob (via sizeToken);
   // an explicit size prop ejects.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: `size` is documented as a font size token and sizeToken is a `$n` size stop
@@ -91,40 +187,8 @@ export const CodeBlock = ({
   const lines = tokens?.length ?? codeText.split('\n').length;
   const showLineNumbers = propShowLineNumbers ?? lines > 10;
   const isLong = lines > VISIBLE_LINES;
-  const [isCutoff, setIsCutoff] = useState(isLong);
-  // Reveal tween: "Show more" measures the clamped wrapper's full content
-  // height and tweens maxHeight (size-derived) → measured px on the knob
-  // transition (revealing to intrinsic height cannot tween — the
-  // AnimationLab auto-height defect), then releases the clamp once settled.
-  const [expandTarget, setExpandTarget] = useState<number | null>(null);
-  const clampRef = useRef<(TamaguiElement & { scrollHeight?: number }) | null>(null);
-  const revealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (revealTimerRef.current != null) {
-        clearTimeout(revealTimerRef.current);
-      }
-    },
-    [],
-  );
   const { transition } = knobProps;
-  const revealAll = () => {
-    // scrollHeight exists on web DOM nodes only; native elements leave it undefined.
-    const fullHeight = clampRef.current?.scrollHeight ?? null;
-    // No tween possible (reduced motion / animation=none, native — the RN
-    // driver applies layout props directly — or nothing to grow): reveal now.
-    if (transition == null || transition === '' || fullHeight == null || fullHeight <= clampHeight) {
-      setIsCutoff(false);
-      return;
-    }
-    setExpandTarget(fullHeight);
-    revealTimerRef.current = setTimeout(() => {
-      revealTimerRef.current = null;
-      // content height equals the clamp by now — removing it is invisible
-      setExpandTarget(null);
-      setIsCutoff(false);
-    }, settleMs(transition));
-  };
+  const { isCutoff, expandTarget, clampRef, revealAll } = useRevealClamp(isLong, transition, clampHeight);
   const clamped = isCutoff || expandTarget != null;
   // Copy is the same Input.Button glyph-ring cap the CopyField/Password
   // slot uses; confirm is notify() and the glyph does not flip
@@ -133,7 +197,6 @@ export const CodeBlock = ({
   const activateCopy = () => {
     void copy(codeText);
   };
-  const capSquare = sizeRecipeForToken(String(codeSize), { touch }).height;
 
   return (
     <YStack
@@ -150,22 +213,11 @@ export const CodeBlock = ({
             ...knobProps.borderRadius,
           })}>
           {isCutoff && expandTarget == null && (
-            <LinearGradient
-              position="absolute"
-              bottom={0}
-              left={0}
-              right={0}
+            <RevealFade
               height={fadeHeight}
-              colors={['$backgroundTransparent', '$background']}
-              zIndex={zIndex.localTop}>
-              <Spacer flex={1} />
-              <Button
-                onPress={revealAll}
-                alignSelf="center">
-                {t('Show more')}
-              </Button>
-              <Spacer size="$4" />
-            </LinearGradient>
+              label={t('Show more')}
+              onReveal={revealAll}
+            />
           )}
           <Pre
             {...knobProps.borderRadius}
@@ -194,31 +246,10 @@ export const CodeBlock = ({
             </ScrollView>
           </Pre>
           {showCopy && (
-            <XStack
-              position="absolute"
-              top={0}
-              insetInlineEnd={0}
-              zIndex={zIndex.localTop}>
-              <Input.Button
-                glyphRing
-                size={codeSize}
-                type="button"
-                aria-label="Copy to clipboard"
-                data-press-min={MIN_PRESS_TARGET}
-                hitSlop={capSquare < MIN_PRESS_TARGET ? pressTargetHitSlop(capSquare) : undefined}
-                onPress={activateCopy}
-                onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    activateCopy();
-                  }
-                }}>
-                <Input.Icon aria-hidden>
-                  <ClipboardIcon />
-                </Input.Icon>
-              </Input.Button>
-            </XStack>
+            <CopyCap
+              size={codeSize}
+              onActivate={activateCopy}
+            />
           )}
         </YStack>
       </ErrorBoundary>

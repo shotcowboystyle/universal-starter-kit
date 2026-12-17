@@ -3,14 +3,17 @@ import { NotificationFeedbackType, notificationAsync } from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable } from 'react-native';
+import { Pressable } from 'react-native';
 
+import { FullScreenSpinner } from '@/components/full-screen-spinner';
 import { renderHeaderRight } from '@/components/header-buttons';
 import { TaskForm } from '@/components/task-form';
 import { useConfirmDeleteTask } from '@/hooks/use-confirm-delete-task';
 import { useTaskFormState } from '@/hooks/use-task-form-state';
 import { useTask, useUpdateTask, useDeleteTask } from '@/hooks/use-tasks';
 import { useUsers } from '@/hooks/use-users';
+import { translateOr } from '@/lib/confirm-delete';
+import { taskFormValues } from '@/lib/task-form-values';
 
 const TaskDetailScreen = () => {
   const { taskId } = useLocalSearchParams<{ taskId: string }>();
@@ -40,12 +43,13 @@ const TaskDetailScreen = () => {
 
   useEffect(() => {
     if (task != null) {
+      const values = taskFormValues(task);
       // oxlint-disable-next-line react/set-state-in-effect -- seeds editable form state from fetched task
-      setTitle(task.title);
-      setDescription(task.description ?? '');
-      setStatus(task.status);
-      setAssigneeId(task.assignee?._id ?? null);
-      setDueDate(task.dueDate == null ? null : new Date(task.dueDate));
+      setTitle(values.title);
+      setDescription(values.description);
+      setStatus(values.status);
+      setAssigneeId(values.assigneeId);
+      setDueDate(values.dueDate);
     }
   }, [task]);
 
@@ -87,15 +91,7 @@ const TaskDetailScreen = () => {
   };
 
   if (isLoading) {
-    return (
-      <View
-        flex={1}
-        alignItems="center"
-        justifyContent="center"
-        backgroundColor="$background">
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <FullScreenSpinner />;
   }
 
   if (task == null) {
@@ -127,15 +123,16 @@ const TaskDetailScreen = () => {
           <Text
             fontWeight="600"
             color="$destructive">
-            {t('kanban.task.delete') || 'Delete Task'}
+            {translateOr(t, 'kanban.task.delete', 'Delete Task')}
           </Text>
         </Pressable>
       }>
       <Stack.Screen
         options={{
-          title: t('kanban.task.editTaskTitle') || 'Edit Task',
+          title: translateOr(t, 'kanban.task.editTaskTitle', 'Edit Task'),
           headerBackButtonDisplayMode: 'minimal',
-          headerRight: () => renderHeaderRight(t('common.save') || 'Save', updateTaskMutation.isPending, handleSave),
+          headerRight: () =>
+            renderHeaderRight(translateOr(t, 'common.save', 'Save'), updateTaskMutation.isPending, handleSave),
         }}
       />
     </TaskForm>

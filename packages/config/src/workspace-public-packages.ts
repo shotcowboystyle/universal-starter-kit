@@ -42,6 +42,10 @@ export const exportEntries = (exportsField: ExportTarget | undefined): [string, 
 export const exportSubpaths = (exportsField: ExportTarget | undefined): string[] =>
   exportEntries(exportsField).map(([key]) => key);
 
+/** The condition map of an exports entry; a string, list or absent entry has none. */
+const conditionMap = (entry: ExportTarget | undefined) =>
+  entry == null || isString(entry) || Array.isArray(entry) ? undefined : entry;
+
 /**
  * One condition of one subpath of an `exports` map, e.g. `exports['.'].import`.
  */
@@ -49,16 +53,7 @@ export const exportCondition = (
   exportsField: ExportTarget | undefined,
   subpath: string,
   condition: string,
-): ExportTarget | undefined => {
-  if (exportsField == null || isString(exportsField) || Array.isArray(exportsField)) {
-    return undefined;
-  }
-  const entry = exportsField[subpath];
-  if (entry == null || isString(entry) || Array.isArray(entry)) {
-    return undefined;
-  }
-  return entry[condition];
-};
+): ExportTarget | undefined => conditionMap(conditionMap(exportsField)?.[subpath])?.[condition];
 
 const manifestField = (fields: Map<string, unknown>, key: string): string | undefined => {
   const value = fields.get(key);

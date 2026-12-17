@@ -38,8 +38,10 @@
 import { Button } from '@repo/forms';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { SizableText, XStack, YStack } from 'tamagui';
 
+import { sumTranslate } from '../bench/frame-sampler';
 import type { GraphEventWire } from '../dom/wire';
 import type { GraphInteractionMode } from '../interaction/use-lasso-select';
 import { hasDomRealm } from '../native/DomOnlyStory';
@@ -49,6 +51,9 @@ import { demoGraphSchema } from '../react-flow/demo-node-body';
 import { demoChainDocument } from '../react-flow/fixtures';
 import type { NodeGraphHandle } from '../react-flow/graph-handle';
 import { Background, Controls, reactFlowNodeSelector } from '../react-flow/xy';
+
+import { describeReading, hasMessage } from './layout-reading';
+import type { LayoutReading, ReadoutParts } from './layout-reading';
 
 const schema = demoGraphSchema();
 
@@ -79,24 +84,173 @@ const scrambled = (count: number) =>
   // A deterministic scatter: no Math.random, so two sessions compare.
   demoChainDocument(count, (index) => ({ x: ((index * 137) % 900) - 200, y: ((index * 211) % 700) - 150 }));
 
-/** What the last `{ t: "layoutResult" }` said. */
-interface LayoutReading {
-  readonly runner: string;
-  readonly ms: number;
-  readonly nodeCount: number;
-  /** Set when the engine REJECTED — see the `layoutResult` note in `wire.ts`. */
-  readonly error?: string;
+/** One red failure row, or nothing when there is no text. */
+const FailureNote = ({ text }: { readonly text: string | null }) =>
+  text === null ? null : (
+    <SizableText
+      size="$2"
+      theme="red">
+      {text}
+    </SizableText>
+  );
+
+const PendingNote = ({ text }: { readonly text: string | null }) =>
+  text === null ? null : (
+    <SizableText
+      size="$2"
+      opacity={0.7}>
+      {text}
+    </SizableText>
+  );
+
+const MonoCell = ({ text }: { readonly text: string }) => (
+  <SizableText
+    size="$2"
+    opacity={0.7}
+    fontFamily="$mono">
+    {text}
+  </SizableText>
+);
+
+const LayoutReadout = ({ parts }: { readonly parts: ReadoutParts }) => (
+  <XStack
+    gap="$3"
+    alignItems="center"
+    flexWrap="wrap">
+    <SizableText
+      size="$2"
+      theme={parts.runnerTheme}
+      fontFamily="$mono">
+      {parts.runner}
+    </SizableText>
+    <FailureNote text={parts.wrongRunnerNote} />
+    {/*
+      A REJECTED relayout, which until the m6 device pass answered with
+      nothing at all: the readout sat on "laying out…" forever and that was
+      indistinguishable from a Tidy that never reached the canvas.
+    */}
+    <FailureNote text={parts.rejectionNote} />
+    <MonoCell text={parts.engine} />
+    <MonoCell text={parts.nodes} />
+    <PendingNote text={parts.pendingNote} />
+  </XStack>
+);
+
+/**
+ * The checksum stamp: React Flow places a node with a CSS TRANSFORM, never with
+ * a layout offset. The first version of this read `offsetLeft` / `offsetTop`,
+ * which are 0 for every node at every arrangement — so the checksum was
+ * constant and the story "passed" without measuring anything. Caught in
+ * Chrome, not here.
+ *
+ * WEB ONLY, and honestly so: on device the nodes are inside the WebView and a
+ * Hermes-side `querySelectorAll` has nothing to walk.
+ */
+const stampPositions = (): string => {
+  if (!hasDomRealm) {
+    return 'no DOM on this side of the bridge';
+  }
+  const nodes = globalThis.document.querySelectorAll<HTMLElement>(reactFlowNodeSelector);
+  return `${nodes.length} nodes / ${Math.round(sumTranslate(nodes))}`;
+};
+
+const ChecksumControls = () => {
+  const [checksum, setChecksum] = useState<string | null>(null);
+  return (
+    <>
+      <Button
+        onPress={() => {
+          setChecksum(stampPositions());
+        }}>
+        Stamp positions
+      </Button>
+      <SizableText
+        size="$2"
+        opacity={0.7}>
+        {checksum === null ? 'no stamp yet' : `checksum ${checksum}`}
+      </SizableText>
+    </>
+  );
+};
+
+/**
+ * The handle browser automation drives for the §13.2 measurement.
+ *
+ * A story-only escape hatch, and it is here rather than in the package
+ * because nothing in the package should be reachable from `window`. It now
+ * hangs off `graphRef`, so it reaches the canvas the same way the buttons do.
+ */
+const useParkedHandle = (
+  parked: boolean,
+  graph: RefObject<NodeGraphHandle | null>,
+  reading: LayoutReading | null,
+): void => {
+  useEffect(() => {
+    if (!parked) {
+      return;
+    }
+    (globalThis as unknown as { __mpoAutoLayout?: unknown }).__mpoAutoLayout = {
+      relayout: () => graph.current?.relayout(),
+      fitView: () => graph.current?.fitView(),
+      reading: () => reading,
+    };
+    // oxlint-disable-next-line typescript/consistent-return -- an effect returns a cleanup only when it installed something
+    return () => {
+      delete (globalThis as unknown as { __mpoAutoLayout?: unknown }).__mpoAutoLayout;
+    };
+  }, [parked, graph, reading]);
+};
+
+/** Tracks the last `layoutResult` and whether a Tidy is in flight. */
+const useLayoutReading = (graph: RefObject<NodeGraphHandle | null>) => {
+  const [reading, setReading] = useState<LayoutReading | null>(null);
+  const [pending, setPending] = useState(false);
+
+  const onGraphEvent = useCallback(
+    (event: GraphEventWire) => {
+      if (event.t !== 'layoutResult') {
+        return;
+      }
+      setPending(false);
+      setReading({ runner: event.runner, ms: event.ms, nodeCount: event.nodeCount, error: event.error });
+      // A rejected relayout laid nothing out, so there is nothing to fit and the
+      // fit would only hide the failure by moving the graph.
+      if (hasMessage(event.error)) {
+        return;
+      }
+      /*
+        Re-fit once a tidy has settled — STORY behavior, not package behavior.
+
+        The engine deliberately anchors the tidied box where the old one was
+        (design §8: a tidy that teleports the graph reads as a crash), so a graph
+        that was scattered over 900 units comes back tidy and half off-screen. In
+        a real editor that is right, because the user is looking at a place they
+        chose. In a story nobody chose anything, so the demo fits the result — and
+        it does it through the same handle the buttons use, which is the only door
+        a native sibling has.
+      */
+      graph.current?.fitView();
+    },
+    [graph],
+  );
+
+  const tidy = useCallback(() => {
+    setPending(true);
+    graph.current?.relayout();
+  }, [graph]);
+
+  return { reading, pending, onGraphEvent, tidy };
+};
+
+interface AutoLayoutPageProps {
+  readonly count: number;
+  readonly showChecksum?: boolean;
+  readonly parkHandle?: boolean;
+  readonly fitView?: boolean;
 }
 
 /**
  * The whole page: a sibling toolbar, a readout fed by the wire, and a canvas.
- *
- * `hasWorker` is read on the HOST side, which is the right side: the claim
- * design §13.2 makes is about the platform the canvas runs on, and on native
- * the host and the WebView disagree — Hermes has no `Worker` and the WebView
- * does. So the failing case is stated per platform rather than as one boolean:
- * `inline` is a failure when the realm that produced it had a `Worker` to use,
- * and `hermes-inline` is a first-class pass.
  *
  * THE DEVICE ANSWER IS `worker-blob`, corrected after the m6 device pass. This
  * story used to say `hermes-inline`, and that was a reading of design §8's
@@ -110,111 +264,16 @@ interface LayoutReading {
  * its job; the failing case §13.2 guards against is `inline` WITH a `Worker`,
  * which did not occur.
  */
-// oxlint-disable-next-line eslint/complexity -- a story page: the branches are independent readout rows, not intertwined logic
-const AutoLayoutPage = ({
-  count,
-  showChecksum = false,
-  parkHandle = false,
-  fitView = false,
-}: {
-  readonly count: number;
-  readonly showChecksum?: boolean;
-  readonly parkHandle?: boolean;
-  readonly fitView?: boolean;
-}) => {
+const AutoLayoutPage = ({ count, showChecksum, parkHandle, fitView }: AutoLayoutPageProps) => {
   const graph = useRef<NodeGraphHandle>(null);
   const [mode, setMode] = useState<GraphInteractionMode>('pan');
-  const [reading, setReading] = useState<LayoutReading | null>(null);
-  const [pending, setPending] = useState(false);
-  const [checksum, setChecksum] = useState<string | null>(null);
+  const { reading, pending, onGraphEvent, tidy } = useLayoutReading(graph);
   const document = useMemo(() => scrambled(count), [count]);
-
-  const onGraphEvent = useCallback((event: GraphEventWire) => {
-    if (event.t !== 'layoutResult') {
-      return;
-    }
-    setPending(false);
-    setReading({
-      runner: event.runner,
-      ms: event.ms,
-      nodeCount: event.nodeCount,
-      error: event.error,
-    });
-    // A rejected relayout laid nothing out, so there is nothing to fit and the
-    // fit would only hide the failure by moving the graph.
-    if (event.error !== undefined && event.error !== '') {
-      return;
-    }
-    /*
-      Re-fit once a tidy has settled — STORY behavior, not package behavior.
-
-      The engine deliberately anchors the tidied box where the old one was
-      (design §8: a tidy that teleports the graph reads as a crash), so a graph
-      that was scattered over 900 units comes back tidy and half off-screen. In
-      a real editor that is right, because the user is looking at a place they
-      chose. In a story nobody chose anything, so the demo fits the result — and
-      it does it through the same handle the buttons use, which is the only door
-      a native sibling has.
-    */
-    graph.current?.fitView();
-  }, []);
-
-  const tidy = useCallback(() => {
-    setPending(true);
-    graph.current?.relayout();
-  }, []);
-
-  /**
-   * React Flow places a node with a CSS TRANSFORM, never with a layout offset.
-   * The first version of this read `offsetLeft` / `offsetTop`, which are 0 for
-   * every node at every arrangement — so the checksum was constant and the
-   * story "passed" without measuring anything. Caught in Chrome, not here.
-   *
-   * WEB ONLY, and honestly so: on device the nodes are inside the WebView and a
-   * Hermes-side `querySelectorAll` has nothing to walk.
-   */
-  const stamp = useCallback(() => {
-    if (!hasDomRealm) {
-      setChecksum('no DOM on this side of the bridge');
-      return;
-    }
-    const nodes = globalThis.document.querySelectorAll<HTMLElement>(reactFlowNodeSelector);
-    let total = 0;
-    for (const node of nodes) {
-      const match = /translate\((?<x>[-\d.]+)px,\s*(?<y>[-\d.]+)px\)/u.exec(node.style.transform ?? '');
-      if (!match?.groups) {
-        continue;
-      }
-      total += Number(match.groups.x) + Number(match.groups.y) * 3;
-    }
-    setChecksum(`${nodes.length} nodes / ${Math.round(total)}`);
-  }, []);
-
-  /**
-   * The handle browser automation drives for the §13.2 measurement.
-   *
-   * A story-only escape hatch, and it is here rather than in the package
-   * because nothing in the package should be reachable from `window`. It now
-   * hangs off `graphRef`, so it reaches the canvas the same way the buttons do.
-   */
-  useEffect(() => {
-    if (!parkHandle) {
-      return;
-    }
-    (globalThis as unknown as { __mpoAutoLayout?: unknown }).__mpoAutoLayout = {
-      relayout: () => graph.current?.relayout(),
-      fitView: () => graph.current?.fitView(),
-      reading: () => reading,
-    };
-    // oxlint-disable-next-line typescript/consistent-return -- an effect returns a cleanup only when it installed something
-    return () => {
-      delete (globalThis as unknown as { __mpoAutoLayout?: unknown }).__mpoAutoLayout;
-    };
-  }, [parkHandle, reading]);
-
+  useParkedHandle(parkHandle === true, graph, reading);
   // `inline` where a `Worker` exists is a failed measurement, not a slow one.
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- `Worker` may be an undeclared global on this realm
-  const wrongRunner = reading?.runner === 'inline' && typeof globalThis.Worker === 'function';
+  const hasWorker = typeof globalThis.Worker === 'function';
+  const parts = describeReading(reading, count, pending, hasWorker);
 
   return (
     <YStack
@@ -246,73 +305,16 @@ const AutoLayoutPage = ({
           onRedo={() => graph.current?.redo()}
           busy={pending}
         />
-        {showChecksum && hasDomRealm ? (
-          <>
-            <Button onPress={stamp}>Stamp positions</Button>
-            <SizableText
-              size="$2"
-              opacity={0.7}>
-              {checksum === null ? 'no stamp yet' : `checksum ${checksum}`}
-            </SizableText>
-          </>
-        ) : null}
+        {showChecksum && hasDomRealm ? <ChecksumControls /> : null}
       </XStack>
-      <XStack
-        gap="$3"
-        alignItems="center"
-        flexWrap="wrap">
-        <SizableText
-          size="$2"
-          theme={wrongRunner ? 'red' : undefined}
-          fontFamily="$mono">
-          {`runner ${reading?.runner ?? 'not run yet'}`}
-        </SizableText>
-        {wrongRunner ? (
-          <SizableText
-            size="$2"
-            theme="red">
-            FAILED — this platform has Worker, so `inline` is not a valid measurement
-          </SizableText>
-        ) : null}
-        {/*
-          A REJECTED relayout, which until the m6 device pass answered with
-          nothing at all: the readout sat on "laying out…" forever and that was
-          indistinguishable from a Tidy that never reached the canvas.
-        */}
-        {reading?.error !== undefined && reading.error !== '' ? (
-          <SizableText
-            size="$2"
-            theme="red">
-            {`FAILED — the engine rejected: ${reading.error}`}
-          </SizableText>
-        ) : null}
-        <SizableText
-          size="$2"
-          opacity={0.7}
-          fontFamily="$mono">
-          {reading === null ? 'engine —' : `engine ${reading.ms.toFixed(1)} ms`}
-        </SizableText>
-        <SizableText
-          size="$2"
-          opacity={0.7}
-          fontFamily="$mono">
-          {`${reading?.nodeCount ?? count} nodes`}
-        </SizableText>
-        {pending ? (
-          <SizableText
-            size="$2"
-            opacity={0.7}>
-            laying out…
-          </SizableText>
-        ) : null}
-      </XStack>
+      <LayoutReadout parts={parts} />
       <YStack
         flex={1}
         minHeight={0}>
         <NodeGraph
           schema={schema}
           defaultDocument={document}
-          fitView={fitView}
+          fitView={fitView === true}
           interactionMode={mode}
           graphRef={graph}
           onGraphEvent={onGraphEvent}>

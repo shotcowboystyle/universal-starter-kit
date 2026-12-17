@@ -136,38 +136,54 @@ interface Walk {
   readonly unresolved: string[];
 }
 
+interface WalkState {
+  readonly externals: Map<string, string[]>;
+  readonly unresolved: string[];
+  readonly queue: string[];
+  readonly seen: Set<string>;
+}
+
+const recordExternal = (externals: Map<string, string[]>, specifier: string, file: string): void => {
+  // A node: builtin inside the DOM subtree cannot run in a WebView at all,
+  // so it is a harder failure than a disallowed package, not a softer one;
+  // it is keyed by its full specifier rather than folded into a package.
+  const key = specifier.startsWith('node:') ? specifier : packageOf(specifier);
+  const users = externals.get(key) ?? [];
+  users.push(path.relative(packageRoot, file));
+  externals.set(key, users);
+};
+
+const visitSpecifier = (file: string, specifier: string, state: WalkState): void => {
+  if (!specifier.startsWith('.')) {
+    recordExternal(state.externals, specifier, file);
+    return;
+  }
+  const resolved = resolveRelative(file, specifier);
+  if (resolved === null) {
+    state.unresolved.push(`${path.relative(packageRoot, file)} -> ${specifier}`);
+  } else if (!state.seen.has(resolved)) {
+    state.seen.add(resolved);
+    state.queue.push(resolved);
+  }
+};
+
 /** Walks static imports transitively from `roots`, staying inside `src/`. */
 const walk = (roots: readonly string[]): Walk => {
-  const externals = new Map<string, string[]>();
+  const state: WalkState = {
+    externals: new Map<string, string[]>(),
+    unresolved: [],
+    queue: [...roots],
+    seen: new Set<string>(roots),
+  };
   const visited: string[] = [];
-  const unresolved: string[] = [];
-  const queue = [...roots];
-  const seen = new Set<string>(roots);
-  while (queue.length > 0) {
-    const file = queue.pop()!;
+  while (state.queue.length > 0) {
+    const file = state.queue.pop()!;
     visited.push(file);
-    const source = fs.readFileSync(file, 'utf-8');
-    for (const specifier of staticImports(source)) {
-      if (specifier.startsWith('.')) {
-        const resolved = resolveRelative(file, specifier);
-        if (resolved === null) {
-          unresolved.push(`${path.relative(packageRoot, file)} -> ${specifier}`);
-        } else if (!seen.has(resolved)) {
-          seen.add(resolved);
-          queue.push(resolved);
-        }
-      } else {
-        // A node: builtin inside the DOM subtree cannot run in a WebView at all,
-        // so it is a harder failure than a disallowed package, not a softer one;
-        // it is keyed by its full specifier rather than folded into a package.
-        const key = specifier.startsWith('node:') ? specifier : packageOf(specifier);
-        const users = externals.get(key) ?? [];
-        users.push(path.relative(packageRoot, file));
-        externals.set(key, users);
-      }
+    for (const specifier of staticImports(fs.readFileSync(file, 'utf-8'))) {
+      visitSpecifier(file, specifier, state);
     }
   }
-  return { externals, visited, unresolved };
+  return { externals: state.externals, visited, unresolved: state.unresolved };
 };
 
 const filesUnder = (dir: string): string[] => {

@@ -79,163 +79,179 @@ const compareMoneyValues = (value: unknown, filterValue: unknown, ordered: (delt
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- arbitrary cell/filter values; loose String() matching is the operator contract
 const lowerText = (input: unknown): string => String(input).toLowerCase();
 
-// oxlint-disable-next-line eslint/complexity -- one flat branch per filter operator
+/** Everything one operator evaluator needs about the cell and the filter. */
+interface FilterContext {
+  value: unknown;
+  filterVal: unknown;
+  values?: readonly unknown[];
+  columnType: Exclude<DataTableColumnType, 'select'>;
+  /** Lower-cased text form of the cell value. */
+  text: string;
+  /** Lower-cased text form of the filter operand. */
+  filterText: string;
+}
+
+type FilterEvaluator = (ctx: FilterContext) => boolean;
+
+/** Sign of `a - b`, NaN when unordered (so every sign test then fails, as a NaN comparison did). */
+const compareNumbers = (a: number, b: number): number => {
+  if (a < b) {
+    return -1;
+  }
+  if (a > b) {
+    return 1;
+  }
+  return a === b ? 0 : Number.NaN;
+};
+
+const compareText = (a: string, b: string): number => {
+  if (a < b) {
+    return -1;
+  }
+  return a > b ? 1 : 0;
+};
+
+const isZero = (delta: number) => delta === 0;
+
+/** Operator as a test on the ordering delta of cell vs operand. */
+const ORDER_TESTS = {
+  isLessThan: (delta: number) => delta < 0,
+  isGreaterThan: (delta: number) => delta > 0,
+  isLessThanOrEqual: (delta: number) => delta <= 0,
+  isGreaterThanOrEqual: (delta: number) => delta >= 0,
+};
+
+const textOperator =
+  (test: (text: string, filterText: string) => boolean): FilterEvaluator =>
+  ({ text, filterText }) =>
+    test(text, filterText);
+
+/** Number/money columns order numerically/exactly; everything else orders as text. */
+const orderedOperator =
+  (test: (delta: number) => boolean): FilterEvaluator =>
+  ({ columnType, value, filterVal, text, filterText }) => {
+    if (columnType === 'money') {
+      return compareMoneyValues(value, filterVal, test);
+    }
+    return test(
+      columnType === 'number' ? compareNumbers(Number(value), Number(filterVal)) : compareText(text, filterText),
+    );
+  };
+
+// Date filters — see `compareDates`: both sides take the day-grid parse so
+// a date-only row never compares as UTC midnight against a local comparand.
+const dateOrderedOperator =
+  (test: (delta: number) => boolean): FilterEvaluator =>
+  ({ columnType, value, filterVal, text, filterText }) =>
+    columnType === 'date' ? compareDates(value, filterVal, (a, b) => test(a - b)) : test(compareText(text, filterText));
+
+const isEqual: FilterEvaluator = ({ columnType, value, filterVal, text, filterText }) => {
+  if (columnType === 'money') {
+    return compareMoneyValues(value, filterVal, isZero);
+  }
+  if (columnType === 'number') {
+    return Number(value) === Number(filterVal);
+  }
+  if (columnType === 'boolean') {
+    return Boolean(value) === Boolean(filterVal);
+  }
+  return text === filterText;
+};
+
+/** The first two operands of a range filter, or undefined when fewer than two were given. */
+const rangeBounds = (values?: readonly unknown[]) => (values && values.length >= 2 ? values : undefined);
+
+const isBetween: FilterEvaluator = ({ columnType, value, values }) => {
+  const bounds = rangeBounds(values);
+  if (!bounds) {
+    return false;
+  }
+  if (columnType === 'money') {
+    return (
+      compareMoneyValues(value, bounds[0], (delta) => delta >= 0) &&
+      compareMoneyValues(value, bounds[1], (delta) => delta <= 0)
+    );
+  }
+  const numValue = Number(value);
+  return numValue >= Number(bounds[0]) && numValue <= Number(bounds[1]);
+};
+
+const isNotBetween: FilterEvaluator = ({ columnType, value, values }) => {
+  const bounds = rangeBounds(values);
+  if (!bounds) {
+    return true;
+  }
+  if (columnType === 'money') {
+    return (
+      compareMoneyValues(value, bounds[0], (delta) => delta < 0) ||
+      compareMoneyValues(value, bounds[1], (delta) => delta > 0)
+    );
+  }
+  const numValue = Number(value);
+  return numValue < Number(bounds[0]) || numValue > Number(bounds[1]);
+};
+
+const isAnyOf: FilterEvaluator = ({ values, filterVal, text }) =>
+  values ? values.some((v) => lowerText(v) === text) : lowerText(filterVal) === text;
+
+const FILTER_EVALUATORS: Record<FilterOperator, FilterEvaluator> = {
+  // Text Filters
+  contains: textOperator((text, filterText) => text.includes(filterText)),
+  doesNotContain: textOperator((text, filterText) => !text.includes(filterText)),
+  startsWith: textOperator((text, filterText) => text.startsWith(filterText)),
+  endsWith: textOperator((text, filterText) => text.endsWith(filterText)),
+  isEmpty: ({ value }) => value === '',
+  isNotEmpty: ({ value }) => value !== '',
+
+  // Equality operators - handle different types
+  is: isEqual,
+  isNot: (ctx) => (ctx.columnType === 'boolean' ? ctx.text !== ctx.filterText : !isEqual(ctx)),
+
+  // Number Filters
+  isLessThan: orderedOperator(ORDER_TESTS.isLessThan),
+  isGreaterThan: orderedOperator(ORDER_TESTS.isGreaterThan),
+  isLessThanOrEqual: orderedOperator(ORDER_TESTS.isLessThanOrEqual),
+  isGreaterThanOrEqual: orderedOperator(ORDER_TESTS.isGreaterThanOrEqual),
+  isBetween,
+  isNotBetween,
+
+  // Date Filters
+  isBefore: dateOrderedOperator(ORDER_TESTS.isLessThan),
+  isAfter: dateOrderedOperator(ORDER_TESTS.isGreaterThan),
+  isOnOrBefore: dateOrderedOperator(ORDER_TESTS.isLessThanOrEqual),
+  isOnOrAfter: dateOrderedOperator(ORDER_TESTS.isGreaterThanOrEqual),
+
+  // Option Filters
+  isAnyOf,
+  isNoneOf: (ctx) => !isAnyOf(ctx),
+};
+
 export const applyFilterToValue = (
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- arbitrary row cell value; each operator coerces it the way it needs
   value: unknown,
   filterValue: FilterValue,
   columnType: Exclude<DataTableColumnType, 'select'> = 'text',
-  // oxlint-disable-next-line sonarjs/cognitive-complexity -- one flat branch per filter operator
 ): boolean => {
   const { operator } = filterValue;
-  const filterVal: unknown = filterValue.value;
-  const values: readonly unknown[] | undefined = filterValue.values;
 
-  // Handle null/undefined values
+  // A null/undefined cell only ever satisfies isEmpty.
   if (value == null) {
-    return operator === 'isEmpty' || operator === 'isNotEmpty' ? operator === 'isEmpty' : false;
+    return operator === 'isEmpty';
   }
 
-  const stringValue = lowerText(value);
-  const filterStringValue = lowerText(filterVal);
-
-  switch (operator) {
-    // Text Filters
-    case 'contains': {
-      return stringValue.includes(filterStringValue);
-    }
-    case 'doesNotContain': {
-      return !stringValue.includes(filterStringValue);
-    }
-    case 'startsWith': {
-      return stringValue.startsWith(filterStringValue);
-    }
-    case 'endsWith': {
-      return stringValue.endsWith(filterStringValue);
-    }
-    case 'isEmpty': {
-      return value === '' || value == null;
-    }
-    case 'isNotEmpty': {
-      return value !== '' && value != null;
-    }
-
-    // Equality operators - handle different types
-    case 'is': {
-      if (columnType === 'money') {
-        return compareMoneyValues(value, filterVal, (delta) => delta === 0);
-      }
-      if (columnType === 'number') {
-        return Number(value) === Number(filterVal);
-      }
-      if (columnType === 'boolean') {
-        return Boolean(value) === Boolean(filterVal);
-      }
-      return stringValue === filterStringValue;
-    }
-    case 'isNot': {
-      if (columnType === 'money') {
-        return !compareMoneyValues(value, filterVal, (delta) => delta === 0);
-      }
-      if (columnType === 'number') {
-        return Number(value) !== Number(filterVal);
-      }
-      return stringValue !== filterStringValue;
-    }
-
-    // Number/Date Filters
-    case 'isLessThan': {
-      if (columnType === 'money') {
-        return compareMoneyValues(value, filterVal, (delta) => delta < 0);
-      }
-      return columnType === 'number' ? Number(value) < Number(filterVal) : stringValue < filterStringValue;
-    }
-    case 'isGreaterThan': {
-      if (columnType === 'money') {
-        return compareMoneyValues(value, filterVal, (delta) => delta > 0);
-      }
-      return columnType === 'number' ? Number(value) > Number(filterVal) : stringValue > filterStringValue;
-    }
-    case 'isLessThanOrEqual': {
-      if (columnType === 'money') {
-        return compareMoneyValues(value, filterVal, (delta) => delta <= 0);
-      }
-      return columnType === 'number' ? Number(value) <= Number(filterVal) : stringValue <= filterStringValue;
-    }
-    case 'isGreaterThanOrEqual': {
-      if (columnType === 'money') {
-        return compareMoneyValues(value, filterVal, (delta) => delta >= 0);
-      }
-      return columnType === 'number' ? Number(value) >= Number(filterVal) : stringValue >= filterStringValue;
-    }
-    case 'isBetween': {
-      if (values && values.length >= 2) {
-        if (columnType === 'money') {
-          return (
-            compareMoneyValues(value, values[0], (delta) => delta >= 0) &&
-            compareMoneyValues(value, values[1], (delta) => delta <= 0)
-          );
-        }
-        const numValue = Number(value);
-        const min = Number(values[0]);
-        const max = Number(values[1]);
-        return numValue >= min && numValue <= max;
-      }
-      return false;
-    }
-    case 'isNotBetween': {
-      if (values && values.length >= 2) {
-        if (columnType === 'money') {
-          return (
-            compareMoneyValues(value, values[0], (delta) => delta < 0) ||
-            compareMoneyValues(value, values[1], (delta) => delta > 0)
-          );
-        }
-        const numValue = Number(value);
-        const min = Number(values[0]);
-        const max = Number(values[1]);
-        return numValue < min || numValue > max;
-      }
-      return true;
-    }
-
-    // Date Filters — see `compareDates`: both sides take the day-grid parse so
-    // a date-only row never compares as UTC midnight against a local comparand.
-    case 'isBefore': {
-      return columnType === 'date' ? compareDates(value, filterVal, (a, b) => a < b) : stringValue < filterStringValue;
-    }
-    case 'isAfter': {
-      return columnType === 'date' ? compareDates(value, filterVal, (a, b) => a > b) : stringValue > filterStringValue;
-    }
-    case 'isOnOrBefore': {
-      return columnType === 'date'
-        ? compareDates(value, filterVal, (a, b) => a <= b)
-        : stringValue <= filterStringValue;
-    }
-    case 'isOnOrAfter': {
-      return columnType === 'date'
-        ? compareDates(value, filterVal, (a, b) => a >= b)
-        : stringValue >= filterStringValue;
-    }
-
-    // Option Filters
-    case 'isAnyOf': {
-      if (values) {
-        return values.some((v) => lowerText(v) === stringValue);
-      }
-      return lowerText(filterVal) === stringValue;
-    }
-    case 'isNoneOf': {
-      if (values) {
-        return !values.some((v) => lowerText(v) === stringValue);
-      }
-      return lowerText(filterVal) !== stringValue;
-    }
-
-    default: {
-      return true;
-    }
+  // An unknown runtime operator admits every row.
+  const evaluate: FilterEvaluator | undefined = FILTER_EVALUATORS[operator];
+  if (evaluate === undefined) {
+    return true;
   }
+  return evaluate({
+    value,
+    filterVal: filterValue.value,
+    values: filterValue.values,
+    columnType,
+    text: lowerText(value),
+    filterText: lowerText(filterValue.value),
+  });
 };
 
 // Filter Validation
@@ -325,95 +341,64 @@ export const combineFilters =
 
 // Filter Description Generation
 
-// oxlint-disable-next-line eslint/complexity -- one flat branch per filter operator
+// A type alias (not an interface) so it is assignable to t()'s Record<string, unknown> options.
+// oxlint-disable-next-line typescript/consistent-type-definitions -- interfaces lack the implicit index signature t() options need
+type DescribeOptions = { column: string; value: unknown };
+
+type FilterDescriber = (opts: DescribeOptions, values?: readonly unknown[]) => string;
+
+const describeRange =
+  (between: FilterDescriber, fallback: FilterDescriber): FilterDescriber =>
+  (opts, values) =>
+    values ? between(opts, values) : fallback(opts);
+
+const FILTER_DESCRIBERS: Record<FilterOperator, FilterDescriber> = {
+  contains: (opts) => t('{{column}} contains "{{value}}"', opts),
+  doesNotContain: (opts) => t('{{column}} does not contain "{{value}}"', opts),
+  is: (opts) => t('{{column}} is "{{value}}"', opts),
+  isNot: (opts) => t('{{column}} is not "{{value}}"', opts),
+  startsWith: (opts) => t('{{column}} starts with "{{value}}"', opts),
+  endsWith: (opts) => t('{{column}} ends with "{{value}}"', opts),
+  isEmpty: (opts) => t('{{column}} is empty', opts),
+  isNotEmpty: (opts) => t('{{column}} is not empty', opts),
+  isLessThan: (opts) => t('{{column}} < {{value}}', opts),
+  isGreaterThan: (opts) => t('{{column}} > {{value}}', opts),
+  isLessThanOrEqual: (opts) => t('{{column}} ≤ {{value}}', opts),
+  isGreaterThanOrEqual: (opts) => t('{{column}} ≥ {{value}}', opts),
+  isBetween: describeRange(
+    (opts, values) =>
+      t('{{column}} between {{min}} and {{max}}', { column: opts.column, min: values?.[0], max: values?.[1] }),
+    (opts) => t('{{column}} is between', opts),
+  ),
+  isNotBetween: describeRange(
+    (opts, values) =>
+      t('{{column}} not between {{min}} and {{max}}', { column: opts.column, min: values?.[0], max: values?.[1] }),
+    (opts) => t('{{column}} is not between', opts),
+  ),
+  isBefore: (opts) => t('{{column}} is before {{value}}', opts),
+  isAfter: (opts) => t('{{column}} is after {{value}}', opts),
+  isOnOrBefore: (opts) => t('{{column}} is on or before {{value}}', opts),
+  isOnOrAfter: (opts) => t('{{column}} is on or after {{value}}', opts),
+  isAnyOf: describeRange(
+    (opts, values) => t('{{column}} is any of: {{list}}', { column: opts.column, list: values?.join(', ') }),
+    (opts) => t('{{column}} is "{{value}}"', opts),
+  ),
+  isNoneOf: describeRange(
+    (opts, values) => t('{{column}} is none of: {{list}}', { column: opts.column, list: values?.join(', ') }),
+    (opts) => t('{{column}} is not "{{value}}"', opts),
+  ),
+};
+
 export const getFilterDescription = (filter: TableFilter): string => {
   const described: { operator: FilterOperator; value: unknown; values?: readonly unknown[] } = filter.value;
   const { operator, value, values } = described;
   const columnLabel = filter.label ?? filter.columnId;
-  const opts = { column: columnLabel, value };
-
-  switch (operator) {
-    case 'contains': {
-      return t('{{column}} contains "{{value}}"', opts);
-    }
-    case 'doesNotContain': {
-      return t('{{column}} does not contain "{{value}}"', opts);
-    }
-    case 'is': {
-      return t('{{column}} is "{{value}}"', opts);
-    }
-    case 'isNot': {
-      return t('{{column}} is not "{{value}}"', opts);
-    }
-    case 'startsWith': {
-      return t('{{column}} starts with "{{value}}"', opts);
-    }
-    case 'endsWith': {
-      return t('{{column}} ends with "{{value}}"', opts);
-    }
-    case 'isEmpty': {
-      return t('{{column}} is empty', opts);
-    }
-    case 'isNotEmpty': {
-      return t('{{column}} is not empty', opts);
-    }
-    case 'isLessThan': {
-      return t('{{column}} < {{value}}', opts);
-    }
-    case 'isGreaterThan': {
-      return t('{{column}} > {{value}}', opts);
-    }
-    case 'isLessThanOrEqual': {
-      return t('{{column}} ≤ {{value}}', opts);
-    }
-    case 'isGreaterThanOrEqual': {
-      return t('{{column}} ≥ {{value}}', opts);
-    }
-    case 'isBetween': {
-      return values
-        ? t('{{column}} between {{min}} and {{max}}', {
-            column: columnLabel,
-            min: values[0],
-            max: values[1],
-          })
-        : t('{{column}} is between', opts);
-    }
-    case 'isNotBetween': {
-      return values
-        ? t('{{column}} not between {{min}} and {{max}}', {
-            column: columnLabel,
-            min: values[0],
-            max: values[1],
-          })
-        : t('{{column}} is not between', opts);
-    }
-    case 'isBefore': {
-      return t('{{column}} is before {{value}}', opts);
-    }
-    case 'isAfter': {
-      return t('{{column}} is after {{value}}', opts);
-    }
-    case 'isOnOrBefore': {
-      return t('{{column}} is on or before {{value}}', opts);
-    }
-    case 'isOnOrAfter': {
-      return t('{{column}} is on or after {{value}}', opts);
-    }
-    case 'isAnyOf': {
-      return values
-        ? t('{{column}} is any of: {{list}}', { column: columnLabel, list: values.join(', ') })
-        : t('{{column}} is "{{value}}"', opts);
-    }
-    case 'isNoneOf': {
-      return values
-        ? t('{{column}} is none of: {{list}}', { column: columnLabel, list: values.join(', ') })
-        : t('{{column}} is not "{{value}}"', opts);
-    }
-    default: {
-      // Unreachable for a typed operator; keeps the old raw text for an unknown runtime operator.
-      return `${columnLabel} ${String(operator)} ${String(value)}`;
-    }
+  // An unknown runtime operator keeps the old raw text.
+  const describe: FilterDescriber | undefined = FILTER_DESCRIBERS[operator];
+  if (describe === undefined) {
+    return `${columnLabel} ${operator} ${String(value)}`;
   }
+  return describe({ column: columnLabel, value }, values);
 };
 
 // Filter Preset Management

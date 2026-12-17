@@ -116,18 +116,12 @@ export const shikiStubPlugin = (): Plugin => {
   };
 };
 
+// Relative/absolute/subpath-import specifiers and node:/data:/file:/http(s): URLs are not packages; the capture is the package name.
+const BARE_SPECIFIER = /^(?![./#\\]|(?:node|data|file|https?):)(?<name>@[^/]+\/[^/]+|[^/]+)/u;
+
 const barePackageName = (specifier: string): string | null => {
-  if (specifier === '' || /^[./#\\]/u.test(specifier)) {
-    return null;
-  }
-  if (/^(?:node|data|file|https?):/u.test(specifier)) {
-    return null;
-  }
-  const packageName = specifier.startsWith('@') ? specifier.split('/').slice(0, 2).join('/') : specifier.split('/')[0];
-  if (builtinModules.includes(packageName)) {
-    return null;
-  }
-  return packageName;
+  const packageName = BARE_SPECIFIER.exec(specifier)?.groups?.name;
+  return packageName === undefined || builtinModules.includes(packageName) ? null : packageName;
 };
 
 /** Node ESM bare-import resolution walks parent node_modules dirs and — unlike
@@ -162,6 +156,52 @@ const packageVisibleFromDir = (packageName: string, fromDir: string): boolean =>
  * that breaks the .mjs artifact under pnpm) — and name the missing package.
  * A missing artifact (bundling died before writing it) is equally fatal.
  */
+/** Newest `.tamagui/tamagui.config.{cjs,mjs}` artifact; undefined when the extractor never ran. */
+const newestTamaguiConfigArtifact = (dotDir: string): string | undefined => {
+  const artifacts = ['tamagui.config.cjs', 'tamagui.config.mjs']
+    .map((name) => path.join(dotDir, name))
+    .filter((file) => fs.existsSync(file));
+  if (artifacts.length === 0) {
+    // No .tamagui dir at all means the extractor never ran for this
+    // build (nothing to verify) — an existing dir without the config
+    // artifact means bundling died before writing it.
+    if (!fs.existsSync(dotDir)) {
+      return undefined;
+    }
+    throw new Error(
+      `[${PLUGIN_NAME}] the Tamagui static extractor did not produce its bundled config ` +
+        `(expected ${path.join(dotDir, 'tamagui.config.{cjs,mjs}')}). The build would ` +
+        'silently fall back to a de-optimized runtime-styled bundle. Re-run with ' +
+        'DEBUG=tamagui to see the underlying bundling error.',
+    );
+  }
+  return artifacts.toSorted((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+};
+
+/** CJS resolution (honors NODE_PATH) for .cjs artifacts, an ESM-style node_modules walk for .mjs. */
+const isResolvableFromArtifact = (artifact: string, packageName: string, dotDir: string): boolean => {
+  if (!artifact.endsWith('.cjs')) {
+    return packageVisibleFromDir(packageName, dotDir);
+  }
+  try {
+    createRequire(artifact).resolve(packageName);
+    return true;
+  } catch {
+    // Safe to continue: an unresolvable package is the very signal being collected
+    return false;
+  }
+};
+
+const IMPORT_RE = /(?:require\s*\(\s*|import\s*\(\s*|from\s*|import\s*)["'](?<specifier>[^"'\n]+)["']/gu;
+
+const unresolvablePackages = (artifact: string, dotDir: string): string[] => {
+  const source = fs.readFileSync(artifact, 'utf-8');
+  const packageNames = [...source.matchAll(IMPORT_RE)]
+    .map((match) => barePackageName(match.groups?.specifier ?? ''))
+    .filter((name) => name !== null);
+  return [...new Set(packageNames)].filter((name) => !isResolvableFromArtifact(artifact, name, dotDir));
+};
+
 const tamaguiConfigBundleGuard = (isDev: boolean): Plugin => ({
   name: 'webext-tamagui-config-guard',
   closeBundle() {
@@ -169,45 +209,13 @@ const tamaguiConfigBundleGuard = (isDev: boolean): Plugin => ({
       return;
     }
     const dotDir = path.join(process.cwd(), '.tamagui');
-    const artifacts = ['tamagui.config.cjs', 'tamagui.config.mjs']
-      .map((name) => path.join(dotDir, name))
-      .filter((file) => fs.existsSync(file));
-    if (artifacts.length === 0) {
-      // No .tamagui dir at all means the extractor never ran for this
-      // build (nothing to verify) — an existing dir without the config
-      // artifact means bundling died before writing it.
-      if (!fs.existsSync(dotDir)) {
-        return;
-      }
-      throw new Error(
-        `[${PLUGIN_NAME}] the Tamagui static extractor did not produce its bundled config ` +
-          `(expected ${path.join(dotDir, 'tamagui.config.{cjs,mjs}')}). The build would ` +
-          'silently fall back to a de-optimized runtime-styled bundle. Re-run with ' +
-          'DEBUG=tamagui to see the underlying bundling error.',
-      );
+    const artifact = newestTamaguiConfigArtifact(dotDir);
+    if (artifact === undefined) {
+      return;
     }
-    const [artifact] = artifacts.toSorted((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
-    const source = fs.readFileSync(artifact, 'utf-8');
-    const requireFromArtifact = createRequire(artifact);
-    const importRe = /(?:require\s*\(\s*|import\s*\(\s*|from\s*|import\s*)["'](?<specifier>[^"'\n]+)["']/gu;
-    const missing = new Set<string>();
-    for (const match of source.matchAll(importRe)) {
-      const packageName = barePackageName(match.groups?.specifier ?? '');
-      if (packageName === null) {
-        continue;
-      }
-      if (artifact.endsWith('.cjs')) {
-        try {
-          requireFromArtifact.resolve(packageName);
-        } catch {
-          missing.add(packageName);
-        }
-      } else if (!packageVisibleFromDir(packageName, dotDir)) {
-        missing.add(packageName);
-      }
-    }
-    if (missing.size > 0) {
-      const names = [...missing].map((name) => `"${name}"`).join(', ');
+    const missing = unresolvablePackages(artifact, dotDir);
+    if (missing.length > 0) {
+      const names = missing.map((name) => `"${name}"`).join(', ');
       throw new Error(
         `[${PLUGIN_NAME}] Tamagui config bundling failed: ${names} cannot be resolved ` +
           `from ${artifact}. The Tamagui static extractor swallows this ("Error bundling ` +
@@ -219,12 +227,13 @@ const tamaguiConfigBundleGuard = (isDev: boolean): Plugin => ({
   },
 });
 
+const resolvePort = (port: number | undefined): number => port ?? (Number(process.env.PORT) || 3303);
+
 const resolveDefaults = (options: WebextTargetOptions) => {
   const workspaceRootInferred = options.workspaceRoot == null;
   const workspaceRoot = options.workspaceRoot ?? lookupProjectRoot();
   const isDev = options.isDev ?? process.env.NODE_ENV !== 'production';
-  const port = options.port ?? (Number(process.env.PORT) || 3303);
-  return { workspaceRoot, workspaceRootInferred, isDev, port };
+  return { workspaceRoot, workspaceRootInferred, isDev, port: resolvePort(options.port) };
 };
 
 /** Peers stay lazy so requiring them is deferred to the factory that needs
@@ -251,14 +260,22 @@ const baseDefine = (options: WebextTargetOptions, isDev: boolean) => ({
 
 const loggedNoPublicRoots = new Set<string>();
 
-const baseResolve = (options: WebextTargetOptions, workspaceRoot: string, workspaceRootInferred: boolean) => {
-  const sourceAliases = workspaceSourceAliases(workspaceRoot);
-  // Out-of-repo consumers have no public/ checkout, so the in-repo source
-  // aliasing silently no-ops — say so once, to make the divergence visible.
+// Out-of-repo consumers have no public/ checkout, so the in-repo source
+// aliasing silently no-ops — say so once, to make the divergence visible.
+const noteMissingPublicRoots = (
+  sourceAliases: ReturnType<typeof workspaceSourceAliases>,
+  workspaceRoot: string,
+  workspaceRootInferred: boolean,
+): void => {
   if (workspaceRootInferred && Object.keys(sourceAliases).length === 0 && !loggedNoPublicRoots.has(workspaceRoot)) {
     loggedNoPublicRoots.add(workspaceRoot);
     logger.info(`[${PLUGIN_NAME}] no public/ under ${workspaceRoot} — resolving @repo/* from node_modules`);
   }
+};
+
+const baseResolve = (options: WebextTargetOptions, workspaceRoot: string, workspaceRootInferred: boolean) => {
+  const sourceAliases = workspaceSourceAliases(workspaceRoot);
+  noteMissingPublicRoots(sourceAliases, workspaceRoot, workspaceRootInferred);
   return {
     alias: [
       ...Object.entries(sourceAliases).map(([find, replacement]) => ({

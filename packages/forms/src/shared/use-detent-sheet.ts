@@ -33,69 +33,116 @@ interface UseDetentSheetOptions {
   parkedAt?: number;
 }
 
-export const useDetentSheet = ({
-  open,
-  onClose,
-  maxHeight,
-  getDetents,
-  parkedAt: parkedAtOption,
-}: UseDetentSheetOptions) => {
+/** Where a release lands: dismissed, or settled at one of the detent heights. */
+type ReleaseOutcome = { kind: 'dismiss' } | { kind: 'settle'; height: number };
+
+interface ReleaseInput {
+  points: number[];
+  travel: number;
+  rest: number;
+  dy: number;
+  vy: number;
+}
+
+/** Project where a flick would carry to, the way a scroll view does, so a fast short flick still changes detent. */
+const resolveRelease = ({ points, travel, rest, dy, vy }: ReleaseInput): ReleaseOutcome => {
+  const current = Math.max(0, rest + dy);
+  const projected = current + vy * 120;
+  const smallestRest = travel - Math.min(...points);
+  if (projected > smallestRest + dismissThreshold || vy > 1.1) {
+    return { kind: 'dismiss' };
+  }
+  let [best] = points;
+  let bestDelta = Number.POSITIVE_INFINITY;
+  for (const height of points) {
+    const delta = Math.abs(projected - (travel - height));
+    if (delta < bestDelta) {
+      bestDelta = delta;
+      best = height;
+    }
+  }
+  return { kind: 'settle', height: best };
+};
+
+/** Mutable sheet state that gesture, animation and lifecycle callbacks share without closing over stale values. */
+const useSheetRefs = (parkedAt: number, travel: number, detents: number[], maxHeight: number) => {
   const backdropArmedRef = useRef(false);
   const armTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [measuredHeight, setMeasuredHeight] = useState(0);
-  const travel = measuredHeight || maxHeight;
-  const detents = useMemo(() => getDetents(travel), [getDetents, travel]);
-  const parkedAt = parkedAtOption ?? travel;
-
-  // Start OFF-SCREEN. `0` is "fully expanded", so a 0 default paints the
-  // sheet at rest for one frame, then onShow jumps it to `travel` and
-  // slides it up — the sheet reads as open → closed → open.
-  // oxlint-disable-next-line react/hook-use-state -- lazily created once; the Animated.Value is mutated in place and never replaced
-  const [translateY] = useState(() => new Animated.Value(parkedAt));
   // The translate the sheet is settled at. Kept in a ref because the pan
   // callbacks are created once and must not close over a stale value.
   const restRef = useRef(parkedAt);
   const travelRef = useRef(travel);
   const detentsRef = useRef(detents);
-  useLayoutEffect(() => {
-    travelRef.current = travel;
-    detentsRef.current = detents;
-  }, [travel, detents]);
-
   // Async callbacks belong to one committed presentation, never its successor.
   const presentationRef = useRef(0);
   const activeRef = useRef(false);
-
-  /*
-   * A sheet at rest below full height is LAID OUT at that height.
-   * Translating a full-height frame down pushed its last rows off the screen,
-   * or under the keyboard, while the list still measured the full height, so
-   * they could never be scrolled into view.
-   *
-   * `frameCap` rides the same Animated.View as `translateY`, so the swap
-   * between "full height, translated" and "detent height, at 0" lands in one
-   * commit and the top edge does not move. `restHeightRef` is null at full
-   * height; a gesture always runs uncapped, in `travel` coordinates.
-   */
-  // oxlint-disable-next-line react/hook-use-state -- lazily created once; the Animated.Value is mutated in place and never replaced
-  const [frameCap] = useState(() => new Animated.Value(maxHeight));
+  const enteredRef = useRef(false);
   const maxHeightRef = useRef(maxHeight);
+  // null at full height; a gesture always runs uncapped, in `travel` coordinates.
   const restHeightRef = useRef<number | null>(null);
   // The last uncapped layout, and whether it filled the max height. A capped
   // frame measures only its cap, so when the keyboard moves the max height
   // under a resting sheet, its full height is re-derived from these.
   const naturalRef = useRef(0);
   const filledRef = useRef(false);
+  useLayoutEffect(() => {
+    travelRef.current = travel;
+    detentsRef.current = detents;
+  }, [travel, detents]);
+  // One stable bag: its members are all refs, so the identity never changes and
+  // callbacks that depend on it (the pan responder above all) are built once.
+  return useMemo(
+    () => ({
+      backdropArmedRef,
+      armTimerRef,
+      restRef,
+      travelRef,
+      detentsRef,
+      presentationRef,
+      activeRef,
+      enteredRef,
+      maxHeightRef,
+      restHeightRef,
+      naturalRef,
+      filledRef,
+    }),
+    [],
+  );
+};
+
+type SheetRefs = ReturnType<typeof useSheetRefs>;
+
+interface SheetValues {
+  translateY: Animated.Value;
+  frameCap: Animated.Value;
+}
+
+/*
+ * A sheet at rest below full height is LAID OUT at that height.
+ * Translating a full-height frame down pushed its last rows off the screen,
+ * or under the keyboard, while the list still measured the full height, so
+ * they could never be scrolled into view.
+ *
+ * `frameCap` rides the same Animated.View as `translateY`, so the swap
+ * between "full height, translated" and "detent height, at 0" lands in one
+ * commit and the top edge does not move.
+ */
+const useRestFrame = (
+  { translateY, frameCap }: SheetValues,
+  refs: SheetRefs,
+  maxHeight: number,
+  setMeasuredHeight: (height: number) => void,
+) => {
+  const { maxHeightRef, restHeightRef, naturalRef, filledRef, restRef, travelRef } = refs;
 
   useLayoutEffect(() => {
     maxHeightRef.current = maxHeight;
     const rest = restHeightRef.current;
     frameCap.setValue(rest === null ? maxHeight : Math.min(maxHeight, rest));
     if (rest !== null && naturalRef.current > 0) {
-      // oxlint-disable-next-line react-doctor/no-chain-state-updates -- re-derives the measured height when the keyboard moves the max height under a resting sheet
       setMeasuredHeight(filledRef.current ? maxHeight : Math.min(naturalRef.current, maxHeight));
     }
-  }, [frameCap, maxHeight]);
+  }, [frameCap, maxHeight, maxHeightRef, restHeightRef, naturalRef, filledRef, setMeasuredHeight]);
 
   const restAt = useCallback(
     (height: number) => {
@@ -104,7 +151,7 @@ export const useDetentSheet = ({
       restRef.current = 0;
       translateY.setValue(0);
     },
-    [frameCap, translateY],
+    [frameCap, translateY, restHeightRef, maxHeightRef, restRef],
   );
 
   const releaseRest = useCallback(() => {
@@ -117,7 +164,22 @@ export const useDetentSheet = ({
     frameCap.setValue(maxHeightRef.current);
     restRef.current = offset;
     translateY.setValue(offset);
-  }, [frameCap, translateY]);
+  }, [frameCap, translateY, restHeightRef, travelRef, maxHeightRef, restRef]);
+
+  return { restAt, releaseRest };
+};
+
+/** Whether a finished animation still belongs to the presentation that started it. */
+const isCurrent = (refs: SheetRefs, presentation: number) =>
+  refs.activeRef.current && presentation === refs.presentationRef.current;
+
+const useSheetSprings = (
+  translateY: Animated.Value,
+  refs: SheetRefs,
+  restAt: (height: number) => void,
+  onClose: () => void,
+) => {
+  const { presentationRef, activeRef, restRef, travelRef } = refs;
 
   const settleTo = useCallback(
     (height: number, velocity = 0) => {
@@ -135,15 +197,12 @@ export const useDetentSheet = ({
         // does not advance, and the drag already writes the value from JS.
         useNativeDriver: false,
       }).start(({ finished }) => {
-        if (!finished || toValue === 0) {
-          return;
-        }
-        if (activeRef.current && presentation === presentationRef.current) {
+        if (finished && toValue !== 0 && isCurrent(refs, presentation)) {
           restAt(height);
         }
       });
     },
-    [restAt, translateY],
+    [restAt, translateY, presentationRef, travelRef, restRef, refs],
   );
 
   const dismiss = useCallback(
@@ -162,17 +221,28 @@ export const useDetentSheet = ({
         overshootClamping: true,
         useNativeDriver: false,
       }).start(({ finished }) => {
-        if (finished && activeRef.current && presentation === presentationRef.current) {
+        if (finished && isCurrent(refs, presentation)) {
           onClose();
         }
       });
     },
-    [onClose, translateY],
+    [onClose, translateY, activeRef, presentationRef, travelRef, restRef, refs],
   );
 
-  const panResponder = useMemo(
+  return { settleTo, dismiss };
+};
+
+interface ResponderDeps {
+  translateY: Animated.Value;
+  refs: SheetRefs;
+  releaseRest: () => void;
+  dismiss: (velocity?: number) => void;
+  settleTo: (height: number, velocity?: number) => void;
+}
+
+const usePanResponder = ({ translateY, refs, releaseRest, dismiss, settleTo }: ResponderDeps) =>
+  useMemo(
     () =>
-      // oxlint-disable-next-line react/refs -- the responder is built once and reads the refs only from its gesture callbacks
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: (_evt, g) => Math.abs(g.dy) > 2,
@@ -183,53 +253,45 @@ export const useDetentSheet = ({
         onPanResponderGrant: () => {
           translateY.stopAnimation((value) => {
             if (Number.isFinite(value)) {
-              restRef.current = value;
+              refs.restRef.current = value;
             }
           });
           releaseRest();
         },
         onPanResponderMove: (_evt, g) => {
-          const next = restRef.current + g.dy;
+          const next = refs.restRef.current + g.dy;
           // Rubber-band above fully-expanded: an upward drag past the top
           // gives feedback but the sheet cannot leave its own frame.
           translateY.setValue(next < 0 ? next / 3 : next);
         },
         onPanResponderRelease: (_evt, g) => {
-          const points = detentsRef.current;
-          const tvl = travelRef.current;
-          const current = Math.max(0, restRef.current + g.dy);
-          // Project where a flick would carry to, the way a scroll view does,
-          // so a fast short flick still changes detent.
-          const projected = current + g.vy * 120;
-          const smallestRest = tvl - Math.min(...points);
-          if (projected > smallestRest + dismissThreshold || g.vy > 1.1) {
+          const outcome = resolveRelease({
+            points: refs.detentsRef.current,
+            travel: refs.travelRef.current,
+            rest: refs.restRef.current,
+            dy: g.dy,
+            vy: g.vy,
+          });
+          if (outcome.kind === 'dismiss') {
             dismiss(g.vy);
             return;
           }
-          let [best] = points;
-          let bestDelta = Number.POSITIVE_INFINITY;
-          for (const height of points) {
-            const delta = Math.abs(projected - (tvl - height));
-            if (delta < bestDelta) {
-              bestDelta = delta;
-              best = height;
-            }
-          }
-          settleTo(best, g.vy);
+          settleTo(outcome.height, g.vy);
         },
         onPanResponderTerminate: () => {
-          settleTo(travelRef.current - restRef.current);
+          settleTo(refs.travelRef.current - refs.restRef.current);
         },
       }),
-    [dismiss, releaseRest, settleTo, translateY],
+    [dismiss, releaseRest, settleTo, translateY, refs],
   );
 
-  // One entrance per present, whichever trigger gets here first: the effect
-  // below (React knows `open` flipped) or Modal.onShow (the platform says the
-  // presentation finished). The ref makes the second one a no-op instead of a
-  // second slide, and is cleared when the sheet closes.
-  const enteredRef = useRef(false);
-  const enter = useCallback(() => {
+// One entrance per present, whichever trigger gets here first: the effect
+// (React knows `open` flipped) or Modal.onShow (the platform says the
+// presentation finished). `enteredRef` makes the second one a no-op instead
+// of a second slide, and is cleared when the sheet closes.
+const useEntrance = (translateY: Animated.Value, refs: SheetRefs) => {
+  const { activeRef, enteredRef, presentationRef, armTimerRef, backdropArmedRef, travelRef, restRef } = refs;
+  return useCallback(() => {
     if (!activeRef.current || enteredRef.current) {
       return;
     }
@@ -240,7 +302,7 @@ export const useDetentSheet = ({
     }
     // One frame + small delay so the opening tap cannot dismiss immediately.
     armTimerRef.current = setTimeout(() => {
-      if (activeRef.current && presentation === presentationRef.current) {
+      if (isCurrent(refs, presentation)) {
         armTimerRef.current = null;
         backdropArmedRef.current = true;
       }
@@ -257,12 +319,31 @@ export const useDetentSheet = ({
     }).start(({ finished }) => {
       // An interrupted entrance (a drag caught it mid-slide) leaves the pan
       // responder owning the value; only a completed one asserts the rest.
-      if (finished && activeRef.current && presentation === presentationRef.current) {
+      if (finished && isCurrent(refs, presentation)) {
         translateY.setValue(0);
       }
     });
-  }, [translateY]);
+  }, [translateY, refs, activeRef, enteredRef, presentationRef, armTimerRef, backdropArmedRef, travelRef, restRef]);
+};
 
+interface LifecycleInput extends SheetValues {
+  open: boolean;
+  enter: () => void;
+  refs: SheetRefs;
+}
+
+const usePresentationLifecycle = ({ open, enter, frameCap, translateY, refs }: LifecycleInput) => {
+  const {
+    presentationRef,
+    activeRef,
+    restHeightRef,
+    maxHeightRef,
+    backdropArmedRef,
+    travelRef,
+    restRef,
+    enteredRef,
+    armTimerRef,
+  } = refs;
   useEffect(() => {
     presentationRef.current += 1;
     activeRef.current = open;
@@ -287,38 +368,83 @@ export const useDetentSheet = ({
       }
       translateY.stopAnimation();
     };
-  }, [open, enter, frameCap, translateY]);
+  }, [
+    open,
+    enter,
+    frameCap,
+    translateY,
+    presentationRef,
+    activeRef,
+    restHeightRef,
+    maxHeightRef,
+    backdropArmedRef,
+    travelRef,
+    restRef,
+    enteredRef,
+    armTimerRef,
+  ]);
+};
 
-  const handleBackdropPress = useCallback(() => {
-    if (backdropArmedRef.current) {
-      onClose();
-    }
-  }, [onClose]);
-
-  const onFrameLayout = (e: LayoutChangeEvent) => {
-    // Travel distance for a dismiss, and the basis for the detents. A
-    // content-sized sheet is shorter than maxHeight, and sliding it by
-    // maxHeight would overshoot into a visible lag.
-    if (restHeightRef.current !== null) {
+/**
+ * Travel distance for a dismiss, and the basis for the detents. A
+ * content-sized sheet is shorter than maxHeight, and sliding it by
+ * maxHeight would overshoot into a visible lag.
+ */
+const createFrameLayoutHandler =
+  (refs: SheetRefs, measuredHeight: number, setMeasuredHeight: (height: number) => void) => (e: LayoutChangeEvent) => {
+    if (refs.restHeightRef.current !== null) {
       return;
     }
     const h = Math.round(e.nativeEvent.layout.height);
     if (h <= 0) {
       return;
     }
-    naturalRef.current = h;
-    filledRef.current = h >= maxHeightRef.current - 1;
+    refs.naturalRef.current = h;
+    refs.filledRef.current = h >= refs.maxHeightRef.current - 1;
     if (h !== measuredHeight) {
       setMeasuredHeight(h);
     }
   };
 
+export const useDetentSheet = ({
+  open,
+  onClose,
+  maxHeight,
+  getDetents,
+  parkedAt: parkedAtOption,
+}: UseDetentSheetOptions) => {
+  const [measuredHeight, setMeasuredHeight] = useState(0);
+  const travel = measuredHeight || maxHeight;
+  const detents = useMemo(() => getDetents(travel), [getDetents, travel]);
+  const parkedAt = parkedAtOption ?? travel;
+
+  // Start OFF-SCREEN. `0` is "fully expanded", so a 0 default paints the
+  // sheet at rest for one frame, then onShow jumps it to `travel` and
+  // slides it up — the sheet reads as open → closed → open.
+  // oxlint-disable-next-line react/hook-use-state -- lazily created once; the Animated.Value is mutated in place and never replaced
+  const [translateY] = useState(() => new Animated.Value(parkedAt));
+  // oxlint-disable-next-line react/hook-use-state -- lazily created once; the Animated.Value is mutated in place and never replaced
+  const [frameCap] = useState(() => new Animated.Value(maxHeight));
+  const refs = useSheetRefs(parkedAt, travel, detents, maxHeight);
+
+  const { restAt, releaseRest } = useRestFrame({ translateY, frameCap }, refs, maxHeight, setMeasuredHeight);
+  const { settleTo, dismiss } = useSheetSprings(translateY, refs, restAt, onClose);
+  const panResponder = usePanResponder({ translateY, refs, releaseRest, dismiss, settleTo });
+  const enter = useEntrance(translateY, refs);
+  usePresentationLifecycle({ open, enter, frameCap, translateY, refs });
+
+  const handleBackdropPress = useCallback(() => {
+    if (refs.backdropArmedRef.current) {
+      onClose();
+    }
+  }, [onClose, refs]);
+
   return {
-    activeRef,
+    activeRef: refs.activeRef,
     enter,
     frameCap,
     handleBackdropPress,
-    onFrameLayout,
+    onFrameLayout: createFrameLayoutHandler(refs, measuredHeight, setMeasuredHeight),
     panHandlers: panResponder.panHandlers,
     translateY,
   };

@@ -3,23 +3,19 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { getPersistedLanguage, persistLanguage } from './locale-persistence';
 
-const initialLanguage = (): string => {
-  // Restore persisted language preference before falling back to i18next default
-  const persisted = getPersistedLanguage();
-  if (persisted !== null && persisted !== '') {
-    return persisted;
-  }
-  const current = i18n?.language;
-  return current !== undefined && current !== '' ? current : 'en';
-};
+const nonEmpty = (value: string | null | undefined): string | undefined =>
+  value !== null && value !== undefined && value !== '' ? value : undefined;
+
+// Restore persisted language preference before falling back to i18next default
+const initialLanguage = (): string => nonEmpty(getPersistedLanguage()) ?? nonEmpty(i18n.language) ?? 'en';
 
 export const useLanguage = (): [string, (locale: string) => void] => {
   const [language, setLanguage] = useState(initialLanguage);
 
   useEffect(() => {
     // Sync i18next to persisted language on mount if they differ
-    const persisted = getPersistedLanguage();
-    if (persisted !== null && persisted !== '' && persisted !== i18n?.language) {
+    const persisted = nonEmpty(getPersistedLanguage());
+    if (persisted !== undefined && persisted !== i18n.language) {
       void changeI18nLanguage(persisted);
     }
     i18n.on('languageChanged', setLanguage);

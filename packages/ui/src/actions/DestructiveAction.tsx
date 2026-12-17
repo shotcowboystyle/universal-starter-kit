@@ -95,23 +95,131 @@ const withPending = async (setPending: (pending: boolean) => void, task: () => v
   }
 };
 
-export const DestructiveAction = ({
-  verb,
-  noun,
-  severity: severityProp,
-  bulk,
-  irreversible,
-  cascades,
+const runCustomConfirm =
+  (
+    confirm: NonNullable<DestructiveActionProps['confirm']>,
+    ctx: DestructiveConfirmContext,
+    onAction: DestructiveActionProps['onAction'],
+  ): (() => Promise<void>) =>
+  async () => {
+    if (await confirm(ctx)) {
+      await onAction();
+    }
+  };
+
+const destructiveMarkers = (severity: DestructiveSeverity, needsConfirm: boolean, useCustomConfirm: boolean) => ({
+  'data-mp-destructive': 'true',
+  'data-mp-destructive-severity': severity,
+  'data-mp-confirmed-upstream': needsConfirm && useCustomConfirm ? 'true' : undefined,
+  'data-mp-confirm-dialog': needsConfirm && !useCustomConfirm ? 'true' : undefined,
+});
+
+const TypedConfirmBody = ({
+  expectedText,
   consequence,
-  confirmationText,
+  typedPrompt,
+  typedText,
+  onTypedTextChange,
+}: {
+  expectedText: string;
+  consequence: string | undefined;
+  typedPrompt: string | null;
+  typedText: string;
+  onTypedTextChange: (text: string) => void;
+}) => (
+  <YStack gap="$3">
+    {consequence != null && consequence !== '' ? <Paragraph size="$3">{consequence}</Paragraph> : null}
+    <Paragraph
+      size="$3"
+      data-mp-confirm-prompt="">
+      {typedPrompt}
+    </Paragraph>
+    <Input
+      value={typedText}
+      onChangeText={onTypedTextChange}
+      placeholder={expectedText}
+      autoCapitalize="none"
+      autoCorrect={false}
+      spellCheck={false}
+      data-mp-confirm-expected=""
+      accessibilityLabel={typedPrompt ?? undefined}
+      width="100%"
+    />
+  </YStack>
+);
+
+/** Pending / dialog / typed-confirm state plus the press and dialog-confirm handlers. */
+const useDestructiveFlow = ({
+  dialogCtx,
+  needsConfirm,
   confirm,
   onAction,
-  children,
-  disabled,
-  disabledReason,
-  loading,
-  ...buttonProps
-}: DestructiveActionProps) => {
+  blocked,
+}: {
+  dialogCtx: DestructiveConfirmContext;
+  needsConfirm: boolean;
+  confirm: DestructiveActionProps['confirm'];
+  onAction: DestructiveActionProps['onAction'];
+  blocked: boolean;
+}) => {
+  const [pending, setPending] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [typedText, setTypedText] = useState('');
+
+  const runAction = useCallback(async () => {
+    await withPending(setPending, onAction);
+  }, [onAction]);
+
+  const closeDialog = useCallback(() => {
+    setDialogOpen(false);
+    setTypedText('');
+  }, []);
+
+  const handlePress = useCallback(async () => {
+    if (blocked || pending) {
+      return;
+    }
+    if (!needsConfirm) {
+      await runAction();
+      return;
+    }
+    if (confirm) {
+      await withPending(setPending, runCustomConfirm(confirm, dialogCtx, onAction));
+      return;
+    }
+    setTypedText('');
+    setDialogOpen(true);
+  }, [blocked, pending, needsConfirm, runAction, confirm, dialogCtx, onAction]);
+
+  const handleDialogConfirm = useCallback(async () => {
+    if (isNonEmpty(dialogCtx.expectedText) && typedText.trim() !== dialogCtx.expectedText) {
+      return;
+    }
+    closeDialog();
+    await runAction();
+  }, [closeDialog, dialogCtx.expectedText, runAction, typedText]);
+
+  return { pending, dialogOpen, setDialogOpen, typedText, setTypedText, closeDialog, handlePress, handleDialogConfirm };
+};
+
+export const DestructiveAction = (allProps: DestructiveActionProps) => {
+  const {
+    verb,
+    noun,
+    severity: severityProp,
+    bulk,
+    irreversible,
+    cascades,
+    consequence,
+    confirmationText,
+    confirm,
+    onAction,
+    children,
+    disabled,
+    disabledReason,
+    loading,
+    ...buttonProps
+  } = allProps;
   const { t } = useTranslation();
   const severity = resolveDestructiveSeverity({
     severity: severityProp,
@@ -122,10 +230,6 @@ export const DestructiveAction = ({
   const needsConfirm = severityRequiresConfirm(severity);
   const useDanger = severityUsesDangerTone(severity);
   const label = children ?? formatActionLabel({ verb, noun });
-  const [pending, setPending] = useState(false);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [typedText, setTypedText] = useState('');
-
   const dialogCtx = buildConfirmContext({
     verb,
     noun,
@@ -135,75 +239,11 @@ export const DestructiveAction = ({
   });
   const useCustomConfirm = Boolean(confirm);
   const hasDisabledReason = isNonEmpty(disabledReason);
+  const { pending, dialogOpen, setDialogOpen, typedText, setTypedText, closeDialog, handlePress, handleDialogConfirm } =
+    useDestructiveFlow({ dialogCtx, needsConfirm, confirm, onAction, blocked: Boolean(disabled) || hasDisabledReason });
   const typedMatch = !isNonEmpty(dialogCtx.expectedText) || typedText.trim() === dialogCtx.expectedText;
 
-  const runAction = useCallback(async () => {
-    await withPending(setPending, onAction);
-  }, [onAction, setPending]);
-
-  const closeDialog = useCallback(() => {
-    setDialogOpen(false);
-    setTypedText('');
-  }, [setDialogOpen, setTypedText]);
-
-  const handlePress = useCallback(async () => {
-    if (disabled || isNonEmpty(disabledReason) || pending) {
-      return;
-    }
-    const ctx = buildConfirmContext({
-      verb,
-      noun,
-      severity,
-      consequence,
-      confirmationText,
-    });
-    if (needsConfirm) {
-      if (confirm) {
-        await withPending(setPending, async () => {
-          const ok = await confirm(ctx);
-          if (ok) {
-            await onAction();
-          }
-        });
-        return;
-      }
-      setTypedText('');
-      setDialogOpen(true);
-      return;
-    }
-    await runAction();
-  }, [
-    confirm,
-    confirmationText,
-    consequence,
-    disabled,
-    disabledReason,
-    needsConfirm,
-    noun,
-    onAction,
-    pending,
-    runAction,
-    setDialogOpen,
-    setPending,
-    setTypedText,
-    severity,
-    verb,
-  ]);
-
-  const handleDialogConfirm = useCallback(async () => {
-    if (isNonEmpty(dialogCtx.expectedText) && typedText.trim() !== dialogCtx.expectedText) {
-      return;
-    }
-    closeDialog();
-    await runAction();
-  }, [closeDialog, dialogCtx.expectedText, runAction, typedText]);
-
-  const markers = {
-    'data-mp-destructive': 'true',
-    'data-mp-destructive-severity': severity,
-    'data-mp-confirmed-upstream': needsConfirm && useCustomConfirm ? 'true' : undefined,
-    'data-mp-confirm-dialog': needsConfirm && !useCustomConfirm ? 'true' : undefined,
-  };
+  const markers = destructiveMarkers(severity, needsConfirm, useCustomConfirm);
 
   // Build outside Tamagui <Paragraph>/<Text> children — the compiler extracts those
   // into `{{var}}` placeholders and drops runtime values in unit tests.
@@ -218,25 +258,13 @@ export const DestructiveAction = ({
     dialogCtx.expectedText == null ? (
       consequence
     ) : (
-      <YStack gap="$3">
-        {consequence != null && consequence !== '' ? <Paragraph size="$3">{consequence}</Paragraph> : null}
-        <Paragraph
-          size="$3"
-          data-mp-confirm-prompt="">
-          {typedPrompt}
-        </Paragraph>
-        <Input
-          value={typedText}
-          onChangeText={setTypedText}
-          placeholder={dialogCtx.expectedText}
-          autoCapitalize="none"
-          autoCorrect={false}
-          spellCheck={false}
-          data-mp-confirm-expected=""
-          accessibilityLabel={typedPrompt ?? undefined}
-          width="100%"
-        />
-      </YStack>
+      <TypedConfirmBody
+        expectedText={dialogCtx.expectedText}
+        consequence={consequence}
+        typedPrompt={typedPrompt}
+        typedText={typedText}
+        onTypedTextChange={setTypedText}
+      />
     );
 
   return (

@@ -106,34 +106,37 @@ export interface RadiusClassGeometry {
   paddingPx?: number;
 }
 
+/** The container's own padding, required by the cells that cap at or equal it. */
+const requirePadding = (geometry: RadiusClassGeometry, where: string, role: string): number => {
+  if (geometry.paddingPx === undefined || geometry.paddingPx < 0) {
+    throw new Error(`resolveRadiusClass: ${where} ${role} the container's own padding and needs geometry.paddingPx`);
+  }
+  return geometry.paddingPx;
+};
+
+/** The part's own painted height, required by `h/2` cells. */
+const requireHeight = (geometry: RadiusClassGeometry, where: string): number => {
+  if (geometry.heightPx === undefined || geometry.heightPx <= 0) {
+    throw new Error(
+      `resolveRadiusClass: ${where} resolves to h/2 and needs geometry.heightPx — the part's own painted height (shorter edge)`,
+    );
+  }
+  return geometry.heightPx;
+};
+
 const resolveCell = (cell: RadiusResolutionCell, geometry: RadiusClassGeometry, where: string): number => {
   switch (cell.kind) {
     case 'px': {
       return cell.px;
     }
     case 'half-height': {
-      if (geometry.heightPx === undefined || geometry.heightPx <= 0) {
-        throw new Error(
-          `resolveRadiusClass: ${where} resolves to h/2 and needs geometry.heightPx — the part's own painted height (shorter edge)`,
-        );
-      }
-      return geometry.heightPx / 2;
+      return requireHeight(geometry, where) / 2;
     }
     case 'min-token-padding': {
-      if (geometry.paddingPx === undefined || geometry.paddingPx < 0) {
-        throw new Error(
-          `resolveRadiusClass: ${where} caps at the container's own padding and needs geometry.paddingPx`,
-        );
-      }
-      return Math.min(cell.tokenPx, geometry.paddingPx);
+      return Math.min(cell.tokenPx, requirePadding(geometry, where, 'caps at'));
     }
     case 'padding': {
-      if (geometry.paddingPx === undefined || geometry.paddingPx < 0) {
-        throw new Error(
-          `resolveRadiusClass: ${where} resolves to the container's own padding and needs geometry.paddingPx`,
-        );
-      }
-      return geometry.paddingPx;
+      return requirePadding(geometry, where, 'resolves to');
     }
     default: {
       throw new Error(`resolveRadiusClass: ${where} has an unknown cell ${JSON.stringify(cell)}`);

@@ -100,6 +100,84 @@ const languageOf = (attrs: Attrs): string => String(attrs.language ?? '');
 const PREVIEW_DEBOUNCE_MS = 250;
 
 // ===========================================================================
+// Preview pane
+// ===========================================================================
+
+/** A preview that is either a host element ready to mount, or the message to show instead. */
+type PreviewOutcome = { ok: true; host: HTMLElement } | { ok: false; error: string };
+
+const showHint = (preview: HTMLElement, text: string, state: 'loading' | 'empty'): void => {
+  const hint = document.createElement('div');
+  hint.className = 'rt-preview-hint';
+  hint.textContent = text;
+  preview.replaceChildren(hint);
+  preview.dataset.state = state;
+};
+
+const showError = (preview: HTMLElement, message: string): void => {
+  const el = document.createElement('div');
+  el.className = 'rt-preview-error';
+  el.setAttribute('role', 'alert');
+  // Axiom 6: surface the parse error, never a blank pane
+  el.textContent = message;
+  preview.replaceChildren(el);
+  preview.dataset.state = 'error';
+};
+
+const showOutcome = (preview: HTMLElement, outcome: PreviewOutcome): void => {
+  if (!outcome.ok) {
+    showError(preview, outcome.error);
+    return;
+  }
+  preview.replaceChildren(outcome.host);
+  preview.dataset.state = 'ok';
+};
+
+const imageHost = (className: string, label: string): HTMLDivElement => {
+  const host = document.createElement('div');
+  host.className = className;
+  host.setAttribute('role', 'img');
+  host.setAttribute('aria-label', label);
+  return host;
+};
+
+const renderMermaidOutcome = async (source: string, chrome: PreviewChrome): Promise<PreviewOutcome> => {
+  // canonical lazy renderer (LC-16) via the dedicated dependency-
+  // free subpath entry — the editor chunk carries zero mermaid
+  // bytes, and the markdown barrel's closure never becomes
+  // graph-reachable (chunk-group tests would pin it eager)
+  const markdown = await import('@repo/markdown/mermaid');
+  const result = await markdown.renderMermaidDiagram(source, {
+    scheme: chrome.scheme,
+    fontFamily: chrome.fontFamily,
+  });
+  if (!result.ok) {
+    return result;
+  }
+  const host = imageHost('rt-preview-diagram', t('Mermaid diagram preview'));
+  return markdown.mountDiagramSvg(host, result.svg)
+    ? { ok: true, host }
+    : { ok: false, error: t('Diagram produced no output') };
+};
+
+const renderMathOutcome = async (source: string): Promise<PreviewOutcome> => {
+  const result = await renderKatexHtml(source, { displayMode: true });
+  if (!result.ok) {
+    return result;
+  }
+  const host = imageHost('rt-preview-math', source);
+  mountKatexHtml(host, result.html);
+  return { ok: true, host };
+};
+
+const renderOutcome = async (kind: PreviewLanguage, source: string, chrome: PreviewChrome): Promise<PreviewOutcome> => {
+  if (kind === 'mermaid') {
+    return await renderMermaidOutcome(source, chrome);
+  }
+  return await renderMathOutcome(source);
+};
+
+// ===========================================================================
 // Extension
 // ===========================================================================
 
@@ -148,21 +226,6 @@ export const CodeBlockWithPreview = CodeBlockLowlight.extend({
         }
       };
 
-      const showError = (message: string) => {
-        const el = document.createElement('div');
-        el.className = 'rt-preview-error';
-        el.setAttribute('role', 'alert');
-        // Axiom 6: surface the parse error, never a blank pane
-        el.textContent = message;
-        preview.replaceChildren(el);
-        preview.dataset.state = 'error';
-      };
-
-      const showHost = (host: HTMLElement) => {
-        preview.replaceChildren(host);
-        preview.dataset.state = 'ok';
-      };
-
       const renderPreview = async () => {
         const kind = getPreviewKind(languageOf(currentNode.attrs));
         if (!kind || destroyed) {
@@ -179,59 +242,16 @@ export const CodeBlockWithPreview = CodeBlockLowlight.extend({
 
         if (!source.trim()) {
           renderedKey = key;
-          const hint = document.createElement('div');
-          hint.className = 'rt-preview-hint';
-          hint.textContent = kind === 'mermaid' ? t('Type a mermaid diagram') : t('Type a TeX expression');
-          preview.replaceChildren(hint);
-          preview.dataset.state = 'empty';
+          showHint(preview, kind === 'mermaid' ? t('Type a mermaid diagram') : t('Type a TeX expression'), 'empty');
           return;
         }
 
-        if (kind === 'mermaid') {
-          // canonical lazy renderer (LC-16) via the dedicated dependency-
-          // free subpath entry — the editor chunk carries zero mermaid
-          // bytes, and the markdown barrel's closure never becomes
-          // graph-reachable (chunk-group tests would pin it eager)
-          const markdown = await import('@repo/markdown/mermaid');
-          const result = await markdown.renderMermaidDiagram(source, {
-            scheme: chrome.scheme,
-            fontFamily: chrome.fontFamily,
-          });
-          if (destroyed || seq !== renderSeq) {
-            return;
-          }
-          renderedKey = key;
-          if (result.ok) {
-            const host = document.createElement('div');
-            host.className = 'rt-preview-diagram';
-            host.setAttribute('role', 'img');
-            host.setAttribute('aria-label', t('Mermaid diagram preview'));
-            if (markdown.mountDiagramSvg(host, result.svg)) {
-              showHost(host);
-            } else {
-              showError(t('Diagram produced no output'));
-            }
-          } else {
-            showError(result.error);
-          }
-          return;
-        }
-
-        const result = await renderKatexHtml(source, { displayMode: true });
+        const outcome = await renderOutcome(kind, source, chrome);
         if (destroyed || seq !== renderSeq) {
           return;
         }
         renderedKey = key;
-        if (result.ok) {
-          const host = document.createElement('div');
-          host.className = 'rt-preview-math';
-          host.setAttribute('role', 'img');
-          host.setAttribute('aria-label', source);
-          mountKatexHtml(host, result.html);
-          showHost(host);
-        } else {
-          showError(result.error);
-        }
+        showOutcome(preview, outcome);
       };
 
       const sync = (immediate = false) => {
@@ -247,11 +267,7 @@ export const CodeBlockWithPreview = CodeBlockLowlight.extend({
           return;
         }
         if (preview.dataset.state === 'hidden') {
-          const hint = document.createElement('div');
-          hint.className = 'rt-preview-hint';
-          hint.textContent = t('Rendering preview…');
-          preview.replaceChildren(hint);
-          preview.dataset.state = 'loading';
+          showHint(preview, t('Rendering preview…'), 'loading');
         }
         timer = setTimeout(
           () => {

@@ -342,26 +342,37 @@ interface ListItemShellProps<T> {
   onItemClick: ((item: T) => void) | undefined;
 }
 
+/** Fill, hover and press surfaces of a row: the filled row stays accent, the rest follow the interactive tokens. */
+const rowSurface = (isSelected: boolean, corners: ReturnType<typeof stackRadiusProps>) => ({
+  backgroundColor: isSelected ? ACCENT_BACKGROUND : 'transparent',
+  hoverStyle: {
+    backgroundColor: isSelected ? ACCENT_BACKGROUND : componentColors.interactive.background,
+    ...corners,
+  },
+  pressStyle: {
+    backgroundColor: isSelected ? ACCENT_BACKGROUND : componentColors.interactive.hover,
+    ...corners,
+  },
+});
+
+/** Inset ring on the keyboard-focused filled row, drawn in the on-accent ink; every other row has none. */
+const rowFocusProps = (focused: boolean, onAccent: string | undefined) => {
+  if (!focused) {
+    return { outlineWidth: 0 };
+  }
+  return { ...keyboardFocusRingProps, ...(hasInk(onAccent) ? { outlineColor: onAccent } : undefined) };
+};
+
 /** One stacked-group row: chrome, selection fill and the per-row state context. */
-const ListItemShell = <T,>({
-  item,
-  index,
-  count,
-  listId,
-  isSelected,
-  showKeyboardRing,
-  containerKeyboardFocused,
-  renderItem,
-  onSelect,
-  onItemClick,
-}: ListItemShellProps<T>) => {
+const ListItemShell = <T,>(props: ListItemShellProps<T>) => {
+  const { item, index, count, listId, isSelected, showKeyboardRing, containerKeyboardFocused } = props;
+  const { renderItem, onSelect, onItemClick } = props;
   const { knobProps } = useResolvedKnobs();
   const rowPad = knobProps.panelPadding.padding;
   const onAccent = useReadableTextOn(ACCENT_BACKGROUND);
   const position = getGroupPosition(index, count);
   const corners = stackRadiusProps(position, knobProps.containerRadius.borderRadius);
   const selectedInk = isSelected && hasInk(onAccent) ? { color: onAccent } : undefined;
-  const accentOutline = hasInk(onAccent) ? { outlineColor: onAccent } : undefined;
   const focused = isSelected && showKeyboardRing;
   const state = useMemo<ListItemState>(
     () => ({ selected: isSelected, focused, onAccent }),
@@ -391,22 +402,9 @@ const ListItemShell = <T,>({
         role="listitem"
         // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- the row is the selectable option of a listbox-style list; aria-selected marks the filled row
         aria-selected={isSelected}
-        backgroundColor={isSelected ? ACCENT_BACKGROUND : 'transparent'}
+        {...rowSurface(isSelected, corners)}
         {...selectedInk}
-        {...(focused
-          ? {
-              ...keyboardFocusRingProps,
-              ...accentOutline,
-            }
-          : { outlineWidth: 0 })}
-        hoverStyle={{
-          backgroundColor: isSelected ? ACCENT_BACKGROUND : componentColors.interactive.background,
-          ...corners,
-        }}
-        pressStyle={{
-          backgroundColor: isSelected ? ACCENT_BACKGROUND : componentColors.interactive.hover,
-          ...corners,
-        }}
+        {...rowFocusProps(focused, onAccent)}
         cursor="pointer"
         {...transitionProps(knobProps.transition)}
         onPress={() => {
@@ -472,42 +470,18 @@ const resolveListHeight = ({ heightProp, hasMore, estimateSize, measuredContentH
  * />
  * ```
  */
-export const List = <T,>({
+/** Which row is filled: controlled by `selectedIndex` or kept internally, committed through one place. */
+const useListSelection = <T,>({
   items,
-  renderItem,
-  onItemClick,
-  onLoadMore,
-  hasMore = false,
-  isLoading = false,
-  error = null,
-  onRetry,
-  estimateSize: estimateSizeProp,
-  overscan = 5,
-  emptyMessage: emptyMessageProp,
-  height: heightProp,
-  selectedIndex: selectedIndexProp,
+  selectedIndexProp,
   defaultSelectedIndex,
   onSelectionChange,
-  'aria-label': ariaLabel,
-  hotkeys: hotkeyOverrides,
-  ...stackProps
-}: ListProps<T>) => {
-  const { t } = useTranslation();
-  const emptyMessage = emptyMessageProp ?? t('No items found');
-  const { knobProps } = useResolvedKnobs();
-  const estimateSize = estimateSizeProp ?? Math.max(MIN_PRESS_TARGET, knobProps.control.height);
-  const [measuredContentHeight, setMeasuredContentHeight] = useState<number | null>(null);
-  const height = resolveListHeight({
-    heightProp,
-    hasMore,
-    estimateSize,
-    measuredContentHeight,
-    count: items.length,
-  });
-  const listId = useId();
-  const containerRef = useRef<HTMLElement | null>(null);
-  const viewRef = useDomRefCallback(containerRef);
-  const flashListRef = useRef<FlashListRef<T>>(null);
+}: {
+  items: T[];
+  selectedIndexProp: number | undefined;
+  defaultSelectedIndex: number | undefined;
+  onSelectionChange: ListProps<T>['onSelectionChange'];
+}) => {
   const isControlled = selectedIndexProp !== undefined;
   const [uncontrolledSelected, setUncontrolledSelected] = useState(defaultSelectedIndex ?? -1);
   const selectedIndex = isControlled ? selectedIndexProp : uncontrolledSelected;
@@ -515,10 +489,6 @@ export const List = <T,>({
   useLayoutEffect(() => {
     selectedRef.current = selectedIndex;
   }, [selectedIndex]);
-  const [containerKeyboardFocused, setContainerKeyboardFocused] = useState(false);
-  if (typeof document !== 'undefined') {
-    ensureKeyboardModalityTracking();
-  }
 
   const commitSelection = useCallback(
     (index: number) => {
@@ -533,6 +503,31 @@ export const List = <T,>({
     [isControlled, items, onSelectionChange],
   );
 
+  // Clamp selected index if items shrunk
+  return { selectedRef, commitSelection, effectiveSelected: selectedIndex >= items.length ? -1 : selectedIndex };
+};
+
+interface ListNavigationOptions<T> {
+  items: T[];
+  selectedRef: React.RefObject<number>;
+  commitSelection: (index: number) => void;
+  onItemClick: ((item: T) => void) | undefined;
+  hotkeyOverrides: ListHotkeys | undefined;
+}
+
+/** Container focus, keyboard-modality ring, scroll-to-row and the hotkey-driven selection moves. */
+const useListNavigation = <T,>({
+  items,
+  selectedRef,
+  commitSelection,
+  onItemClick,
+  hotkeyOverrides,
+}: ListNavigationOptions<T>) => {
+  const containerRef = useRef<HTMLElement | null>(null);
+  const viewRef = useDomRefCallback(containerRef);
+  const flashListRef = useRef<FlashListRef<T>>(null);
+  const [containerKeyboardFocused, setContainerKeyboardFocused] = useState(false);
+
   const handleContainerFocus = useCallback(() => {
     if (!wasKeyboardFocus()) {
       return;
@@ -541,7 +536,7 @@ export const List = <T,>({
     if (selectedRef.current < 0 && items.length > 0) {
       commitSelection(0);
     }
-  }, [commitSelection, items.length]);
+  }, [commitSelection, items.length, selectedRef]);
 
   const handleContainerBlur = useCallback(() => {
     setContainerKeyboardFocused(false);
@@ -577,6 +572,46 @@ export const List = <T,>({
     moveSelection,
   });
 
+  return {
+    viewRef,
+    flashListRef,
+    containerKeyboardFocused,
+    handleContainerFocus,
+    handleContainerBlur,
+    showKeyboardRing: containerKeyboardFocused && wasKeyboardFocus(),
+  };
+};
+
+interface ListBodyProps<T> {
+  items: T[];
+  listId: string;
+  height: number;
+  overscan: number;
+  estimateSize: number;
+  effectiveSelected: number;
+  isLoading: boolean;
+  hasMore: boolean;
+  ariaLabel: string | undefined;
+  renderItem: ListProps<T>['renderItem'];
+  onItemClick: ((item: T) => void) | undefined;
+  onLoadMore: (() => void) | undefined;
+  onSelect: (index: number) => void;
+  onContentHeight: (height: number) => void;
+  viewRef: ReturnType<typeof useListNavigation<T>>['viewRef'];
+  flashListRef: ReturnType<typeof useListNavigation<T>>['flashListRef'];
+  showKeyboardRing: boolean;
+  containerKeyboardFocused: boolean;
+  onContainerFocus: () => void;
+  onContainerBlur: () => void;
+}
+
+/** The focusable list container and its virtualized rows. */
+const ListBody = <T,>(props: ListBodyProps<T>) => {
+  const { items, listId, height, overscan, estimateSize, effectiveSelected, isLoading, hasMore, ariaLabel } = props;
+  const { renderItem, onItemClick, onLoadMore, onSelect, onContentHeight } = props;
+  const { viewRef, flashListRef, showKeyboardRing, containerKeyboardFocused } = props;
+  const { knobProps } = useResolvedKnobs();
+
   // Handle infinite scroll
   const handleEndReached = useCallback(() => {
     if (onLoadMore && hasMore && !isLoading) {
@@ -584,67 +619,123 @@ export const List = <T,>({
     }
   }, [onLoadMore, hasMore, isLoading]);
 
-  // Clamp selected index if items shrunk
-  const effectiveSelected = selectedIndex >= items.length ? -1 : selectedIndex;
-  const showKeyboardRing = containerKeyboardFocused && wasKeyboardFocus();
+  return (
+    <View
+      ref={viewRef}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View is the cross-platform primitive (no native <ul> on RN); role supplies the accessibility semantics
+      role="list"
+      aria-label={ariaLabel}
+      // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- the container keeps DOM focus and names the active row through aria-activedescendant (listbox-style pattern)
+      aria-activedescendant={effectiveSelected >= 0 ? `${listId}-item-${effectiveSelected}` : undefined}
+      tabIndex={0}
+      outlineWidth={0}
+      onFocus={props.onContainerFocus}
+      onBlur={props.onContainerBlur}
+      style={{
+        height,
+      }}>
+      <FlashList
+        keyboardShouldPersistTaps="handled"
+        ref={flashListRef}
+        data={items}
+        extraData={{ selected: effectiveSelected, ring: showKeyboardRing }}
+        drawDistance={overscan * estimateSize}
+        onEndReached={handleEndReached}
+        onEndReachedThreshold={0.5}
+        onContentSizeChange={(_w, contentHeight) => {
+          onContentHeight(contentHeight);
+        }}
+        keyExtractor={(_, index) => `${listId}-item-${index}`}
+        renderItem={({ item, index }) => (
+          <ListItemShell
+            item={item}
+            index={index}
+            count={items.length}
+            listId={listId}
+            isSelected={effectiveSelected === index}
+            showKeyboardRing={showKeyboardRing}
+            containerKeyboardFocused={containerKeyboardFocused}
+            renderItem={renderItem}
+            onSelect={onSelect}
+            onItemClick={onItemClick}
+          />
+        )}
+        ListFooterComponent={
+          isLoading && items.length > 0 ? (
+            <YStack
+              {...knobProps.panelPadding}
+              alignItems="center">
+              <Spinner size="small" />
+            </YStack>
+          ) : null
+        }
+      />
+    </View>
+  );
+};
 
-  const listBody =
-    items.length === 0 ? null : (
-      <View
-        ref={viewRef}
-        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View is the cross-platform primitive (no native <ul> on RN); role supplies the accessibility semantics
-        role="list"
-        aria-label={ariaLabel}
-        // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- the container keeps DOM focus and names the active row through aria-activedescendant (listbox-style pattern)
-        aria-activedescendant={effectiveSelected >= 0 ? `${listId}-item-${effectiveSelected}` : undefined}
-        tabIndex={0}
-        outlineWidth={0}
-        onFocus={handleContainerFocus}
-        onBlur={handleContainerBlur}
-        style={{
-          height,
-        }}>
-        <FlashList
-          keyboardShouldPersistTaps="handled"
-          ref={flashListRef}
-          data={items}
-          extraData={{ selected: effectiveSelected, ring: showKeyboardRing }}
-          drawDistance={overscan * estimateSize}
-          onEndReached={handleEndReached}
-          onEndReachedThreshold={0.5}
-          onContentSizeChange={(_w, contentHeight) => {
-            if (contentHeight > 0) {
-              setMeasuredContentHeight((prev) => (prev === contentHeight ? prev : contentHeight));
-            }
-          }}
-          keyExtractor={(_, index) => `${listId}-item-${index}`}
-          renderItem={({ item, index }) => (
-            <ListItemShell
-              item={item}
-              index={index}
-              count={items.length}
-              listId={listId}
-              isSelected={effectiveSelected === index}
-              showKeyboardRing={showKeyboardRing}
-              containerKeyboardFocused={containerKeyboardFocused}
-              renderItem={renderItem}
-              onSelect={commitSelection}
-              onItemClick={onItemClick}
-            />
-          )}
-          ListFooterComponent={
-            isLoading && items.length > 0 ? (
-              <YStack
-                {...knobProps.panelPadding}
-                alignItems="center">
-                <Spinner size="small" />
-              </YStack>
-            ) : null
-          }
-        />
-      </View>
-    );
+/** Measured content height (FlashList reports it) drives the hug-content list height. */
+const useMeasuredListHeight = (options: Omit<ListHeightOptions, 'measuredContentHeight'>) => {
+  const [measuredContentHeight, setMeasuredContentHeight] = useState<number | null>(null);
+  const onContentHeight = useCallback((contentHeight: number) => {
+    if (contentHeight > 0) {
+      setMeasuredContentHeight((prev) => (prev === contentHeight ? prev : contentHeight));
+    }
+  }, []);
+  return { height: resolveListHeight({ ...options, measuredContentHeight }), onContentHeight };
+};
 
+/**
+ * Generic virtualized list component with keyboard navigation.
+ *
+ * Uses `@shopify/flash-list` for cross-platform virtualization and
+ * `@tanstack/react-hotkeys` for keyboard navigation. Rows form one stacked
+ * group: outer corners follow the radius knob, interiors stay square,
+ * hairlines sit only BETWEEN rows. Selected = accent fill; keyboard focus =
+ * inset ring on that same row. Accepts data purely through props.
+ *
+ * @template T - The item type rendered in the list
+ *
+ * @example
+ * ```tsx
+ * <List
+ *   items={items}
+ *   renderItem={(item) => <ListRow title={item.name} meta={item.modified} />}
+ *   onItemClick={(item) => console.log(item)}
+ *   estimateSize={56}
+ * />
+ * ```
+ */
+export const List = <T,>(props: ListProps<T>) => {
+  const { items, renderItem, onItemClick, onLoadMore, hasMore = false, isLoading = false, error = null } = props;
+  const { onRetry, overscan = 5, 'aria-label': ariaLabel, hotkeys: hotkeyOverrides, ...stackProps } = props;
+  if (typeof document !== 'undefined') {
+    ensureKeyboardModalityTracking();
+  }
+  const { t } = useTranslation();
+  const { knobProps } = useResolvedKnobs();
+  const estimateSize = props.estimateSize ?? Math.max(MIN_PRESS_TARGET, knobProps.control.height);
+  const { height, onContentHeight } = useMeasuredListHeight({
+    heightProp: props.height,
+    hasMore,
+    estimateSize,
+    count: items.length,
+  });
+  const listId = useId();
+  const selection = useListSelection({
+    items,
+    selectedIndexProp: props.selectedIndex,
+    defaultSelectedIndex: props.defaultSelectedIndex,
+    onSelectionChange: props.onSelectionChange,
+  });
+  const nav = useListNavigation({
+    items,
+    selectedRef: selection.selectedRef,
+    commitSelection: selection.commitSelection,
+    onItemClick,
+    hotkeyOverrides,
+  });
+  const handleSelect = selection.commitSelection;
   const hasError = Boolean(error);
 
   return (
@@ -655,9 +746,32 @@ export const List = <T,>({
       onRetry={onRetry}
       layout="list"
       compact
-      emptyTitle={emptyMessage}
+      emptyTitle={props.emptyMessage ?? t('No items found')}
       {...stackProps}>
-      {listBody}
+      {items.length === 0 ? null : (
+        <ListBody
+          items={items}
+          listId={listId}
+          height={height}
+          overscan={overscan}
+          estimateSize={estimateSize}
+          effectiveSelected={selection.effectiveSelected}
+          isLoading={isLoading}
+          hasMore={hasMore}
+          ariaLabel={ariaLabel}
+          renderItem={renderItem}
+          onItemClick={onItemClick}
+          onLoadMore={onLoadMore}
+          onSelect={handleSelect}
+          onContentHeight={onContentHeight}
+          viewRef={nav.viewRef}
+          flashListRef={nav.flashListRef}
+          showKeyboardRing={nav.showKeyboardRing}
+          containerKeyboardFocused={nav.containerKeyboardFocused}
+          onContainerFocus={nav.handleContainerFocus}
+          onContainerBlur={nav.handleContainerBlur}
+        />
+      )}
     </AsyncBoundary>
   );
 };

@@ -200,34 +200,37 @@ export const useTableInputRows = <TData extends DataTableData>({
  * form-integrated `<Field>` (`useFormField()` context resolution and resolved
  * validators). `Inner` is the platform's grid/list.
  */
-export const TableInputShell = <TData extends DataTableData = DataTableData>({
-  Inner,
-  data = EMPTY_ROWS,
-  columns,
-  onChange,
-  // oxlint-disable-next-line typescript/no-deprecated -- this component implements the deprecated alias (LC-14)
-  onDataChange,
-  onCellChange,
-  name,
-  form: formProp,
-  validators,
-  required,
-  skeleton = false,
-  readOnly = false,
-  showRowNumbers = true,
-  showAddRow = true,
-  showDeleteRow = true,
-  minRows,
-  maxRows,
-  defaultRow,
-  emptyMessage,
-  'aria-label': ariaLabel,
-  compact = true,
-  enableReorder = false,
-  rowDetail = false,
-  detailColumns,
-  isCellHidden,
-}: TableInputProps<TData> & { Inner: ComponentType<TableInputInnerProps<TData>> }) => {
+export const TableInputShell = <TData extends DataTableData = DataTableData>(
+  props: TableInputProps<TData> & { Inner: ComponentType<TableInputInnerProps<TData>> },
+) => {
+  const {
+    Inner,
+    data = EMPTY_ROWS,
+    columns,
+    onChange,
+    // oxlint-disable-next-line typescript/no-deprecated -- this component implements the deprecated alias (LC-14)
+    onDataChange,
+    onCellChange,
+    name,
+    form: formProp,
+    validators,
+    required,
+    skeleton = false,
+    readOnly = false,
+    showRowNumbers = true,
+    showAddRow = true,
+    showDeleteRow = true,
+    minRows,
+    maxRows,
+    defaultRow,
+    emptyMessage,
+    'aria-label': ariaLabel,
+    compact = true,
+    enableReorder = false,
+    rowDetail = false,
+    detailColumns,
+    isCellHidden,
+  } = props;
   const { t } = useTranslation();
   const { resolvedForm } = useFormField({ form: formProp });
   const resolvedAriaLabel = ariaLabel ?? t('Table input');

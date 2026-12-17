@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useRef } from 'react';
+import type { RefObject } from 'react';
 import { XStack } from 'tamagui';
 
 import { isCommandInCapabilities } from '../editor/capabilities';
@@ -69,6 +70,56 @@ export interface FixedToolbarProps {
   onLinkDialogOpenChange?: (open: boolean) => void;
 }
 
+/** Keeps the scroll arrows in step with the scroller's offset and size. */
+const useScrollerArrowSync = (
+  scrollerRef: RefObject<HTMLDivElement | null>,
+  updateArrows: (el: HTMLDivElement) => void,
+): void => {
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) {
+      // oxlint-disable-next-line unicorn/no-useless-undefined -- the effect returns a cleanup on other paths; a bare return trips consistent-return
+      return undefined;
+    }
+
+    const handleUpdate = () => {
+      updateArrows(el);
+    };
+    handleUpdate();
+
+    // oxlint-disable-next-line github/prefer-observers -- arrow visibility tracks scroll offset, which IntersectionObserver does not report
+    el.addEventListener('scroll', handleUpdate);
+    const resizeObserver = new ResizeObserver(handleUpdate);
+    resizeObserver.observe(el);
+
+    return () => {
+      el.removeEventListener('scroll', handleUpdate);
+      resizeObserver.disconnect();
+    };
+  }, [scrollerRef, updateArrows]);
+};
+
+/** Sections whose controls live in the More menu (sub/superscript, alignment, hr, clear). */
+const MORE_SECTIONS = new Set<ToolbarSection>(['formatting', 'alignment', 'clear', 'block']);
+
+const showsMoreMenu = (sections: ToolbarSection[] | undefined): boolean =>
+  !sections || sections.some((section) => MORE_SECTIONS.has(section));
+
+const FullscreenToggle = ({ fullscreen, onToggle }: { fullscreen: boolean | undefined; onToggle: () => void }) => (
+  <XStack
+    alignItems="center"
+    paddingHorizontal="$1">
+    <ToolbarButton
+      active={fullscreen}
+      onPress={onToggle}
+      aria-label={t('Fullscreen')}
+      aria-pressed={!!fullscreen}
+      tooltip={fullscreen ? t('Exit fullscreen (Esc)') : t('Fullscreen')}>
+      {fullscreen ? <CompressIcon /> : <ExpandIcon />}
+    </ToolbarButton>
+  </XStack>
+);
+
 // ===========================================================================
 // FixedToolbar
 // ===========================================================================
@@ -91,28 +142,7 @@ export const FixedToolbar = ({
   // WAI-ARIA toolbar pattern: one tab stop, arrows move between controls
   useRovingFocus(scrollerRef);
 
-  useEffect(() => {
-    const el = scrollerRef.current;
-    if (!el) {
-      // oxlint-disable-next-line unicorn/no-useless-undefined -- the effect returns a cleanup on other paths; a bare return trips consistent-return
-      return undefined;
-    }
-
-    const handleUpdate = () => {
-      updateArrows(el);
-    };
-    handleUpdate();
-
-    // oxlint-disable-next-line github/prefer-observers -- arrow visibility tracks scroll offset, which IntersectionObserver does not report
-    el.addEventListener('scroll', handleUpdate);
-    const resizeObserver = new ResizeObserver(handleUpdate);
-    resizeObserver.observe(el);
-
-    return () => {
-      el.removeEventListener('scroll', handleUpdate);
-      resizeObserver.disconnect();
-    };
-  }, [updateArrows]);
+  useScrollerArrowSync(scrollerRef, updateArrows);
 
   const { executeCommand, visible } = useToolbarCommands(editorRef, sections);
 
@@ -279,7 +309,7 @@ export const FixedToolbar = ({
 
           {/* More (overflow): sub/superscript, alignment, hr, clear */}
           <ToolbarGroup
-            visible={!sections || sections.some((s) => ['formatting', 'alignment', 'clear', 'block'].includes(s))}
+            visible={showsMoreMenu(sections)}
             showSeparator={false}>
             <MoreDropdown
               editorRef={editorRef}
@@ -296,18 +326,10 @@ export const FixedToolbar = ({
         arrowScrollDirRef={arrowScrollDirRef}
       />
       {onFullscreenToggle && (
-        <XStack
-          alignItems="center"
-          paddingHorizontal="$1">
-          <ToolbarButton
-            active={fullscreen}
-            onPress={onFullscreenToggle}
-            aria-label={t('Fullscreen')}
-            aria-pressed={!!fullscreen}
-            tooltip={fullscreen ? t('Exit fullscreen (Esc)') : t('Fullscreen')}>
-            {fullscreen ? <CompressIcon /> : <ExpandIcon />}
-          </ToolbarButton>
-        </XStack>
+        <FullscreenToggle
+          fullscreen={fullscreen}
+          onToggle={onFullscreenToggle}
+        />
       )}
     </ToolbarFrame>
   );

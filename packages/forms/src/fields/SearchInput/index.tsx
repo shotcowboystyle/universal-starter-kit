@@ -38,8 +38,8 @@ import {
   useResolvedValidators,
 } from '../../shared/utils';
 import type { FieldValidators } from '../../shared/utils';
-import { Skeleton } from '../../Skeleton';
 import type { AnyFormApi } from '../../types';
+import { InputSkeleton } from '../Input';
 
 type AreaProps = ComponentProps<typeof InputParts.Area>;
 
@@ -131,6 +131,8 @@ interface ClearButtonProps {
   onClear: () => void;
 }
 
+const CLEAR_ACTIVATION_KEYS = new Set(['Enter', ' ']);
+
 const ClearButton = ({ visualHeight, belowFloor, iconSize, onClear }: ClearButtonProps) => (
   <View
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- hand-rolled View: TButton swallows className, so the chip-dismiss ring classes cannot ride a button (see header)
@@ -151,7 +153,7 @@ const ClearButton = ({ visualHeight, belowFloor, iconSize, onClear }: ClearButto
     hitSlop={belowFloor ? pressTargetHitSlop(visualHeight) : undefined}
     onPress={onClear}
     onKeyDown={(e: ReactKeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ') {
+      if (CLEAR_ACTIVATION_KEYS.has(e.key)) {
         e.preventDefault();
         e.stopPropagation();
         onClear();
@@ -217,64 +219,204 @@ const useDebouncedSearch = (onSearch: ((text: string) => void) | undefined, debo
   return { fireSearch, scheduleSearch };
 };
 
-export const SearchInput = ({
-  name,
-  form: formProp,
-  validators,
-  value,
-  defaultValue,
-  onChange,
-  onSearch,
-  onClear,
-  onBlur,
-  debounceMs = 300,
-  // Bidi-isolated at the interpolation site: under RTL the trailing
-  // weak "..." otherwise reorders to the start ("…Search"). First-strong
-  // isolation keeps a translated RTL placeholder rendering RTL. Consumer
-  // placeholders are the consumer's interpolation site — passed through.
-  placeholder = bidiIsolate(t('Search...')),
-  clearable = true,
-  disabled,
-  readOnly,
-  required,
-  helperText,
-  error,
-  size,
-  compact,
-  chromeless,
-  skeleton,
-  label,
-  labelProps,
-  id: idProp,
-  'aria-label': ariaLabel,
-  iconSize,
-  inputProps,
-}: SearchInputProps) => {
-  const hydrationTouch = useTouchSurface();
-  const { resolvedForm, knobProps, control, id } = useFormField({
-    form: formProp,
-    id: idProp,
-    compact,
-  });
-  const resolvedValidators = useResolvedValidators(required, validators, label, name);
-  const resolvedSize = size ?? knobProps.sizeToken;
-  const recipe = sizeRecipeForToken(String(resolvedSize), { touch: hydrationTouch });
-  const visualHeight = getFieldHeight(resolvedSize, 1, hydrationTouch);
-  const belowFloor = visualHeight < MIN_PRESS_TARGET;
+type ResolvedKnobs = ReturnType<typeof useFormField>;
+
+const searchBoxContract = (
+  knobProps: ResolvedKnobs['knobProps'],
+  resolvedSize: SizeTokens,
+  visualHeight: number,
+  belowFloor: boolean,
+) =>
+  ({
+    size: resolvedSize,
+    'data-density': knobProps.density,
+    'data-size': String(resolvedSize),
+    'data-visual-height': String(visualHeight),
+    'data-press-floor': belowFloor ? 'slop' : 'box',
+    'data-ring-target': 'box',
+    ...(belowFloor ? { hitSlop: pressTargetHitSlop(visualHeight) } : undefined),
+  }) as const;
+
+const chromelessSearchProps = (control: ResolvedKnobs['control']) => ({
+  borderWidth: 0,
+  backgroundColor: 'transparent' as const,
+  hoverStyle: {
+    borderColor: 'transparent' as const,
+    ...control.hoverKnobProps,
+  },
+  focusStyle: {
+    borderColor: 'transparent' as const,
+    ...control.focusKnobProps,
+  },
+});
+
+/** The leading glyph is decoration: web ignores focus and redirects the press; native hides it from AT. */
+const LEADING_GLYPH_WEB = { tabIndex: -1 as const, 'aria-hidden': true };
+const LEADING_GLYPH_NATIVE = {
+  focusable: false,
+  accessibilityElementsHidden: true,
+  importantForAccessibility: 'no-hide-descendants' as const,
+};
+
+const NO_OUTLINE = {
+  outlineWidth: 0,
+  outlineStyle: 'none' as const,
+  outlineColor: 'transparent',
+};
+
+/** Escape clears (when there is text), Enter searches now. */
+const handleSearchKey = (
+  e: ReactKeyboardEvent,
+  current: string,
+  { clear, search }: { clear: () => void; search: (text: string) => void },
+): void => {
+  if (e.key === 'Escape' && current) {
+    e.preventDefault();
+    clear();
+  } else if (e.key === 'Enter') {
+    search(current);
+  }
+};
+
+interface SearchBoxShared {
+  id: string;
+  hasLabel: boolean;
+  ariaLabel: string | undefined;
+  required: boolean | undefined;
+  readOnly: boolean | undefined;
+  disabled: boolean | undefined;
+  clearable: boolean;
+  placeholder: string;
+  inputProps: SearchInputProps['inputProps'];
+  boxContract: ReturnType<typeof searchBoxContract>;
+  chromelessProps: ReturnType<typeof chromelessSearchProps> | undefined;
+  iconSize: number;
+  visualHeight: number;
+  belowFloor: boolean;
+  inputRef: RefObject<TamaguiElement | null>;
+  writeText: (next: string, fieldChange?: (text: string) => void) => void;
+  clearText: (fieldChange?: (text: string) => void) => void;
+  fireSearch: (text: string) => void;
+}
+
+interface SearchBoxProps {
+  shared: SearchBoxShared;
+  current: string;
+  fieldChange?: (text: string) => void;
+  hasError: boolean;
+}
+
+const SearchBox = ({ shared, current, fieldChange, hasError }: SearchBoxProps) => {
+  const { id, hasLabel, ariaLabel, required, readOnly, disabled, placeholder, inputRef } = shared;
+  const showClear = Boolean(shared.clearable && !disabled && !readOnly && current);
+  const focusInput = () => {
+    if (!disabled && !readOnly) {
+      focusArea(inputRef);
+    }
+  };
+  const handleGlyphMouseDown = (e: { preventDefault?: () => void }) => {
+    e.preventDefault?.();
+    focusInput();
+  };
+  const areaProps: AreaProps = {
+    id,
+    role: 'searchbox',
+    'aria-label': hasLabel ? undefined : (ariaLabel ?? t('Search')),
+    'aria-invalid': hasError ? true : undefined,
+    'aria-required': required === true ? true : undefined,
+    'aria-readonly': readOnly === true ? true : undefined,
+    type: 'search',
+    autoComplete: 'off',
+    spellCheck: false,
+    inputMode: 'search',
+    enterKeyHint: 'search',
+    value: current,
+    disabled,
+    readOnly,
+    placeholder,
+    // T-VALUE (knob-laws § textAccent › entered text): full ramp, never
+    // dimmed. InputParts.Area still defaults to textAccentColor — override
+    // here so SearchInput does not wait on that shared default. Consumer
+    // inputProps still eject last.
+    color: '$color',
+    ...T_VALUE_ATTRS,
+    paddingInlineStart: 0,
+    paddingInlineEnd: showClear ? 0 : undefined,
+    className: isWeb ? 'mp-input-area mp-search-input' : undefined,
+    ...NO_OUTLINE,
+    focusStyle: NO_OUTLINE,
+    focusVisibleStyle: NO_OUTLINE,
+    onKeyDown: (e: ReactKeyboardEvent) => {
+      handleSearchKey(e, current, {
+        clear: () => {
+          shared.clearText(fieldChange);
+        },
+        search: shared.fireSearch,
+      });
+    },
+    onSubmitEditing: () => {
+      shared.fireSearch(current);
+    },
+    ...shared.inputProps,
+  };
+
+  return (
+    <InputParts.Box
+      {...shared.boxContract}
+      disabled={disabled}
+      {...shared.chromelessProps}
+      {...(hasError ? { theme: 'error' } : undefined)}>
+      <InputParts.Icon
+        adornment="leading"
+        color={formCommonColors.muted}
+        className={isWeb ? 'mp-search-leading' : undefined}
+        {...(isWeb ? LEADING_GLYPH_WEB : LEADING_GLYPH_NATIVE)}
+        onMouseDown={isWeb ? handleGlyphMouseDown : undefined}
+        onPress={isWeb ? undefined : focusInput}>
+        <MagnifyingGlassIcon size={shared.iconSize} />
+      </InputParts.Icon>
+      <InputParts.Area
+        ref={inputRef}
+        {...areaProps}
+        onChangeText={(next: string) => {
+          shared.writeText(next, fieldChange);
+        }}
+      />
+      {showClear ? (
+        <ClearButton
+          visualHeight={shared.visualHeight}
+          belowFloor={shared.belowFloor}
+          iconSize={shared.iconSize}
+          onClear={() => {
+            shared.clearText(fieldChange);
+          }}
+        />
+      ) : null}
+    </InputParts.Box>
+  );
+};
+
+interface SearchTextInput {
+  value: string | undefined;
+  defaultValue: string | undefined;
+  onChange: ((text: string) => void) | undefined;
+  onClear: (() => void) | undefined;
+  onSearch: SearchInputProps['onSearch'];
+  debounceMs: number;
+  inputRef: RefObject<TamaguiElement | null>;
+}
+
+/** Standalone text state plus the debounced-search write and clear handlers. */
+const useSearchText = ({ value, defaultValue, onChange, onClear, onSearch, debounceMs, inputRef }: SearchTextInput) => {
   const isControlled = value !== undefined;
   const [internalText, setInternalText] = useState(defaultValue ?? '');
   const standaloneText = isControlled ? value : internalText;
-  const inputRef = useRef<TamaguiElement>(null);
 
   const onClearRef = useRef(onClear);
   useEffect(() => {
     onClearRef.current = onClear;
   });
   const { fireSearch, scheduleSearch } = useDebouncedSearch(onSearch, debounceMs);
-
-  if (isWeb) {
-    ensureSearchInputChrome();
-  }
 
   const writeText = useCallback(
     (next: string, fieldChange?: (text: string) => void) => {
@@ -301,35 +443,71 @@ export const SearchInput = ({
       // Do this before the button unmounts so focus does not drop to body.
       focusArea(inputRef);
     },
-    [isControlled, onChange, fireSearch],
+    [isControlled, onChange, fireSearch, inputRef],
   );
 
-  const hasLabel = Boolean(label);
-  const resolvedIconSize = iconSize ?? recipe.iconSize;
-  const boxContract = {
-    size: resolvedSize,
-    'data-density': knobProps.density,
-    'data-size': String(resolvedSize),
-    'data-visual-height': String(visualHeight),
-    'data-press-floor': belowFloor ? 'slop' : 'box',
-    'data-ring-target': 'box',
-    ...(belowFloor ? { hitSlop: pressTargetHitSlop(visualHeight) } : undefined),
-  } as const;
+  return { standaloneText, writeText, clearText, fireSearch };
+};
 
-  const chromelessProps = chromeless
-    ? {
-        borderWidth: 0,
-        backgroundColor: 'transparent' as const,
-        hoverStyle: {
-          borderColor: 'transparent' as const,
-          ...control.hoverKnobProps,
-        },
-        focusStyle: {
-          borderColor: 'transparent' as const,
-          ...control.focusKnobProps,
-        },
-      }
-    : undefined;
+export const SearchInput = (props: SearchInputProps) => {
+  const {
+    name,
+    form: formProp,
+    validators,
+    value,
+    defaultValue,
+    onChange,
+    onSearch,
+    onClear,
+    onBlur,
+    debounceMs = 300,
+    // Bidi-isolated at the interpolation site: under RTL the trailing
+    // weak "..." otherwise reorders to the start ("…Search"). First-strong
+    // isolation keeps a translated RTL placeholder rendering RTL. Consumer
+    // placeholders are the consumer's interpolation site — passed through.
+    placeholder = bidiIsolate(t('Search...')),
+    clearable = true,
+    disabled,
+    readOnly,
+    required,
+    helperText,
+    error,
+    size,
+    compact,
+    chromeless,
+    skeleton,
+    label,
+    labelProps,
+    id: idProp,
+    'aria-label': ariaLabel,
+    iconSize,
+    inputProps,
+  } = props;
+  const hydrationTouch = useTouchSurface();
+  const { resolvedForm, knobProps, control, id } = useFormField({
+    form: formProp,
+    id: idProp,
+    compact,
+  });
+  const resolvedValidators = useResolvedValidators(required, validators, label, name);
+  const resolvedSize = size ?? knobProps.sizeToken;
+  const recipe = sizeRecipeForToken(String(resolvedSize), { touch: hydrationTouch });
+  const visualHeight = getFieldHeight(resolvedSize, 1, hydrationTouch);
+  const belowFloor = visualHeight < MIN_PRESS_TARGET;
+  const inputRef = useRef<TamaguiElement>(null);
+  const { standaloneText, writeText, clearText, fireSearch } = useSearchText({
+    value,
+    defaultValue,
+    onChange,
+    onClear,
+    onSearch,
+    debounceMs,
+    inputRef,
+  });
+
+  if (isWeb) {
+    ensureSearchInputChrome();
+  }
 
   const layoutBind = {
     id,
@@ -344,132 +522,35 @@ export const SearchInput = ({
     'aria-label': ariaLabel,
   };
 
-  const leadingWebProps = isWeb
-    ? {
-        tabIndex: -1 as const,
-        'aria-hidden': true,
-        onMouseDown: (e: { preventDefault?: () => void }) => {
-          e.preventDefault?.();
-          if (!disabled && !readOnly) {
-            focusArea(inputRef);
-          }
-        },
-      }
-    : {
-        focusable: false,
-        accessibilityElementsHidden: true,
-        importantForAccessibility: 'no-hide-descendants' as const,
-        onPress: () => {
-          if (!disabled && !readOnly) {
-            focusArea(inputRef);
-          }
-        },
-      };
-
-  const renderBox = (current: string, fieldChange?: (text: string) => void, hasError = false) => {
-    const showClear = Boolean(clearable && !disabled && !readOnly && current);
-    const areaProps: AreaProps = {
-      id,
-      role: 'searchbox',
-      'aria-label': hasLabel ? undefined : (ariaLabel ?? t('Search')),
-      'aria-invalid': hasError ? true : undefined,
-      'aria-required': required === true ? true : undefined,
-      'aria-readonly': readOnly === true ? true : undefined,
-      type: 'search',
-      autoComplete: 'off',
-      spellCheck: false,
-      inputMode: 'search',
-      enterKeyHint: 'search',
-      value: current,
-      disabled,
-      readOnly,
-      placeholder,
-      // T-VALUE (knob-laws § textAccent › entered text): full ramp, never
-      // dimmed. InputParts.Area still defaults to textAccentColor — override
-      // here so SearchInput does not wait on that shared default. Consumer
-      // inputProps still eject last.
-      color: '$color',
-      ...T_VALUE_ATTRS,
-      paddingInlineStart: 0,
-      paddingInlineEnd: showClear ? 0 : undefined,
-      className: isWeb ? 'mp-input-area mp-search-input' : undefined,
-      outlineWidth: 0,
-      outlineStyle: 'none' as const,
-      outlineColor: 'transparent',
-      focusStyle: {
-        outlineWidth: 0,
-        outlineStyle: 'none' as const,
-        outlineColor: 'transparent',
-      },
-      focusVisibleStyle: {
-        outlineWidth: 0,
-        outlineStyle: 'none' as const,
-        outlineColor: 'transparent',
-      },
-      onKeyDown: (e: ReactKeyboardEvent) => {
-        if (e.key === 'Escape') {
-          if (!current) {
-            return;
-          }
-          e.preventDefault();
-          clearText(fieldChange);
-        } else if (e.key === 'Enter') {
-          fireSearch(current);
-        }
-      },
-      onSubmitEditing: () => {
-        fireSearch(current);
-      },
-      ...inputProps,
-    };
-
-    return (
-      <InputParts.Box
-        {...boxContract}
-        disabled={disabled}
-        {...chromelessProps}
-        {...(hasError ? { theme: 'error' } : undefined)}>
-        <InputParts.Icon
-          adornment="leading"
-          color={formCommonColors.muted}
-          className={isWeb ? 'mp-search-leading' : undefined}
-          {...leadingWebProps}>
-          <MagnifyingGlassIcon size={resolvedIconSize} />
-        </InputParts.Icon>
-        <InputParts.Area
-          ref={inputRef}
-          {...areaProps}
-          onChangeText={(next: string) => {
-            writeText(next, fieldChange);
-          }}
-        />
-        {showClear ? (
-          <ClearButton
-            visualHeight={visualHeight}
-            belowFloor={belowFloor}
-            iconSize={resolvedIconSize}
-            onClear={() => {
-              clearText(fieldChange);
-            }}
-          />
-        ) : null}
-      </InputParts.Box>
-    );
+  const shared: SearchBoxShared = {
+    id,
+    hasLabel: Boolean(label),
+    ariaLabel,
+    required,
+    readOnly,
+    disabled,
+    clearable,
+    placeholder,
+    inputProps,
+    boxContract: searchBoxContract(knobProps, resolvedSize, visualHeight, belowFloor),
+    chromelessProps: chromeless ? chromelessSearchProps(control) : undefined,
+    iconSize: iconSize ?? recipe.iconSize,
+    visualHeight,
+    belowFloor,
+    inputRef,
+    writeText,
+    clearText,
+    fireSearch,
   };
 
   if (skeleton) {
     return (
-      <FieldLayout
-        {...layoutBind}
-        error={error}>
-        <InputParts size={resolvedSize}>
-          <Skeleton
-            variant="rounded"
-            width="100%"
-            height={visualHeight}
-          />
-        </InputParts>
-      </FieldLayout>
+      <InputSkeleton
+        layout={layoutBind}
+        error={error}
+        size={resolvedSize}
+        height={visualHeight}
+      />
     );
   }
 
@@ -479,7 +560,13 @@ export const SearchInput = ({
         {...layoutBind}
         error={error}
         onBlur={onBlur}>
-        <InputParts size={resolvedSize}>{renderBox(standaloneText, undefined, Boolean(error))}</InputParts>
+        <InputParts size={resolvedSize}>
+          <SearchBox
+            shared={shared}
+            current={standaloneText}
+            hasError={Boolean(error)}
+          />
+        </InputParts>
       </FieldLayout>
     );
   }
@@ -501,13 +588,14 @@ export const SearchInput = ({
             <InputParts
               size={resolvedSize}
               {...(hasResolvedError ? { theme: 'error' } : undefined)}>
-              {renderBox(
-                field.state.value ?? '',
-                (next) => {
+              <SearchBox
+                shared={shared}
+                current={field.state.value ?? ''}
+                fieldChange={(next) => {
                   field.handleChange(next);
-                },
-                hasResolvedError,
-              )}
+                }}
+                hasError={hasResolvedError}
+              />
             </InputParts>
           </FieldLayout>
         );

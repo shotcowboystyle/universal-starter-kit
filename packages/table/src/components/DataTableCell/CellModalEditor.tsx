@@ -20,7 +20,7 @@ import type { FieldDisplayProps, FieldDisplayType } from '@repo/forms';
 import { TableCellContext } from '@repo/table-primitives';
 import { useResolvedKnobs } from '@repo/theme';
 import { useEffect } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { Text, View, YStack, isWeb } from 'tamagui';
 
 import { t } from '../../shared/t';
@@ -54,24 +54,12 @@ export interface CellModalEditorProps<T> {
 // The panel is not a table cell: restores full field chrome inside it.
 const OUT_OF_CELL_CONTEXT = { inTableCell: false };
 
-export const CellModalEditor = <T,>({
-  field,
-  value,
-  fieldProps,
-  disabled,
-  readOnly,
-  onCommit,
-  children,
-  title,
-  label,
-}: CellModalEditorProps<T>) => {
-  const { knobProps } = useResolvedKnobs();
-  const { open, draft, discardRef, handleOpen, handleOpenChange, handleCancel, handleDraftChange } =
-    useCellDraftSession({ value, onCommit, disabled, readOnly });
+const ACTIVATION_KEYS = new Set(['Enter', ' ']);
 
-  // FloatingPanel reports every close as onOpenChange(false). Escape is a
-  // dismissal, not a confirm, so it is flagged in the capture phase, before
-  // the panel's own Escape listener closes it.
+// FloatingPanel reports every close as onOpenChange(false). Escape is a
+// dismissal, not a confirm, so it is flagged in the capture phase, before
+// the panel's own Escape listener closes it.
+const useEscapeDiscard = (open: boolean, discardRef: RefObject<boolean>) => {
   useEffect(() => {
     if (!open || !isWeb || typeof document === 'undefined') {
       // oxlint-disable-next-line unicorn/no-useless-undefined -- the effect returns a cleanup on other paths; a bare return trips consistent-return
@@ -87,40 +75,61 @@ export const CellModalEditor = <T,>({
       document.removeEventListener('keydown', flagEscape, true);
     };
   }, [open, discardRef]);
+};
 
-  const triggerLocked = disabled ?? readOnly;
-  const handleTriggerKeyDown = (event: { key?: string; preventDefault?: () => void; stopPropagation?: () => void }) => {
-    if (triggerLocked) {
+interface ModalCellTriggerProps {
+  field: FieldDisplayType;
+  value: unknown;
+  fieldProps?: FieldDisplayProps['fieldProps'];
+  label?: string;
+  open: boolean;
+  disabled?: boolean;
+  /** `disabled ?? readOnly`: the trigger neither opens nor shows pointer affordances. */
+  locked?: boolean;
+  onActivate: () => void;
+}
+
+/** The cell face: FieldDisplay summary that opens the panel (web: keyboard-operable button). */
+const ModalCellTrigger = ({
+  field,
+  value,
+  fieldProps,
+  label,
+  open,
+  disabled,
+  locked,
+  onActivate,
+}: ModalCellTriggerProps) => {
+  const handleKeyDown = (event: { key?: string; preventDefault: () => void; stopPropagation: () => void }) => {
+    if (locked || !ACTIVATION_KEYS.has(event.key ?? '')) {
       return;
     }
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault?.();
-      event.stopPropagation?.();
-      handleOpen();
-    }
+    event.preventDefault();
+    event.stopPropagation();
+    onActivate();
   };
 
-  const trigger = (
+  return (
     <View
-      cursor={triggerLocked ? 'default' : 'pointer'}
+      cursor={locked ? 'default' : 'pointer'}
       opacity={disabled ? 0.5 : 1}
       flexDirection="row"
       alignItems="center"
       width="100%"
       paddingHorizontal="$1"
       paddingVertical="$1"
-      hoverStyle={triggerLocked ? undefined : { backgroundColor: '$backgroundHover' }}
+      hoverStyle={locked ? undefined : { backgroundColor: '$backgroundHover' }}
       // LC-71: parent CellWrapper paints the one ring on the cell boundary.
       outlineWidth={0}
       focusVisibleStyle={{ outlineWidth: 0 }}
-      {...(isWeb && !triggerLocked
+      {...(isWeb && !locked
         ? {
             role: 'button' as const,
             tabIndex: 0,
             'aria-label': label,
             'aria-haspopup': 'dialog' as const,
             'aria-expanded': open,
-            onKeyDown: handleTriggerKeyDown,
+            onKeyDown: handleKeyDown,
           }
         : undefined)}>
       <FieldDisplay
@@ -129,6 +138,38 @@ export const CellModalEditor = <T,>({
         fieldProps={fieldProps}
       />
     </View>
+  );
+};
+
+export const CellModalEditor = <T,>({
+  field,
+  value,
+  fieldProps,
+  disabled,
+  readOnly,
+  onCommit,
+  children,
+  title,
+  label,
+}: CellModalEditorProps<T>) => {
+  const { knobProps } = useResolvedKnobs();
+  const { open, draft, discardRef, handleOpen, handleOpenChange, handleCancel, handleDraftChange } =
+    useCellDraftSession({ value, onCommit, disabled, readOnly });
+
+  useEscapeDiscard(open, discardRef);
+
+  const triggerLocked = disabled ?? readOnly;
+  const trigger = (
+    <ModalCellTrigger
+      field={field}
+      value={value}
+      fieldProps={fieldProps}
+      label={label}
+      open={open}
+      disabled={disabled}
+      locked={triggerLocked}
+      onActivate={handleOpen}
+    />
   );
 
   return (

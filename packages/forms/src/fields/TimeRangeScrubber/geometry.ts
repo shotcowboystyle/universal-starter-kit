@@ -190,15 +190,16 @@ export const stepTime = (time: Date, direction: 1 | -1, gridStepMs: number, shif
   return new Date(time.getTime() + direction * step);
 };
 
+/** True when `frame` lies closer to the search origin than `best` (or there is no best yet). */
+const isNearerInDirection = (frame: Date, best: Date | null, direction: 1 | -1): boolean =>
+  best === null || (frame.getTime() - best.getTime()) * direction < 0;
+
 export const nearestFrame = (time: Date, frames: Date[], direction: 1 | -1): Date | null => {
   const t = time.getTime();
   let best: Date | null = null;
   for (const frame of frames) {
-    const delta = frame.getTime() - t;
-    if (direction > 0 && delta > 0 && (!best || frame.getTime() < best.getTime())) {
-      best = frame;
-    }
-    if (direction < 0 && delta < 0 && (!best || frame.getTime() > best.getTime())) {
+    const isAhead = (frame.getTime() - t) * direction > 0;
+    if (isAhead && isNearerInDirection(frame, best, direction)) {
       best = frame;
     }
   }

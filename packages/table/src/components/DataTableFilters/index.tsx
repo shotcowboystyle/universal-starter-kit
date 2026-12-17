@@ -73,7 +73,7 @@ const FilterBuilder = ({ availableColumns, editingFilter, onCommit, onCancel, ca
   }));
 
   const handleCommit = () => {
-    if (!selectedColumnId || !selectedOperator) {
+    if (!selectedColumnId) {
       return;
     }
     const value: FilterValue = {
@@ -146,7 +146,7 @@ const FilterBuilder = ({ availableColumns, editingFilter, onCommit, onCancel, ca
           compact
           accent
           onPress={handleCommit}
-          disabled={!selectedColumnId || !selectedOperator || !canAdd}>
+          disabled={!selectedColumnId || !canAdd}>
           {editingFilter ? t('Update') : t('Add filter')}
         </Button>
       </XStack>
@@ -156,15 +156,102 @@ const FilterBuilder = ({ availableColumns, editingFilter, onCommit, onCancel, ca
 
 const noop = (): void => undefined;
 
-// oxlint-disable-next-line eslint/complexity -- the branches are prop/context fallbacks and compact vs full chrome
-export const DataTableFilters = (props: DataTableFiltersProps) => {
+/** Props win; the surrounding DataTable context is the fallback; otherwise a no-op / empty list. */
+const useResolvedFilterSources = (props: DataTableFiltersProps) => {
   const ctx = useDataTableState();
+  return {
+    filters: props.filters ?? ctx?.state.filters ?? [],
+    onAddFilter: props.onAddFilter ?? ctx?.actions.addFilter ?? noop,
+    onRemoveFilter: props.onRemoveFilter ?? ctx?.actions.removeFilter ?? noop,
+    onClearFilters: props.onClearFilters ?? ctx?.actions.clearFilters ?? noop,
+    onFiltersChange: props.onFiltersChange ?? ctx?.actions.setFilters ?? noop,
+    availableColumns: props.availableColumns ?? [],
+  };
+};
 
-  const filters = props.filters ?? ctx?.state.filters ?? [];
-  const onAddFilter = props.onAddFilter ?? ctx?.actions.addFilter ?? noop;
-  const onRemoveFilter = props.onRemoveFilter ?? ctx?.actions.removeFilter ?? noop;
-  const onClearFilters = props.onClearFilters ?? ctx?.actions.clearFilters ?? noop;
-  const availableColumns = props.availableColumns ?? [];
+const FilterTrigger = ({
+  compact,
+  count,
+  label,
+  name,
+  expanded,
+}: {
+  compact?: boolean;
+  count: number;
+  label: string;
+  name: string;
+  expanded: boolean;
+}) => (
+  <Button
+    size="$3"
+    compact
+    {...(count > 0 ? { accent: true } : { variant: 'outlined' as const })}
+    icon={
+      compact ? (
+        <PlusIcon size={14} />
+      ) : (
+        <FunnelIcon
+          size={14}
+          weight={count > 0 ? 'fill' : 'regular'}
+        />
+      )
+    }
+    aria-label={name}
+    aria-expanded={expanded}
+    aria-haspopup="dialog">
+    {label}
+  </Button>
+);
+
+const FilterChipList = ({
+  filters,
+  availableColumns,
+  onRemove,
+  onEdit,
+}: {
+  filters: TableFilter[];
+  availableColumns: ColumnOption[];
+  onRemove: (filterId: string) => void;
+  onEdit: (filterId: string) => void;
+}) =>
+  filters.map((filter) => {
+    const column = availableColumns.find((col) => col.id === filter.columnId);
+    const label = getFilterChipLabel(column?.label ?? filter.label ?? filter.columnId, filter.value, column?.options);
+    return (
+      <FilterChip
+        key={filter.id}
+        label={label}
+        onRemove={() => {
+          onRemove(filter.id);
+        }}
+        onPress={() => {
+          onEdit(filter.id);
+        }}
+      />
+    );
+  });
+
+/** Compact chrome clears from one filter up ("Clear"); the full bar needs two ("Clear all"). */
+const ClearFiltersButton = ({ compact, count, onClear }: { compact?: boolean; count: number; onClear: () => void }) => {
+  const label = compact ? t('Clear') : t('Clear all');
+  if (count < (compact ? 1 : 2)) {
+    return null;
+  }
+  return (
+    <Button
+      size="$2"
+      chromeless
+      compact
+      onPress={onClear}
+      aria-label={label}>
+      {label}
+    </Button>
+  );
+};
+
+export const DataTableFilters = (props: DataTableFiltersProps) => {
+  const { filters, onAddFilter, onRemoveFilter, onClearFilters, onFiltersChange, availableColumns } =
+    useResolvedFilterSources(props);
 
   const { maxFilters = 10, showFilterCount = true, compact } = props;
 
@@ -180,8 +267,7 @@ export const DataTableFilters = (props: DataTableFiltersProps) => {
 
   const handleCommit = (filter: Omit<TableFilter, 'id'>) => {
     if (isEditing) {
-      const updated = filters.map((row) => (row.id === editingId ? { ...row, ...filter } : row));
-      (props.onFiltersChange ?? ctx?.actions.setFilters ?? noop)(updated);
+      onFiltersChange(filters.map((row) => (row.id === editingId ? { ...row, ...filter } : row)));
       setEditingId(null);
       return;
     }
@@ -201,25 +287,13 @@ export const DataTableFilters = (props: DataTableFiltersProps) => {
   };
 
   const trigger = (
-    <Button
-      size="$3"
-      compact
-      {...(filters.length > 0 ? { accent: true } : { variant: 'outlined' as const })}
-      icon={
-        compact ? (
-          <PlusIcon size={14} />
-        ) : (
-          <FunnelIcon
-            size={14}
-            weight={filters.length > 0 ? 'fill' : 'regular'}
-          />
-        )
-      }
-      aria-label={triggerName}
-      aria-expanded={builderOpen}
-      aria-haspopup="dialog">
-      {triggerLabel}
-    </Button>
+    <FilterTrigger
+      compact={compact}
+      count={filters.length}
+      label={triggerLabel}
+      name={triggerName}
+      expanded={builderOpen}
+    />
   );
 
   return (
@@ -252,48 +326,20 @@ export const DataTableFilters = (props: DataTableFiltersProps) => {
           </FloatingPanel>
         </View>
 
-        {!compact &&
-          filters.map((filter) => {
-            const column = availableColumns.find((col) => col.id === filter.columnId);
-            const label = getFilterChipLabel(
-              column?.label ?? filter.label ?? filter.columnId,
-              filter.value,
-              column?.options,
-            );
-            return (
-              <FilterChip
-                key={filter.id}
-                label={label}
-                onRemove={() => {
-                  onRemoveFilter(filter.id);
-                }}
-                onPress={() => {
-                  openBuilder(filter.id);
-                }}
-              />
-            );
-          })}
+        {!compact && (
+          <FilterChipList
+            filters={filters}
+            availableColumns={availableColumns}
+            onRemove={onRemoveFilter}
+            onEdit={openBuilder}
+          />
+        )}
 
-        {compact && filters.length > 0 && (
-          <Button
-            size="$2"
-            chromeless
-            compact
-            onPress={onClearFilters}
-            aria-label={t('Clear')}>
-            {t('Clear')}
-          </Button>
-        )}
-        {!compact && filters.length >= 2 && (
-          <Button
-            size="$2"
-            chromeless
-            compact
-            onPress={onClearFilters}
-            aria-label={t('Clear all')}>
-            {t('Clear all')}
-          </Button>
-        )}
+        <ClearFiltersButton
+          compact={compact}
+          count={filters.length}
+          onClear={onClearFilters}
+        />
       </XStack>
     </YStack>
   );

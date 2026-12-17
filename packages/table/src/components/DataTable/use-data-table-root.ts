@@ -1,4 +1,6 @@
+import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
 import { useResolvedKnobs } from '@repo/theme';
+import { useDirection } from '@repo/ui';
 import type { HeaderGroup, Row, Table } from '@tanstack/react-table';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -191,6 +193,19 @@ export const useDataTableRootChrome = ({
   });
   const chrome = dataTableChrome(knobProps.sizeToken);
   return { t, sm, showList, showCards, knobProps, disabledState, chrome };
+};
+
+/**
+ * Collapsed expand-caret points toward inline-end, so it mirrors in RTL via
+ * glyph swap (useDirection, Axiom 15); rotation sign flips so expanded still
+ * points down.
+ */
+export const useExpandCaret = () => {
+  const isRTL = useDirection() === 'rtl';
+  return {
+    ExpandCaretIcon: isRTL ? CaretLeftIcon : CaretRightIcon,
+    expandedCaretRotation: isRTL ? 'rotate(-90deg)' : 'rotate(90deg)',
+  };
 };
 
 interface DisplayRowsInput<TData extends DataTableData> {

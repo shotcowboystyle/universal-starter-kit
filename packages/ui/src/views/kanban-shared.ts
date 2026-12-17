@@ -128,6 +128,18 @@ export const kanbanBoardSnapshot = <T>(columns: KanbanColumn<T>[]): KanbanBoardC
   columns.map((c) => ({ id: c.id, title: c.title, count: c.items.length }));
 
 /** Report a committed drop: a cross-column move, or a reorder inside the column. */
+/** An emitted drop only commits when its kind (move / reorder) has a handler. */
+export const canEmitDrop = <T>(
+  resolved: KanbanDropResult,
+  handlers: Pick<KanbanBaseProps<T>, 'onCardMove' | 'onCardReorder'>,
+): boolean => {
+  if (!resolved.commit) {
+    return false;
+  }
+  const crossColumn = resolved.to.columnId !== resolved.from.columnId;
+  return Boolean(crossColumn ? handlers.onCardMove : handlers.onCardReorder);
+};
+
 export const emitKanbanDrop = <T>(
   item: T,
   resolved: KanbanDropResult,
@@ -151,3 +163,36 @@ export const useAutoScrollStop = () => {
   }, []);
   return { autoScrollRafRef, stopAutoScroll };
 };
+
+/** Runs `frame` on every animation frame until it returns false; `rafRef` always holds the pending frame or null. */
+export const runFrameLoop = (rafRef: { current: number | null }, frame: () => boolean): void => {
+  const tick = () => {
+    rafRef.current = frame() ? requestAnimationFrame(tick) : null;
+  };
+  rafRef.current = requestAnimationFrame(tick);
+};
+
+/** Board props that only shape the board; what is left spreads onto the async boundary's stack. */
+export const splitKanbanProps = <T, P extends KanbanBaseProps<T> & { hotkeys?: object }>({
+  columns: _columns,
+  renderCard: _renderCard,
+  onCardMove: _onCardMove,
+  onCardReorder: _onCardReorder,
+  onCardSelect: _onCardSelect,
+  renderColumnActions: _renderColumnActions,
+  boardEnd: _boardEnd,
+  onLoadMore: _onLoadMore,
+  getItemKey: _getItemKey,
+  getItemLabel: _getItemLabel,
+  hasMore: _hasMore,
+  isLoading: _isLoading,
+  error: _error,
+  onRetry: _onRetry,
+  columnWidth: _columnWidth,
+  minColumnHeight: _minColumnHeight,
+  estimateSize: _estimateSize,
+  overscan: _overscan,
+  emptyColumnMessage: _emptyColumnMessage,
+  hotkeys: _hotkeys,
+  ...stackProps
+}: P) => stackProps;

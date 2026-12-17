@@ -328,109 +328,125 @@ const waitForServices = async (services: string[], portOffset: number): Promise<
   }
 };
 
-export const runE2ESession = async (projectRoot: string, options: E2EOptions): Promise<void> => {
-  const portOffset = options.portOffset ?? 1000;
-  const projectName = options.project ?? `mp1-test-${crypto.randomBytes(3).toString('hex')}`;
-  const sessionFilePath = path.join(projectRoot, sessionFileName(portOffset));
+const composeArgs = (composeFile: string, projectName: string, ...rest: string[]): string[] => [
+  'compose',
+  '-f',
+  composeFile,
+  '-p',
+  projectName,
+  ...rest,
+];
 
-  // Handle --down: tear down existing session
-  if (options.down) {
-    if (await fileExists(sessionFilePath)) {
-      await tearDown(projectRoot, sessionFilePath);
-    } else {
-      console.log('No active e2e session found.');
-    }
-    return;
+/** Build custom images; a stack with none is fine. */
+const buildImages = async (composeFile: string, projectName: string, projectRoot: string): Promise<void> => {
+  const spinner = yoctoSpinner({ text: 'Building images...' }).start();
+  try {
+    await spawn('docker', composeArgs(composeFile, projectName, 'build'), { stdio: 'pipe', cwd: projectRoot });
+    spinner.success('Images built');
+  } catch {
+    spinner.info('No custom images to build');
   }
+};
 
-  // Detect services
+const startStack = async (composeFile: string, projectName: string, projectRoot: string): Promise<void> => {
+  const spinner = yoctoSpinner({ text: 'Starting test environment...' }).start();
+  try {
+    await spawn('docker', composeArgs(composeFile, projectName, 'up', '-d'), { stdio: 'pipe', cwd: projectRoot });
+    spinner.success('Test environment started');
+  } catch (error) {
+    spinner.error('Failed to start test environment');
+    throw error;
+  }
+};
+
+const printUrls = (services: string[], portOffset: number): void => {
+  console.log('\nTest environment is ready!\n');
+  for (const { name, url } of getServiceUrls(services, portOffset)) {
+    console.log(`  ${name}: ${url}`);
+  }
+  console.log('\nTo tear down: mpo test e2e --down\n');
+};
+
+const runPlaywright = async (projectRoot: string, e2eApp: string, options: E2EOptions, portOffset: number) => {
+  const filter = options.filter ?? '';
+  await spawn('pnpm', filter === '' ? ['playwright', 'test'] : ['playwright', 'test', filter], {
+    stdio: 'inherit',
+    cwd: path.join(projectRoot, 'apps', e2eApp),
+    env: {
+      ...process.env,
+      BASE_URL: `http://localhost:${3000 + portOffset}`,
+      E2E_PORT_OFFSET: String(portOffset),
+    },
+  });
+};
+
+/** Write the compose file and session record so `--down` can find the stack again. */
+const writeSession = async (services: string[], projectRoot: string, session: E2ESession, sessionFilePath: string) => {
+  await fs.writeFile(session.composeFile, generateCompose(services, session.portOffset, projectRoot));
+  await fs.writeFile(sessionFilePath, JSON.stringify(session, null, 2));
+};
+
+const tearDownExisting = async (projectRoot: string, sessionFilePath: string): Promise<void> => {
+  if (await fileExists(sessionFilePath)) {
+    await tearDown(projectRoot, sessionFilePath);
+  } else {
+    console.log('No active e2e session found.');
+  }
+};
+
+/** Bring the stack up and wait until its services answer; the session file lets `--down` find it again. */
+const startSession = async (projectRoot: string, options: E2EOptions, portOffset: number, sessionFilePath: string) => {
+  const projectName = options.project ?? `mp1-test-${crypto.randomBytes(3).toString('hex')}`;
   const spinner = yoctoSpinner({ text: 'Detecting services...' }).start();
   const services = await detectServices(projectRoot);
   spinner.success(`Detected services: ${services.join(', ')}`);
 
-  // Generate compose
-  const composeContent = generateCompose(services, portOffset, projectRoot);
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'mp1-e2e-'));
   const composeFile = path.join(tmpDir, 'docker-compose.yaml');
-  await fs.writeFile(composeFile, composeContent);
+  await writeSession(services, projectRoot, { projectName, composeFile, tmpDir, portOffset }, sessionFilePath);
 
-  // Save session info
-  const sessionInfo = { projectName, composeFile, tmpDir, portOffset };
-  await fs.writeFile(sessionFilePath, JSON.stringify(sessionInfo, null, 2));
-
-  // Build images if needed
   if (!options.noBuild) {
-    const buildSpinner = yoctoSpinner({ text: 'Building images...' }).start();
-    try {
-      await spawn('docker', ['compose', '-f', composeFile, '-p', projectName, 'build'], {
-        stdio: 'pipe',
-        cwd: projectRoot,
-      });
-      buildSpinner.success('Images built');
-    } catch {
-      buildSpinner.info('No custom images to build');
-    }
+    await buildImages(composeFile, projectName, projectRoot);
   }
+  await startStack(composeFile, projectName, projectRoot);
 
-  // Start services
-  const startSpinner = yoctoSpinner({ text: 'Starting test environment...' }).start();
-  try {
-    await spawn('docker', ['compose', '-f', composeFile, '-p', projectName, 'up', '-d'], {
-      stdio: 'pipe',
-      cwd: projectRoot,
-    });
-    startSpinner.success('Test environment started');
-  } catch (error) {
-    startSpinner.error('Failed to start test environment');
-    throw error;
-  }
-
-  // Wait for services to be ready with health checks
   const waitSpinner = yoctoSpinner({ text: 'Waiting for services to be ready...' }).start();
   await waitForServices(services, portOffset);
   waitSpinner.success('Services ready');
 
-  // Print URLs
-  const urls = getServiceUrls(services, portOffset);
-  console.log('\nTest environment is ready!\n');
-  for (const { name, url } of urls) {
-    console.log(`  ${name}: ${url}`);
-  }
-  console.log('\nTo tear down: mpo test e2e --down\n');
+  printUrls(services, portOffset);
+};
 
-  // If --up-only, stop here
-  if (options.upOnly) {
-    return;
-  }
-
-  // Run Playwright tests (discover app that has playwright.config)
+/** Run the Playwright app (the one under apps/ with a playwright config), always tearing the stack down after. */
+const runTestsThenTearDown = async (
+  projectRoot: string,
+  options: E2EOptions,
+  portOffset: number,
+  sessionFilePath: string,
+): Promise<void> => {
   const e2eApp = await discoverE2EApp(projectRoot);
   if (e2eApp === null) {
     console.error('No E2E app found: no app under apps/ has playwright.config.ts or playwright.config.js.');
     await tearDown(projectRoot, sessionFilePath);
     process.exit(1);
   }
-
   try {
-    const playwrightArgs = ['playwright', 'test'];
-    if (options.filter !== undefined && options.filter !== '') {
-      playwrightArgs.push(options.filter);
-    }
-
-    const baseUrl = `http://localhost:${3000 + portOffset}`;
-    const e2eCwd = path.join(projectRoot, 'apps', e2eApp);
-
-    await spawn('pnpm', playwrightArgs, {
-      stdio: 'inherit',
-      cwd: e2eCwd,
-      env: {
-        ...process.env,
-        BASE_URL: baseUrl,
-        E2E_PORT_OFFSET: String(portOffset),
-      },
-    });
+    await runPlaywright(projectRoot, e2eApp, options, portOffset);
   } finally {
-    // Always tear down after running tests
     await tearDown(projectRoot, sessionFilePath);
+  }
+};
+
+export const runE2ESession = async (projectRoot: string, options: E2EOptions): Promise<void> => {
+  const portOffset = options.portOffset ?? 1000;
+  const sessionFilePath = path.join(projectRoot, sessionFileName(portOffset));
+
+  if (options.down) {
+    await tearDownExisting(projectRoot, sessionFilePath);
+    return;
+  }
+  await startSession(projectRoot, options, portOffset, sessionFilePath);
+  if (!options.upOnly) {
+    await runTestsThenTearDown(projectRoot, options, portOffset, sessionFilePath);
   }
 };

@@ -387,42 +387,129 @@ const ViewManagementSection = ({ views, activeViewId, onSaveView, onLoadView }: 
   );
 };
 
-// oxlint-disable-next-line eslint/complexity -- the branches are context-vs-prop fallbacks and the menu/panel layout variants
-export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
+type ViewOptionsContext = ReturnType<typeof useDataTableState>;
+
+/** The context table's columns as view-options rows. */
+const contextColumns = (ctx: NonNullable<ViewOptionsContext>): ViewOptionsColumn[] =>
+  ctx.table.getAllColumns().map((col, index) => ({
+    id: col.id,
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- TanStack's header is a string or a render function; only a string can label the menu row
+    label: typeof col.columnDef.header === 'string' ? col.columnDef.header : col.id,
+    visible: col.getIsVisible(),
+    order: index,
+    width: col.getSize(),
+    canHide: col.getCanHide(),
+    canResize: col.getCanResize(),
+  }));
+
+const contextVisibilityChange = (ctx: NonNullable<ViewOptionsContext>) => (columnId: string, visible: boolean) => {
+  ctx.actions.toggleColumnVisibility(columnId, visible);
+};
+
+const resolveColumnHandlers = (props: DataTableViewOptionsProps, ctx: ViewOptionsContext) => ({
+  columns: props.columns ?? (ctx ? contextColumns(ctx) : []),
+  onColumnVisibilityChange: props.onColumnVisibilityChange ?? (ctx ? contextVisibilityChange(ctx) : noop),
+  onColumnSizingChange: props.onColumnSizingChange ?? (ctx ? ctx.actions.setColumnSizing : noop),
+});
+
+/** Props win; the surrounding DataTable context is the fallback; otherwise empty / no-op. */
+const useResolvedViewSources = (props: DataTableViewOptionsProps) => {
   // Try to consume from DataTableStateContext (compound component pattern)
   const ctx = useDataTableState();
+  return {
+    ...resolveColumnHandlers(props, ctx),
+    views: props.views ?? ctx?.state.views ?? [],
+    activeViewId: props.activeViewId ?? ctx?.state.activeViewId,
+    onSaveView: props.onSaveView ?? ctx?.actions.saveView ?? noop,
+    onLoadView: props.onLoadView ?? ctx?.actions.loadView ?? noop,
+    onResetToDefault: props.onResetToDefault ?? ctx?.actions.resetToDefault ?? noop,
+  };
+};
 
-  // Resolve values: explicit props override context values
-  const columns: ViewOptionsColumn[] =
-    props.columns ??
-    (ctx
-      ? ctx.table.getAllColumns().map((col, index) => ({
-          id: col.id,
-          // oxlint-disable-next-line anti-slop/no-runtime-typeof -- TanStack's header is a string or a render function; only a string can label the menu row
-          label: typeof col.columnDef.header === 'string' ? col.columnDef.header : col.id,
-          visible: col.getIsVisible(),
-          order: index,
-          width: col.getSize(),
-          canHide: col.getCanHide(),
-          canResize: col.getCanResize(),
-        }))
-      : []);
+const initialColumnWidths = (columns: ViewOptionsColumn[]) => {
+  const widths: Record<string, number> = {};
+  for (const col of columns) {
+    if (col.width !== undefined && col.width !== 0 && !Number.isNaN(col.width)) {
+      widths[col.id] = col.width;
+    }
+  }
+  return widths;
+};
 
-  const onColumnVisibilityChange =
-    props.onColumnVisibilityChange ??
-    (ctx
-      ? (columnId: string, visible: boolean) => {
-          ctx.actions.toggleColumnVisibility(columnId, visible);
-        }
-      : noop);
+interface ViewOptionsMenuProps {
+  columns: ViewOptionsColumn[];
+  showColumnVisibility: boolean;
+  onColumnVisibilityChange: (columnId: string, visible: boolean) => void;
+  onResetToDefault: () => void;
+}
 
-  const onColumnSizingChange = props.onColumnSizingChange ?? (ctx ? ctx.actions.setColumnSizing : noop);
+/**
+ * Compact mode is a column-visibility action menu: canonical DropdownMenu
+ * (roving keyboard, focus restore, edge-to-edge rows) with checkbox items.
+ */
+const ViewOptionsMenu = ({
+  columns,
+  showColumnVisibility,
+  onColumnVisibilityChange,
+  onResetToDefault,
+}: ViewOptionsMenuProps) => {
+  const { knobProps } = useResolvedKnobs();
+  const iconPx = iconSizeForToken(knobProps.sizeToken);
+  const sz = knobProps.sizeToken;
+  const [showOptions, setShowOptions] = useState(false);
+  return (
+    <DropdownMenu
+      open={showOptions}
+      onOpenChange={setShowOptions}>
+      <DropdownMenu.Trigger asChild>
+        <Button
+          size={knobProps.sizeToken}
+          icon={<GearIcon size={iconPx} />}
+          aria-label={t('Open table view options')}>
+          {t('View')}
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content
+        maxHeight={bySizeToken(sz, 320, 400, 480)}
+        maxWidth={bySizeToken(sz, 240, 300, 360)}>
+        {showColumnVisibility && (
+          <>
+            <DropdownMenu.Label>{t('Column Visibility')}</DropdownMenu.Label>
+            {columns.map((column) => (
+              <DropdownMenu.CheckboxItem
+                key={column.id}
+                checked={column.visible}
+                onCheckedChange={(checked) => {
+                  onColumnVisibilityChange(column.id, checked);
+                }}>
+                {column.label}
+              </DropdownMenu.CheckboxItem>
+            ))}
+            <DropdownMenu.Separator />
+          </>
+        )}
+        <DropdownMenu.Item
+          icon={<ArrowCounterClockwiseIcon size={iconPx} />}
+          closeOnSelect={false}
+          onSelect={onResetToDefault}>
+          {t('Reset to Default')}
+        </DropdownMenu.Item>
+      </DropdownMenu.Content>
+    </DropdownMenu>
+  );
+};
 
-  const views = props.views ?? ctx?.state.views ?? [];
-  const activeViewId = props.activeViewId ?? ctx?.state.activeViewId;
-  const onSaveView = props.onSaveView ?? ctx?.actions.saveView ?? noop;
-  const onLoadView = props.onLoadView ?? ctx?.actions.loadView ?? noop;
-  const onResetToDefault = props.onResetToDefault ?? ctx?.actions.resetToDefault ?? noop;
+export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
+  const {
+    columns,
+    onColumnVisibilityChange,
+    onColumnSizingChange,
+    views,
+    activeViewId,
+    onSaveView,
+    onLoadView,
+    onResetToDefault,
+  } = useResolvedViewSources(props);
 
   const {
     showColumnVisibility = true,
@@ -434,18 +521,8 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
   const { knobProps } = useResolvedKnobs();
   const iconPx = iconSizeForToken(knobProps.sizeToken);
   const sz = knobProps.sizeToken;
-  const popoverMaxWidth = bySizeToken(sz, 240, 300, 360);
   const scrollMaxHeight = bySizeToken(sz, 320, 400, 480);
-  const [showOptions, setShowOptions] = useState(false);
-  const [columnWidths, setColumnWidths] = useState<Record<string, number>>(() => {
-    const widths: Record<string, number> = {};
-    for (const col of columns) {
-      if (col.width !== undefined && col.width !== 0 && !Number.isNaN(col.width)) {
-        widths[col.id] = col.width;
-      }
-    }
-    return widths;
-  });
+  const [columnWidths, setColumnWidths] = useState<Record<string, number>>(() => initialColumnWidths(columns));
 
   const handleColumnWidthChange = (columnId: string, width: number) => {
     const newWidths = { ...columnWidths, [columnId]: width };
@@ -457,47 +534,13 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
   const hiddenColumns = columns.filter((col) => !col.visible);
 
   if (menuLayout) {
-    // Compact mode is a column-visibility action menu: canonical DropdownMenu
-    // (roving keyboard, focus restore, edge-to-edge rows) with checkbox items.
     return (
-      <DropdownMenu
-        open={showOptions}
-        onOpenChange={setShowOptions}>
-        <DropdownMenu.Trigger asChild>
-          <Button
-            size={knobProps.sizeToken}
-            icon={<GearIcon size={iconPx} />}
-            aria-label={t('Open table view options')}>
-            {t('View')}
-          </Button>
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Content
-          maxHeight={scrollMaxHeight}
-          maxWidth={popoverMaxWidth}>
-          {showColumnVisibility && (
-            <>
-              <DropdownMenu.Label>{t('Column Visibility')}</DropdownMenu.Label>
-              {columns.map((column) => (
-                <DropdownMenu.CheckboxItem
-                  key={column.id}
-                  checked={column.visible}
-                  onCheckedChange={(checked) => {
-                    onColumnVisibilityChange(column.id, checked);
-                  }}>
-                  {column.label}
-                </DropdownMenu.CheckboxItem>
-              ))}
-              <DropdownMenu.Separator />
-            </>
-          )}
-          <DropdownMenu.Item
-            icon={<ArrowCounterClockwiseIcon size={iconPx} />}
-            closeOnSelect={false}
-            onSelect={onResetToDefault}>
-            {t('Reset to Default')}
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu>
+      <ViewOptionsMenu
+        columns={columns}
+        showColumnVisibility={showColumnVisibility}
+        onColumnVisibilityChange={onColumnVisibilityChange}
+        onResetToDefault={onResetToDefault}
+      />
     );
   }
 

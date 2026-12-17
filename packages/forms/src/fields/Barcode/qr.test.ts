@@ -30,12 +30,15 @@ const xor = (a: number, b: number): number => a ^ b;
 
 const isDark = (matrix: QrMatrix, row: number, col: number) => matrix.modules[row * matrix.size + col] === 1;
 
+const FINDER_EDGE = new Set([0, 6]);
+const isFinderCoreIndex = (n: number) => n >= 2 && n <= 4;
+
 /** The 7×7 finder ring: dark border, light ring, dark 3×3 core. */
 const expectFinderAt = (matrix: QrMatrix, top: number, left: number) => {
   for (let r = 0; r < 7; r += 1) {
     for (let c = 0; c < 7; c += 1) {
-      const onBorder = r === 0 || r === 6 || c === 0 || c === 6;
-      const inCore = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+      const onBorder = FINDER_EDGE.has(r) || FINDER_EDGE.has(c);
+      const inCore = isFinderCoreIndex(r) && isFinderCoreIndex(c);
       expect(isDark(matrix, top + r, left + c)).toBe(onBorder || inCore);
     }
   }

@@ -84,6 +84,32 @@ const isDev = (): boolean => process.env.NODE_ENV !== 'production';
 
 const present = (value: string | null | undefined): value is string => value != null && value !== '';
 
+/** The once-per-key identity of a warning: its code plus the detail fields that distinguish it. */
+const dedupeKey = (code: DevWarnCode, detail: DevWarnDetail): string =>
+  [code, detail.component, detail.id, detail.region, detail.value, detail.word, detail.count]
+    // oxlint-disable-next-line typescript/no-base-to-string -- dev-only diagnostic: an object value printing as [object Object] is acceptable
+    .map((part) => String(part ?? ''))
+    .join(':');
+
+const textField = (name: string, value: string | null | undefined): string | undefined =>
+  present(value) ? `${name}=${value}` : undefined;
+
+const countField = (name: string, value: number | undefined): string | undefined =>
+  value === undefined ? undefined : `${name}=${value}`;
+
+/** The `name=value` fragments a warning reports, in a fixed order. */
+const detailBits = (detail: DevWarnDetail): string[] =>
+  [
+    textField('component', detail.component),
+    textField('id', detail.id),
+    textField('region', detail.region),
+    // oxlint-disable-next-line typescript/no-base-to-string -- dev-only diagnostic: an object value printing as [object Object] is acceptable
+    detail.value === undefined ? undefined : `value=${String(detail.value)}`,
+    textField('word', detail.word),
+    countField('count', detail.count),
+    textField('suggest', detail.suggest),
+  ].filter((bit): bit is string => bit !== undefined);
+
 /**
  * Emit a once-per-key console warning in non-production builds.
  */
@@ -91,30 +117,12 @@ export const devWarn = (code: DevWarnCode, detail: DevWarnDetail = {}): void => 
   if (!isDev()) {
     return;
   }
-  const key = [
-    code,
-    detail.component ?? '',
-    detail.id ?? '',
-    detail.region ?? '',
-    // oxlint-disable-next-line typescript/no-base-to-string -- dev-only diagnostic: an object value printing as [object Object] is acceptable
-    String(detail.value ?? ''),
-    detail.word ?? '',
-    detail.count ?? '',
-  ].join(':');
+  const key = dedupeKey(code, detail);
   if (seen.has(key)) {
     return;
   }
   seen.add(key);
-  const bits = [
-    present(detail.component) ? `component=${detail.component}` : undefined,
-    present(detail.id) ? `id=${detail.id}` : undefined,
-    present(detail.region) ? `region=${detail.region}` : undefined,
-    // oxlint-disable-next-line typescript/no-base-to-string -- dev-only diagnostic: an object value printing as [object Object] is acceptable
-    detail.value === undefined ? undefined : `value=${String(detail.value)}`,
-    present(detail.word) ? `word=${detail.word}` : undefined,
-    detail.count === undefined ? undefined : `count=${detail.count}`,
-    present(detail.suggest) ? `suggest=${detail.suggest}` : undefined,
-  ].filter(Boolean);
+  const bits = detailBits(detail);
   const suffix = bits.length ? ` (${bits.join(', ')})` : '';
   console.warn(`[theme] ${code}${suffix}`);
 };

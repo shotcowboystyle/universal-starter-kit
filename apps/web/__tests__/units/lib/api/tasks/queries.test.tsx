@@ -434,5 +434,32 @@ describe('Task Query Hooks', () => {
 
       expect(taskApiMock.deleteTask).toHaveBeenCalledWith('unknown-task');
     });
+
+    it('should restore the cached list and detail when the deletion fails', async () => {
+      const taskToDelete: Task = {
+        _id: '2',
+        title: 'Task to Delete',
+        project: 'project1',
+        status: TaskStatus.TODO,
+        creator: { _id: 'user1', name: 'User 1', email: 'user1@example.com' },
+        lastModifier: { _id: 'user1', name: 'User 1', email: 'user1@example.com' },
+        board: 'board1',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        orderInProject: 1,
+      };
+      queryClient.setQueryData<Task>(TASK_KEYS.detail('2'), taskToDelete);
+      queryClient.setQueryData<Task[]>(TASK_KEYS.lists(), [taskToDelete]);
+      taskApiMock.deleteTask.mockRejectedValue(new Error('delete failed'));
+
+      const { result } = renderHook(() => useDeleteTask(), { wrapper });
+
+      await act(async () => {
+        await expect(result.current.mutateAsync('2')).rejects.toThrow('delete failed');
+      });
+
+      expect(queryClient.getQueryData(TASK_KEYS.lists())).toStrictEqual([taskToDelete]);
+      expect(queryClient.getQueryData(TASK_KEYS.detail('2'))).toStrictEqual(taskToDelete);
+    });
   });
 });

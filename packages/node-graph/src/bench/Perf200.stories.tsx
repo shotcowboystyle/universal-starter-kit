@@ -50,10 +50,11 @@ import { Button } from '@repo/forms';
 import { pressTargetStyle } from '@repo/theme';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { SizableText, XStack, YStack } from 'tamagui';
 
-import type { FrameStats } from '../bench/frame-sampler';
 import { gestureEndMark, gestureStartMark } from '../bench/frame-sampler';
+import { summarize } from '../bench/perf-summary';
 import type { GraphEventWire, PerfReportWire } from '../dom/wire';
 import { hasDomRealm } from '../native/DomOnlyStory';
 import { NodeGraph } from '../NodeGraph';
@@ -122,60 +123,175 @@ interface PerfAutomationHandle {
   readonly startPinch: (options?: { readonly scale?: number; readonly steps?: number }) => void;
 }
 
-const line = (stats: FrameStats): string =>
-  `${stats.samples} frames · p95 ${stats.p95.toFixed(1)} ms · mean ${stats.mean.toFixed(1)} ms · ` +
-  `worst ${stats.worst.toFixed(1)} ms · >33.3 ${stats.over33_3}`;
+/** Native has no pointer-size floor of its own, so its buttons borrow the press-target style. */
+const pressProps = () => (hasDomRealm ? {} : pressTargetStyle());
 
-/**
- * The GESTURE cell when the run bracketed one, and only then.
- *
- * Design §13.2's cell is the frames a gesture produced. The m6 iOS number was
- * the whole Start-to-Stop window, six scripted pans and every idle frame
- * between them, and it shipped with that caveat attached because there was no
- * way to subtract them. A run with no marks still prints the whole window,
- * labeled as one, rather than pretending to be something it is not.
- */
-const summarize = (report: PerfReportWire | null): string => {
-  if (!report) {
-    return 'idle';
-  }
-  if (!report.ok) {
-    const bracket = report.gesture ? ` · ${report.gesture.segments} gesture(s) marked` : '';
-    return `DISCARDED (${report.reason}) — ${report.message ?? ''}${bracket}`;
-  }
-  const { stats } = report;
-  if (!stats) {
-    return 'reported, no stats';
-  }
-  const { gesture } = report;
-  if (!gesture) {
-    return `WHOLE WINDOW (no gesture marked) · ${line(stats)} · didMove true`;
-  }
-  const open = gesture.unclosed > 0 ? ' · 1 UNCLOSED, closed at Stop' : '';
-  return (
-    `GESTURE ${gesture.segments}× · ${line(gesture.stats)} · idle ${gesture.idleFrames}${open}\n` +
-    `whole window · ${line(stats)} · didMove true`
-  );
-};
+interface PerfToolbarProps {
+  readonly sampling: boolean;
+  readonly inGesture: boolean;
+  readonly culling: boolean;
+  readonly onStart: () => void;
+  readonly onStop: () => void;
+  readonly onMarkGesture: () => void;
+  readonly onTidy: () => void;
+  readonly onToggleCulling: () => void;
+}
 
-const Bench = ({ variant }: { readonly variant: 'tamagui' | 'control' }) => {
-  const [culling, setCulling] = useState(true);
-  const [report, setReport] = useState<PerfReportWire | null>(null);
-  const [sampling, setSampling] = useState(false);
-  const [layoutRunner, setLayoutRunner] = useState('not run yet');
-  /**
-   * THE WIRE, counted — the instrument the m6 device pass did not have.
-   *
-   * Culling OFF sat on `sampling…` twice, and from the screen that could mean
-   * three different things: the Stop never crossed the bridge, the Stop crossed
-   * and the canvas had no run in flight, or the canvas is not there at all.
-   * They are three different bugs. This counter answers the third directly and
-   * the first two together — every event the canvas emits lands here, so a
-   * climbing count beside a stuck `sampling…` says the canvas is alive and the
-   * COMMAND is what is not arriving. `perfReport`'s `notStarted` reason splits
-   * the remaining two.
-   */
-  const [wire, setWire] = useState({ events: 0, last: '—' });
+/** OUTSIDE the canvas. These were children until milestone 6, which is why no device ever had a Start button. */
+const PerfToolbar = ({
+  sampling,
+  inGesture,
+  culling,
+  onStart,
+  onStop,
+  onMarkGesture,
+  onTidy,
+  onToggleCulling,
+}: PerfToolbarProps) => (
+  <XStack
+    gap="$2"
+    alignItems="center"
+    flexWrap="wrap">
+    <Button
+      size="$2"
+      {...pressProps()}
+      disabled={sampling}
+      onPress={onStart}>
+      Start
+    </Button>
+    <Button
+      size="$2"
+      {...pressProps()}
+      disabled={!sampling}
+      onPress={onStop}>
+      Stop
+    </Button>
+    {/*
+      Design §13.2's cell is the frames a GESTURE produced. Without this the
+      window runs Start to Stop and holds every idle frame between one
+      scripted pan and the next — which is exactly the caveat the m6 iOS
+      number shipped with.
+    */}
+    <Button
+      size="$2"
+      {...pressProps()}
+      disabled={!sampling}
+      onPress={onMarkGesture}>
+      {inGesture ? 'Gesture end' : 'Gesture start'}
+    </Button>
+    <Button
+      size="$2"
+      {...pressProps()}
+      onPress={onTidy}>
+      Tidy
+    </Button>
+    {/*
+      Disabled mid-run, not because the flip is expensive — it is a prop
+      now — but because a culling change inside a sampled window silently
+      changes what the window measured.
+    */}
+    <Button
+      size="$2"
+      {...pressProps()}
+      disabled={sampling}
+      onPress={onToggleCulling}>
+      {culling ? 'Culling ON' : 'Culling OFF'}
+    </Button>
+  </XStack>
+);
+
+interface PerfReadoutProps {
+  readonly variant: 'tamagui' | 'control';
+  readonly layoutRunner: string;
+  readonly wire: { readonly events: number; readonly last: string };
+  readonly marked: number;
+  readonly inGesture: boolean;
+  readonly sampling: boolean;
+  readonly report: PerfReportWire | null;
+}
+
+const PerfReadout = ({ variant, layoutRunner, wire, marked, inGesture, sampling, report }: PerfReadoutProps) => (
+  <>
+    <XStack
+      gap="$3"
+      alignItems="center"
+      flexWrap="wrap">
+      <SizableText
+        size="$2"
+        opacity={0.7}
+        fontFamily="$mono">
+        {`${variant} · ${benchCount} nodes · runner ${layoutRunner}`}
+      </SizableText>
+      {/* A climbing count beside a stuck readout says the canvas is alive and
+          the COMMAND is what never arrived. */}
+      <SizableText
+        size="$2"
+        opacity={0.7}
+        fontFamily="$mono">
+        {`wire ${wire.events} · last ${wire.last}`}
+      </SizableText>
+      <SizableText
+        size="$2"
+        opacity={0.7}
+        fontFamily="$mono">
+        {`gestures ${marked}${inGesture ? ' · one OPEN' : ''}`}
+      </SizableText>
+    </XStack>
+    <SizableText
+      size="$2"
+      fontFamily="$mono">
+      {sampling ? 'sampling…' : summarize(report)}
+    </SizableText>
+  </>
+);
+
+interface PerfHandleSources {
+  readonly graph: RefObject<NodeGraphHandle | null>;
+  readonly lastReport: RefObject<PerfReportWire | null>;
+  readonly variant: 'tamagui' | 'control';
+  readonly culling: boolean;
+  readonly layoutRunner: string;
+  readonly start: (label?: string) => void;
+  readonly stop: (label?: string) => void;
+  readonly setCulling: (on: boolean) => void;
+}
+
+const buildPerfHandle = ({
+  graph,
+  lastReport,
+  variant,
+  culling,
+  layoutRunner,
+  start,
+  stop,
+  setCulling,
+}: PerfHandleSources): PerfAutomationHandle => ({
+  start,
+  stop,
+  mark: (label) => graph.current?.perfMark(label),
+  markStart: () => graph.current?.perfMark(gestureStartMark),
+  markEnd: () => graph.current?.perfMark(gestureEndMark),
+  report: () => lastReport.current,
+  relayout: () => graph.current?.relayout(),
+  setCulling,
+  info: () => ({
+    variant,
+    culling,
+    nodeCount: benchCount,
+    // Reported by the canvas over the wire, so on device this is the
+    // WebView's answer and not a Hermes-side guess.
+    layoutRunner,
+    // Through `reactFlowNodeSelector`, never the literal: the class is part
+    // of @xyflow's DOM contract and `xy.ts` is the one place that contract
+    // is reconciled (lint-conventions, GRAPH VARS COVERAGE).
+    mounted: hasDomRealm ? globalThis.document.querySelectorAll(reactFlowNodeSelector).length : null,
+  }),
+  setViewport: (viewport) => graph.current?.setViewport(viewport.x, viewport.y, viewport.zoom),
+  startPinch: ({ scale = 1.6, steps = 30 } = {}) => graph.current?.synthPinch(scale, steps),
+});
+
+/** The gesture bracket: ONE button drives both marks, and the segment count says how many were closed. */
+const useGestureBracket = (graph: RefObject<NodeGraphHandle | null>) => {
   /**
    * Whether a gesture bracket is open, so ONE button can drive both marks.
    *
@@ -186,35 +302,6 @@ const Bench = ({ variant }: { readonly variant: 'tamagui' | 'control' }) => {
    */
   const [inGesture, setInGesture] = useState(false);
   const [marked, setMarked] = useState(0);
-  const graph = useRef<NodeGraphHandle>(null);
-  const lastReport = useRef<PerfReportWire | null>(null);
-
-  const benchDocument = useMemo(() => generateBenchGraph({ count: benchCount, seed: benchSeed }), []);
-
-  const onGraphEvent = useCallback((event: GraphEventWire) => {
-    setWire((seen) => ({ events: seen.events + 1, last: event.t }));
-    if (event.t === 'perfReport') {
-      lastReport.current = event.report;
-      setReport(event.report);
-      setSampling(false);
-      return;
-    }
-    if (event.t === 'layoutResult') {
-      setLayoutRunner(event.runner);
-    }
-  }, []);
-
-  const start = useCallback((label = 'run') => {
-    setReport(null);
-    setSampling(true);
-    setInGesture(false);
-    setMarked(0);
-    graph.current?.perfStart(label);
-  }, []);
-
-  const stop = useCallback((label = 'run') => {
-    graph.current?.perfStop(label);
-  }, []);
 
   /**
    * The bracket, driven by a native SIBLING — which is the only place a device
@@ -232,142 +319,161 @@ const Bench = ({ variant }: { readonly variant: 'tamagui' | 'control' }) => {
       graph.current?.perfMark(gestureStartMark);
       return true;
     });
+  }, [graph]);
+
+  const reset = useCallback(() => {
+    setInGesture(false);
+    setMarked(0);
+  }, []);
+
+  return { inGesture, marked, markGesture, reset };
+};
+
+const usePerfBench = (variant: 'tamagui' | 'control') => {
+  const [culling, setCulling] = useState(true);
+  const [report, setReport] = useState<PerfReportWire | null>(null);
+  const [sampling, setSampling] = useState(false);
+  const [layoutRunner, setLayoutRunner] = useState('not run yet');
+  /**
+   * THE WIRE, counted — the instrument the m6 device pass did not have.
+   *
+   * Culling OFF sat on `sampling…` twice, and from the screen that could mean
+   * three different things: the Stop never crossed the bridge, the Stop crossed
+   * and the canvas had no run in flight, or the canvas is not there at all.
+   * They are three different bugs. This counter answers the third directly and
+   * the first two together — every event the canvas emits lands here, so a
+   * climbing count beside a stuck `sampling…` says the canvas is alive and the
+   * COMMAND is what is not arriving. `perfReport`'s `notStarted` reason splits
+   * the remaining two.
+   */
+  const [wire, setWire] = useState({ events: 0, last: '—' });
+  const graph = useRef<NodeGraphHandle>(null);
+  const lastReport = useRef<PerfReportWire | null>(null);
+  const { inGesture, marked, markGesture, reset: resetBracket } = useGestureBracket(graph);
+
+  const onGraphEvent = useCallback((event: GraphEventWire) => {
+    setWire((seen) => ({ events: seen.events + 1, last: event.t }));
+    if (event.t === 'perfReport') {
+      lastReport.current = event.report;
+      setReport(event.report);
+      setSampling(false);
+      return;
+    }
+    if (event.t === 'layoutResult') {
+      setLayoutRunner(event.runner);
+    }
+  }, []);
+
+  const start = useCallback(
+    (label = 'run') => {
+      setReport(null);
+      setSampling(true);
+      resetBracket();
+      graph.current?.perfStart(label);
+    },
+    [resetBracket],
+  );
+
+  const stop = useCallback((label = 'run') => {
+    graph.current?.perfStop(label);
   }, []);
 
   useEffect(() => {
-    const value: PerfAutomationHandle = {
-      start,
-      stop,
-      mark: (label) => graph.current?.perfMark(label),
-      markStart: () => graph.current?.perfMark(gestureStartMark),
-      markEnd: () => graph.current?.perfMark(gestureEndMark),
-      report: () => lastReport.current,
-      relayout: () => graph.current?.relayout(),
-      setCulling,
-      info: () => ({
-        variant,
-        culling,
-        nodeCount: benchCount,
-        // Reported by the canvas over the wire, so on device this is the
-        // WebView's answer and not a Hermes-side guess.
-        layoutRunner,
-        // Through `reactFlowNodeSelector`, never the literal: the class is part
-        // of @xyflow's DOM contract and `xy.ts` is the one place that contract
-        // is reconciled (lint-conventions, GRAPH VARS COVERAGE).
-        mounted: hasDomRealm ? globalThis.document.querySelectorAll(reactFlowNodeSelector).length : null,
-      }),
-      setViewport: (viewport) => graph.current?.setViewport(viewport.x, viewport.y, viewport.zoom),
-      startPinch: ({ scale = 1.6, steps = 30 } = {}) => graph.current?.synthPinch(scale, steps),
-    };
+    const value = buildPerfHandle({ graph, lastReport, variant, culling, layoutRunner, start, stop, setCulling });
     (globalThis as unknown as { __mpoPerf200?: PerfAutomationHandle }).__mpoPerf200 = value;
     return () => {
       delete (globalThis as unknown as { __mpoPerf200?: PerfAutomationHandle }).__mpoPerf200;
     };
   }, [culling, layoutRunner, start, stop, variant]);
 
+  const tidy = useCallback(() => graph.current?.relayout(), []);
+  const toggleCulling = useCallback(() => {
+    setCulling((on) => !on);
+  }, []);
+
+  return {
+    culling,
+    report,
+    sampling,
+    layoutRunner,
+    wire,
+    inGesture,
+    marked,
+    graph,
+    onGraphEvent,
+    start,
+    stop,
+    markGesture,
+    tidy,
+    toggleCulling,
+  };
+};
+
+const benchBlurb = hasDomRealm
+  ? "200 nodes, ~400 edges, one seed. Start, then bracket each pan with Gesture start / Gesture end, then Stop. The readout's p95 and mean are over the BRACKETED frames only; the idle frames between pans are counted, not mixed in. A run where nothing moved is DISCARDED by the reporter and says so, rather than printing plausible numbers."
+  : 'Start, mark each pan with Gesture start / end, then Stop to read the result.';
+
+const frameSize = hasDomRealm ? { height: 700 } : { flex: 1 };
+
+const schemaFor = (variant: 'tamagui' | 'control') => (variant === 'tamagui' ? tamaguiSchema : plainSchema);
+
+/** Pan / zoom chrome only exists where there is a DOM realm. */
+const CanvasChrome = () =>
+  hasDomRealm ? (
+    <>
+      <Background />
+      <Controls />
+    </>
+  ) : null;
+
+const Bench = ({ variant }: { readonly variant: 'tamagui' | 'control' }) => {
+  const bench = usePerfBench(variant);
+  const {
+    culling,
+    sampling,
+    graph,
+    markGesture: handleMarkGesture,
+    tidy: handleTidy,
+    toggleCulling: handleToggleCulling,
+    onGraphEvent: handleGraphEvent,
+  } = bench;
+  const benchDocument = useMemo(() => generateBenchGraph({ count: benchCount, seed: benchSeed }), []);
+
   return (
     <YStack
       width="100%"
-      height={hasDomRealm ? 700 : undefined}
-      flex={hasDomRealm ? undefined : 1}
+      {...frameSize}
       minHeight={0}
       padding="$3"
       gap="$2">
       <SizableText
         size="$2"
         opacity={0.7}>
-        {hasDomRealm
-          ? "200 nodes, ~400 edges, one seed. Start, then bracket each pan with Gesture start / Gesture end, then Stop. The readout's p95 and mean are over the BRACKETED frames only; the idle frames between pans are counted, not mixed in. A run where nothing moved is DISCARDED by the reporter and says so, rather than printing plausible numbers."
-          : 'Start, mark each pan with Gesture start / end, then Stop to read the result.'}
+        {benchBlurb}
       </SizableText>
-      {/* OUTSIDE the canvas. These were children until milestone 6, which is why
-          no device ever had a Start button. */}
-      <XStack
-        gap="$2"
-        alignItems="center"
-        flexWrap="wrap">
-        <Button
-          size="$2"
-          {...(hasDomRealm ? {} : pressTargetStyle())}
-          disabled={sampling}
-          onPress={() => {
-            start('run');
-          }}>
-          Start
-        </Button>
-        <Button
-          size="$2"
-          {...(hasDomRealm ? {} : pressTargetStyle())}
-          disabled={!sampling}
-          onPress={() => {
-            stop('run');
-          }}>
-          Stop
-        </Button>
-        {/*
-          Design §13.2's cell is the frames a GESTURE produced. Without this the
-          window runs Start to Stop and holds every idle frame between one
-          scripted pan and the next — which is exactly the caveat the m6 iOS
-          number shipped with.
-        */}
-        <Button
-          size="$2"
-          {...(hasDomRealm ? {} : pressTargetStyle())}
-          disabled={!sampling}
-          onPress={markGesture}>
-          {inGesture ? 'Gesture end' : 'Gesture start'}
-        </Button>
-        <Button
-          size="$2"
-          {...(hasDomRealm ? {} : pressTargetStyle())}
-          onPress={() => graph.current?.relayout()}>
-          Tidy
-        </Button>
-        {/*
-          Disabled mid-run, not because the flip is expensive — it is a prop
-          now — but because a culling change inside a sampled window silently
-          changes what the window measured.
-        */}
-        <Button
-          size="$2"
-          {...(hasDomRealm ? {} : pressTargetStyle())}
-          disabled={sampling}
-          onPress={() => {
-            setCulling((on) => !on);
-          }}>
-          {culling ? 'Culling ON' : 'Culling OFF'}
-        </Button>
-      </XStack>
-      <XStack
-        gap="$3"
-        alignItems="center"
-        flexWrap="wrap">
-        <SizableText
-          size="$2"
-          opacity={0.7}
-          fontFamily="$mono">
-          {`${variant} · ${benchCount} nodes · runner ${layoutRunner}`}
-        </SizableText>
-        {/* A climbing count beside a stuck readout says the canvas is alive and
-            the COMMAND is what never arrived. */}
-        <SizableText
-          size="$2"
-          opacity={0.7}
-          fontFamily="$mono">
-          {`wire ${wire.events} · last ${wire.last}`}
-        </SizableText>
-        <SizableText
-          size="$2"
-          opacity={0.7}
-          fontFamily="$mono">
-          {`gestures ${marked}${inGesture ? ' · one OPEN' : ''}`}
-        </SizableText>
-      </XStack>
-      <SizableText
-        size="$2"
-        fontFamily="$mono">
-        {sampling ? 'sampling…' : summarize(report)}
-      </SizableText>
+      <PerfToolbar
+        sampling={sampling}
+        inGesture={bench.inGesture}
+        culling={culling}
+        onStart={() => {
+          bench.start('run');
+        }}
+        onStop={() => {
+          bench.stop('run');
+        }}
+        onMarkGesture={handleMarkGesture}
+        onTidy={handleTidy}
+        onToggleCulling={handleToggleCulling}
+      />
+      <PerfReadout
+        variant={variant}
+        layoutRunner={bench.layoutRunner}
+        wire={bench.wire}
+        marked={bench.marked}
+        inGesture={bench.inGesture}
+        sampling={sampling}
+        report={bench.report}
+      />
       <YStack
         flex={1}
         minHeight={0}>
@@ -382,18 +488,13 @@ const Bench = ({ variant }: { readonly variant: 'tamagui' | 'control' }) => {
           (`native/graph-handle-remount.test.tsx`).
         */}
         <NodeGraph
-          schema={variant === 'tamagui' ? tamaguiSchema : plainSchema}
+          schema={schemaFor(variant)}
           defaultDocument={benchDocument}
           onlyRenderVisibleElements={culling}
           fitView={false}
           graphRef={graph}
-          onGraphEvent={onGraphEvent}>
-          {hasDomRealm ? (
-            <>
-              <Background />
-              <Controls />
-            </>
-          ) : null}
+          onGraphEvent={handleGraphEvent}>
+          <CanvasChrome />
         </NodeGraph>
       </YStack>
     </YStack>

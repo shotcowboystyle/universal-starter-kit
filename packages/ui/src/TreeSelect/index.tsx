@@ -40,6 +40,7 @@ import { Skeleton } from '../Skeleton';
 import { hasNode, isNonEmpty } from '../views/guards';
 import type { TreeNode } from '../views/TreeView';
 
+import { handleTreeKeys, isOpenKey } from './tree-keys';
 import { filterForest, findNode, findNodePath, flattenVisible } from './tree-select-model';
 import type { FlatTreeRow } from './tree-select-model';
 
@@ -207,16 +208,7 @@ const TreeRowCaret = ({
   );
 };
 
-const TreeRow = ({
-  row,
-  selectedId,
-  activeIndex,
-  keyboardRing,
-  treeId,
-  metrics,
-  onCommit,
-  onToggle,
-}: {
+interface TreeRowProps {
   row: FlatTreeRow;
   selectedId?: string;
   activeIndex: number;
@@ -225,15 +217,76 @@ const TreeRow = ({
   metrics: TreeRowMetrics;
   onCommit: (node: TreeNode) => void;
   onToggle: (node: TreeNode) => void;
-}) => {
-  const { node, depth, hasChildren, isExpanded, childCount, index } = row;
+}
+
+// The aria-* on the row are web-only. Without the RN spellings
+// a row is not an accessibility element on iOS, so the whole tree
+// came back as loose StaticText with no role and no selected state.
+// `role` is overridden too: RN prefers it over accessibilityRole,
+// and `treeitem` leaves the element out of the iOS tree the same
+// way `radio` does (measured, iOS 26.2).
+const treeRowNativeProps = ({ node, hasChildren, isExpanded }: FlatTreeRow, isSelected: boolean) =>
+  isWeb
+    ? undefined
+    : {
+        accessible: true,
+        role: 'button' as const,
+        accessibilityRole: 'button' as const,
+        accessibilityLabel: node.label,
+        accessibilityState: {
+          selected: isSelected,
+          ...(hasChildren ? { expanded: isExpanded } : undefined),
+        },
+      };
+
+// oxlint-disable-next-line typescript/promise-function-async -- ReactNode admits Promise in React 19 types; this is a synchronous render-time pick, never awaited
+const treeRowLeadingIcon = ({ node, hasChildren, isExpanded }: FlatTreeRow, nodeIconSize: number) => {
+  if (hasChildren && isExpanded && hasNode(node.iconWhenExpanded)) {
+    return node.iconWhenExpanded;
+  }
+  return node.icon ?? defaultNodeIcon(hasChildren, isExpanded, nodeIconSize);
+};
+
+/** A press on the caret toggles; anywhere else on the row commits. */
+const rowPressHandler = (node: TreeNode, onCommit: (node: TreeNode) => void) => (e: { target?: unknown }) => {
+  const target: unknown = e.target;
+  if (isWeb && target instanceof Element && target.closest('[data-treeselect-caret]') !== null) {
+    return;
+  }
+  onCommit(node);
+};
+
+const TreeRowTrail = ({ row, isSelected }: { row: FlatTreeRow; isSelected: boolean }) => (
+  <>
+    {row.hasChildren && row.childCount > 0 ? (
+      <Text
+        fontFamily="$mono"
+        fontSize={11}
+        lineHeight={21}
+        color="$color8">
+        {row.childCount}
+      </Text>
+    ) : null}
+    {isSelected ? (
+      <View
+        flexShrink={0}
+        width={14}
+        height={14}>
+        <CheckIcon
+          size={14}
+          weight="bold"
+        />
+      </View>
+    ) : null}
+  </>
+);
+
+const TreeRow = (props: TreeRowProps) => {
+  const { row, selectedId, activeIndex, keyboardRing, treeId, metrics, onCommit, onToggle } = props;
+  const { node, depth, hasChildren, isExpanded, index } = row;
   const { nestedPx, indentStep, expandIconSize, nodeIconSize, rowPadX, bodyProps } = metrics;
   const isSelected = selectedId === node.id;
   const isActive = index === activeIndex;
-  const showsExpandedIcon = hasChildren && isExpanded && hasNode(node.iconWhenExpanded);
-  const leadingIcon = showsExpandedIcon
-    ? node.iconWhenExpanded
-    : (node.icon ?? defaultNodeIcon(hasChildren, isExpanded, nodeIconSize));
   return (
     <XStack
       id={`${treeId}-node-${index}`}
@@ -242,24 +295,7 @@ const TreeRow = ({
       aria-expanded={hasChildren ? isExpanded : undefined}
       aria-selected={isSelected}
       aria-level={depth + 1}
-      // The aria-* above are web-only. Without the RN spellings
-      // a row is not an accessibility element on iOS, so the whole tree
-      // came back as loose StaticText with no role and no selected state.
-      // `role` is overridden too: RN prefers it over accessibilityRole,
-      // and `treeitem` leaves the element out of the iOS tree the same
-      // way `radio` does (measured, iOS 26.2).
-      {...(isWeb
-        ? undefined
-        : {
-            accessible: true,
-            role: 'button' as const,
-            accessibilityRole: 'button' as const,
-            accessibilityLabel: node.label,
-            accessibilityState: {
-              selected: isSelected,
-              ...(hasChildren ? { expanded: isExpanded } : undefined),
-            },
-          })}
+      {...treeRowNativeProps(row, isSelected)}
       data-treeselect-row={node.id}
       data-treeselect-index={String(index)}
       data-depth={String(depth)}
@@ -273,13 +309,7 @@ const TreeRow = ({
       backgroundColor={isSelected ? '$color2' : 'transparent'}
       hoverStyle={keyboardRing ? undefined : { backgroundColor: '$color3' }}
       {...(isActive && keyboardRing ? keyboardFocusRingProps : undefined)}
-      onPress={(e) => {
-        const target: unknown = e.target;
-        if (isWeb && target instanceof Element && target.closest('[data-treeselect-caret]') !== null) {
-          return;
-        }
-        onCommit(node);
-      }}>
+      onPress={rowPressHandler(node, onCommit)}>
       {depth > 0 ? (
         <TreeRowGuides
           depth={depth}
@@ -305,7 +335,7 @@ const TreeRow = ({
         alignItems="center"
         justifyContent="center"
         flexShrink={0}>
-        {leadingIcon}
+        {treeRowLeadingIcon(row, nodeIconSize)}
       </View>
       <Text
         {...bodyProps}
@@ -317,26 +347,10 @@ const TreeRow = ({
         minWidth={0}>
         {node.label}
       </Text>
-      {hasChildren && childCount > 0 ? (
-        <Text
-          fontFamily="$mono"
-          fontSize={11}
-          lineHeight={21}
-          color="$color8">
-          {childCount}
-        </Text>
-      ) : null}
-      {isSelected ? (
-        <View
-          flexShrink={0}
-          width={14}
-          height={14}>
-          <CheckIcon
-            size={14}
-            weight="bold"
-          />
-        </View>
-      ) : null}
+      <TreeRowTrail
+        row={row}
+        isSelected={isSelected}
+      />
     </XStack>
   );
 };
@@ -464,18 +478,7 @@ const EmptyFilterRow = ({ message }: { message: string }) => {
   );
 };
 
-const Trigger = ({
-  display,
-  placeholder,
-  open,
-  disabled,
-  id,
-  labeled,
-  onToggle,
-  triggerRef,
-  sizeToken,
-  accessibilityLabel,
-}: {
+interface TriggerProps {
   display?: string;
   placeholder: string;
   open: boolean;
@@ -486,12 +489,28 @@ const Trigger = ({
   onToggle: () => void;
   triggerRef: (node: HTMLElement | null) => void;
   sizeToken: SizeTokens;
-}) => {
+}
+
+// Same family as ToggleGroup / RadioGroup: every semantic on
+// this trigger is a web attribute, and tamagui does not map any
+// of them onto React Native, so on iOS the control reached the
+// accessibility tree with no role, no name and no expanded state.
+const triggerNativeProps = ({ display, placeholder, open, disabled, accessibilityLabel }: TriggerProps) =>
+  isWeb
+    ? undefined
+    : {
+        accessible: true,
+        role: 'button' as const,
+        accessibilityRole: 'button' as const,
+        accessibilityLabel: accessibilityLabel ?? display ?? placeholder,
+        accessibilityState: { disabled, expanded: open },
+      };
+
+const Trigger = (props: TriggerProps) => {
+  const { display, placeholder, open, disabled, id, labeled, onToggle, triggerRef, sizeToken, accessibilityLabel } =
+    props;
   const handleKey = (e: { key?: string; preventDefault?: () => void }) => {
-    if (disabled) {
-      return;
-    }
-    if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+    if (!disabled && isOpenKey(e.key)) {
       e.preventDefault?.();
       onToggle();
     }
@@ -510,19 +529,7 @@ const Trigger = ({
         aria-expanded={open}
         aria-label={accessibilityLabel ?? (labeled ? undefined : placeholder)}
         id={id}
-        // Same family as ToggleGroup / RadioGroup: every semantic on
-        // this trigger above is a web attribute, and tamagui does not map any
-        // of them onto React Native, so on iOS the control reached the
-        // accessibility tree with no role, no name and no expanded state.
-        {...(isWeb
-          ? undefined
-          : {
-              accessible: true,
-              role: 'button' as const,
-              accessibilityRole: 'button' as const,
-              accessibilityLabel: accessibilityLabel ?? display ?? placeholder,
-              accessibilityState: { disabled, expanded: open },
-            })}
+        {...triggerNativeProps(props)}
         tabIndex={disabled || open ? -1 : 0}
         disabled={disabled}
         cursor={disabled ? 'not-allowed' : 'pointer'}
@@ -686,72 +693,6 @@ const TreeSelectPanelBody = ({
   );
 };
 
-const handleTreeKeys = (args: {
-  key: string;
-  preventDefault: () => void;
-  rows: FlatTreeRow[];
-  activeIndex: number;
-  setActiveIndex: (next: number | ((prev: number) => number)) => void;
-  setKeyboardRing: (next: boolean) => void;
-  toggle: (node: TreeNode) => void;
-  onCommit: (node: TreeNode) => void;
-  onClose: () => void;
-}) => {
-  const { key, preventDefault, rows, activeIndex, setActiveIndex, setKeyboardRing, toggle, onCommit, onClose } = args;
-  const current: FlatTreeRow | undefined = rows[activeIndex];
-  if (key === 'ArrowDown') {
-    preventDefault();
-    setKeyboardRing(true);
-    setActiveIndex((prev) => (rows.length === 0 ? 0 : (prev + 1) % rows.length));
-    return;
-  }
-  if (key === 'ArrowUp') {
-    preventDefault();
-    setKeyboardRing(true);
-    setActiveIndex((prev) => (rows.length === 0 ? 0 : (prev - 1 + rows.length) % rows.length));
-    return;
-  }
-  if (key === 'Home') {
-    preventDefault();
-    setKeyboardRing(true);
-    setActiveIndex(0);
-    return;
-  }
-  if (key === 'End') {
-    preventDefault();
-    setKeyboardRing(true);
-    setActiveIndex(Math.max(0, rows.length - 1));
-    return;
-  }
-  if (key === 'ArrowRight' && current?.hasChildren) {
-    preventDefault();
-    setKeyboardRing(true);
-    if (!current.isExpanded) {
-      toggle(current.node);
-    } else if (activeIndex + 1 < rows.length) {
-      setActiveIndex(activeIndex + 1);
-    }
-    return;
-  }
-  if (key === 'ArrowLeft' && current != null) {
-    preventDefault();
-    setKeyboardRing(true);
-    if (current.isExpanded) {
-      toggle(current.node);
-    }
-    return;
-  }
-  if (key === 'Enter' && current != null) {
-    preventDefault();
-    onCommit(current.node);
-    return;
-  }
-  if (key === 'Escape') {
-    preventDefault();
-    onClose();
-  }
-};
-
 const useTreeSelectHandlers = ({
   state,
   onCommit,
@@ -830,24 +771,20 @@ const useTreeSelectBase = ({
   return { treeId, searchRef, state };
 };
 
-const FloatingTreeSelect = (props: TreeSelectVariantProps) => {
-  const {
-    value,
-    display,
-    placeholder,
-    searchPlaceholder,
-    emptyMessage,
-    disabled,
-    id,
-    labeled,
-    open,
-    onOpenChange,
-    onCommit,
-    sizeToken,
-    loading,
-    accessibilityLabel,
-  } = props;
-  const { treeId, searchRef, state } = useTreeSelectBase(props);
+/** Floating panel positioning, focus-on-open and outside-press dismissal for the desktop presentation. */
+const useFloatingTreePanel = ({
+  open,
+  onOpenChange,
+  disabled,
+  rowCount,
+  searchRef,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  disabled: boolean;
+  rowCount: number;
+  searchRef: { current: HTMLInputElement | null };
+}) => {
   const repositionRef = useRef<(() => void) | null>(null);
   const overlayStyle = useRef<{ top: number } | null>(null);
 
@@ -892,7 +829,7 @@ const FloatingTreeSelect = (props: TreeSelectVariantProps) => {
     }
     reposition();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- rows.length is a deliberate extra trigger: the panel must re-measure when the list grows or shrinks
-  }, [open, panel.mounted, reposition, state.rows.length]);
+  }, [open, panel.mounted, reposition, rowCount]);
 
   useEffect(() => {
     if (open && panel.mounted) {
@@ -905,6 +842,37 @@ const FloatingTreeSelect = (props: TreeSelectVariantProps) => {
     ancestorScroll: false,
   });
   const { getFloatingProps } = useInteractions([dismiss]);
+  // oxlint-disable-next-line react/refs -- top is written by reposition() in a layout effect and read back on the next render
+  const overlayTop = overlayStyle.current?.top ?? 0;
+  // oxlint-disable-next-line react/refs -- overlayTop is the layout-effect position read back on the next render (see above)
+  return { panel, getFloatingProps, overlayTop };
+};
+
+const FloatingTreeSelect = (props: TreeSelectVariantProps) => {
+  const {
+    value,
+    display,
+    placeholder,
+    searchPlaceholder,
+    emptyMessage,
+    disabled,
+    id,
+    labeled,
+    open,
+    onOpenChange,
+    onCommit,
+    sizeToken,
+    loading,
+    accessibilityLabel,
+  } = props;
+  const { treeId, searchRef, state } = useTreeSelectBase(props);
+  const { panel, getFloatingProps, overlayTop } = useFloatingTreePanel({
+    open,
+    onOpenChange,
+    disabled,
+    rowCount: state.rows.length,
+    searchRef,
+  });
 
   const { handleCommit, handleSearchKeyDown, handleFilterChange, handleToggle } = useTreeSelectHandlers({
     state,
@@ -913,8 +881,6 @@ const FloatingTreeSelect = (props: TreeSelectVariantProps) => {
   });
 
   const activeDescendant = open && state.activeIndex >= 0 ? `${treeId}-node-${state.activeIndex}` : undefined;
-  // oxlint-disable-next-line react/refs -- top is written by reposition() in a layout effect and read back on the next render
-  const overlayTop = overlayStyle.current?.top ?? 0;
 
   return (
     <>
@@ -954,10 +920,8 @@ const FloatingTreeSelect = (props: TreeSelectVariantProps) => {
               {...panel.knobProps.elevatedSurface}
               borderRadius={panel.dropdownRadius}
               overflow="hidden"
-              // oxlint-disable-next-line react/refs -- overlayTop is the layout-effect position read back on the next render (see above)
               style={{
                 position: 'fixed',
-                // oxlint-disable-next-line react/refs -- same overlayTop read as the style prop above
                 top: overlayTop,
                 left: 0,
                 zIndex: zIndex.dropdown,
@@ -1130,47 +1094,80 @@ const TreeSelectReadOnly = ({
   </YStack>
 );
 
-export const TreeSelect = ({
-  nodes,
-  value,
-  onChange,
-  label,
-  placeholder: placeholderProp,
-  searchPlaceholder: searchPlaceholderProp,
-  emptyMessage: emptyMessageProp,
-  valueLabel,
-  disabled = false,
-  readOnly = false,
-  required,
-  error,
-  helperText,
-  skeleton,
-  compact,
-  loading,
-  open: openProp,
+/** Selected node's label, else the caller's `valueLabel`, else the raw value; undefined when nothing is selected. */
+const displayLabel = (nodes: TreeNode[], value: string | undefined, valueLabel: string | undefined) =>
+  isNonEmpty(value) ? (findNode(nodes, value)?.label ?? valueLabel ?? value) : undefined;
+
+/** Controlled open state falls back to a local flag. */
+const useTreeSelectOpen = ({
+  openProp,
   onOpenChange,
-  defaultExpandedIds,
-  id: idProp,
-  accessibilityLabel,
-  'aria-label': ariaLabel,
-  ...stackProps
-}: TreeSelectProps) => {
+}: {
+  openProp: boolean | undefined;
+  onOpenChange: TreeSelectProps['onOpenChange'];
+}) => {
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  return { open: openProp ?? uncontrolledOpen, setOpen: onOpenChange ?? setUncontrolledOpen };
+};
+
+/** Native and narrow viewports use the sheet; wide web uses the floating panel. */
+const useSheetPresentation = () => {
+  const viewportGtSm = useViewportGtSm();
+  const effectiveGtSm = typeof window === 'undefined' ? false : viewportGtSm;
+  return !isWeb || !effectiveGtSm;
+};
+
+const useTreeSelectCopy = ({
+  placeholder,
+  searchPlaceholder,
+  emptyMessage,
+}: Pick<TreeSelectProps, 'placeholder' | 'searchPlaceholder' | 'emptyMessage'>) => {
+  const { t } = useTranslation();
+  return {
+    placeholder: placeholder ?? t('Select...'),
+    searchPlaceholder: searchPlaceholder ?? t('Filter...'),
+    emptyMessage: emptyMessage ?? t('No matching items'),
+  };
+};
+
+export const TreeSelect = (allProps: TreeSelectProps) => {
+  const {
+    nodes,
+    value,
+    onChange,
+    label,
+    placeholder: placeholderProp,
+    searchPlaceholder: searchPlaceholderProp,
+    emptyMessage: emptyMessageProp,
+    valueLabel,
+    disabled = false,
+    readOnly = false,
+    required,
+    error,
+    helperText,
+    skeleton,
+    compact,
+    loading,
+    open: openProp,
+    onOpenChange,
+    defaultExpandedIds,
+    id: idProp,
+    accessibilityLabel,
+    'aria-label': ariaLabel,
+    ...stackProps
+  } = allProps;
   if (isWeb) {
     ensureKeyboardModalityTracking();
   }
-  const { t } = useTranslation();
   const { knobProps, id } = useFormField({ id: idProp, compact });
-  const placeholder = placeholderProp ?? t('Select...');
-  const searchPlaceholder = searchPlaceholderProp ?? t('Filter...');
-  const emptyMessage = emptyMessageProp ?? t('No matching items');
-  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
-  const open = openProp ?? uncontrolledOpen;
-  const setOpen = onOpenChange ?? setUncontrolledOpen;
-  const viewportGtSm = useViewportGtSm();
-  const effectiveGtSm = typeof window === 'undefined' ? false : viewportGtSm;
-  const shouldUseSheet = !isWeb || !effectiveGtSm;
-  const selected = isNonEmpty(value) ? findNode(nodes, value) : undefined;
-  const display = selected?.label ?? (isNonEmpty(value) ? (valueLabel ?? value) : undefined);
+  const { placeholder, searchPlaceholder, emptyMessage } = useTreeSelectCopy({
+    placeholder: placeholderProp,
+    searchPlaceholder: searchPlaceholderProp,
+    emptyMessage: emptyMessageProp,
+  });
+  const { open, setOpen } = useTreeSelectOpen({ openProp, onOpenChange });
+  const shouldUseSheet = useSheetPresentation();
+  const display = displayLabel(nodes, value, valueLabel);
 
   if (skeleton) {
     return (

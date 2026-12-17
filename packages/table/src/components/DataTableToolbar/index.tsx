@@ -61,64 +61,49 @@ const searchMaxWidthForToken = (token: string): number => {
   return 320;
 };
 
-// oxlint-disable-next-line eslint/complexity, sonarjs/cognitive-complexity, react-doctor/no-giant-component -- one toolbar with prop/context fallbacks, feature flags and the card vs inline layouts
-const ToolbarLayout = ({ cardLayout = false, ...props }: DataTableToolbarProps & { cardLayout?: boolean }) => {
+type ToolbarContext = ReturnType<typeof useDataTableState>;
+
+const resolveToolbarActions = (props: DataTableToolbarProps, ctx: ToolbarContext) => ({
+  onGlobalFilterChange: props.onGlobalFilterChange ?? ctx?.actions.setGlobalFilter ?? noop,
+  onClearFilters: props.onClearFilters ?? ctx?.actions.clearFilters ?? noop,
+  onSaveView: props.onSaveView ?? ctx?.actions.saveView ?? noop,
+  onLoadView: props.onLoadView ?? ctx?.actions.loadView ?? noop,
+});
+
+const resolveToolbarState = (props: DataTableToolbarProps, ctx: ToolbarContext) => ({
+  globalFilter: props.globalFilter ?? ctx?.state.globalFilter ?? '',
+  views: props.views ?? ctx?.state.views ?? [],
+  activeViewId: props.activeViewId ?? ctx?.state.activeViewId,
+  isFetching: props.isFetching ?? ctx?.state.isFetching ?? false,
+});
+
+/** Props win; the surrounding DataTable context is the fallback; otherwise empty / no-op. */
+const useResolvedToolbarSources = (props: DataTableToolbarProps) => {
   const ctx = useDataTableState();
+  return { ctx, ...resolveToolbarActions(props, ctx), ...resolveToolbarState(props, ctx) };
+};
 
-  const globalFilter = props.globalFilter ?? ctx?.state.globalFilter ?? '';
-  const onGlobalFilterChange = props.onGlobalFilterChange ?? ctx?.actions.setGlobalFilter ?? noop;
-  const onClearFilters = props.onClearFilters ?? ctx?.actions.clearFilters ?? noop;
-  const onSaveView = props.onSaveView ?? ctx?.actions.saveView ?? noop;
-  const onLoadView = props.onLoadView ?? ctx?.actions.loadView ?? noop;
-  const views = props.views ?? ctx?.state.views ?? [];
-  const activeViewId = props.activeViewId ?? ctx?.state.activeViewId;
+type ToolbarKnobProps = ReturnType<typeof useResolvedKnobs>['knobProps'];
 
-  const {
-    enableViews = false,
-    enableGlobalSearch = true,
-    enableFiltering = true,
-    enableExport = false,
-    showViewSelector = true,
-    customActions,
-    size,
-    compact,
-    isFetching: isFetchingProp,
-  } = props;
-  const isFetching = isFetchingProp ?? ctx?.state.isFetching ?? false;
+interface ToolbarViewPickerProps {
+  views: TableView[];
+  activeViewId?: string;
+  onLoadView: (viewId: string) => void;
+  controlSize: string;
+  iconPx: number;
+  cardLayout: boolean;
+}
 
-  // Toolbar Filter surface (hidden-column filtering). Needs the compound
-  // context — DataTableFilterButton reads fields/actions from it.
-  const showFilterButton =
-    enableFiltering && !!ctx && Array.isArray(ctx.computed?.filterFields) && ctx.computed.filterFields.length > 0;
-
-  const [showSaveViewDialog, setShowSaveViewDialog] = useState(false);
-  const [newViewName, setNewViewName] = useState('');
-
+const ToolbarViewPicker = ({
+  views,
+  activeViewId,
+  onLoadView,
+  controlSize,
+  iconPx,
+  cardLayout,
+}: ToolbarViewPickerProps) => {
   const activeView = views.find((v) => v.id === activeViewId);
-
-  const handleSaveView = () => {
-    if (newViewName.trim()) {
-      onSaveView(newViewName.trim());
-      setNewViewName('');
-      setShowSaveViewDialog(false);
-    }
-  };
-
-  const { knobProps } = useResolvedKnobs(size === undefined && compact === undefined ? undefined : { size, compact });
-  const sz = knobProps.sizeToken;
-  const iconPx = iconSizeForToken(sz);
-  const searchMaxWidth = searchMaxWidthForToken(sz);
-  const controlSize = knobProps.sizeToken;
-  const searchSize = knobProps.sizeToken;
-
-  const showViewPicker = enableViews && showViewSelector && views.length > 0;
-  const showSave = enableViews && showViewSelector;
-  const hasPrimaryActions = Boolean(customActions ?? showFilterButton);
-  const showActionCluster = hasPrimaryActions || showViewPicker || showSave || enableExport;
-  const hasCardPrimary = showFilterButton || Boolean(customActions);
-  const hasTrailing = showActionCluster || isFetching;
-
-  const viewPickerContent = showViewPicker && (
+  const picker = (
     <DropdownMenu
       closeOnSelect
       placement="bottom-end">
@@ -152,20 +137,41 @@ const ToolbarLayout = ({ cardLayout = false, ...props }: DataTableToolbarProps &
       </DropdownMenu.Content>
     </DropdownMenu>
   );
-  const viewPicker =
-    cardLayout && showViewPicker ? (
-      <XStack
-        minWidth={0}
-        maxWidth="100%"
-        flexBasis="auto"
-        flexGrow={0}
-        flexShrink={1}>
-        {viewPickerContent}
-      </XStack>
-    ) : (
-      viewPickerContent
-    );
-  const saveView = showSave && (
+  return cardLayout ? (
+    <XStack
+      minWidth={0}
+      maxWidth="100%"
+      flexBasis="auto"
+      flexGrow={0}
+      flexShrink={1}>
+      {picker}
+    </XStack>
+  ) : (
+    picker
+  );
+};
+
+interface ToolbarSaveViewProps {
+  onSaveView: (name: string) => void;
+  controlSize: string;
+  iconPx: number;
+  compact?: boolean;
+  knobProps: ToolbarKnobProps;
+}
+
+const ToolbarSaveView = ({ onSaveView, controlSize, iconPx, compact, knobProps }: ToolbarSaveViewProps) => {
+  const [showSaveViewDialog, setShowSaveViewDialog] = useState(false);
+  const [newViewName, setNewViewName] = useState('');
+
+  const handleSaveView = () => {
+    if (newViewName.trim()) {
+      onSaveView(newViewName.trim());
+      setNewViewName('');
+      setShowSaveViewDialog(false);
+    }
+  };
+
+  return (
     <FloatingPanel
       open={showSaveViewDialog}
       onOpenChange={setShowSaveViewDialog}
@@ -191,7 +197,7 @@ const ToolbarLayout = ({ cardLayout = false, ...props }: DataTableToolbarProps &
           placeholder={t('View name')}
           value={newViewName}
           onChangeText={setNewViewName}
-          size={searchSize}
+          size={controlSize}
           {...(compact === undefined ? {} : { compact })}
           inputProps={{
             'aria-label': t('View name'),
@@ -223,9 +229,45 @@ const ToolbarLayout = ({ cardLayout = false, ...props }: DataTableToolbarProps &
       </YStack>
     </FloatingPanel>
   );
-  const showSecondary = showViewPicker || showSave || enableExport || isFetching;
+};
 
-  const cardTrailing = (
+const FetchingIndicator = () => (
+  <XStack
+    alignItems="center"
+    aria-live="polite"
+    data-table-fetching="true">
+    <Spinner size="small" />
+  </XStack>
+);
+
+interface ToolbarTrailingProps {
+  knobProps: ToolbarKnobProps;
+  showFilterButton: boolean;
+  enableExport: boolean;
+  customActions: React.ReactNode;
+  isFetching: boolean;
+  /** The view picker / save-view slots, already resolved (false when not shown). */
+  viewPicker: React.ReactNode;
+  saveView: React.ReactNode;
+  showViewPicker: boolean;
+  showSave: boolean;
+}
+
+/** Card chrome: a primary row (filter + custom actions) over a wrapping secondary row. */
+const CardTrailing = ({
+  knobProps,
+  showFilterButton,
+  enableExport,
+  customActions,
+  isFetching,
+  viewPicker,
+  saveView,
+  showViewPicker,
+  showSave,
+}: ToolbarTrailingProps) => {
+  const hasCardPrimary = showFilterButton || Boolean(customActions);
+  const showSecondary = showViewPicker || showSave || enableExport || isFetching;
+  return (
     <>
       {hasCardPrimary && (
         <RovingFocusGroup
@@ -269,20 +311,29 @@ const ToolbarLayout = ({ cardLayout = false, ...props }: DataTableToolbarProps &
             )}
             {viewPicker}
             {saveView}
-            {isFetching && (
-              <XStack
-                alignItems="center"
-                aria-live="polite"
-                data-table-fetching="true">
-                <Spinner size="small" />
-              </XStack>
-            )}
+            {isFetching && <FetchingIndicator />}
           </XStack>
         </RovingFocusGroup>
       )}
     </>
   );
-  const inlineTrailing = hasTrailing && (
+};
+
+/** Inline chrome: one action cluster, then the fetching indicator. */
+const InlineTrailing = ({
+  knobProps,
+  showFilterButton,
+  enableExport,
+  customActions,
+  isFetching,
+  viewPicker,
+  saveView,
+  showViewPicker,
+  showSave,
+}: ToolbarTrailingProps) => {
+  const hasPrimaryActions = Boolean(customActions ?? showFilterButton);
+  const showActionCluster = hasPrimaryActions || showViewPicker || showSave || enableExport;
+  return (
     <XStack
       alignItems="center"
       {...knobProps.gap}
@@ -307,22 +358,137 @@ const ToolbarLayout = ({ cardLayout = false, ...props }: DataTableToolbarProps &
         </RovingFocusGroup>
       )}
 
-      {isFetching && (
-        <XStack
-          alignItems="center"
-          aria-live="polite"
-          data-table-fetching="true">
-          <Spinner size="small" />
-        </XStack>
-      )}
+      {isFetching && <FetchingIndicator />}
     </XStack>
   );
+};
+
+type ToolbarCtx = ReturnType<typeof useResolvedToolbarSources>['ctx'];
+
+/** True when the table context publishes at least one filterable field (the Filter surface needs the compound context). */
+const hasFilterFields = (ctx: ToolbarCtx) =>
+  !!ctx && Array.isArray(ctx.computed?.filterFields) && ctx.computed.filterFields.length > 0;
+
+/** Which trailing clusters the toolbar shows, given the props and the resolved table sources. */
+const toolbarFlags = (props: DataTableToolbarProps, ctx: ToolbarCtx, viewCount: number, isFetching: boolean) => {
+  const { enableViews = false, enableFiltering = true, enableExport = false, showViewSelector = true } = props;
+  // Toolbar Filter surface (hidden-column filtering): DataTableFilterButton reads fields/actions from the context.
+  const showFilterButton = enableFiltering && hasFilterFields(ctx);
+  const showSave = enableViews && showViewSelector;
+  const showViewPicker = showSave && viewCount > 0;
+  const trailing = [
+    Boolean(props.customActions ?? showFilterButton),
+    showViewPicker,
+    showSave,
+    enableExport,
+    isFetching,
+  ];
+  return { showFilterButton, showViewPicker, showSave, hasTrailing: trailing.some(Boolean) };
+};
+
+interface ToolbarSearchProps {
+  value: string;
+  onChange: (value: string) => void;
+  onClear: (() => void) | undefined;
+  compact: boolean | undefined;
+  controlSize: ToolbarTrailingProps['knobProps']['sizeToken'];
+  cardLayout: boolean;
+}
+
+const ToolbarSearch = ({ value, onChange, onClear, compact, controlSize, cardLayout }: ToolbarSearchProps) => (
+  <XStack
+    flex={cardLayout ? undefined : 1}
+    minWidth={cardLayout ? 0 : 160}
+    maxWidth={cardLayout ? undefined : searchMaxWidthForToken(controlSize)}
+    flexShrink={1}>
+    <SearchInput
+      value={value}
+      onChange={onChange}
+      // Clear-X semantics follow filter ownership: when the toolbar
+      // owns a filter surface (enableFiltering) the X clears search
+      // AND filters (explicit clear intent). When the filter chrome
+      // is suppressed (enableFiltering=false — an outer surface owns
+      // filtering and injects tuples via initialState/state), the X
+      // must not mutate those injected filters; SearchInput already
+      // clears the text through onChange("").
+      onClear={onClear}
+      placeholder={t('Search')}
+      aria-label={t('Search table data')}
+      {...(compact === undefined ? {} : { compact })}
+      size={controlSize}
+    />
+  </XStack>
+);
+
+/** Row layout normally; a full-width column in the card layout. */
+const toolbarFrameProps = (cardLayout: boolean) =>
+  cardLayout
+    ? { alignItems: 'stretch' as const, flexDirection: 'column' as const, width: '100%' as const, minWidth: 0 }
+    : { alignItems: 'center' as const, flexDirection: 'row' as const };
+
+const ToolbarLayout = ({ cardLayout = false, ...props }: DataTableToolbarProps & { cardLayout?: boolean }) => {
+  const {
+    ctx,
+    globalFilter,
+    onGlobalFilterChange,
+    onClearFilters,
+    onSaveView,
+    onLoadView,
+    views,
+    activeViewId,
+    isFetching,
+  } = useResolvedToolbarSources(props);
+  const {
+    enableGlobalSearch = true,
+    enableFiltering = true,
+    enableExport = false,
+    customActions,
+    size,
+    compact,
+  } = props;
+  const { showFilterButton, showViewPicker, showSave, hasTrailing } = toolbarFlags(
+    props,
+    ctx,
+    views.length,
+    isFetching,
+  );
+
+  const { knobProps } = useResolvedKnobs(size === undefined && compact === undefined ? undefined : { size, compact });
+  const controlSize = knobProps.sizeToken;
+  const iconPx = iconSizeForToken(controlSize);
+
+  const trailingProps: ToolbarTrailingProps = {
+    knobProps,
+    showFilterButton,
+    enableExport,
+    customActions,
+    isFetching,
+    showViewPicker,
+    showSave,
+    viewPicker: showViewPicker && (
+      <ToolbarViewPicker
+        views={views}
+        activeViewId={activeViewId}
+        onLoadView={onLoadView}
+        controlSize={controlSize}
+        iconPx={iconPx}
+        cardLayout={cardLayout}
+      />
+    ),
+    saveView: showSave && (
+      <ToolbarSaveView
+        onSaveView={onSaveView}
+        controlSize={controlSize}
+        iconPx={iconPx}
+        compact={compact}
+        knobProps={knobProps}
+      />
+    ),
+  };
 
   return (
     <XStack
-      alignItems={cardLayout ? 'stretch' : 'center'}
-      flexDirection={cardLayout ? 'column' : 'row'}
-      {...(cardLayout ? { width: '100%' as const, minWidth: 0 } : {})}
+      {...toolbarFrameProps(cardLayout)}
       // LC-39: flush band — no painted panel, so no horizontal inset.
       paddingVertical={knobProps.panelPadding.padding}
       paddingHorizontal={0}
@@ -335,31 +501,17 @@ const ToolbarLayout = ({ cardLayout = false, ...props }: DataTableToolbarProps &
       aria-label={t('Table toolbar')}
       aria-busy={isFetching || undefined}>
       {enableGlobalSearch && (
-        <XStack
-          flex={cardLayout ? undefined : 1}
-          minWidth={cardLayout ? 0 : 160}
-          maxWidth={cardLayout ? undefined : searchMaxWidth}
-          flexShrink={1}>
-          <SearchInput
-            value={globalFilter}
-            onChange={onGlobalFilterChange}
-            // Clear-X semantics follow filter ownership: when the toolbar
-            // owns a filter surface (enableFiltering) the X clears search
-            // AND filters (explicit clear intent). When the filter chrome
-            // is suppressed (enableFiltering=false — an outer surface owns
-            // filtering and injects tuples via initialState/state), the X
-            // must not mutate those injected filters; SearchInput already
-            // clears the text through onChange("").
-            onClear={enableFiltering ? onClearFilters : undefined}
-            placeholder={t('Search')}
-            aria-label={t('Search table data')}
-            {...(compact === undefined ? {} : { compact })}
-            size={searchSize}
-          />
-        </XStack>
+        <ToolbarSearch
+          value={globalFilter}
+          onChange={onGlobalFilterChange}
+          onClear={enableFiltering ? onClearFilters : undefined}
+          compact={compact}
+          controlSize={controlSize}
+          cardLayout={cardLayout}
+        />
       )}
 
-      {cardLayout ? cardTrailing : inlineTrailing}
+      {cardLayout ? <CardTrailing {...trailingProps} /> : hasTrailing && <InlineTrailing {...trailingProps} />}
     </XStack>
   );
 };

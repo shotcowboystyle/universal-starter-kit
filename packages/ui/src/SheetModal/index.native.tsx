@@ -13,6 +13,7 @@
 import { useDetentSheet } from '@repo/forms';
 import { useResolvedKnobs } from '@repo/theme';
 import { useCallback, useContext } from 'react';
+import type { ReactNode } from 'react';
 import {
   Animated,
   Modal,
@@ -60,32 +61,89 @@ const stopAtModal = (event: GestureResponderEvent) => {
   event.stopPropagation();
 };
 
-export const SheetModal = ({
-  open,
-  onOpenChange,
-  children,
-  header,
-  snapPoint,
-  scrollable,
-  fill = false,
-}: SheetModalProps) => {
-  const { t } = useTranslation();
-  const { knobProps } = useResolvedKnobs();
+/** Sheet height cap: ends above the keyboard and below the status bar, with a strip of backdrop still showing. */
+const useSheetFrame = () => {
   const { height: windowHeight } = useWindowDimensions();
   const keyboardInset = useKeyboardInset();
   const topInset = useContext(SafeAreaInsetsContext)?.top ?? initialWindowMetrics?.insets.top ?? 0;
-
-  const close = useCallback(() => {
-    onOpenChange(false);
-  }, [onOpenChange]);
-
-  // The sheet ends above the keyboard rather than running under it,
-  // and below the status bar with a strip of backdrop still showing.
   const available = Math.max(0, windowHeight - keyboardInset);
   const maxHeight = Math.max(
     minSheetHeight,
     Math.round(Math.min(windowHeight * sheetMaxHeightRatio, available - topInset - backdropStrip)),
   );
+  return { maxHeight, keyboardInset };
+};
+
+// oxlint-disable-next-line typescript/promise-function-async -- ReactNode admits Promise in React 19 types; this is a synchronous render-time pick, never awaited
+const SheetScroll = ({
+  scrollable,
+  style,
+  children,
+}: {
+  scrollable: boolean | undefined;
+  style: typeof fillSlot | { flexGrow: number };
+  children: ReactNode;
+}) =>
+  scrollable ? (
+    <RNScrollView
+      testID="sheet-modal-scroll"
+      style={style}
+      keyboardShouldPersistTaps="handled">
+      {children}
+    </RNScrollView>
+  ) : (
+    children
+  );
+
+const SheetBody = ({
+  fill,
+  header,
+  scrollable,
+  children,
+}: {
+  fill: boolean;
+  header: ReactNode;
+  scrollable: boolean | undefined;
+  children: ReactNode;
+}) => {
+  const hasHeader = Boolean(header);
+  if (!fill) {
+    return (
+      <>
+        {header}
+        <SheetScroll
+          scrollable={scrollable}
+          style={{ flexGrow: 0 }}>
+          {children}
+        </SheetScroll>
+      </>
+    );
+  }
+  return (
+    <>
+      {hasHeader ? <RNView style={nonShrinking}>{header}</RNView> : null}
+      <RNView
+        testID="sheet-modal-body"
+        style={fillSlot}>
+        <SheetScroll
+          scrollable={scrollable}
+          style={fillSlot}>
+          {children}
+        </SheetScroll>
+      </RNView>
+    </>
+  );
+};
+
+export const SheetModal = (allProps: SheetModalProps) => {
+  const { open, onOpenChange, children, header, snapPoint, scrollable, fill = false } = allProps;
+  const { t } = useTranslation();
+  const { knobProps } = useResolvedKnobs();
+  const { maxHeight, keyboardInset } = useSheetFrame();
+
+  const close = useCallback(() => {
+    onOpenChange(false);
+  }, [onOpenChange]);
 
   /*
    * Drag and detents, the same machinery as FloatingPanel so the two
@@ -105,7 +163,6 @@ export const SheetModal = ({
    * doing nothing on device. Keep the math in one place so a rewrite of the
    * animation cannot take the geometry with it again.
    */
-  const hasHeader = Boolean(header);
   const getDetents = useCallback(
     (travel: number) => resolveSheetDetents({ travel, scrollable, snapPoint }),
     [scrollable, snapPoint],
@@ -208,39 +265,12 @@ export const SheetModal = ({
                 gap={knobProps.gap.gap}
                 flexShrink={1}
                 {...(fill ? fillSlot : null)}>
-                {fill ? (
-                  <>
-                    {hasHeader ? <RNView style={nonShrinking}>{header}</RNView> : null}
-                    <RNView
-                      testID="sheet-modal-body"
-                      style={fillSlot}>
-                      {scrollable ? (
-                        <RNScrollView
-                          testID="sheet-modal-scroll"
-                          style={fillSlot}
-                          keyboardShouldPersistTaps="handled">
-                          {children}
-                        </RNScrollView>
-                      ) : (
-                        children
-                      )}
-                    </RNView>
-                  </>
-                ) : (
-                  <>
-                    {header}
-                    {scrollable ? (
-                      <RNScrollView
-                        testID="sheet-modal-scroll"
-                        style={{ flexGrow: 0 }}
-                        keyboardShouldPersistTaps="handled">
-                        {children}
-                      </RNScrollView>
-                    ) : (
-                      children
-                    )}
-                  </>
-                )}
+                <SheetBody
+                  fill={fill}
+                  header={header}
+                  scrollable={scrollable}>
+                  {children}
+                </SheetBody>
               </YStack>
             </DialogRegionContext.Provider>
           </YStack>

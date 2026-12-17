@@ -26,27 +26,28 @@ import { columnKey, SKELETON_ROW_COUNT } from './shared';
 import { TableInputShell, useTableInputChrome, useTableInputRows } from './table-input-shared';
 import type { TableInputInnerProps, TableInputProps } from './table-input-shared';
 
-const TableInputInner = <TData extends DataTableData>({
-  rows,
-  commit,
-  columns,
-  onCellChange,
-  skeleton,
-  readOnly,
-  showRowNumbers,
-  showAddRow,
-  showDeleteRow,
-  minRows,
-  maxRows,
-  defaultRow,
-  emptyMessage,
-  ariaLabel,
-  compact,
-  rowDetail,
-  detailColumns,
-  isCellHidden,
-  t,
-}: TableInputInnerProps<TData>) => {
+const TableInputInner = <TData extends DataTableData>(props: TableInputInnerProps<TData>) => {
+  const {
+    rows,
+    commit,
+    columns,
+    onCellChange,
+    skeleton,
+    readOnly,
+    showRowNumbers,
+    showAddRow,
+    showDeleteRow,
+    minRows,
+    maxRows,
+    defaultRow,
+    emptyMessage,
+    ariaLabel,
+    compact,
+    rowDetail,
+    detailColumns,
+    isCellHidden,
+    t,
+  } = props;
   const { theme, knobProps, cellPad, chromePx } = useTableInputChrome(compact);
   const indexWidth = Math.max(36, chromePx);
   const actionWidth = chromePx + 16;
@@ -265,7 +266,7 @@ const TableInputInner = <TData extends DataTableData>({
         data={rows}
         renderItem={renderRow}
         drawDistance={200}
-        keyExtractor={(item, index) => (item.id === undefined || item.id === null ? `row-${index}` : String(item.id))}
+        keyExtractor={(item, index) => String(item.id ?? `row-${index}`)}
       />
     );
   };

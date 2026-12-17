@@ -371,21 +371,7 @@ const NumberedPages = ({
   );
 };
 
-const PaginationMiddle = ({
-  variant,
-  total,
-  index,
-  currentPage,
-  disabled,
-  allowJumpTo,
-  completedSteps,
-  siblingCount,
-  boundaryCount,
-  goTo,
-  knobProps,
-  motionTransition,
-  pageControlProps,
-}: {
+const PaginationMiddle = (allProps: {
   variant: NonNullable<PaginationProps['variant']>;
   total: number;
   index: number;
@@ -400,6 +386,21 @@ const PaginationMiddle = ({
   motionTransition: string | undefined;
   pageControlProps: PageControlProps;
 }) => {
+  const {
+    variant,
+    total,
+    index,
+    currentPage,
+    disabled,
+    allowJumpTo,
+    completedSteps,
+    siblingCount,
+    boundaryCount,
+    goTo,
+    knobProps,
+    motionTransition,
+    pageControlProps,
+  } = allProps;
   const { t } = useTranslation();
   if (variant === 'simple') {
     return (
@@ -494,6 +495,28 @@ const PaginationSummary = ({
   );
 };
 
+const prevControl = (isPageNavigation: boolean, icons: ReturnType<typeof useDirectionalIcons>, t: TranslateFn) => ({
+  // The Button's own disabled wash owns the treatment — the
+  // legacy opacity 0.3 dim stacked on top of it (double-dim).
+  label: isPageNavigation ? t('Go to previous page') : t('Previous page'),
+  icon: isPageNavigation ? icons.PrevIcon : icons.PrevArrowIcon,
+});
+
+/** First / last page jumps; rendered only when `show` (numbered + showFirstLast). */
+const EdgeButton = ({
+  show,
+  ...buttonProps
+}: {
+  show: boolean;
+  id: string;
+  label: string;
+  icon: IconComponent;
+  onPress: () => void;
+  enabled: boolean;
+  knobProps: KnobProps;
+  pageControlProps: PageControlProps;
+}) => (show ? <PagerButton {...buttonProps} /> : null);
+
 const nextLabel = (isPageNavigation: boolean, submits: boolean, t: TranslateFn) => {
   if (isPageNavigation) {
     return t('Go to next page');
@@ -501,27 +524,28 @@ const nextLabel = (isPageNavigation: boolean, submits: boolean, t: TranslateFn) 
   return submits ? t('Submit') : t('Next page');
 };
 
-export const Pagination = ({
-  total,
-  activeIndex,
-  onChange,
-  page,
-  defaultPage,
-  onPageChange,
-  completedSteps,
-  allowJumpTo = false,
-  isLastStep = false,
-  onSubmit,
-  disabled = false,
-  variant = 'dots',
-  totalItems,
-  pageSize,
-  showSummary = false,
-  siblingCount = 1,
-  boundaryCount = 1,
-  showFirstLast = false,
-  ...stackProps
-}: PaginationProps) => {
+export const Pagination = (allProps: PaginationProps) => {
+  const {
+    total,
+    activeIndex,
+    onChange,
+    page,
+    defaultPage,
+    onPageChange,
+    completedSteps,
+    allowJumpTo = false,
+    isLastStep = false,
+    onSubmit,
+    disabled = false,
+    variant = 'dots',
+    totalItems,
+    pageSize,
+    showSummary = false,
+    siblingCount = 1,
+    boundaryCount = 1,
+    showFirstLast = false,
+    ...stackProps
+  } = allProps;
   const { t } = useTranslation();
   const { knobProps } = useResolvedKnobs();
   // Undefined at animation "none" / PRM — a `|| "quick"` fallback
@@ -554,7 +578,7 @@ export const Pagination = ({
   const showEnds = isNumbered && showFirstLast;
   const icons = useDirectionalIcons();
   const nextIcon = pickNextIcon(isPageNavigation, submits, icons);
-  const prevIcon = isPageNavigation ? icons.PrevIcon : icons.PrevArrowIcon;
+  const prev = prevControl(isPageNavigation, icons, t);
 
   return (
     <XStack
@@ -569,26 +593,23 @@ export const Pagination = ({
       {...knobProps.gap}
       {...(isSimple ? { paddingHorizontal: 0, minWidth: 0, flexShrink: 1 } : undefined)}
       {...stackProps}>
-      {showEnds && (
-        <PagerButton
-          id="first"
-          label={t('Go to first page')}
-          icon={icons.FirstIcon}
-          onPress={() => {
-            goTo(0);
-          }}
-          enabled={canPrev}
-          knobProps={knobProps}
-          pageControlProps={pageControlProps}
-        />
-      )}
+      <EdgeButton
+        show={showEnds}
+        id="first"
+        label={t('Go to first page')}
+        icon={icons.FirstIcon}
+        onPress={() => {
+          goTo(0);
+        }}
+        enabled={canPrev}
+        knobProps={knobProps}
+        pageControlProps={pageControlProps}
+      />
 
       <PagerButton
         id="prev"
-        // The Button's own disabled wash owns the treatment — the
-        // legacy opacity 0.3 dim stacked on top of it (double-dim).
-        label={isPageNavigation ? t('Go to previous page') : t('Previous page')}
-        icon={prevIcon}
+        label={prev.label}
+        icon={prev.icon}
         onPress={handlePrev}
         enabled={canPrev}
         circular={!isPageNavigation}
@@ -624,19 +645,18 @@ export const Pagination = ({
         pageControlProps={pageControlProps}
       />
 
-      {showEnds && (
-        <PagerButton
-          id="last"
-          label={t('Go to last page')}
-          icon={icons.LastIcon}
-          onPress={() => {
-            goTo(total - 1);
-          }}
-          enabled={canNext}
-          knobProps={knobProps}
-          pageControlProps={pageControlProps}
-        />
-      )}
+      <EdgeButton
+        show={showEnds}
+        id="last"
+        label={t('Go to last page')}
+        icon={icons.LastIcon}
+        onPress={() => {
+          goTo(total - 1);
+        }}
+        enabled={canNext}
+        knobProps={knobProps}
+        pageControlProps={pageControlProps}
+      />
 
       <PaginationSummary
         show={isNumbered && showSummary}

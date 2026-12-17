@@ -1,38 +1,16 @@
 import { useSensor, useSensors, MouseSensor, TouchSensor } from '@dnd-kit/core';
-import type { Active, Over, UniqueIdentifier, DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core';
+import type { Over, UniqueIdentifier, DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { taskApi } from '@/lib/api/task-api';
+import { hasDraggableData, moveTaskAcrossProjects, wasDroppedInPlace } from '@/lib/kanban-dnd';
 import type { Project, Task } from '@/types/db-interface';
-import type DraggableData from '@/types/drag-and-drop';
 
 import { useDndAnnouncements } from './use-dnd-announcements';
 
-const hasDraggableData = <T extends Active | Over>(
-  entry: T | null | undefined,
-): entry is T & {
-  data: { current: DraggableData };
-} => {
-  if (entry == null) {
-    return false;
-  }
-  const data = entry.data.current;
-  if (data?.type === 'Project' || data?.type === 'Task') {
-    return true;
-  }
-  return false;
-};
-
 const loadProjectApi = async () => await import('@/lib/api/project-api');
-
-const getOverProjectId = (overData: DraggableData): string | null => {
-  if (overData.type === 'Project') {
-    return overData.project._id;
-  }
-  return overData.task.project;
-};
 
 const findTaskLocation = (projects: Project[], taskId: string) => {
   for (const project of projects) {
@@ -73,72 +51,18 @@ export const useBoardDnd = (
     }
   };
 
-  const onDragOver = (event: DragOverEvent) => {
-    const { active, over } = event;
-
-    if (!over) {
-      return;
-    }
-    if (active.id === over.id) {
-      return;
-    }
-    if (!hasDraggableData(active) || !hasDraggableData(over)) {
+  const onDragOver = ({ active, over }: DragOverEvent) => {
+    if (!over || active.id === over.id || !hasDraggableData(active) || !hasDraggableData(over)) {
       return;
     }
     const activeData = active.data.current;
     if (activeData.type === 'Project') {
       return;
     }
-
-    const draggedTask = activeData.task;
-    const overData = over.data.current;
-
-    let activeProjectId: string | null = null;
-    for (const p of projects) {
-      if (p.tasks.some((t) => t._id === draggedTask._id)) {
-        activeProjectId = p._id;
-        break;
-      }
+    const updatedProjects = moveTaskAcrossProjects(projects, activeData.task, over.data.current);
+    if (updatedProjects !== null) {
+      setProjects(updatedProjects);
     }
-
-    const overProjectId = getOverProjectId(overData);
-
-    if (activeProjectId === null || activeProjectId === '' || overProjectId === null || overProjectId === '') {
-      return;
-    }
-
-    if (activeProjectId === overProjectId) {
-      return;
-    }
-
-    const updatedProjects = projects.map((project) => ({
-      ...project,
-      tasks: [...project.tasks],
-    }));
-
-    const sourceProject = updatedProjects.find((p) => p._id === activeProjectId);
-    const targetProject = updatedProjects.find((p) => p._id === overProjectId);
-
-    if (!sourceProject || !targetProject) {
-      return;
-    }
-
-    const activeIdx = sourceProject.tasks.findIndex((t) => t._id === draggedTask._id);
-    if (activeIdx === -1) {
-      return;
-    }
-
-    const [movedTask] = sourceProject.tasks.splice(activeIdx, 1);
-    movedTask.project = targetProject._id;
-
-    if (overData.type === 'Task') {
-      const overIdx = targetProject.tasks.findIndex((t) => t._id === overData.task._id);
-      targetProject.tasks.splice(overIdx === -1 ? targetProject.tasks.length : overIdx, 0, movedTask);
-    } else {
-      targetProject.tasks.push(movedTask);
-    }
-
-    setProjects(updatedProjects);
   };
 
   const revertToOriginal = () => {
@@ -171,20 +95,13 @@ export const useBoardDnd = (
     }
 
     const currentProjectId = location.projectId;
-    let currentIdx = location.idx;
+    const overTask = hasDraggableData(over) && over.data.current.type === 'Task' ? over.data.current.task : null;
+    const currentIdx =
+      overTask !== null && currentProjectId === overTask.project
+        ? moveTaskWithinProject(currentProjectId, location.idx, overTask)
+        : location.idx;
 
-    if (hasDraggableData(over) && over.data.current.type === 'Task') {
-      const overTask = over.data.current.task;
-
-      if (currentProjectId === overTask.project) {
-        currentIdx = moveTaskWithinProject(currentProjectId, currentIdx, overTask);
-      }
-    }
-
-    const originalProject = originalProjects.current?.find((p) => p.tasks.some((t) => t._id === movedTask._id));
-    const originalIdx = originalProject?.tasks.findIndex((t) => t._id === movedTask._id) ?? -1;
-
-    if (originalProject?._id === currentProjectId && originalIdx === currentIdx) {
+    if (wasDroppedInPlace(originalProjects.current, movedTask._id, currentProjectId, currentIdx)) {
       originalProjects.current = null;
       return;
     }

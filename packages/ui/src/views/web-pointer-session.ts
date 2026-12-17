@@ -1,7 +1,9 @@
 /**
  * Window-level pointer session shared by the Calendar and Gantt drag, resize
- * and create gestures.
+ * and create gestures, plus the native responder-session handle they share.
  */
+import { useCallback, useMemo } from 'react';
+import type { RefObject } from 'react';
 
 /** Pixels of pointer travel before a press becomes a drag (clicks stay clicks below this). */
 export const DRAG_THRESHOLD_PX = 4;
@@ -136,4 +138,24 @@ export const startWebPointerSession = (options: WebPointerSessionOptions): (() =
   window.addEventListener('pointerup', onUp);
   window.addEventListener('keydown', onKey, true);
   return teardown;
+};
+
+interface NativeSessionHandlers<Grant, Move, Release, Terminate> {
+  grant: Grant;
+  move: Move;
+  release: Release;
+  terminate: Terminate;
+}
+
+/** The responder handlers of a native long-press session plus a live "is the lift active" query. */
+export const useNativeSessionApi = <Grant, Move, Release, Terminate>(
+  sessionRef: RefObject<{ dragging: boolean } | null>,
+  handlers: NativeSessionHandlers<Grant, Move, Release, Terminate>,
+) => {
+  const { grant, move, release, terminate } = handlers;
+  const isDragging = useCallback(() => sessionRef.current?.dragging === true, [sessionRef]);
+  return useMemo(
+    () => ({ grant, move, release, terminate, isDragging }),
+    [grant, move, release, terminate, isDragging],
+  );
 };

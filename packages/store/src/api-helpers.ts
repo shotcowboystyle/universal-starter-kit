@@ -1,22 +1,18 @@
 // Fetch plumbing shared by the web and mobile API clients (platform-specific auth stays in each app).
 
-export const buildAuthHeaders = (optionHeaders: RequestInit['headers'], token: string | null) => {
-  const entries: [string, string][] = [['Content-Type', 'application/json']];
-
-  if (optionHeaders) {
-    if (optionHeaders instanceof Headers || Array.isArray(optionHeaders)) {
-      for (const [key, value] of optionHeaders) {
-        entries.push([key, value]);
-      }
-    } else {
-      for (const [key, value] of Object.entries(optionHeaders)) {
-        // oxlint-disable-next-line anti-slop/no-runtime-typeof -- caller-supplied header values can be non-strings at runtime
-        if (typeof value === 'string') {
-          entries.push([key, value]);
-        }
-      }
-    }
+const callerHeaderEntries = (optionHeaders: RequestInit['headers']): [string, string][] => {
+  if (!optionHeaders) {
+    return [];
   }
+  if (optionHeaders instanceof Headers || Array.isArray(optionHeaders)) {
+    return [...optionHeaders];
+  }
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- caller-supplied header values can be non-strings at runtime
+  return Object.entries(optionHeaders).filter(([, value]) => typeof value === 'string');
+};
+
+export const buildAuthHeaders = (optionHeaders: RequestInit['headers'], token: string | null) => {
+  const entries: [string, string][] = [['Content-Type', 'application/json'], ...callerHeaderEntries(optionHeaders)];
 
   if (token !== null && token !== '') {
     entries.push(['Authorization', `Bearer ${token}`]);

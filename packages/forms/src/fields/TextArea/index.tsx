@@ -1,5 +1,5 @@
 import { containerCapProps, useTouchSurface } from '@repo/theme';
-import type { ComponentProps, FocusEvent, ReactNode, Ref } from 'react';
+import type { ComponentProps, FocusEvent, ReactNode, Ref, RefObject } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ColorTokens, SizeTokens, TamaguiElement } from 'tamagui';
 import { Paragraph, YStack, XStack, isWeb, useTheme } from 'tamagui';
@@ -16,9 +16,9 @@ import {
   useFormField,
   useResolvedValidators,
 } from '../../shared/utils';
-import { Skeleton } from '../../Skeleton';
 import type { ThemedTextArea } from '../../themed-primitives';
 import { isObjectLike, isString, themeTokenValue } from '../field-helpers';
+import { InputSkeleton } from '../Input';
 
 type TamaguiTextAreaProps = ComponentProps<typeof ThemedTextArea>;
 
@@ -153,69 +153,19 @@ const resizeStyleFor = ({
   return { numberOfLines: minRows, minHeight: minHeightPx };
 };
 
-// oxlint-disable-next-line react-doctor/no-giant-component, eslint/complexity -- one field shell: the standalone and form branches share the textarea renderer's closure over sizing, count and handlers
-export const TextArea = ({
-  name,
-  form: formProp,
-  validators,
-  label,
-  labelProps,
-  helperText,
-  error,
-  required,
-  disabled,
-  readOnly,
-  size,
-  id: idProp,
-  value,
-  defaultValue,
-  onChange,
-  // oxlint-disable-next-line typescript/no-deprecated -- `onChangeText` is a supported alias that must keep firing alongside `onChange`
-  onChangeText,
-  onBlur,
-  placeholder,
-  textAreaProps,
-  numberOfLines,
-  maxLength,
-  showCount,
-  autoResize = false,
-  minRows = 3,
-  maxRows = 10,
-  countPosition = 'bottom-right',
-  textAreaRef: textAreaRefProp,
-  renderOverlay,
-  skeleton,
-  compact,
-}: TextAreaProps) => {
-  const hydrationTouch = useTouchSurface();
-  const { resolvedForm, knobProps, id } = useFormField({ form: formProp, id: idProp, compact });
-  const resolvedValidators = useResolvedValidators(required, validators, label, name);
-  const theme = useTheme();
-  const [charCount, setCharCount] = useState(() => (value ?? defaultValue ?? '').length);
-  const [countLive, setCountLive] = useState(false);
+interface AutoResizeInput {
+  autoResize: boolean;
+  minHeightPx: number;
+  maxHeightPx: number;
+  textAreaNodeRef: RefObject<TamaguiElement | null>;
+  /** The text itself is the trigger: every value change re-measures the box. */
+  watched: readonly [string | undefined, string | undefined];
+}
 
-  const textAreaNodeRef = useRef<TamaguiElement | null>(null);
-  // Keeps our own handle for measuring while still handing the node to the consumer's ref.
-  const bindTextArea = useCallback(
-    (node: TamaguiElement | null) => {
-      textAreaNodeRef.current = node;
-      assignRef(textAreaRefProp, node);
-    },
-    [textAreaRefProp],
-  );
+/** Web: measure scrollHeight after each change; native: follow onContentSizeChange. */
+const useAutoResize = ({ autoResize, minHeightPx, maxHeightPx, textAreaNodeRef, watched }: AutoResizeInput) => {
+  const [watchedValue, watchedDefault] = watched;
   const [autoHeight, setAutoHeight] = useState<number | undefined>();
-  // SAFETY: theme values are resolved color strings; the prop type lists only color tokens but RN/RN-web accept any color string
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
-  const placeholderTextColor = (themeTokenValue(theme, 'placeholderColor') ?? formCommonColors.muted) as ColorTokens;
-
-  // SAFETY: knobProps.sizeToken is always a Tamagui size token; the cast only narrows its string type.
-  const resolvedSize = (size ?? knobProps.sizeToken) as SizeTokens;
-  const minHeightPx = getFieldHeight(resolvedSize, minRows === 0 ? 3 : minRows, hydrationTouch);
-  const maxHeightPx = getFieldHeight(resolvedSize, maxRows, hydrationTouch);
-  // Polaris/GOV.UK: a declared limit always surfaces a live count. Explicit
-  // `showCount={false}` ejects.
-  const showCharacterCount = showCount ?? maxLength != null;
-  const countId = showCharacterCount && hasText(id) ? `${id}-count` : undefined;
 
   const measureAndResize = useCallback(() => {
     if (!autoResize || !isWeb) {
@@ -229,21 +179,18 @@ export const TextArea = ({
     const clamped = Math.min(Math.max(textAreaElement.scrollHeight, minHeightPx), maxHeightPx);
     textAreaElement.style.height = `${clamped}px`;
     setAutoHeight(clamped);
-  }, [autoResize, minHeightPx, maxHeightPx]);
+  }, [autoResize, minHeightPx, maxHeightPx, textAreaNodeRef]);
 
   useEffect(() => {
     if (autoResize && isWeb) {
       requestAnimationFrame(measureAndResize);
     }
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the text itself is the trigger: every value change re-measures the box
-  }, [autoResize, measureAndResize, value, defaultValue]);
+  }, [autoResize, measureAndResize, watchedValue, watchedDefault]);
 
   const handleContentSizeChange = useCallback(
     (e: { nativeEvent: { contentSize: { height: number } } }) => {
-      if (!autoResize) {
-        return;
-      }
-      const contentHeight = e.nativeEvent?.contentSize?.height;
+      const contentHeight = autoResize ? e.nativeEvent?.contentSize?.height : undefined;
       if (contentHeight != null) {
         setAutoHeight(Math.min(Math.max(contentHeight, minHeightPx), maxHeightPx));
       }
@@ -251,103 +198,118 @@ export const TextArea = ({
     [autoResize, minHeightPx, maxHeightPx],
   );
 
-  const layoutBind = {
-    id,
-    label,
-    labelProps,
-    helperText,
-    required,
-    disabled,
-    size: resolvedSize,
-    knobProps,
-    placeholder,
-  };
+  return { autoHeight, measureAndResize, handleContentSizeChange };
+};
 
-  // FieldLayout keeps label/helper anatomy; only the control is the skeleton.
-  if (skeleton) {
-    return (
-      <FieldLayout
-        {...layoutBind}
-        error={error}>
-        <InputParts size={resolvedSize}>
-          <Skeleton
-            variant="rounded"
-            width="100%"
-            height={minHeightPx}
-            {...knobProps.containerRadius}
-          />
-        </InputParts>
-      </FieldLayout>
-    );
-  }
-
-  const renderCount = (length: number) =>
-    showCharacterCount ? (
-      <CharacterCount
-        length={length}
-        maxLength={maxLength}
-        countPosition={countPosition}
-        countId={countId}
-        countLive={countLive}
-      />
-    ) : null;
-
-  const countInside = showCharacterCount && countPosition.startsWith('bottom');
-
-  const resizeStyle = resizeStyleFor({
-    autoResize,
-    autoHeight,
-    minHeightPx,
-    maxHeightPx,
-    numberOfLines,
-    minRows,
-    lineHeightFor: (rows) => getFieldHeight(resolvedSize, rows, hydrationTouch),
-  });
-
-  const isControlled = value !== undefined;
-  const isFormBound = resolvedForm !== undefined && hasText(name);
-
-  // Count from the live value whenever an upstream source drives the field
-  // (controlled `value` prop or TanStack field state): the mount-only
-  // charCount state froze counts for values applied after first paint
-  // (create-mode seeding, setFieldValue). Uncontrolled standalone keeps the
-  // keystroke-fed local state (its defaultValue never changes underneath).
-  const countFrom = (textValue: string | undefined) =>
-    isControlled || isFormBound ? (textValue ?? '').length : charCount;
-
-  // Consumer `style` ejects after the field's own (fontWeight is inline so it
-  // beats the size atomic in the stylesheet, RM-TXT-6).
+/** Platform text-area props: web disables native resize; both keep the consumer style and count padding. */
+const textAreaPlatformProps = (
+  textAreaProps: TextAreaProps['textAreaProps'],
+  bodyFontWeight: string | number | undefined,
+  countInside: boolean,
+) => {
   const consumerStyleProp = textAreaProps?.style;
   // SAFETY: a consumer `style` reaching a text input is a style object; the registered-style number brand in StyleProp is never passed here.
   const consumerStyle = (isObjectLike(consumerStyleProp) ? consumerStyleProp : undefined) as object | undefined;
-  const bodyFontWeight = knobProps.body.fontWeight;
+  // Consumer `style` ejects after the field's own (fontWeight is inline so it
+  // beats the size atomic in the stylesheet, RM-TXT-6).
   const baseStyle = {
     ...(bodyFontWeight == null ? undefined : { fontWeight: bodyFontWeight }),
     ...consumerStyle,
   };
-  const platformProps = isWeb
-    ? {
-        // Polaris multiline: no native resize (Box clips it). Primer
-        // vertical resize is the autoResize=false fallback only when
-        // the host does not clip — we keep none so the inset ring
-        // and overflow:hidden stay intact.
-        style: {
-          resize: 'none' as const,
-          overflowWrap: 'anywhere' as const,
-          ...baseStyle,
-        },
-        ...(countInside ? { paddingBottom: '$5' } : undefined),
-      }
-    : {
-        style: baseStyle,
-        ...(countInside ? { paddingBottom: '$5' } : undefined),
-      };
+  // Polaris multiline: no native resize (Box clips it). Primer
+  // vertical resize is the autoResize=false fallback only when
+  // the host does not clip — we keep none so the inset ring
+  // and overflow:hidden stay intact.
+  const style = isWeb ? { resize: 'none' as const, overflowWrap: 'anywhere' as const, ...baseStyle } : baseStyle;
+  return { style, ...(countInside ? { paddingBottom: '$5' } : undefined) };
+};
 
-  const renderTextArea = (
-    textValue: string | undefined,
-    handleChange: ((text: string) => void) | undefined,
-    hasError: boolean,
-  ) => (
+interface TextAreaStateInput {
+  disabled: boolean | undefined;
+  readOnly: boolean | undefined;
+  required: boolean | undefined;
+  hasError: boolean;
+  maxLength: number | undefined;
+  placeholder: string | undefined;
+  countId: string | undefined;
+  id: string | undefined;
+  isControlled: boolean;
+  textValue: string | undefined;
+}
+
+/** Disabled / read-only / aria / value attributes of the textarea element. */
+const textAreaStateProps = ({
+  disabled,
+  readOnly,
+  required,
+  hasError,
+  maxLength,
+  placeholder,
+  countId,
+  id,
+  isControlled,
+  textValue,
+}: TextAreaStateInput) => ({
+  ...(maxLength == null ? undefined : { maxLength }),
+  ...(placeholder === undefined ? undefined : { placeholder }),
+  disabled,
+  readOnly: readOnly === true,
+  ...(disabled ? { cursor: 'not-allowed' as const } : undefined),
+  ...(readOnly ? { 'aria-readonly': true } : undefined),
+  'aria-required': required ? true : undefined,
+  'aria-invalid': hasError ? true : undefined,
+  'aria-multiline': 'true' as const,
+  ...(hasText(countId) ? { 'aria-describedby': countId } : undefined),
+  id,
+  ...(isControlled ? { value: textValue } : { defaultValue: textValue }),
+});
+
+type CountRenderer = (length: number) => ReactNode;
+
+interface TextAreaControlProps {
+  state: Omit<TextAreaStateInput, 'hasError' | 'textValue'>;
+  knobProps: ReturnType<typeof useFormField>['knobProps'];
+  textAreaProps: TextAreaProps['textAreaProps'];
+  bindTextArea: (node: TamaguiElement | null) => void;
+  placeholderTextColor: ColorTokens;
+  resizeStyle: ReturnType<typeof resizeStyleFor>;
+  platformProps: ReturnType<typeof textAreaPlatformProps>;
+  onContentSizeChange: ReturnType<typeof useAutoResize>['handleContentSizeChange'] | undefined;
+  setCountLive: (live: boolean) => void;
+  showCharacterCount: boolean;
+  countPosition: CountPosition;
+  countInside: boolean;
+  renderCount: CountRenderer;
+  countFrom: (textValue: string | undefined) => number;
+  renderOverlay: TextAreaProps['renderOverlay'];
+  textValue: string | undefined;
+  hasError: boolean;
+  onTextChange: (text: string) => void;
+}
+
+/** The count line, textarea box, and overlay for one render of the field. */
+const TextAreaControl = (props: TextAreaControlProps) => {
+  const {
+    state,
+    knobProps,
+    textAreaProps,
+    bindTextArea,
+    placeholderTextColor,
+    resizeStyle,
+    platformProps,
+    onContentSizeChange,
+    setCountLive,
+    showCharacterCount,
+    countPosition,
+    countInside,
+    renderCount,
+    countFrom,
+    renderOverlay,
+    textValue,
+    hasError,
+    onTextChange,
+  } = props;
+  return (
     <>
       {showCharacterCount && countPosition.startsWith('top') && renderCount(countFrom(textValue))}
       <YStack
@@ -359,11 +321,11 @@ export const TextArea = ({
           alignItems="stretch"
           {...knobProps.containerRadius}
           {...containerCapProps('TextArea', knobProps.borderRadius.borderRadius, knobProps.space)}
-          cursor={disabled ? 'not-allowed' : 'text'}
+          cursor={state.disabled ? 'not-allowed' : 'text'}
           theme={hasError ? 'error' : undefined}
           // Box owns the disabled chrome wash (value text stays >= AA);
           // the old 0.5 whole-box dim dropped text under the floor.
-          disabled={disabled}>
+          disabled={state.disabled}>
           <InputParts.TextArea
             innerRef={bindTextArea}
             size={knobProps.sizeToken}
@@ -382,33 +344,13 @@ export const TextArea = ({
             {...textAreaProps}
             {...platformProps}
             placeholderTextColor={placeholderTextColor}
-            {...(maxLength == null ? undefined : { maxLength })}
-            {...(placeholder === undefined ? undefined : { placeholder })}
-            disabled={disabled}
-            readOnly={readOnly === true}
-            {...(disabled ? { cursor: 'not-allowed' as const } : undefined)}
-            {...(readOnly ? { 'aria-readonly': true } : undefined)}
-            aria-required={required ? true : undefined}
-            aria-invalid={hasError ? true : undefined}
-            aria-multiline="true"
-            {...(hasText(countId) ? { 'aria-describedby': countId } : undefined)}
-            id={id}
-            {...(isControlled ? { value: textValue } : { defaultValue: textValue })}
+            {...textAreaStateProps({ ...state, hasError, textValue })}
             onFocus={(e: FocusEvent<HTMLDivElement>) => {
               setCountLive(true);
               textAreaProps?.onFocus?.(e);
             }}
-            onChangeText={(text) => {
-              if (disabled || readOnly) {
-                return;
-              }
-              setCharCount(text.length);
-              handleChange?.(text);
-              onChange?.(text);
-              onChangeText?.(text);
-              measureAndResize();
-            }}
-            {...(autoResize && !isWeb ? { onContentSizeChange: handleContentSizeChange } : undefined)}
+            onChangeText={onTextChange}
+            {...(onContentSizeChange ? { onContentSizeChange } : undefined)}
             onBlur={(e: FocusEvent<HTMLDivElement>) => {
               setCountLive(false);
               textAreaProps?.onBlur?.(e);
@@ -420,6 +362,235 @@ export const TextArea = ({
       </YStack>
     </>
   );
+};
+
+const usePlaceholderColor = () => {
+  const theme = useTheme();
+  // SAFETY: theme values are resolved color strings; the prop type lists only color tokens but RN/RN-web accept any color string
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
+  return (themeTokenValue(theme, 'placeholderColor') ?? formCommonColors.muted) as ColorTokens;
+};
+
+const useCharCount = (initial: string | undefined) => {
+  const [charCount, setCharCount] = useState(() => (initial ?? '').length);
+  const [countLive, setCountLive] = useState(false);
+  return { charCount, setCharCount, countLive, setCountLive };
+};
+
+/** Keeps our own handle for measuring while still handing the node to the consumer's ref. */
+const useTextAreaHandle = (textAreaRefProp: TextAreaProps['textAreaRef']) => {
+  const textAreaNodeRef = useRef<TamaguiElement | null>(null);
+  const bindTextArea = useCallback(
+    (node: TamaguiElement | null) => {
+      textAreaNodeRef.current = node;
+      assignRef(textAreaRefProp, node);
+    },
+    [textAreaRefProp],
+  );
+  return { textAreaNodeRef, bindTextArea };
+};
+
+interface TextAreaFrameInput {
+  form: TextAreaProps['form'];
+  id: TextAreaProps['id'];
+  compact: TextAreaProps['compact'];
+  required: TextAreaProps['required'];
+  validators: TextAreaProps['validators'];
+  label: TextAreaProps['label'];
+  name: TextAreaProps['name'];
+}
+
+const useTextAreaFrame = ({ form, id: idProp, compact, required, validators, label, name }: TextAreaFrameInput) => {
+  const hydrationTouch = useTouchSurface();
+  const { resolvedForm, knobProps, id } = useFormField({ form, id: idProp, compact });
+  const resolvedValidators = useResolvedValidators(required, validators, label, name);
+  return { hydrationTouch, resolvedForm, knobProps, id, resolvedValidators };
+};
+
+interface TextAreaMetricsInput {
+  resolvedSize: SizeTokens;
+  minRows: number;
+  maxRows: number;
+  hydrationTouch: boolean;
+  showCount: boolean | undefined;
+  maxLength: number | undefined;
+  id: string | undefined;
+}
+
+const textAreaMetrics = ({
+  resolvedSize,
+  minRows,
+  maxRows,
+  hydrationTouch,
+  showCount,
+  maxLength,
+  id,
+}: TextAreaMetricsInput) => {
+  // Polaris/GOV.UK: a declared limit always surfaces a live count. Explicit
+  // `showCount={false}` ejects.
+  const showCharacterCount = showCount ?? maxLength != null;
+  return {
+    minHeightPx: getFieldHeight(resolvedSize, minRows === 0 ? 3 : minRows, hydrationTouch),
+    maxHeightPx: getFieldHeight(resolvedSize, maxRows, hydrationTouch),
+    showCharacterCount,
+    countId: showCharacterCount && hasText(id) ? `${id}-count` : undefined,
+  };
+};
+
+/** Placeholder color, character-count state and the forwarded textarea handle. */
+const useTextAreaState = (initialValue: string | undefined, textAreaRefProp: TextAreaProps['textAreaRef']) => {
+  const placeholderTextColor = usePlaceholderColor();
+  const count = useCharCount(initialValue);
+  const handle = useTextAreaHandle(textAreaRefProp);
+  return { placeholderTextColor, ...count, ...handle };
+};
+
+export const TextArea = (props: TextAreaProps) => {
+  const {
+    name,
+    form: formProp,
+    validators,
+    label,
+    labelProps,
+    helperText,
+    error,
+    required,
+    disabled,
+    readOnly,
+    size,
+    id: idProp,
+    value,
+    defaultValue,
+    onChange,
+    // oxlint-disable-next-line typescript/no-deprecated -- `onChangeText` is a supported alias that must keep firing alongside `onChange`
+    onChangeText,
+    onBlur,
+    placeholder,
+    textAreaProps,
+    numberOfLines,
+    maxLength,
+    showCount,
+    autoResize = false,
+    minRows = 3,
+    maxRows = 10,
+    countPosition = 'bottom-right',
+    textAreaRef: textAreaRefProp,
+    renderOverlay,
+    skeleton,
+    compact,
+  } = props;
+  const { hydrationTouch, resolvedForm, knobProps, id, resolvedValidators } = useTextAreaFrame({
+    form: formProp,
+    id: idProp,
+    compact,
+    required,
+    validators,
+    label,
+    name,
+  });
+  const { placeholderTextColor, charCount, setCharCount, countLive, setCountLive, textAreaNodeRef, bindTextArea } =
+    useTextAreaState(value ?? defaultValue, textAreaRefProp);
+
+  // SAFETY: knobProps.sizeToken is always a Tamagui size token; the cast only narrows its string type.
+  const resolvedSize = (size ?? knobProps.sizeToken) as SizeTokens;
+  const { minHeightPx, maxHeightPx, showCharacterCount, countId } = textAreaMetrics({
+    resolvedSize,
+    minRows,
+    maxRows,
+    hydrationTouch,
+    showCount,
+    maxLength,
+    id,
+  });
+
+  const { autoHeight, measureAndResize, handleContentSizeChange } = useAutoResize({
+    autoResize,
+    minHeightPx,
+    maxHeightPx,
+    textAreaNodeRef,
+    watched: [value, defaultValue],
+  });
+
+  const layoutBind = {
+    id,
+    label,
+    labelProps,
+    helperText,
+    required,
+    disabled,
+    size: resolvedSize,
+    knobProps,
+    placeholder,
+  };
+
+  if (skeleton) {
+    return (
+      <InputSkeleton
+        layout={layoutBind}
+        error={error}
+        size={resolvedSize}
+        height={minHeightPx}
+        radius={knobProps.containerRadius}
+      />
+    );
+  }
+
+  const isControlled = value !== undefined;
+  const isFormBound = resolvedForm !== undefined && hasText(name);
+  const countInside = showCharacterCount && countPosition.startsWith('bottom');
+
+  // Count from the live value whenever an upstream source drives the field
+  // (controlled `value` prop or TanStack field state): the mount-only
+  // charCount state froze counts for values applied after first paint
+  // (create-mode seeding, setFieldValue). Uncontrolled standalone keeps the
+  // keystroke-fed local state (its defaultValue never changes underneath).
+  const countFrom = (textValue: string | undefined) =>
+    isControlled || isFormBound ? (textValue ?? '').length : charCount;
+
+  const control: Omit<TextAreaControlProps, 'textValue' | 'hasError' | 'onTextChange'> = {
+    state: { disabled, readOnly, required, maxLength, placeholder, countId, id, isControlled },
+    knobProps,
+    textAreaProps,
+    bindTextArea,
+    placeholderTextColor,
+    resizeStyle: resizeStyleFor({
+      autoResize,
+      autoHeight,
+      minHeightPx,
+      maxHeightPx,
+      numberOfLines,
+      minRows,
+      lineHeightFor: (rows) => getFieldHeight(resolvedSize, rows, hydrationTouch),
+    }),
+    platformProps: textAreaPlatformProps(textAreaProps, knobProps.body.fontWeight, countInside),
+    onContentSizeChange: autoResize && !isWeb ? handleContentSizeChange : undefined,
+    setCountLive,
+    showCharacterCount,
+    countPosition,
+    countInside,
+    renderCount: (length) => (
+      <CharacterCount
+        length={length}
+        maxLength={maxLength}
+        countPosition={countPosition}
+        countId={countId}
+        countLive={countLive}
+      />
+    ),
+    countFrom,
+    renderOverlay,
+  };
+
+  const commitText = (text: string, handleChange?: (text: string) => void) => {
+    if (disabled || readOnly) {
+      return;
+    }
+    setCharCount(text.length);
+    handleChange?.(text);
+    onChange?.(text);
+    onChangeText?.(text);
+    measureAndResize();
+  };
 
   if (!resolvedForm || name === undefined || name === '') {
     return (
@@ -430,7 +601,14 @@ export const TextArea = ({
         <InputParts
           size={resolvedSize}
           {...(hasErrorValue(error) ? { theme: 'error' } : undefined)}>
-          {renderTextArea(value ?? defaultValue, undefined, hasErrorValue(error))}
+          <TextAreaControl
+            {...control}
+            textValue={value ?? defaultValue}
+            hasError={hasErrorValue(error)}
+            onTextChange={(text) => {
+              commitText(text);
+            }}
+          />
         </InputParts>
       </FieldLayout>
     );
@@ -453,15 +631,18 @@ export const TextArea = ({
             <InputParts
               size={resolvedSize}
               {...(hasErrorValue(resolvedError) ? { theme: 'error' } : undefined)}>
-              {renderTextArea(
-                isString(fieldValue) ? fieldValue : undefined,
-                (text) => {
-                  // SAFETY: the field is bound to this textarea's string value, so handleChange accepts the string it is given.
-                  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the field API's value type is erased to `never` for a form of unknown shape
-                  field.handleChange(text as never);
-                },
-                hasErrorValue(resolvedError),
-              )}
+              <TextAreaControl
+                {...control}
+                textValue={isString(fieldValue) ? fieldValue : undefined}
+                hasError={hasErrorValue(resolvedError)}
+                onTextChange={(text) => {
+                  commitText(text, (next) => {
+                    // SAFETY: the field is bound to this textarea's string value, so handleChange accepts the string it is given.
+                    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the field API's value type is erased to `never` for a form of unknown shape
+                    field.handleChange(next as never);
+                  });
+                }}
+              />
             </InputParts>
           </FieldLayout>
         );

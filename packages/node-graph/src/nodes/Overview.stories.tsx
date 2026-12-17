@@ -56,6 +56,25 @@ const bigDocument = (count = 500) =>
 const bigDoc = bigDocument(500);
 const schema = demoGraphSchema();
 
+interface HandleLike {
+  readonly id?: string | null;
+  readonly x: number;
+  readonly y: number;
+}
+
+const describeHandle = (handle: HandleLike): string =>
+  `${handle.id ?? '?'} ${Math.round(handle.x)},${Math.round(handle.y)}`;
+
+const describeHandleBounds = (
+  handleBounds:
+    | { readonly source?: readonly HandleLike[] | null; readonly target?: readonly HandleLike[] | null }
+    | undefined,
+): string =>
+  [handleBounds?.source, handleBounds?.target]
+    .flatMap((handles) => handles ?? [])
+    .map(describeHandle)
+    .join('  |  ');
+
 /**
  * The live zoom, the mode it resolves to, and the handle positions React Flow
  * has MEASURED for one node.
@@ -66,11 +85,7 @@ const schema = demoGraphSchema();
  */
 const Readout = ({ nodeId }: { nodeId: string }) => {
   const zoom = useStore((state) => state.transform[2]);
-  const bounds = useStore((state) => {
-    const node = state.nodeLookup.get(nodeId);
-    const handles = [...(node?.internals.handleBounds?.source ?? []), ...(node?.internals.handleBounds?.target ?? [])];
-    return handles.map((handle) => `${handle.id ?? '?'} ${Math.round(handle.x)},${Math.round(handle.y)}`).join('  |  ');
-  });
+  const bounds = useStore((state) => describeHandleBounds(state.nodeLookup.get(nodeId)?.internals.handleBounds));
   const height = useStore((state) => state.nodeLookup.get(nodeId)?.measured?.height ?? 0);
   return (
     // Pinned as a panel rather than left to flow: as a bare row it rendered

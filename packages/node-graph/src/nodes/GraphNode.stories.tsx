@@ -385,6 +385,14 @@ const ProbeRow = ({ label, probe }: { label: string; probe: FaceProbe | null }) 
  */
 const hasDom = hasDomRealm;
 
+/** Probes the first element matching `selector` under `host`, if there is one. */
+const probeInto = (host: HTMLElement, selector: string, set: (probe: FaceProbe) => void): void => {
+  const element = host.querySelector(selector);
+  if (element) {
+    set(probeRenderedFamily(element));
+  }
+};
+
 const FontProofPanel = () => {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [real, setReal] = useState<FaceProbe | null>(null);
@@ -406,14 +414,8 @@ const FontProofPanel = () => {
       if (!host) {
         return;
       }
-      const title = host.querySelector('[data-graph-node-title]');
-      const control = host.querySelector('[data-font-proof-absent]');
-      if (title) {
-        setReal(probeRenderedFamily(title));
-      }
-      if (control) {
-        setAbsent(probeRenderedFamily(control));
-      }
+      probeInto(host, '[data-graph-node-title]', setReal);
+      probeInto(host, '[data-font-proof-absent]', setAbsent);
     };
     void run();
     // oxlint-disable-next-line typescript/consistent-return -- an effect returns a cleanup only when it started something

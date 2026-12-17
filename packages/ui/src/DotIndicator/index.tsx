@@ -9,7 +9,7 @@ import {
   wasKeyboardFocus,
 } from '@repo/theme';
 import { useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, RefObject } from 'react';
 import type { GetProps, TamaguiElement, TransitionProp } from 'tamagui';
 import { View, XStack, getTokens, isWeb, styled } from 'tamagui';
 
@@ -313,29 +313,142 @@ const restingFillFor = (isCompleted: boolean, rail: boolean) => {
 
 // ── DotIndicator Component ────────────────────────────────────
 
-export const DotIndicator = ({
-  total,
-  activeIndex,
-  onChange,
-  variant = 'dots',
-  gap: gapProp,
-  disabled = false,
-  completedSteps,
-  idiom = 'item',
-  rail = false,
-  dotSize,
-  activeDotSize,
-  transition,
-  dotStateAttribute = 'data-dot-state',
-}: DotIndicatorProps) => {
-  const { t } = useTranslation();
+/** Arrow/Home/End keys → next index (RTL flips the arrows). */
+const DOT_KEY_TARGETS = new Map<string, (index: number, total: number, rtl: boolean) => number>([
+  ['ArrowRight', (index, _total, rtl) => index + (rtl ? -1 : 1)],
+  ['ArrowLeft', (index, _total, rtl) => index + (rtl ? 1 : -1)],
+  ['Home', () => 0],
+  ['End', (_index, total) => total - 1],
+]);
+
+interface DotMarkLayout {
+  total: number;
+  clampedActive: number;
+  winStart: number;
+  winEnd: number;
+  activeSize: number;
+  idleWidth: number;
+  itemSize: number;
+  slopX: number;
+  outsetY: number;
+  isTick: boolean;
+  rail: boolean;
+  disabled: boolean;
+  motion: DotIndicatorProps['transition'];
+  motionStyle: typeof MOTION_STYLE | undefined;
+  dotStateAttribute: string;
+  onCompleted: ReturnType<typeof useReadableTextOn>;
+  dotCursor: ReturnType<typeof dotCursorFor>;
+}
+
+interface DotMarkProps {
+  index: number;
+  activeIndex: number;
+  completed: boolean;
+  kbRing: boolean;
+  layout: DotMarkLayout;
+  ariaLabel: string;
+  currentValue: string;
+  onPress: (() => void) | undefined;
+  targetProps: ReturnType<ReturnType<typeof useDotTargets>['dotTargetProps']>;
+}
+
+/** Painted size of one mark: the window scale shrinks it, scale 0 hides it. */
+const markSize = (index: number, activeIndex: number, layout: DotMarkLayout) => {
+  const { total, clampedActive, winStart, winEnd, activeSize, idleWidth, itemSize } = layout;
+  const isActive = index === activeIndex;
+  const scale = windowScale(index, clampedActive, winStart, winEnd, total);
+  return {
+    isActive,
+    hidden: scale === 0,
+    dotWidth: Math.max(1, Math.round((isActive ? activeSize : idleWidth) * scale)),
+    dotHeight: Math.max(1, Math.round(itemSize * scale)),
+  };
+};
+
+// Only the NON-selected fills are computed here. The selected mark
+// stays on the `active` variant so no later prop can paint over the
+// accent — the failure mode this component was fixed for.
+const restingDotProps = (isActive: boolean, isCompleted: boolean, rail: boolean) => {
+  if (isActive) {
+    return null;
+  }
+  const restingFill = restingFillFor(isCompleted, rail);
+  return {
+    backgroundColor: restingFill,
+    // A completed dot and a rail dot both hold their fill on
+    // hover: the neutral hover step is PALER than either, so
+    // the page-level hover would read as a dim.
+    ...(isCompleted || rail ? { hoverStyle: { backgroundColor: restingFill } } : undefined),
+  };
+};
+
+const DotCheck = ({ ink }: { ink: DotMarkLayout['onCompleted'] }) => (
+  <CheckIcon
+    size={8}
+    color={ink ?? '$color1'}
+    weight="bold"
+    data-check-ink={ink ?? '$color1'}
+  />
+);
+
+const DotMark = (allProps: DotMarkProps) => {
+  const { index, activeIndex, completed, kbRing, layout, ariaLabel, currentValue, onPress, targetProps } = allProps;
+  const { slopX, outsetY, isTick, rail, itemSize } = layout;
+  const { isActive, hidden, dotWidth, dotHeight } = markSize(index, activeIndex, layout);
+  // Completion is what a step ALREADY did; the current step outranks it.
+  const isCompleted = !isActive && completed;
+  const showCheck = isCompleted && !isTick && itemSize >= CHECK_MIN_DOT;
+  return (
+    <DotTarget
+      display={hidden ? 'none' : 'flex'}
+      width={dotWidth + slopX * 2}
+      minHeight={MIN_PRESS_TARGET}
+      marginHorizontal={-slopX}
+      marginVertical={-outsetY}
+      zIndex={kbRing ? 1 : undefined}
+      cursor={layout.dotCursor}
+      onPress={onPress}
+      aria-label={ariaLabel}
+      data-dot-index={String(index)}
+      data-dot-hidden={hidden ? 'true' : undefined}
+      aria-current={isActive ? currentValue : undefined}
+      {...targetProps}>
+      <Dot
+        active={isActive}
+        {...restingDotProps(isActive, isCompleted, rail)}
+        width={dotWidth}
+        height={dotHeight}
+        disabled={layout.disabled}
+        transition={layout.motion}
+        style={layout.motionStyle}
+        {...(kbRing ? FOCUS_VISIBLE_RING : { outlineWidth: 0 })}
+        {...{ [layout.dotStateAttribute]: isActive ? 'active' : 'idle' }}
+        data-mark-width={String(dotWidth)}
+        data-mark-height={String(dotHeight)}
+        data-dot-ring={kbRing ? 'true' : undefined}>
+        {showCheck && <DotCheck ink={layout.onCompleted} />}
+      </Dot>
+    </DotTarget>
+  );
+};
+
+const useDotLayout = (allProps: DotIndicatorProps) => {
+  const {
+    total,
+    activeIndex,
+    onChange,
+    variant = 'dots',
+    gap: gapProp,
+    disabled = false,
+    rail = false,
+    dotSize,
+    activeDotSize,
+    transition,
+    dotStateAttribute = 'data-dot-state',
+  } = allProps;
   const { knobProps } = useResolvedKnobs();
   const onCompleted = useReadableTextOn(componentColors.indicator.completed);
-  const rootRef = useRef<TamaguiElement | null>(null);
-  const [kbFocusIndex, setKbFocusIndex] = useState<number | null>(null);
-  if (isWeb) {
-    ensureKeyboardModalityTracking();
-  }
   // Consumer gap ejects; otherwise the space knob drives the inter-item gap.
   const gap = gapProp ?? dotGapFor(knobProps.space);
   const geometry = dotGeometryMap.get(knobProps.sizeToken) ?? DEFAULT_GEOMETRY;
@@ -356,12 +469,7 @@ export const DotIndicator = ({
   const slopX = Math.max(0, Math.floor((gapPx - 1) / 2));
   const outsetY = Math.max(0, Math.ceil((MIN_PRESS_TARGET - itemSize) / 2));
 
-  // No onChange means the indicator is read-only (informational), which is
-  // different from disabled (interactive but blocked)
   const interactive = !disabled && onChange !== undefined;
-  const isStep = idiom === 'step';
-  const label = isStep ? t('Go to step {{number}}') : t('Go to item {{number}}');
-  const currentValue = isStep ? 'step' : 'true';
   // Motion gates on the resolved animation knob (undefined at "none"
   // / prefers-reduced-motion). Host `transition` may name the tween but cannot
   // re-enable motion the knob turned off.
@@ -374,6 +482,43 @@ export const DotIndicator = ({
   const clampedActive = Math.min(Math.max(0, activeIndex), Math.max(0, total - 1));
   const [winStart, winEnd] = windowRange(clampedActive, total);
 
+  const layout: DotMarkLayout = {
+    total,
+    clampedActive,
+    winStart,
+    winEnd,
+    activeSize,
+    idleWidth,
+    itemSize,
+    slopX,
+    outsetY,
+    isTick,
+    rail,
+    disabled,
+    motion,
+    motionStyle,
+    dotStateAttribute,
+    onCompleted,
+    dotCursor: dotCursorFor(interactive, disabled),
+  };
+
+  return { layout, gap, interactive, knobProps };
+};
+
+const useDotTargets = ({
+  rootRef,
+  total,
+  onChange,
+  interactive,
+  disabled,
+}: {
+  rootRef: RefObject<TamaguiElement | null>;
+  total: number;
+  onChange: DotIndicatorProps['onChange'];
+  interactive: boolean;
+  disabled: boolean;
+}) => {
+  const [kbFocusIndex, setKbFocusIndex] = useState<number | null>(null);
   const focusMark = (index: number) => {
     requestAnimationFrame(() => {
       const root = rootRef.current;
@@ -395,23 +540,12 @@ export const DotIndicator = ({
       onChange?.(index);
       return;
     }
-    const rtl = isRtl(e.currentTarget);
-    if (e.key === 'ArrowRight') {
+    const target = DOT_KEY_TARGETS.get(e.key)?.(index, total, isRtl(e.currentTarget));
+    if (target !== undefined) {
       e.preventDefault();
-      moveTo(index + (rtl ? -1 : 1));
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      moveTo(index + (rtl ? 1 : -1));
-    } else if (e.key === 'Home') {
-      e.preventDefault();
-      moveTo(0);
-    } else if (e.key === 'End') {
-      e.preventDefault();
-      moveTo(total - 1);
+      moveTo(target);
     }
   };
-
-  const dotCursor = dotCursorFor(interactive, disabled);
 
   const dotTargetProps = (index: number) => {
     if (interactive) {
@@ -435,6 +569,22 @@ export const DotIndicator = ({
     return disabled ? { role: 'button' as const } : undefined;
   };
 
+  return { kbFocusIndex, dotTargetProps };
+};
+
+export const DotIndicator = (allProps: DotIndicatorProps) => {
+  const { total, activeIndex, onChange, disabled = false, completedSteps, idiom = 'item', rail = false } = allProps;
+  const { t } = useTranslation();
+  const rootRef = useRef<TamaguiElement | null>(null);
+  if (isWeb) {
+    ensureKeyboardModalityTracking();
+  }
+  const { layout, gap, interactive, knobProps } = useDotLayout(allProps);
+  const { kbFocusIndex, dotTargetProps } = useDotTargets({ rootRef, total, onChange, interactive, disabled });
+  const isStep = idiom === 'step';
+  const label = isStep ? t('Go to step {{number}}') : t('Go to item {{number}}');
+  const currentValue = isStep ? 'step' : 'true';
+
   return (
     <DotsContainer
       ref={rootRef}
@@ -442,75 +592,26 @@ export const DotIndicator = ({
       rail={rail}
       {...(interactive ? ({ role: 'group' } as const) : undefined)}
       {...(rail ? { paddingHorizontal: knobProps.panelPadding.padding, height: knobProps.sizeToken } : undefined)}>
-      {Array.from({ length: total }).map((_, index) => {
-        const isActive = index === activeIndex;
-        // Completion is what a step ALREADY did; the current step outranks it.
-        const isCompleted = !isActive && completedSteps?.has(index) === true;
-        const scale = windowScale(index, clampedActive, winStart, winEnd, total);
-        const hidden = scale === 0;
-        const baseWidth = isActive ? activeSize : idleWidth;
-        const dotWidth = Math.max(1, Math.round(baseWidth * scale));
-        const dotHeight = Math.max(1, Math.round(itemSize * scale));
-        // Only the NON-selected fills are computed here. The selected mark
-        // stays on the `active` variant so no later prop can paint over the
-        // accent — the failure mode this component was fixed for.
-        const restingFill = restingFillFor(isCompleted, rail);
-        const kbRing = kbFocusIndex === index;
-        return (
-          <DotTarget
-            key={index}
-            display={hidden ? 'none' : 'flex'}
-            width={dotWidth + slopX * 2}
-            minHeight={MIN_PRESS_TARGET}
-            marginHorizontal={-slopX}
-            marginVertical={-outsetY}
-            zIndex={kbRing ? 1 : undefined}
-            cursor={dotCursor}
-            onPress={
-              interactive
-                ? () => {
-                    onChange?.(index);
-                  }
-                : undefined
-            }
-            aria-label={withInterp(label, { number: index + 1 })}
-            data-dot-index={String(index)}
-            data-dot-hidden={hidden ? 'true' : undefined}
-            aria-current={isActive ? currentValue : undefined}
-            {...dotTargetProps(index)}>
-            <Dot
-              active={isActive}
-              {...(isActive
-                ? undefined
-                : {
-                    backgroundColor: restingFill,
-                    // A completed dot and a rail dot both hold their fill on
-                    // hover: the neutral hover step is PALER than either, so
-                    // the page-level hover would read as a dim.
-                    ...(isCompleted || rail ? { hoverStyle: { backgroundColor: restingFill } } : undefined),
-                  })}
-              width={dotWidth}
-              height={dotHeight}
-              disabled={disabled}
-              transition={motion}
-              style={motionStyle}
-              {...(kbRing ? FOCUS_VISIBLE_RING : { outlineWidth: 0 })}
-              {...{ [dotStateAttribute]: isActive ? 'active' : 'idle' }}
-              data-mark-width={String(dotWidth)}
-              data-mark-height={String(dotHeight)}
-              data-dot-ring={kbRing ? 'true' : undefined}>
-              {isCompleted && !isTick && itemSize >= CHECK_MIN_DOT && (
-                <CheckIcon
-                  size={8}
-                  color={onCompleted ?? '$color1'}
-                  weight="bold"
-                  data-check-ink={onCompleted ?? '$color1'}
-                />
-              )}
-            </Dot>
-          </DotTarget>
-        );
-      })}
+      {Array.from({ length: total }).map((_, index) => (
+        <DotMark
+          key={index}
+          index={index}
+          activeIndex={activeIndex}
+          completed={completedSteps?.has(index) === true}
+          kbRing={kbFocusIndex === index}
+          layout={layout}
+          ariaLabel={withInterp(label, { number: index + 1 })}
+          currentValue={currentValue}
+          onPress={
+            interactive
+              ? () => {
+                  onChange?.(index);
+                }
+              : undefined
+          }
+          targetProps={dotTargetProps(index)}
+        />
+      ))}
     </DotsContainer>
   );
 };

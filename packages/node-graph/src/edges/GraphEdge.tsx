@@ -41,50 +41,31 @@ interface PathGeometry {
   readonly targetPosition: EdgeProps['targetPosition'];
 }
 
+type EdgePathTuple = [d: string, labelX: number, labelY: number];
+type RawPath = readonly [d: string, labelX: number, labelY: number, ...rest: number[]];
+
 /**
  * `step` is `getSmoothStepPath` with a zero corner radius — React Flow has no
  * separate step builder, and the design's table names four path SHAPES, not
  * four functions.
  */
-export const buildEdgePath = (
-  path: EdgePathKind,
-  geometry: PathGeometry,
-): [d: string, labelX: number, labelY: number] => {
-  const { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition } = geometry;
-  switch (path) {
-    case 'bezier': {
-      const [d, labelX, labelY] = getBezierPath({
-        sourceX,
-        sourceY,
-        targetX,
-        targetY,
-        sourcePosition,
-        targetPosition,
-      });
-      return [d, labelX, labelY];
-    }
-    case 'straight': {
-      const [d, labelX, labelY] = getStraightPath({ sourceX, sourceY, targetX, targetY });
-      return [d, labelX, labelY];
-    }
-    case 'step':
-    case 'smoothstep': {
-      const [d, labelX, labelY] = getSmoothStepPath({
-        sourceX,
-        sourceY,
-        targetX,
-        targetY,
-        sourcePosition,
-        targetPosition,
-        borderRadius: path === 'step' ? 0 : undefined,
-      });
-      return [d, labelX, labelY];
-    }
-    default: {
-      const unknownPath: never = path;
-      throw new Error(`buildEdgePath: unknown path kind ${String(unknownPath)}`);
-    }
+const pathBuilders: Record<EdgePathKind, (geometry: PathGeometry) => RawPath> = {
+  bezier: ({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition }) =>
+    getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition }),
+  straight: ({ sourceX, sourceY, targetX, targetY }) => getStraightPath({ sourceX, sourceY, targetX, targetY }),
+  step: ({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition }) =>
+    getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 0 }),
+  smoothstep: ({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition }) =>
+    getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition }),
+};
+
+export const buildEdgePath = (path: EdgePathKind, geometry: PathGeometry): EdgePathTuple => {
+  // An unknown kind is a loud error, not a silent blank edge.
+  if (!Object.hasOwn(pathBuilders, path)) {
+    throw new Error(`buildEdgePath: unknown path kind ${path}`);
   }
+  const [d, labelX, labelY] = pathBuilders[path](geometry);
+  return [d, labelX, labelY];
 };
 
 /**
@@ -162,21 +143,26 @@ const EdgeLabel = ({ label, x, y }: { label: string; x: number; y: number }) => 
   );
 };
 
-export const GraphEdgeComponent = (props: EdgeProps) => {
-  // SAFETY: every edge registered under `graphEdgeType` is built with
-  // GraphEdgeData (or no data at all), and every field of it is optional.
-  const data = (props.data ?? {}) as GraphEdgeData;
+// SAFETY: every edge registered under `graphEdgeType` is built with
+// GraphEdgeData (or no data at all), and every field of it is optional.
+const readEdgeData = (data: EdgeProps['data']): GraphEdgeData => (data ?? {}) as GraphEdgeData;
+
+/** `data.label` wins; a string React Flow `label` is the fallback; anything else paints no chip. */
+const edgeLabelText = (data: GraphEdgeData, label: EdgeProps['label']): string | undefined =>
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- React Flow's `label` is a ReactNode; only a string fits the text chip
+  data.label ?? (typeof label === 'string' ? label : undefined);
+
+const useEdgeStyle = (data: GraphEdgeData): EdgeStyle => {
   const { borderWidth, animation } = useEdgeKnobs();
-  const style: EdgeStyle = resolveEdgeStyle({
-    kind: data.kind ?? 'flow',
-    appearance: data.appearance,
-    borderWidth,
-    animation,
-  });
+  return resolveEdgeStyle({ kind: data.kind ?? 'flow', appearance: data.appearance, borderWidth, animation });
+};
+
+export const GraphEdgeComponent = (props: EdgeProps) => {
+  const data = readEdgeData(props.data);
+  const style = useEdgeStyle(data);
   const strokeValue = useStrokeValue(style.stroke);
   const [d, labelX, labelY] = buildEdgePath(style.path, props);
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- React Flow's `label` is a ReactNode; only a string fits the text chip
-  const label = data.label ?? (typeof props.label === 'string' ? props.label : undefined);
+  const label = edgeLabelText(data, props.label);
 
   return (
     <>
@@ -195,13 +181,13 @@ export const GraphEdgeComponent = (props: EdgeProps) => {
           ...props.style,
         }}
       />
-      {label !== undefined && label !== '' ? (
+      {label === undefined || label === '' ? null : (
         <EdgeLabel
           label={label}
           x={labelX}
           y={labelY}
         />
-      ) : null}
+      )}
     </>
   );
 };

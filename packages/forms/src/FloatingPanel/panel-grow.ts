@@ -104,3 +104,45 @@ export const consumeArrowScroll = (
   }
   return true;
 };
+
+interface PanelScrollInput {
+  element: HTMLElement;
+  isFill: boolean;
+  /** True until the first layout pass has landed. */
+  initializing: boolean;
+  arrowScrollDirRef: RefObject<'up' | 'down' | null>;
+  refs: PanelGrowRefs;
+  reposition: () => void;
+}
+
+/**
+ * Records a scroll of the panel viewport into the grow state: an arrow press
+ * grows one side, any other real scroll grows both. Fill panels never grow.
+ */
+export const applyPanelScroll = ({
+  element,
+  isFill,
+  initializing,
+  arrowScrollDirRef,
+  refs,
+  reposition,
+}: PanelScrollInput) => {
+  if (isFill) {
+    return;
+  }
+  const { scrollTop } = element;
+  if (initializing) {
+    refs.lastScrollTopRef.current = scrollTop;
+    return;
+  }
+  if (consumeArrowScroll(arrowScrollDirRef, refs, scrollTop)) {
+    reposition();
+    return;
+  }
+  const delta = scrollTop - refs.lastScrollTopRef.current;
+  refs.lastScrollTopRef.current = scrollTop;
+  if (delta !== 0) {
+    refs.grownRef.current = true;
+    reposition();
+  }
+};

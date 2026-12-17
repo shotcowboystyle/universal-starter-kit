@@ -142,6 +142,191 @@ export interface FocusManagementReturn {
   setFocusTrap: (enabled: boolean) => void;
 }
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'textarea:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  "[tabindex]:not([tabindex='-1'])",
+  "[contenteditable='true']",
+].join(', ');
+
+/** Respects tabIndex={-1} and the data-focus-skip attribute for elements that should be excluded. */
+const isTabStop = (el: HTMLElement): boolean => el.tabIndex !== -1 && !el.closest?.('[data-focus-skip]');
+
+const collectFocusable = (container: HTMLElement | null): HTMLElement[] =>
+  container ? [...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(isTabStop) : [];
+
+/** The element a next/previous step lands on, wrapping at both ends. */
+const stepTarget = (
+  elements: HTMLElement[],
+  focused: HTMLElement | null,
+  direction: 'next' | 'previous',
+): HTMLElement | undefined => {
+  const last = elements.length - 1;
+  if (direction === 'next') {
+    const current = focused ? elements.indexOf(focused) : -1;
+    return elements[current < last ? current + 1 : 0];
+  }
+  const current = focused ? elements.indexOf(focused) : 0;
+  return elements[current > 0 ? current - 1 : last];
+};
+
+type TrapAction = 'next' | 'previous' | 'first' | 'last';
+
+const TRAP_ACTION_BY_KEY = new Map<string, TrapAction>([
+  ['ArrowDown', 'next'],
+  ['ArrowUp', 'previous'],
+  ['Home', 'first'],
+  ['End', 'last'],
+]);
+
+const trapActionFor = (key: string, shiftKey: boolean): TrapAction | undefined => {
+  if (key === 'Tab') {
+    return shiftKey ? 'previous' : 'next';
+  }
+  return TRAP_ACTION_BY_KEY.get(key);
+};
+
+interface FocusEventsInput {
+  containerRef: RefObject<HTMLElement | null>;
+  previouslyFocusedElement: RefObject<HTMLElement | null>;
+  handleKeyDown: (event: KeyboardEvent) => void;
+  setFocusedElement: (element: HTMLElement | null) => void;
+  onFocusChange: FocusManagementOptions['onFocusChange'];
+  getFocusableElements: () => HTMLElement[];
+  focusElement: (element: HTMLElement) => void;
+  restoreFocus: boolean;
+  initialFocus: NonNullable<FocusManagementOptions['initialFocus']>;
+  autoFocusDelay: number;
+}
+
+const createFocusInHandler =
+  (
+    containerRef: RefObject<HTMLElement | null>,
+    setFocusedElement: FocusEventsInput['setFocusedElement'],
+    onFocusChange: FocusEventsInput['onFocusChange'],
+  ) =>
+  (event: FocusEvent) => {
+    const { target } = event;
+    if (target instanceof HTMLElement && containerRef.current?.contains(target)) {
+      setFocusedElement(target);
+      onFocusChange?.(target);
+    }
+  };
+
+const createFocusOutHandler =
+  (
+    containerRef: RefObject<HTMLElement | null>,
+    setFocusedElement: FocusEventsInput['setFocusedElement'],
+    onFocusChange: FocusEventsInput['onFocusChange'],
+  ) =>
+  (event: FocusEvent) => {
+    const relatedTarget = event.relatedTarget instanceof Node ? event.relatedTarget : null;
+    if (!containerRef.current?.contains(relatedTarget)) {
+      setFocusedElement(null);
+      onFocusChange?.(null);
+    }
+  };
+
+/** Moves initial focus to the first focusable (or the given element) after the delay. */
+const scheduleInitialFocus = (
+  initialFocus: FocusEventsInput['initialFocus'],
+  delay: number,
+  getFocusableElements: () => HTMLElement[],
+  focusElement: (element: HTMLElement) => void,
+) =>
+  setTimeout(() => {
+    const target = initialFocus === 'first' ? getFocusableElements().at(0) : initialFocus;
+    if (target instanceof HTMLElement) {
+      focusElement(target);
+    }
+  }, delay);
+
+const rememberActiveElement = (target: RefObject<HTMLElement | null>) => {
+  const { activeElement } = document;
+  target.current = activeElement instanceof HTMLElement ? activeElement : null;
+};
+
+const focusRemembered = (target: RefObject<HTMLElement | null>) => {
+  target.current?.focus();
+};
+
+/** Wires keydown / focusin / focusout onto the container and applies initial focus (web only). */
+const useContainerFocusEvents = ({
+  containerRef,
+  previouslyFocusedElement,
+  handleKeyDown,
+  setFocusedElement,
+  onFocusChange,
+  getFocusableElements,
+  focusElement,
+  restoreFocus,
+  initialFocus,
+  autoFocusDelay,
+}: FocusEventsInput) => {
+  const hasAppliedInitialFocus = useRef(false);
+  // oxlint-disable-next-line react-doctor/advanced-event-handler-refs -- the keydown handler follows the focusable set; the listener is rebound with it and removed in the cleanup below
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!isWeb || !container) {
+      return noCleanup;
+    }
+
+    // Store previously focused element
+    if (restoreFocus && typeof document !== 'undefined') {
+      rememberActiveElement(previouslyFocusedElement);
+    }
+
+    const handleFocusIn = createFocusInHandler(containerRef, setFocusedElement, onFocusChange);
+    const handleFocusOut = createFocusOutHandler(containerRef, setFocusedElement, onFocusChange);
+    container.addEventListener('keydown', handleKeyDown);
+    container.addEventListener('focusin', handleFocusIn);
+    container.addEventListener('focusout', handleFocusOut);
+
+    // Set initial focus only once per mount - effect re-runs when handlers change
+    // (e.g. when focusedElement updates) and must not steal focus from the user
+    let focusTimer: ReturnType<typeof setTimeout> | undefined;
+    if (initialFocus !== 'none' && !hasAppliedInitialFocus.current) {
+      hasAppliedInitialFocus.current = true;
+      focusTimer = scheduleInitialFocus(initialFocus, autoFocusDelay, getFocusableElements, focusElement);
+    }
+
+    return () => {
+      clearTimeout(focusTimer);
+      container.removeEventListener('keydown', handleKeyDown);
+      container.removeEventListener('focusin', handleFocusIn);
+      container.removeEventListener('focusout', handleFocusOut);
+    };
+  }, [
+    containerRef,
+    previouslyFocusedElement,
+    handleKeyDown,
+    setFocusedElement,
+    onFocusChange,
+    initialFocus,
+    autoFocusDelay,
+    getFocusableElements,
+    focusElement,
+    restoreFocus,
+  ]);
+};
+
+/** Restore focus when unmounting (web only). */
+const useRestoreFocusOnUnmount = (restoreFocus: boolean, previouslyFocusedElement: RefObject<HTMLElement | null>) => {
+  useEffect(() => {
+    if (!isWeb) {
+      return noCleanup;
+    }
+    return () => {
+      if (restoreFocus) {
+        focusRemembered(previouslyFocusedElement);
+      }
+    };
+  }, [restoreFocus, previouslyFocusedElement]);
+};
+
 /**
  * Hook for advanced focus management within a container
  */
@@ -152,38 +337,9 @@ export const useFocusManagement = (options: FocusManagementOptions = {}): FocusM
   const [focusedElement, setFocusedElement] = useState<HTMLElement | null>(null);
   const [isFocusTrapped, setIsFocusTrapped] = useState(trapFocus);
   const previouslyFocusedElement = useRef<HTMLElement | null>(null);
-  const hasAppliedInitialFocus = useRef(false);
-  const focusableSelectors = useRef([
-    'a[href]',
-    'button:not([disabled])',
-    'textarea:not([disabled])',
-    'input:not([disabled])',
-    'select:not([disabled])',
-    "[tabindex]:not([tabindex='-1'])",
-    "[contenteditable='true']",
-  ]);
 
-  // Get all focusable elements within the container, respecting tabIndex={-1}
-  // and the data-focus-skip attribute for elements that should be excluded
-  const getFocusableElements = useCallback((): HTMLElement[] => {
-    if (!containerRef.current) {
-      return [];
-    }
+  const getFocusableElements = useCallback((): HTMLElement[] => collectFocusable(containerRef.current), []);
 
-    const elements = containerRef.current.querySelectorAll<HTMLElement>(focusableSelectors.current.join(', '));
-
-    return [...elements].filter((el) => {
-      if (el.tabIndex === -1) {
-        return false;
-      }
-      if (el.closest?.('[data-focus-skip]')) {
-        return false;
-      }
-      return true;
-    });
-  }, []);
-
-  // Focus a specific element
   const focusElement = useCallback(
     (element: HTMLElement) => {
       if (element != null && 'focus' in element) {
@@ -195,105 +351,54 @@ export const useFocusManagement = (options: FocusManagementOptions = {}): FocusM
     [onFocusChange],
   );
 
-  // Focus the next element
+  const focusStep = useCallback(
+    (direction: 'next' | 'previous') => {
+      const target = stepTarget(getFocusableElements(), focusedElement, direction);
+      if (target) {
+        focusElement(target);
+      }
+    },
+    [focusedElement, getFocusableElements, focusElement],
+  );
   const focusNext = useCallback(() => {
-    const focusableElements = getFocusableElements();
-    if (focusableElements.length === 0) {
-      return;
-    }
-
-    const currentIndex = focusedElement ? focusableElements.indexOf(focusedElement) : -1;
-    const nextIndex = currentIndex < focusableElements.length - 1 ? currentIndex + 1 : 0;
-
-    focusElement(focusableElements[nextIndex]);
-  }, [focusedElement, getFocusableElements, focusElement]);
-
-  // Focus the previous element
+    focusStep('next');
+  }, [focusStep]);
   const focusPrevious = useCallback(() => {
-    const focusableElements = getFocusableElements();
-    if (focusableElements.length === 0) {
-      return;
-    }
+    focusStep('previous');
+  }, [focusStep]);
 
-    const currentIndex = focusedElement ? focusableElements.indexOf(focusedElement) : 0;
-    const prevIndex = currentIndex > 0 ? currentIndex - 1 : focusableElements.length - 1;
-
-    focusElement(focusableElements[prevIndex]);
-  }, [focusedElement, getFocusableElements, focusElement]);
+  const focusEdge = useCallback(
+    (edge: 'first' | 'last') => {
+      const elements = getFocusableElements();
+      const target = edge === 'first' ? elements.at(0) : elements.at(-1);
+      if (target) {
+        focusElement(target);
+      }
+    },
+    [getFocusableElements, focusElement],
+  );
 
   // Handle keyboard navigation
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
-      if (!isFocusTrapped) {
+      const action = isFocusTrapped ? trapActionFor(event.key, event.shiftKey) : undefined;
+      if (action === undefined) {
         return;
       }
-
-      switch (event.key) {
-        case 'Tab': {
-          event.preventDefault();
-          if (event.shiftKey) {
-            focusPrevious();
-          } else {
-            focusNext();
-          }
-          break;
-        }
-        case 'ArrowDown': {
-          event.preventDefault();
-          focusNext();
-          break;
-        }
-        case 'ArrowUp': {
-          event.preventDefault();
-          focusPrevious();
-          break;
-        }
-        case 'Home': {
-          event.preventDefault();
-          const firstElement = getFocusableElements().at(0);
-          if (firstElement) {
-            focusElement(firstElement);
-          }
-          break;
-        }
-        case 'End': {
-          event.preventDefault();
-          const focusableElements = getFocusableElements();
-          const lastElement = focusableElements.at(-1);
-          if (lastElement) {
-            focusElement(lastElement);
-          }
-          break;
-        }
-        default: {
-          break;
-        }
-      }
+      event.preventDefault();
+      const runners: Record<TrapAction, () => void> = {
+        next: focusNext,
+        previous: focusPrevious,
+        first: () => {
+          focusEdge('first');
+        },
+        last: () => {
+          focusEdge('last');
+        },
+      };
+      runners[action]();
     },
-    [isFocusTrapped, focusNext, focusPrevious, getFocusableElements, focusElement],
-  );
-
-  // Handle focus events
-  const handleFocusIn = useCallback(
-    (event: FocusEvent) => {
-      const { target } = event;
-      if (target instanceof HTMLElement && containerRef.current?.contains(target)) {
-        setFocusedElement(target);
-        onFocusChange?.(target);
-      }
-    },
-    [onFocusChange],
-  );
-
-  const handleFocusOut = useCallback(
-    (event: FocusEvent) => {
-      const relatedTarget = event.relatedTarget instanceof Node ? event.relatedTarget : null;
-      if (!containerRef.current?.contains(relatedTarget)) {
-        setFocusedElement(null);
-        onFocusChange?.(null);
-      }
-    },
-    [onFocusChange],
+    [isFocusTrapped, focusNext, focusPrevious, focusEdge],
   );
 
   // Set up focus trap
@@ -301,75 +406,19 @@ export const useFocusManagement = (options: FocusManagementOptions = {}): FocusM
     setIsFocusTrapped(enabled);
   }, []);
 
-  // Initialize focus management (web only)
-  useEffect(() => {
-    if (!isWeb) {
-      return noCleanup;
-    }
-
-    const container = containerRef.current;
-    if (!container) {
-      return noCleanup;
-    }
-
-    // Store previously focused element
-    if (restoreFocus && typeof document !== 'undefined') {
-      const { activeElement } = document;
-      previouslyFocusedElement.current = activeElement instanceof HTMLElement ? activeElement : null;
-    }
-
-    // Add event listeners
-    container.addEventListener('keydown', handleKeyDown);
-    container.addEventListener('focusin', handleFocusIn);
-    container.addEventListener('focusout', handleFocusOut);
-
-    // Set initial focus only once per mount - effect re-runs when handlers change
-    // (e.g. when focusedElement updates) and must not steal focus from the user
-    let focusTimer: ReturnType<typeof setTimeout> | undefined;
-    if (initialFocus !== 'none' && !hasAppliedInitialFocus.current) {
-      hasAppliedInitialFocus.current = true;
-      focusTimer = setTimeout(() => {
-        if (initialFocus === 'first') {
-          const firstElement = getFocusableElements().at(0);
-          if (firstElement) {
-            focusElement(firstElement);
-          }
-        } else if (initialFocus instanceof HTMLElement) {
-          focusElement(initialFocus);
-        }
-      }, autoFocusDelay);
-    }
-
-    return () => {
-      if (focusTimer !== undefined) {
-        clearTimeout(focusTimer);
-      }
-      container.removeEventListener('keydown', handleKeyDown);
-      container.removeEventListener('focusin', handleFocusIn);
-      container.removeEventListener('focusout', handleFocusOut);
-    };
-  }, [
+  useContainerFocusEvents({
+    containerRef,
+    previouslyFocusedElement,
     handleKeyDown,
-    handleFocusIn,
-    handleFocusOut,
-    initialFocus,
-    autoFocusDelay,
+    setFocusedElement,
+    onFocusChange,
     getFocusableElements,
     focusElement,
     restoreFocus,
-  ]);
-
-  // Restore focus when unmounting (web only)
-  useEffect(() => {
-    if (!isWeb) {
-      return noCleanup;
-    }
-    return () => {
-      if (restoreFocus && previouslyFocusedElement.current) {
-        previouslyFocusedElement.current.focus();
-      }
-    };
-  }, [restoreFocus]);
+    initialFocus,
+    autoFocusDelay,
+  });
+  useRestoreFocusOnUnmount(restoreFocus, previouslyFocusedElement);
 
   return {
     containerRef,
@@ -380,6 +429,27 @@ export const useFocusManagement = (options: FocusManagementOptions = {}): FocusM
     getFocusableElements,
     setFocusTrap,
   };
+};
+
+const OTP_ARROW_STEPS = new Map([
+  ['ArrowLeft', -1],
+  ['ArrowRight', 1],
+]);
+const SINGLE_DIGIT = /^\d$/u;
+
+/** How far a key moves focus: back on an empty Backspace, along on arrows, forward after typing a digit. */
+const otpStep = (key: string, value: string): number => {
+  if (key === 'Backspace') {
+    return value ? 0 : -1;
+  }
+  return OTP_ARROW_STEPS.get(key) ?? (SINGLE_DIGIT.test(key) && value ? 1 : 0);
+};
+
+/** The slot a key press moves focus to, or undefined when focus stays. */
+const otpFocusTarget = (index: number, key: string, value: string, length: number): number | undefined => {
+  const step = otpStep(key, value);
+  const target = index + step;
+  return step !== 0 && target >= 0 && target < length ? target : undefined;
 };
 
 /**
@@ -401,32 +471,9 @@ export const useOTPFocusManagement = (length: number, _onComplete?: (code: strin
 
   const handleKeyPress = useCallback(
     (index: number, key: string, value: string) => {
-      switch (key) {
-        case 'Backspace': {
-          if (!value && index > 0) {
-            focusInput(index - 1);
-          }
-          break;
-        }
-        case 'ArrowLeft': {
-          if (index > 0) {
-            focusInput(index - 1);
-          }
-          break;
-        }
-        case 'ArrowRight': {
-          if (index < length - 1) {
-            focusInput(index + 1);
-          }
-          break;
-        }
-        default: {
-          // Auto-advance for digit input
-          if (/^\d$/u.test(key) && value && index < length - 1) {
-            focusInput(index + 1);
-          }
-          break;
-        }
+      const target = otpFocusTarget(index, key, value, length);
+      if (target !== undefined) {
+        focusInput(target);
       }
     },
     [length, focusInput],
@@ -468,33 +515,38 @@ export const useSearchableDropdownFocus = <TItem = unknown>(
       if (!isOpen || items.length === 0) {
         return;
       }
-
-      switch (event.key) {
-        case 'ArrowDown': {
-          event.preventDefault();
-          setHighlightedIndex((prev) => (prev < items.length - 1 ? prev + 1 : 0));
-          break;
-        }
-        case 'ArrowUp': {
-          event.preventDefault();
-          setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : items.length - 1));
-          break;
-        }
-        case 'Enter': {
-          event.preventDefault();
-          if (highlightedIndex >= 0 && highlightedIndex < items.length) {
-            onSelect?.(items[highlightedIndex]);
-          }
-          break;
-        }
-        case 'Escape': {
-          event.preventDefault();
-          setHighlightedIndex(-1);
-          break;
-        }
-        default: {
-          break;
-        }
+      const handlers = new Map<string, () => void>([
+        [
+          'ArrowDown',
+          () => {
+            setHighlightedIndex((prev) => (prev < items.length - 1 ? prev + 1 : 0));
+          },
+        ],
+        [
+          'ArrowUp',
+          () => {
+            setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : items.length - 1));
+          },
+        ],
+        [
+          'Enter',
+          () => {
+            if (highlightedIndex >= 0 && highlightedIndex < items.length) {
+              onSelect?.(items[highlightedIndex]);
+            }
+          },
+        ],
+        [
+          'Escape',
+          () => {
+            setHighlightedIndex(-1);
+          },
+        ],
+      ]);
+      const handler = handlers.get(event.key);
+      if (handler) {
+        event.preventDefault();
+        handler();
       }
     },
     [isOpen, items, highlightedIndex, onSelect],

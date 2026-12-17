@@ -285,95 +285,57 @@ const PageHeaderRow = ({
 };
 
 /**
- * Standard page header (Polaris Page / Primer PageHeader / Linear).
- *
- * Title + subtitle stack as one column (lede under the title, not under the
- * actions). Type comes from the shared heading / pageTitle / body fragments —
- * no local subtitle scale. The hairline is a container-owned edge that bleeds
- * to the Screen column. `nav` (tabs) is pulled onto that edge so the active
- * indicator shares the one rule instead of stacking a second line.
+ * The built-in title (or a caller `heading` node). The page-title step comes
+ * from the knob (`moderate` by default), so one dial re-scales every composed
+ * screen; `titleScale` is the explicit per-instance eject and resolves through
+ * the same table. The semantic tag still follows headingLevel — the step is
+ * emphasis, not structure.
  */
-export const PageHeader = ({
-  title,
-  subtitle,
+const pageTitleNode = ({
   heading,
-  actions,
-  nav,
-  divider = true,
-  headingLevel = 1,
+  title,
+  headingLevel,
   titleScale,
-  compact,
-  children,
-  ...rest
-}: PageHeaderProps) => {
-  const { knobProps } = useResolvedKnobs(knobsFor('PageHeader', { compact }));
-  const insetToken = usePageChromeInset();
-  // Count the built-in title toward the Screen's h1 budget.
-  // Custom `heading` nodes have an unknown level and are not registered.
-  const hasCustomHeading = Boolean(heading);
-  useRegisterPageHeading({
-    level: headingLevel,
-    component: 'PageHeader',
-    label: title,
-    enabled: !hasCustomHeading && hasText(title),
-  });
-  // headingFont knob: on web FontKnobStyles (@repo/theme)
-  // rethemes all $heading text via the .font_heading --f-family CSS var, which
-  // keeps the heading size scale intact. Native has no CSS vars, so the family
-  // token is applied directly there (family only — weight/size stay on the
-  // heading scale).
-  const headingFamily = headingFamilyProps(knobProps);
+  knobProps,
+}: Pick<PageHeaderProps, 'heading' | 'title' | 'titleScale'> & {
+  headingLevel: PageHeadingLevel;
+  knobProps: PageHeaderKnobProps;
+}): ReactNode => {
+  const hasHeading = Boolean(heading);
+  if (hasHeading) {
+    return heading;
+  }
+  if (!hasText(title)) {
+    return null;
+  }
   const TitleTag = PAGE_HEADING_TAGS[headingLevel];
-  // The page-title step comes from the knob (`moderate` by default), so
-  // one dial re-scales every composed screen; `titleScale` is the explicit
-  // per-instance eject and resolves through the same table. The semantic tag
-  // still follows headingLevel — the step is emphasis, not structure.
   const titleSize = titleScale === undefined ? knobProps.pageTitle : resolvePageTitleScale(titleScale);
-  const titleNode =
-    heading ??
-    (hasText(title) ? (
-      <TitleTag
-        margin={0}
-        {...titleSize}
-        fontWeight={knobProps.heading.fontWeight}
-        {...headingFamily}
-        data-font-weight-knob={knobProps.heading.fontWeight === '700' ? 'bold' : 'regular'}>
-        {title}
-      </TitleTag>
-    ) : null);
-
-  // When nav is present the strip's active indicator sits ON this rule, so
-  // there is one hairline — not a second competing line. The header then
-  // paints the rule as a pinned edge under the nav instead of a border, so
-  // the nav fills the frame down to its bottom edge.
-  const hasNav = Boolean(nav);
-  const bleed = bleedProps(insetToken);
-  const contentPad = insetPaddingProps(insetToken);
-  const gapToken = knobProps.gap.gap;
-  const bottomPad = !hasNav && isSpaceToken(gapToken) ? gapToken : 0;
-
   return (
-    <YStack
-      data-testid="page-header"
-      data-density={knobProps.density}
-      overflow="visible"
-      {...bleed}
-      {...(divider && !hasNav ? HEADER_RULE : null)}
-      {...(divider && hasNav ? { position: 'relative' as const } : null)}
-      {...(hasNav ? knobProps.gap : null)}
-      {...rest}>
-      <YStack
-        {...contentPad}
-        paddingBottom={bottomPad}>
-        <PageHeaderRow
-          titleNode={titleNode}
-          subtitle={subtitle}
-          actions={actions}
-          knobProps={knobProps}
-        />
-        {children}
-      </YStack>
-      {hasNav && divider ? (
+    <TitleTag
+      margin={0}
+      {...titleSize}
+      fontWeight={knobProps.heading.fontWeight}
+      // headingFont knob: on web FontKnobStyles (@repo/theme)
+      // rethemes all $heading text via the .font_heading --f-family CSS var, which
+      // keeps the heading size scale intact. Native has no CSS vars, so the family
+      // token is applied directly there (family only — weight/size stay on the
+      // heading scale).
+      {...headingFamilyProps(knobProps)}
+      data-font-weight-knob={knobProps.heading.fontWeight === '700' ? 'bold' : 'regular'}>
+      {title}
+    </TitleTag>
+  );
+};
+
+/** The hairline pinned under the nav strip (when there is one) and the nav itself. */
+const PageHeaderNav = ({ nav, divider }: { nav: ReactNode; divider: boolean }) => {
+  const hasNav = Boolean(nav);
+  if (!hasNav) {
+    return null;
+  }
+  return (
+    <>
+      {divider ? (
         // Sit the tab indicator on the header hairline (Primer / Linear).
         <YStack
           position="absolute"
@@ -384,13 +346,85 @@ export const PageHeader = ({
           {...HEADER_RULE}
         />
       ) : null}
-      {hasNav ? (
-        <YStack
-          width="100%"
-          data-page-header-nav="">
-          {nav}
-        </YStack>
-      ) : null}
+      <YStack
+        width="100%"
+        data-page-header-nav="">
+        {nav}
+      </YStack>
+    </>
+  );
+};
+
+/**
+ * Standard page header (Polaris Page / Primer PageHeader / Linear).
+ *
+ * Title + subtitle stack as one column (lede under the title, not under the
+ * actions). Type comes from the shared heading / pageTitle / body fragments —
+ * no local subtitle scale. The hairline is a container-owned edge that bleeds
+ * to the Screen column. `nav` (tabs) is pulled onto that edge so the active
+ * indicator shares the one rule instead of stacking a second line.
+ */
+export const PageHeader = (allProps: PageHeaderProps) => {
+  const {
+    title,
+    subtitle,
+    heading,
+    actions,
+    nav,
+    divider = true,
+    headingLevel = 1,
+    titleScale,
+    compact,
+    // oxlint-disable-next-line typescript/no-unsafe-assignment -- YStackProps types `children` with a tuple member typed any; it is only rendered
+    children,
+    ...rest
+  } = allProps;
+  const hasHeading = Boolean(heading);
+  const { knobProps } = useResolvedKnobs(knobsFor('PageHeader', { compact }));
+  const insetToken = usePageChromeInset();
+  // Count the built-in title toward the Screen's h1 budget.
+  // Custom `heading` nodes have an unknown level and are not registered.
+  useRegisterPageHeading({
+    level: headingLevel,
+    component: 'PageHeader',
+    label: title,
+    enabled: !hasHeading && hasText(title),
+  });
+  const titleNode = pageTitleNode({ heading, title, headingLevel, titleScale, knobProps });
+
+  // When nav is present the strip's active indicator sits ON this rule, so
+  // there is one hairline — not a second competing line. The header then
+  // paints the rule as a pinned edge under the nav instead of a border, so
+  // the nav fills the frame down to its bottom edge.
+  const hasNav = Boolean(nav);
+  const gapToken = knobProps.gap.gap;
+  const bottomPad = !hasNav && isSpaceToken(gapToken) ? gapToken : 0;
+
+  return (
+    <YStack
+      data-testid="page-header"
+      data-density={knobProps.density}
+      overflow="visible"
+      {...bleedProps(insetToken)}
+      {...(divider && !hasNav ? HEADER_RULE : null)}
+      {...(divider && hasNav ? { position: 'relative' as const } : null)}
+      {...(hasNav ? knobProps.gap : null)}
+      {...rest}>
+      <YStack
+        {...insetPaddingProps(insetToken)}
+        paddingBottom={bottomPad}>
+        <PageHeaderRow
+          titleNode={titleNode}
+          subtitle={subtitle}
+          actions={actions}
+          knobProps={knobProps}
+        />
+        {children}
+      </YStack>
+      <PageHeaderNav
+        nav={nav}
+        divider={divider}
+      />
     </YStack>
   );
 };

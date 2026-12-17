@@ -73,49 +73,16 @@ const rootA11yProps = (isError: boolean, titleId: string, title: string) => {
   } as const;
 };
 
-/**
- * Centered empty/error state. Use for "no data", "not configured",
- * "permission denied" placeholder screens.
- *
- * Prefer `<AsyncBoundary>` for async data views so empty chrome can never
- * render on a failed load.
- */
-export const EmptyState = ({
-  title,
-  description,
-  icon,
-  action,
-  compact,
-  intent = 'neutral',
-  children,
-  ...rest
-}: EmptyStateProps) => {
-  // Compact is a density override (space only), not a size step.
-  // Omit it so the density knob can restyle pad/gap (Alert gallery hole).
-  const { knobProps } = useResolvedKnobs(
-    compact === undefined ? { component: 'EmptyState' } : { component: 'EmptyState', compact },
-  );
-  // See PageHeader: native-only heading family from the headingFont knob.
-  const headingFamily = isWeb ? null : { fontFamily: knobProps.heading.fontFamily };
-  const titleId = useId();
-  const isError = intent === 'error';
-  // Polaris/Primer: icon | copy | actions are three bands; title+description
-  // sit tighter than the bands. Compact (table/column) stays on the stepped gap.
-  const frameGap = compact ? knobProps.gap : knobProps.gapLg;
-  const descriptionLines = toDescriptionLines(description);
+type EmptyKnobs = ReturnType<typeof useResolvedKnobs>['knobProps'];
 
-  if (isError) {
-    warnBannedErrorWords(title, { component: 'EmptyState' });
-    warnBannedErrorWords(description, { component: 'EmptyState' });
-  }
+const nativeFitProps = isWeb ? null : { numberOfLines: 2, adjustsFontSizeToFit: true, minimumFontScale: 0.55 };
 
-  const wellRadius = radiusOnly(knobProps.borderRadius);
-
+const EmptyStateWell = ({ icon, isError, knobProps }: { icon: ReactNode; isError: boolean; knobProps: EmptyKnobs }) => {
   const hasIcon = Boolean(icon);
-  const titleIdProps = isWeb ? { id: titleId } : { nativeID: titleId };
-  const nativeHiddenProps = isWeb ? null : { accessibilityElementsHidden: true };
-  const nativeFitProps = isWeb ? null : { numberOfLines: 2, adjustsFontSizeToFit: true, minimumFontScale: 0.55 };
-  const well = hasIcon ? (
+  if (!hasIcon) {
+    return null;
+  }
+  const well = (
     <YStack
       alignItems="center"
       justifyContent="center"
@@ -124,27 +91,46 @@ export const EmptyState = ({
       // resolution KPICard's well takes. Only the radius half of the
       // fragment applies — the well paints no edge. Its inset still scales
       // with the size knob (spec: empty icon well consumes sizeToken).
-      {...wellRadius}
+      {...radiusOnly(knobProps.borderRadius)}
       // SAFETY: sizeToken is a size-knob token name, which is also a valid space token key.
       padding={knobProps.sizeToken as SpaceTokens}
       aria-hidden
-      {...nativeHiddenProps}>
+      {...(isWeb ? null : { accessibilityElementsHidden: true })}>
       {icon}
     </YStack>
-  ) : null;
+  );
+  return isError ? <Intent name="error">{well}</Intent> : well;
+};
 
-  const titleNode = compact ? (
-    <Paragraph
-      {...titleIdProps}
-      {...knobProps.body}
-      color={componentColors.text.primary}
-      textAlign="center"
-      margin={0}
-      width="100%"
-      {...nativeFitProps}>
-      {title}
-    </Paragraph>
-  ) : (
+const EmptyStateTitle = ({
+  compact,
+  title,
+  titleId,
+  knobProps,
+}: {
+  compact: boolean | undefined;
+  title: ReactNode;
+  titleId: string;
+  knobProps: EmptyKnobs;
+}) => {
+  const titleIdProps = isWeb ? { id: titleId } : { nativeID: titleId };
+  if (compact) {
+    return (
+      <Paragraph
+        {...titleIdProps}
+        {...knobProps.body}
+        color={componentColors.text.primary}
+        textAlign="center"
+        margin={0}
+        width="100%"
+        {...nativeFitProps}>
+        {title}
+      </Paragraph>
+    );
+  }
+  // See PageHeader: native-only heading family from the headingFont knob.
+  const headingFamily = isWeb ? null : { fontFamily: knobProps.heading.fontFamily };
+  return (
     <H2
       {...titleIdProps}
       {...knobProps.heading}
@@ -158,8 +144,35 @@ export const EmptyState = ({
       {title}
     </H2>
   );
+};
 
+/**
+ * Centered empty/error state. Use for "no data", "not configured",
+ * "permission denied" placeholder screens.
+ *
+ * Prefer `<AsyncBoundary>` for async data views so empty chrome can never
+ * render on a failed load.
+ */
+export const EmptyState = (allProps: EmptyStateProps) => {
+  // oxlint-disable-next-line typescript/no-unsafe-assignment -- YStackProps types `children` with a tuple member typed any; it is only rendered
+  const { title, description, icon, action, compact, intent = 'neutral', children, ...rest } = allProps;
   const hasAction = Boolean(action);
+  // Compact is a density override (space only), not a size step.
+  // Omit it so the density knob can restyle pad/gap (Alert gallery hole).
+  const { knobProps } = useResolvedKnobs(
+    compact === undefined ? { component: 'EmptyState' } : { component: 'EmptyState', compact },
+  );
+  const titleId = useId();
+  const isError = intent === 'error';
+  // Polaris/Primer: icon | copy | actions are three bands; title+description
+  // sit tighter than the bands. Compact (table/column) stays on the stepped gap.
+  const frameGap = compact ? knobProps.gap : knobProps.gapLg;
+  const descriptionLines = toDescriptionLines(description);
+
+  if (isError) {
+    warnBannedErrorWords(title, { component: 'EmptyState' });
+    warnBannedErrorWords(description, { component: 'EmptyState' });
+  }
 
   return (
     <YStack
@@ -173,12 +186,21 @@ export const EmptyState = ({
       {...knobProps.panelPadding}
       {...frameGap}
       {...rest}>
-      {well && isError ? <Intent name="error">{well}</Intent> : well}
+      <EmptyStateWell
+        icon={icon}
+        isError={isError}
+        knobProps={knobProps}
+      />
       <YStack
         alignItems="center"
         gap="$1"
         {...readingWidthStyle()}>
-        {titleNode}
+        <EmptyStateTitle
+          compact={compact}
+          title={title}
+          titleId={titleId}
+          knobProps={knobProps}
+        />
         {descriptionLines.map(({ key, line }) => (
           <Paragraph
             key={key}

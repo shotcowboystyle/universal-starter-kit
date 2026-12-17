@@ -38,7 +38,7 @@
   },
   "scripts": {
     "build": "rm -rf lib types 2>/dev/null && tsc -p tsconfig.build.json && tsdown && node scripts/stamp-source.mjs",
-    "test": "vitest run --coverage --coverage.reporter=text --coverage.reporter=json --coverage.reporter=lcov",
+    "test": "vitest run --coverage --coverage.reportOnFailure --coverage.reporter=text --coverage.reporter=json --coverage.reporter=lcov",
     "typecheck": "tsgo --noEmit"
   },
   "dependencies": {

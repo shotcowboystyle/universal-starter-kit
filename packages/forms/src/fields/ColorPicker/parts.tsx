@@ -19,6 +19,7 @@ import { useIsInTableCell } from '../../shared/table-cell-context';
 
 import { hsvToHex } from './color';
 import { AlphaBackground, HueBackground, SaturationBackground } from './gradients';
+import { nextRatioForKey, presetTargetIndex, ratioAlongSpan, readPointerGeometry } from './rail-math';
 
 // ---------------------------------------------------------------------------
 // Styled sub-components
@@ -27,30 +28,6 @@ import { AlphaBackground, HueBackground, SaturationBackground } from './gradient
 // ---------------------------------------------------------------------------
 // Pointer geometry — web getBoundingClientRect / native measureInWindow
 // ---------------------------------------------------------------------------
-
-interface Measurable {
-  getBoundingClientRect?: () => DOMRect;
-  measureInWindow?: (cb: (x: number, y: number, width: number, height: number) => void) => void;
-}
-
-const readPointerGeometry = (
-  node: Measurable | null,
-  clientX: number,
-  clientY: number,
-  apply: (x: number, y: number, width: number, height: number) => void,
-) => {
-  if (!node) {
-    return;
-  }
-  const rect = node.getBoundingClientRect?.();
-  if (rect) {
-    apply(clientX - rect.left, clientY - rect.top, rect.width, rect.height);
-    return;
-  }
-  node.measureInWindow?.((left, top, width, height) => {
-    apply(clientX - left, clientY - top, width, height);
-  });
-};
 
 // ---------------------------------------------------------------------------
 // useDrag — shared pointer-drag state for sliders and panels
@@ -169,19 +146,7 @@ const sliderFocusReset = {
   focusVisibleStyle: ensureFocusVisibleRing(),
 } as const;
 
-const ColorRail = ({
-  orientation = 'vertical',
-  length,
-  ratio,
-  onRatioChange,
-  wrap,
-  ariaLabel,
-  ariaValuenow,
-  ariaValuemax,
-  handleColor,
-  testID,
-  children,
-}: {
+const ColorRail = (props: {
   orientation?: ColorRailOrientation;
   length: number;
   ratio: number;
@@ -194,6 +159,19 @@ const ColorRail = ({
   testID: string;
   children: ReactNode;
 }) => {
+  const {
+    orientation = 'vertical',
+    length,
+    ratio,
+    onRatioChange,
+    wrap,
+    ariaLabel,
+    ariaValuenow,
+    ariaValuemax,
+    handleColor,
+    testID,
+    children,
+  } = props;
   const { knobProps } = useResolvedKnobs({ compact: true });
   const railRef = useRef<TamaguiElement>(null);
   const vertical = orientation === 'vertical';
@@ -205,14 +183,10 @@ const ColorRail = ({
   const updateRatio = useCallback(
     (clientX: number, clientY: number) => {
       readPointerGeometry(railRef.current, clientX, clientY, (x, y, w, h) => {
-        const span = vertical ? h : w;
-        const pos = vertical ? y : x;
-        if (span <= 0) {
-          return;
+        const next = ratioAlongSpan(vertical ? y : x, vertical ? h : w, wrap);
+        if (next !== null) {
+          onRatioChange(next);
         }
-        const clamped = Math.max(0, Math.min(pos, span));
-        const next = clamped / span;
-        onRatioChange(wrap ? next % 1 : next);
       });
     },
     [onRatioChange, vertical, wrap],
@@ -222,33 +196,12 @@ const ColorRail = ({
 
   const handleKeyDown = useCallback(
     (e: ReactKeyboardEvent) => {
-      const step = (e.shiftKey ? 10 : 1) / ariaValuemax;
-      let next: number;
-      switch (e.key) {
-        case 'ArrowRight':
-        case 'ArrowDown': {
-          next = ratio + step;
-          break;
-        }
-        case 'ArrowLeft':
-        case 'ArrowUp': {
-          next = ratio - step;
-          break;
-        }
-        case 'Home': {
-          next = 0;
-          break;
-        }
-        case 'End': {
-          next = wrap ? 0 : 1;
-          break;
-        }
-        default: {
-          return;
-        }
+      const next = nextRatioForKey(e.key, e.shiftKey, ratio, ariaValuemax, wrap);
+      if (next === null) {
+        return;
       }
       e.preventDefault();
-      onRatioChange(wrap ? ((next % 1) + 1) % 1 : Math.max(0, Math.min(1, next)));
+      onRatioChange(next);
     },
     [ariaValuemax, onRatioChange, ratio, wrap],
   );
@@ -551,15 +504,7 @@ export const CHIP_PX = new Map([
   ['large', 22],
 ]);
 
-const SwatchItem = ({
-  entry,
-  isSelected,
-  size,
-  pointy,
-  tabIndex,
-  onSelect,
-  onFocusIndex,
-}: {
+const SwatchItem = (props: {
   entry: PresetSwatchEntry;
   isSelected: boolean;
   size: number;
@@ -568,6 +513,7 @@ const SwatchItem = ({
   onSelect: (color: string | null) => void;
   onFocusIndex: () => void;
 }) => {
+  const { entry, isSelected, size, pointy, tabIndex, onSelect, onFocusIndex } = props;
   const [kbFocus, setKbFocus] = useState(false);
   const mark = useReadableTextOn(entry.value ?? formControlColors.background);
   const radius = binaryRadius(pointy, size);
@@ -672,40 +618,10 @@ export const PresetSwatches = ({ presetColors, selectedColor, onSelect, width }:
       {...(isWeb
         ? {
             onKeyDown: (e: ReactKeyboardEvent) => {
-              switch (e.key) {
-                case 'ArrowRight': {
-                  e.preventDefault();
-                  moveFocus(focusIndex + 1);
-                  break;
-                }
-                case 'ArrowLeft': {
-                  e.preventDefault();
-                  moveFocus(focusIndex - 1);
-                  break;
-                }
-                case 'ArrowDown': {
-                  e.preventDefault();
-                  moveFocus(focusIndex + cols);
-                  break;
-                }
-                case 'ArrowUp': {
-                  e.preventDefault();
-                  moveFocus(focusIndex - cols);
-                  break;
-                }
-                case 'Home': {
-                  e.preventDefault();
-                  moveFocus(0);
-                  break;
-                }
-                case 'End': {
-                  e.preventDefault();
-                  moveFocus(entries.length - 1);
-                  break;
-                }
-                default: {
-                  break;
-                }
+              const target = presetTargetIndex(e.key, focusIndex, cols, entries.length);
+              if (target !== null) {
+                e.preventDefault();
+                moveFocus(target);
               }
             },
           }

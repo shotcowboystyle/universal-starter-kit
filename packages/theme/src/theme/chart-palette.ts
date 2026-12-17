@@ -309,6 +309,35 @@ export const accentIdentityCandidates = (
     .map(({ solid }) => solid);
 };
 
+type TamaguiThemeValues = Record<string, { val?: string } | undefined>;
+
+const schemeOf = (themeName: string | undefined): 'light' | 'dark' =>
+  themeName?.startsWith('dark') ? 'dark' : 'light';
+
+const isTintThemeName = (themeName: string | undefined): boolean => {
+  const nameParts = (themeName ?? '').split('_');
+  return nameParts.length > 1 && tintHueNames.has(nameParts[1]);
+};
+
+const themeValue = (theme: TamaguiThemeValues, token: string): string | undefined => theme[token]?.val;
+
+/** A tint re-ramps `$color9` into the identity solid; otherwise the accent is the identity. */
+const pickIdentitySolid = (isTint: boolean, color9: string | undefined, accent: string | undefined) =>
+  isTint ? (color9 ?? accent) : (accent ?? color9);
+
+/** The theme values the chart palette is resolved from, read off the active theme. */
+export const chartThemeInputs = (themeName: string | undefined, theme: TamaguiThemeValues) => {
+  const isTint = isTintThemeName(themeName);
+  return {
+    scheme: schemeOf(themeName),
+    isTint,
+    identitySolid: pickIdentitySolid(isTint, themeValue(theme, 'color9'), themeValue(theme, 'accentBackground')),
+    color10: themeValue(theme, 'color10'),
+    color11: themeValue(theme, 'color11'),
+    accentSolids: Array.from({ length: 10 }, (_, index) => themeValue(theme, `accent${index + 1}`)),
+  };
+};
+
 /**
  * Canonical chart palette for the active Tamagui theme.
  *
@@ -320,16 +349,8 @@ export const accentIdentityCandidates = (
  */
 export const useChartPalette = (): ChartPalette => {
   const themeName: string | undefined = useThemeName();
-  const theme: Record<string, { val?: string } | undefined> = useTamaguiTheme();
-  const scheme: 'light' | 'dark' = themeName?.startsWith('dark') ? 'dark' : 'light';
-  const nameParts = (themeName ?? '').split('_');
-  const isTint = nameParts.length > 1 && tintHueNames.has(nameParts[1]);
-  const color9 = theme.color9?.val;
-  const accent = theme.accentBackground?.val;
-  const identitySolid = isTint ? (color9 ?? accent) : (accent ?? color9);
-  const color10 = theme.color10?.val;
-  const color11 = theme.color11?.val;
-  const accentSolids = Array.from({ length: 10 }, (_, index) => theme[`accent${index + 1}`]?.val);
+  const theme: TamaguiThemeValues = useTamaguiTheme();
+  const { scheme, isTint, identitySolid, color10, color11, accentSolids } = chartThemeInputs(themeName, theme);
   const accentKey = accentSolids.join('|');
   return useMemo(
     () =>

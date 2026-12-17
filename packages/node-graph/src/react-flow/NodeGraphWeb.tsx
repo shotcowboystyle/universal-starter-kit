@@ -27,38 +27,46 @@ import '../../css/graph.css';
 
 import { isTouchSurface, useResolvedKnobs } from '@repo/theme';
 import type { Knobs } from '@repo/theme';
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import type { CSSProperties, ReactNode, Ref } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import type { CSSProperties, ReactNode, Ref, RefObject } from 'react';
 
 import type { GraphEventWire } from '../dom/wire';
 import { graphEdgeTypes } from '../edges/GraphEdge';
-import type { SnapGuide } from '../interaction/snap-alignment';
-import { applySnapToChanges, createSnapSession, snapContextOptions } from '../interaction/snap-changes';
 import type { GraphSnappingOptions } from '../interaction/snap-changes';
 import { useLassoSelect } from '../interaction/use-lasso-select';
-import type { GraphInteractionMode, LassoLongPressOptions } from '../interaction/use-lasso-select';
+import type { GraphInteractionMode } from '../interaction/use-lasso-select';
+import type { KnobEnvelope } from '../knobs/envelope';
 import { KnobEnvelopeProvider } from '../knobs/KnobEnvelopeProvider';
 import { useKnobEnvelope } from '../knobs/use-knob-envelope';
-import type { EdgeKindDefs, GraphCommand, GraphSchema, NodeId, NodeKindDefs, NodeRect, Viewport } from '../model/index';
+import type { EdgeKindDefs, GraphSchema, NodeKindDefs } from '../model/index';
 import { portConnectionRadius } from '../nodes/handle-geometry';
 import { defaultOverviewZoom } from '../nodes/lod';
 import type { GraphNodeSizeKnob } from '../nodes/node-measure';
 import { GraphVars, graphRootClassName } from '../theme/GraphVarsStyle';
 
+import { collectMeasuredSizes } from './canvas-measure';
 import { ConnectionPuck } from './ConnectionPuck';
-import type { GraphCommandSlot, GraphCommands, NodeGraphHandle } from './graph-handle';
+import type { GraphCommandSlot, NodeGraphHandle } from './graph-handle';
 import { GraphActionsProvider } from './GraphActions';
-import type { GraphActions } from './GraphActions';
 import { GraphCommandBridge } from './GraphCommandBridge';
 import { GraphHostProvider, GraphNodeHost } from './GraphNodeHost';
 import { GraphPaintProbe } from './GraphPaintProbe';
 import { GraphZoomVar } from './GraphZoomVar';
 import { LassoOverlay } from './LassoOverlay';
 import { SnapGuides } from './SnapGuides';
+import {
+  useCommandSlot,
+  useGraphActionsValue,
+  useLongPressOptions,
+  useSetNodeData,
+  useSnapAlignment,
+  useStableEmit,
+  usePaintEmit,
+} from './use-graph-canvas';
 import { defaultGraphNodeType, useGraphController } from './use-graph-controller';
 import type { GraphDocumentProps } from './use-graph-controller';
 import { ReactFlow, ReactFlowProvider, useReactFlow, useStore } from './xy';
-import type { NodeChange, NodeTypes } from './xy';
+import type { NodeTypes } from './xy';
 
 /**
  * The canvas decisions this package makes, spelled once so they can be read
@@ -245,93 +253,35 @@ export interface NodeGraphWebProps<N extends NodeKindDefs, E extends EdgeKindDef
   readonly children?: ReactNode;
 }
 
-const selectOnly = <T extends { readonly id: string }>(nodes: readonly T[], wanted: ReadonlySet<string>): T[] =>
-  nodes.map((node) => ({ ...node, selected: wanted.has(node.id) }));
-
-// oxlint-disable-next-line react-doctor/no-giant-component -- the canvas wires one controller into React Flow; splitting it scatters that wiring across props
-const NodeGraphCanvas = <N extends NodeKindDefs, E extends EdgeKindDefs>(props: NodeGraphWebProps<N, E>) => {
-  const {
-    schema,
-    document,
-    defaultDocument,
-    onDocumentChange,
-    onConnectionRefused,
-    readOnly = false,
-    knobs,
-    presetName,
-    intent,
-    coarsePointer = isTouchSurface(),
-    interactionMode = 'pan',
-    onlyRenderVisibleElements = graphCanvasDefaults.onlyRenderVisibleElements,
-    fitView = graphCanvasDefaults.fitView,
-    overviewZoom = graphCanvasDefaults.overviewZoom,
-    snapping,
-    minZoom = graphCanvasDefaults.minZoom,
-    maxZoom = graphCanvasDefaults.maxZoom,
-    nodeTypes,
-    connectionPuck = true,
-    longPressLasso = false,
-    nodeLabel,
-    className,
-    style,
-    children,
-  } = props;
-
-  /**
-   * The canvas root element, needed by three things that all have to agree on
-   * WHICH canvas they mean: the zoom variable H7 reads, the frame sampler's
-   * transform probe, and the long press's hunt for `.react-flow__pane`. Two
-   * canvases on one page is exactly the `NodeGraph/Perf200` layout, so scoping
-   * them to a root is not hypothetical tidiness.
-   */
-  const rootRef = useRef<HTMLDivElement | null>(null);
-
-  /**
-   * The one channel. A stable identity even when the caller passes an inline
-   * arrow, because the command bridge builds its handle once and a changing
-   * `emit` would rebuild it mid-gesture.
-   */
-  const graphEventRef = useRef(props.onGraphEvent);
-  // oxlint-disable-next-line react/refs -- latest-value ref, written every render by design
-  graphEventRef.current = props.onGraphEvent;
-  const emit = useCallback((event: GraphEventWire) => graphEventRef.current?.(event), []);
-
-  const perfHost = props.renderer ?? 'react-flow-web';
-  const readBootMsRef = useRef(props.readBootMs);
-  // oxlint-disable-next-line react/refs -- latest-value ref, written every render by design
-  readBootMsRef.current = props.readBootMs;
-  /**
-   * The frame after React Flow's first render. It is what the native watchdog
-   * times against, because `ready` waits `graphReadySettleMs` for its own
-   * diagnostics to fill in and therefore cannot be the thing a liveness check
-   * measures — on emulator-5592 the 12 s budget fired on a canvas that was
-   * already on screen.
-   */
-  const onPaint = useCallback(() => emit({ t: 'paint', bootMs: readBootMsRef.current?.() ?? null }), [emit]);
-
-  // The canvas CHROME's knobs. A node's own paint comes from its body's
-  // `useResolvedKnobs`, not from here; this is the `size` the measure seed
-  // reads and the pointer class the var layer needs.
+/**
+ * The canvas CHROME's knobs. A node's own paint comes from its body's
+ * `useResolvedKnobs`, not from here; this is the `size` the measure seed
+ * reads and the pointer class the var layer needs.
+ */
+const useCanvasKnobs = (
+  { knobs, presetName, intent }: Pick<NodeGraphWebProps<NodeKindDefs, EdgeKindDefs>, 'knobs' | 'presetName' | 'intent'>,
+  coarsePointer: boolean,
+) => {
   const { knobProps } = useResolvedKnobs();
   // SAFETY: `size` is a declared size knob; `useResolvedKnobs` only ever resolves it to a GraphNodeSizeKnob value.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
   const size = knobProps.size as GraphNodeSizeKnob;
-
   const envelope = useKnobEnvelope({
     knobs,
     presetName,
     intent: intent ?? undefined,
     pointer: coarsePointer ? 'coarse' : 'fine',
   });
+  return { size, envelope };
+};
 
-  /**
-   * H5. The magnetic drop radius is the hit DIAMETER, not React Flow's 20 px
-   * default, so what snaps a connection is the same circle the user can see
-   * and press. 20 px under a 44 px target means a drop that looks on the port
-   * and refuses; 44 under a 24 px target means one that looks off it and takes.
-   */
-  const connectionRadius = portConnectionRadius({ size, coarsePointer });
-
+/** The controller over React Flow's instance, and the two contexts the node bodies read it through. */
+const useCanvasController = <N extends NodeKindDefs, E extends EdgeKindDefs>(
+  props: NodeGraphWebProps<N, E>,
+  size: GraphNodeSizeKnob,
+  coarsePointer: boolean,
+) => {
+  const { schema, overviewZoom = graphCanvasDefaults.overviewZoom, readOnly = false } = props;
   const reactFlowApi = useReactFlow();
   /**
    * The boxes React Flow's ResizeObserver has actually reported, read on
@@ -339,47 +289,20 @@ const NodeGraphCanvas = <N extends NodeKindDefs, E extends EdgeKindDefs>(props: 
    * puts ranks 18 flow units apart where `rankSpacing` asked for 90, because
    * the demo kinds seed 72 px and paint 144-192.
    */
-  const readMeasuredSizes = useCallback(() => {
-    const sizes: Record<string, { width: number; height: number }> = {};
-    for (const node of reactFlowApi.getNodes()) {
-      const width = node.measured?.width ?? 0;
-      const height = node.measured?.height ?? 0;
-      if (width > 0 && height > 0) {
-        sizes[node.id] = { width, height };
-      }
-    }
-    return sizes;
-  }, [reactFlowApi]);
+  const readMeasuredSizes = useCallback(() => collectMeasuredSizes(reactFlowApi.getNodes()), [reactFlowApi]);
 
   const controller = useGraphController<N, E>({
     schema,
-    document,
-    defaultDocument,
-    onDocumentChange,
-    onConnectionRefused,
+    document: props.document,
+    defaultDocument: props.defaultDocument,
+    onDocumentChange: props.onDocumentChange,
+    onConnectionRefused: props.onConnectionRefused,
     readOnly,
     size,
     coarsePointer,
     readMeasuredSizes,
   });
-  const { onEdgesChange, onConnect } = controller;
-
-  const setNodeData = useCallback(
-    // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches GraphHost.setNodeData; node data is schema-defined per kind
-    (id: string, patch: Record<string, unknown>) => {
-      const node = controller.document.nodes.find((candidate) => candidate.id === id);
-      if (!node) {
-        return;
-      }
-      // SAFETY: node data is always a plain object (JSON record) per the document
-      // model; the patch comes from the node's own body for this same kind.
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type -- see SAFETY above
-      const data = { ...(node.data as Record<string, unknown>), ...patch };
-      // SAFETY: `data` is the node's existing data merged with a patch for the same kind.
-      controller.commit({ t: 'setNodeData', id, data } as GraphCommand<N, E>);
-    },
-    [controller],
-  );
+  const setNodeData = useSetNodeData(controller);
 
   const host = useMemo(
     () => ({
@@ -393,168 +316,135 @@ const NodeGraphCanvas = <N extends NodeKindDefs, E extends EdgeKindDefs>(props: 
     }),
     [schema, overviewZoom, coarsePointer, readOnly, setNodeData],
   );
+  const actions = useGraphActionsValue(controller);
 
-  // Snapping sits BETWEEN React Flow and the controller: it rewrites the live
-  // drag frames, and the controller still sees one `dragging: false` change and
-  // commits once (design §4.5). The session is a ref, not state — it is the
-  // drag's memory (S3) and re-rendering on it would rebuild the index it exists
-  // to keep.
-  // oxlint-disable-next-line react/hook-use-state -- a mutable session created once; it never needs a setter
-  const [snapSession] = useState(createSnapSession);
-  const [guides, setGuides] = useState<readonly SnapGuide[]>([]);
-  const snapOptions = snapContextOptions({
-    snapping,
-    // SAFETY: `animation` is a string-valued knob when present.
-    animation: envelope.knobs.animation as string | undefined,
-    reducedMotion: envelope.prefersReducedMotion,
+  return { reactFlowApi, controller, host, actions };
+};
+
+/** The ways a user acts on the canvas besides the controller: snapping, the long-press lasso, and the command slot. */
+const useCanvasInteractions = <N extends NodeKindDefs, E extends EdgeKindDefs>(
+  props: NodeGraphWebProps<N, E>,
+  deps: {
+    readonly rootRef: RefObject<HTMLDivElement | null>;
+    readonly envelope: KnobEnvelope;
+    readonly coarsePointer: boolean;
+    readonly controller: ReturnType<typeof useCanvasController<N, E>>['controller'];
+    readonly reactFlowApi: ReturnType<typeof useReactFlow>;
+    readonly emit: (event: GraphEventWire) => void;
+  },
+) => {
+  const { rootRef, envelope, coarsePointer, controller, reactFlowApi, emit } = deps;
+  const { onNodesChange, guides, snapOptions } = useSnapAlignment({
+    snapping: props.snapping,
+    envelope,
     coarsePointer,
+    controller,
+    reactFlow: reactFlowApi,
   });
-  const { alignment: snapAlignmentOn, grid: snapGrid, thresholdScreenPx } = snapOptions;
-  const reactFlow = reactFlowApi;
-  const controllerNodesRef = useRef(controller.nodes);
-  // oxlint-disable-next-line react/refs -- latest-value ref, written every render by design
-  controllerNodesRef.current = controller.nodes;
-  const controllerChangeRef = useRef(controller.onNodesChange);
-  // oxlint-disable-next-line react/refs -- latest-value ref, written every render by design
-  controllerChangeRef.current = controller.onNodesChange;
+  const longPress = useLongPressOptions({
+    rootRef,
+    enabled: props.longPressLasso ?? false,
+    reactFlowApi,
+    emit,
+  });
+  const lasso = useLassoSelect({ mode: props.interactionMode ?? 'pan', longPress });
+  const slot = useCommandSlot(props.commandSlot, props.graphRef);
+  return { onNodesChange, guides, snapOptions, lasso, slot };
+};
 
-  const onNodesChange = useCallback(
-    (changes: NodeChange[]) => {
-      const snapped = applySnapToChanges(changes, {
-        nodes: controllerNodesRef.current,
-        zoom: reactFlow.getZoom(),
-        session: snapSession,
-        alignment: snapAlignmentOn,
-        grid: snapGrid,
-        thresholdScreenPx,
-      });
-      // Same reference when nothing fired, so an ordinary pan does not
-      // re-render the guide layer 120 times a second.
-      setGuides((previous) => (previous.length === 0 && snapped.guides.length === 0 ? previous : snapped.guides));
-      // SAFETY: `applySnapToChanges` only rewrites positions of the changes it was given.
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
-      controllerChangeRef.current(snapped.changes as NodeChange[]);
-    },
-    [reactFlow, snapAlignmentOn, snapGrid, snapSession, thresholdScreenPx],
-  );
-
+const useCanvasView = <N extends NodeKindDefs, E extends EdgeKindDefs>(props: NodeGraphWebProps<N, E>) => {
+  const { coarsePointer = isTouchSurface() } = props;
   /**
-   * The long press, design §7.3 L1-L7, mounted where the pane is.
-   *
-   * `useLassoSelect` is called with `mode` CONTROLLED, so it never changes the
-   * toolbar's mode itself — the toolbar is a sibling and owns that. What this
-   * call is for is `effectiveMode` and `marquee`: while armed the canvas must
-   * take `panOnDrag={false}` whatever the toolbar says, or the interceptor
-   * stops the gesture already running and the NEXT one pans anyway.
+   * The canvas root element, needed by three things that all have to agree on
+   * WHICH canvas they mean: the zoom variable H7 reads, the frame sampler's
+   * transform probe, and the long press's hunt for `.react-flow__pane`. Two
+   * canvases on one page is exactly the `NodeGraph/Perf200` layout, so scoping
+   * them to a root is not hypothetical tidiness.
    */
-  const longPress = useMemo<LassoLongPressOptions>(
-    () => ({
-      rootRef,
-      enabled: longPressLasso,
-      viewport: {
-        get: (): Viewport => reactFlowApi.getViewport(),
-        set: (viewport: Viewport) => {
-          void reactFlowApi.setViewport(viewport, { duration: 0 });
-        },
-      },
-      getNodeRects: (): readonly NodeRect[] =>
-        reactFlowApi.getNodes().map((node) => ({
-          id: node.id,
-          rect: {
-            x: node.position.x,
-            y: node.position.y,
-            width: node.measured?.width ?? node.width ?? 0,
-            height: node.measured?.height ?? node.height ?? 0,
-          },
-        })),
-      onSelect: (ids: readonly NodeId[]) => {
-        const wanted = new Set<string>(ids);
-        reactFlowApi.setNodes((nodes) => selectOnly(nodes, wanted));
-        emit({ t: 'lasso', phase: 'select', ids, haptic: null });
-        // The ordinary selection event too, so a consumer that only cares WHAT
-        // is selected does not have to know a lasso happened.
-        emit({ t: 'selection', ids });
-      },
-      // A WebView cannot buzz. The shell can, so the canvas asks — a HINT, not
-      // a command: whether a buzz is appropriate is the shell's call.
-      onHaptic: () => emit({ t: 'lasso', phase: 'arm', ids: [], haptic: 'selection' }),
-      onCancel: () => emit({ t: 'lasso', phase: 'cancel', ids: [], haptic: null }),
-    }),
-    [emit, longPressLasso, reactFlowApi],
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const emit = useStableEmit(props.onGraphEvent);
+  const onPaint = usePaintEmit(emit, props.readBootMs);
+  const { size, envelope } = useCanvasKnobs(props, coarsePointer);
+  const { reactFlowApi, controller, host, actions } = useCanvasController(props, size, coarsePointer);
+  const interactions = useCanvasInteractions(props, {
+    rootRef,
+    envelope,
+    coarsePointer,
+    controller,
+    reactFlowApi,
+    emit,
+  });
+  const types = useMemo<NodeTypes>(
+    () => ({ [defaultGraphNodeType]: GraphNodeHost, ...props.nodeTypes }),
+    [props.nodeTypes],
   );
 
-  const lasso = useLassoSelect({ mode: interactionMode, longPress });
+  return {
+    props,
+    rootRef,
+    emit,
+    onPaint,
+    size,
+    coarsePointer,
+    envelope,
+    controller,
+    host,
+    actions,
+    types,
+    ...interactions,
+  };
+};
 
+type CanvasViewModel<N extends NodeKindDefs, E extends EdgeKindDefs> = ReturnType<typeof useCanvasView<N, E>>;
+
+/** The root `<div>` class: the package's own, plus the consumer's when given. */
+const rootClass = (className: string | undefined): string =>
+  className !== undefined && className !== '' ? `${graphRootClassName} ${className}` : graphRootClassName;
+
+const CanvasView = <N extends NodeKindDefs, E extends EdgeKindDefs>({
+  props,
+  rootRef,
+  emit,
+  onPaint,
+  size,
+  coarsePointer,
+  envelope,
+  controller,
+  host,
+  actions,
+  types,
+  onNodesChange,
+  guides,
+  snapOptions,
+  lasso,
+  slot,
+}: CanvasViewModel<N, E>) => {
+  const {
+    schema,
+    readOnly = false,
+    onlyRenderVisibleElements = graphCanvasDefaults.onlyRenderVisibleElements,
+    fitView = graphCanvasDefaults.fitView,
+    minZoom = graphCanvasDefaults.minZoom,
+    maxZoom = graphCanvasDefaults.maxZoom,
+    connectionPuck = true,
+    nodeLabel,
+    className,
+    style,
+    children,
+  } = props;
   /**
-   * The imperative handle, filled by `GraphCommandBridge` below.
-   *
-   * `commandSlot` is the DOM shell's own ref when the canvas is inside a
-   * WebView, and this local one on web. One slot either way, so the eleven
-   * commands have exactly one implementation.
+   * H5. The magnetic drop radius is the hit DIAMETER, not React Flow's 20 px
+   * default, so what snaps a connection is the same circle the user can see
+   * and press. 20 px under a 44 px target means a drop that looks on the port
+   * and refuses; 44 under a 24 px target means one that looks off it and takes.
    */
-  const ownSlot = useRef<GraphCommands | null>(null);
-  const slot = props.commandSlot ?? ownSlot;
-
-  /**
-   * A stable forwarder, not the slot itself: the slot is null until React Flow
-   * mounts, and a `graphRef` that handed out null would make a sibling toolbar
-   * fail on the first press after every remount.
-   */
-  const handle = useMemo<NodeGraphHandle>(
-    () => ({
-      fitView: () => slot.current?.fitView(),
-      relayout: () => slot.current?.relayout(),
-      zoomTo: (zoom) => slot.current?.zoomTo(zoom),
-      centerOn: (nodeId) => slot.current?.centerOn(nodeId),
-      setSelection: (ids) => slot.current?.setSelection(ids),
-      exportViewport: () => slot.current?.exportViewport(),
-      undo: () => slot.current?.undo(),
-      redo: () => slot.current?.redo(),
-      perfStart: (label) => slot.current?.perfStart(label),
-      perfStop: (label) => slot.current?.perfStop(label),
-      perfMark: (label) => slot.current?.perfMark(label),
-      setViewport: (x, y, zoom) => slot.current?.setViewport(x, y, zoom),
-      synthPinch: (scale, steps) => slot.current?.synthPinch(scale, steps),
-    }),
-    [slot],
-  );
-  useImperativeHandle(props.graphRef, () => handle, [handle]);
-
-  const types = useMemo<NodeTypes>(() => ({ [defaultGraphNodeType]: GraphNodeHost, ...nodeTypes }), [nodeTypes]);
-
-  // Published to `children`, which mount BELOW the controller. A Tidy or Undo
-  // button has no other way to reach it — see `GraphActions.tsx`.
-  const actions = useMemo<GraphActions>(
-    () => ({
-      relayout: controller.relayout,
-      undo: controller.undo,
-      redo: controller.redo,
-      canUndo: controller.canUndo,
-      canRedo: controller.canRedo,
-      layoutRunner: controller.layoutRunner,
-      lastLayoutMs: controller.lastLayoutMs,
-      layoutPending: controller.layoutPending,
-      nodeCount: controller.document.nodes.length,
-    }),
-    [
-      controller.relayout,
-      controller.undo,
-      controller.redo,
-      controller.canUndo,
-      controller.canRedo,
-      controller.layoutRunner,
-      controller.lastLayoutMs,
-      controller.layoutPending,
-      controller.document.nodes.length,
-    ],
-  );
+  const connectionRadius = portConnectionRadius({ size, coarsePointer });
+  const { onEdgesChange, onConnect } = controller;
 
   return (
     <div
       ref={rootRef}
-      className={
-        className !== undefined && className !== '' ? `${graphRootClassName} ${className}` : graphRootClassName
-      }
+      className={rootClass(className)}
       data-graph-scheme={envelope.scheme}
       style={{ width: '100%', height: '100%', ...style }}>
       <GraphVars
@@ -594,7 +484,7 @@ const NodeGraphCanvas = <N extends NodeKindDefs, E extends EdgeKindDefs>(props: 
                 commands={slot}
                 culling={onlyRenderVisibleElements}
                 emit={emit}
-                host={perfHost}
+                host={props.renderer ?? 'react-flow-web'}
                 rootRef={rootRef}
                 onMounted={props.onCanvasMounted}
               />
@@ -619,6 +509,11 @@ const NodeGraphCanvas = <N extends NodeKindDefs, E extends EdgeKindDefs>(props: 
       </KnobEnvelopeProvider>
     </div>
   );
+};
+
+const NodeGraphCanvas = <N extends NodeKindDefs, E extends EdgeKindDefs>(props: NodeGraphWebProps<N, E>) => {
+  const view = useCanvasView(props);
+  return <CanvasView {...view} />;
 };
 
 /**

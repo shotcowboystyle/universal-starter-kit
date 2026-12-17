@@ -34,6 +34,15 @@ const preflightOnce = async (inFlight: RefObject<boolean>): Promise<CameraPrefli
   }
 };
 
+/** Wrap a change handler so it is a no-op while the field is disabled or read-only. */
+const unlessLocked =
+  (locked: boolean, handler: (value: string) => void) =>
+  (value: string): void => {
+    if (!locked) {
+      handler(value);
+    }
+  };
+
 const ScanToggleButton = ({
   isScanning,
   icon,
@@ -130,23 +139,45 @@ const BarcodeArea = ({
   />
 );
 
-const BarcodeInput = ({
-  value,
-  onValueChange,
-  disabled,
-  readOnly,
-  enableScan,
-  formats,
-  compact,
-  knobProps,
-  barcodeIcon,
-  scanIcon,
-  stopIcon,
-  required,
-  hasError,
-  id,
-  hasLabel,
-}: {
+/**
+ * Scan session state. Verify camera availability BEFORE presenting the scanner
+ * surface. Pre-flight failure renders an inline error at the field and the
+ * surface never mounts (no mount-fail-unmount flicker). The scan button stays
+ * enabled — pressing it again re-runs the pre-flight.
+ */
+const useBarcodeScan = () => {
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const preflightingRef = useRef(false);
+  const toggleScan = async () => {
+    if (isScanning) {
+      setIsScanning(false);
+      return;
+    }
+    const result = await preflightOnce(preflightingRef);
+    if (result === undefined) {
+      return;
+    }
+    setScanError(result.ok ? null : result.reason);
+    setIsScanning(result.ok);
+  };
+  const closeScanner = () => {
+    setIsScanning(false);
+  };
+  return { isScanning, scanError, setScanError, toggleScan, closeScanner };
+};
+
+const ScanErrorText = ({ message, knobProps }: { message: string | null; knobProps: KnobProps }) =>
+  message === null || message === '' ? null : (
+    <Text
+      {...knobProps.body}
+      color={formCommonColors.error}
+      fontSize="$2">
+      {message}
+    </Text>
+  );
+
+const BarcodeInput = (props: {
   value: string;
   onValueChange: (v: string) => void;
   disabled: boolean;
@@ -163,40 +194,32 @@ const BarcodeInput = ({
   id?: string;
   hasLabel?: boolean;
 }) => {
-  const [isScanning, setIsScanning] = useState(false);
-  const [scanError, setScanError] = useState<string | null>(null);
-  const preflightingRef = useRef(false);
+  const {
+    value,
+    onValueChange,
+    disabled,
+    readOnly,
+    enableScan,
+    formats,
+    compact,
+    knobProps,
+    barcodeIcon,
+    scanIcon,
+    stopIcon,
+    required,
+    hasError,
+    id,
+    hasLabel,
+  } = props;
+  const { isScanning, scanError, setScanError, toggleScan, closeScanner } = useBarcodeScan();
   const inTableCell = useIsInTableCell();
   const activeScanIcon = isScanning ? stopIcon : scanIcon;
   const showScan = enableScan && !readOnly;
   const showClear = Boolean(value) && !readOnly && !disabled && !isScanning;
   const showPreview = Boolean(value) && !isScanning && !inTableCell;
 
-  // Verify camera availability BEFORE presenting
-  // the scanner surface. Pre-flight failure renders an inline error at the
-  // field and the surface never mounts (no mount-fail-unmount flicker). The
-  // scan button stays enabled — pressing it again re-runs the pre-flight.
-  const handleScanPress = async () => {
-    if (isScanning) {
-      setIsScanning(false);
-      return;
-    }
-    const result = await preflightOnce(preflightingRef);
-    if (result === undefined) {
-      return;
-    }
-    if (result.ok) {
-      setScanError(null);
-      setIsScanning(true);
-    } else {
-      setScanError(result.reason);
-    }
-  };
-
+  // onValueChange is already a no-op while disabled/read-only (see unlessLocked).
   const handleClear = () => {
-    if (disabled || readOnly) {
-      return;
-    }
     onValueChange('');
   };
 
@@ -234,7 +257,7 @@ const BarcodeInput = ({
               icon={activeScanIcon}
               disabled={disabled}
               onPress={() => {
-                void handleScanPress();
+                void toggleScan();
               }}
             />
           ) : null}
@@ -255,21 +278,15 @@ const BarcodeInput = ({
         active={isScanning}
         onScan={onValueChange}
         onError={setScanError}
-        onClose={() => {
-          setIsScanning(false);
-        }}
+        onClose={closeScanner}
         knobProps={knobProps}
         formats={formats}
         compact={compact}
       />
-      {scanError !== null && scanError !== '' && (
-        <Text
-          {...knobProps.body}
-          color={formCommonColors.error}
-          fontSize="$2">
-          {scanError}
-        </Text>
-      )}
+      <ScanErrorText
+        message={scanError}
+        knobProps={knobProps}
+      />
     </>
   );
 };
@@ -303,31 +320,32 @@ const defaultBarcodeIcon = <BarcodeIcon size={18} />;
 const defaultScanIcon = <CameraIcon size={18} />;
 const defaultStopIcon = <XIcon size={18} />;
 
-export const Barcode = ({
-  name,
-  form: formProp,
-  validators,
-  label,
-  labelProps,
-  helperText,
-  error,
-  required,
-  size,
-  id: idProp,
-  value,
-  defaultValue,
-  onChange,
-  onBlur,
-  disabled,
-  readOnly,
-  enableScan = true,
-  formats,
-  barcodeIcon = defaultBarcodeIcon,
-  scanIcon = defaultScanIcon,
-  stopIcon = defaultStopIcon,
-  skeleton,
-  compact,
-}: BarcodeProps) => {
+export const Barcode = (props: BarcodeProps) => {
+  const {
+    name,
+    form: formProp,
+    validators,
+    label,
+    labelProps,
+    helperText,
+    error,
+    required,
+    size,
+    id: idProp,
+    value,
+    defaultValue,
+    onChange,
+    onBlur,
+    disabled,
+    readOnly,
+    enableScan = true,
+    formats,
+    barcodeIcon = defaultBarcodeIcon,
+    scanIcon = defaultScanIcon,
+    stopIcon = defaultStopIcon,
+    skeleton,
+    compact,
+  } = props;
   const { resolvedForm, knobProps, id } = useFormField({
     form: formProp,
     id: idProp,
@@ -337,17 +355,26 @@ export const Barcode = ({
   const isControlled = value !== undefined;
   const [uncontrolled, setUncontrolled] = useState(() => defaultValue ?? '');
 
-  const iconProps = { barcodeIcon, scanIcon, stopIcon };
-
   const standaloneValue = isControlled ? (value ?? '') : uncontrolled;
-  const onStandaloneChange = (next: string) => {
-    if (disabled || readOnly) {
-      return;
-    }
+  const onStandaloneChange = unlessLocked(!!disabled || !!readOnly, (next) => {
     if (!isControlled) {
       setUncontrolled(next);
     }
     onChange?.(next);
+  });
+  const inputProps = {
+    disabled: !!disabled,
+    readOnly: !!readOnly,
+    enableScan,
+    formats,
+    compact,
+    knobProps,
+    required,
+    id,
+    hasLabel: hasContent(label),
+    barcodeIcon,
+    scanIcon,
+    stopIcon,
   };
 
   // Render skeleton placeholder
@@ -367,35 +394,18 @@ export const Barcode = ({
     );
   }
 
+  // FieldLayout owns the dimWhole assembly dim (keepLabel pins the sibling
+  // label/helper readable) — it needs the disabled state.
+  const layoutProps = { id, label, labelProps, error, helperText, required, size, knobProps, onBlur, disabled };
+
   if (resolvedForm === undefined || name === undefined || name === '') {
     return (
-      <FieldLayout
-        id={id}
-        label={label}
-        labelProps={labelProps}
-        error={error}
-        helperText={helperText}
-        required={required}
-        size={size}
-        knobProps={knobProps}
-        onBlur={onBlur}
-        // FieldLayout owns the dimWhole assembly dim (keepLabel pins
-        // the sibling label/helper readable) — it needs the disabled state.
-        disabled={disabled}>
+      <FieldLayout {...layoutProps}>
         <BarcodeInput
+          {...inputProps}
           value={standaloneValue}
           onValueChange={onStandaloneChange}
-          disabled={!!disabled}
-          readOnly={!!readOnly}
-          enableScan={enableScan}
-          formats={formats}
-          compact={compact}
-          knobProps={knobProps}
-          required={required}
           hasError={hasErrorValue(error)}
-          id={id}
-          hasLabel={hasContent(label)}
-          {...iconProps}
         />
       </FieldLayout>
     );
@@ -403,41 +413,20 @@ export const Barcode = ({
 
   return (
     <BoundFieldLayout
+      {...layoutProps}
       form={resolvedForm}
       name={name}
       defaultValue={defaultValue}
-      validators={resolvedValidators}
-      id={id}
-      label={label}
-      labelProps={labelProps}
-      error={error}
-      helperText={helperText}
-      required={required}
-      size={size}
-      knobProps={knobProps}
-      onBlur={onBlur}
-      disabled={disabled}>
+      validators={resolvedValidators}>
       {(field, resolvedError) => (
         <BarcodeInput
+          {...inputProps}
           value={field.state.value ?? ''}
-          onValueChange={(v) => {
-            if (disabled || readOnly) {
-              return;
-            }
+          onValueChange={unlessLocked(!!disabled || !!readOnly, (v) => {
             field.handleChange(v);
             onChange?.(v);
-          }}
-          disabled={!!disabled}
-          readOnly={!!readOnly}
-          enableScan={enableScan}
-          formats={formats}
-          compact={compact}
-          knobProps={knobProps}
-          required={required}
+          })}
           hasError={hasErrorValue(resolvedError)}
-          id={id}
-          hasLabel={hasContent(label)}
-          {...iconProps}
         />
       )}
     </BoundFieldLayout>

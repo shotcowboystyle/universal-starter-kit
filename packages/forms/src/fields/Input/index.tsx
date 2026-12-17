@@ -273,6 +273,18 @@ const renderTrailing = (
   );
 };
 
+const COPY_ACTIVATION_KEYS = new Set(['Enter', ' ']);
+
+/** Enter / Space on the copy cap copy the value instead of bubbling. */
+const activateCopyOnKey = (event: KeyEventArgs[0], isDisabled: boolean, activateCopy: () => void): void => {
+  if (isDisabled || event === undefined || !COPY_ACTIVATION_KEYS.has(event.key)) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  activateCopy();
+};
+
 const renderCopyButton = (ctx: InputBoxContext, activateCopy: () => void): ReactElement => {
   const { belowFloor, disabled, resolvedSize, visualHeight } = ctx;
   const isDisabled = disabled === true;
@@ -289,15 +301,7 @@ const renderCopyButton = (ctx: InputBoxContext, activateCopy: () => void): React
       onPress={isDisabled ? undefined : activateCopy}
       // Button types onKeyDown as a no-arg handler, but on web it receives the key event.
       onKeyDown={(...args: KeyEventArgs) => {
-        const [event] = args;
-        if (isDisabled || event === undefined) {
-          return;
-        }
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          event.stopPropagation();
-          activateCopy();
-        }
+        activateCopyOnKey(args[0], isDisabled, activateCopy);
       }}>
       <InputParts.Icon aria-hidden>
         <ClipboardIcon />
@@ -343,75 +347,15 @@ const renderInputBox = (
   );
 };
 
-export const Input = ({
-  name,
-  form: formProp,
-  validators,
-  label,
-  labelProps,
-  labelHidden,
-  'aria-label': ariaLabel,
-  helperText,
-  error,
-  required,
-  disabled,
-  size,
-  id: idProp,
-  value,
-  defaultValue,
-  onChange,
-  onChangeText,
-  onBlur,
-  secureTextEntry,
-  placeholder,
-  multiline,
-  maxLength,
-  keyboardType,
-  textContentType,
-  autoComplete,
-  purpose,
-  readOnly,
-  linkResolver,
-  leftIcon,
-  rightIcon,
-  rightIconInteractive,
-  inputProps,
-  children,
-  skeleton,
-  compact,
-  chromeless,
-  copy,
-  onCopyResult,
-}: InputProps) => {
-  const hydrationTouch = useTouchSurface();
-  const { resolvedForm, knobProps, control, id } = useFormField({
-    form: formProp,
-    id: idProp,
-    compact,
-  });
-  const inputRef = useRef<TamaguiElement>(null);
-  const focusTrigger = useForwardFocus(inputRef);
-  if (isWeb) {
-    ensureInputFieldRingOffset();
-  }
+type InputBoxContract = ReturnType<typeof buildBoxContract>;
 
-  const resolvedValidators = useResolvedValidators(required, validators, label, name);
-
-  // Purpose → autocomplete token + keyboard hints (DG §32). Explicit
-  // autoComplete/keyboardType/inputProps below eject per key.
-  const purposeInputProps = resolveFieldInputProps(purpose, autoComplete);
-
-  // density ≠ size: compact steps knobProps.sizeToken; an explicit `size`
-  // ejects only the painted box height and leaves density alone.
-  // SAFETY: knobProps.sizeToken is always a Tamagui size token; the cast only narrows its string type.
-  const resolvedSize = (size ?? knobProps.sizeToken) as SizeTokens;
-  const visualHeight = getFieldHeight(resolvedSize, 1, hydrationTouch);
-  const belowFloor = visualHeight < MIN_PRESS_TARGET;
-  const visibleLabel = labelHidden ? undefined : label;
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- label is ReactNode; only a string can serve as aria-label
-  const resolvedAriaLabel = ariaLabel ?? (labelHidden && typeof label === 'string' ? label : undefined);
-
-  const boxContract = {
+const buildBoxContract = (
+  knobProps: ReturnType<typeof useFormField>['knobProps'],
+  resolvedSize: SizeTokens,
+  visualHeight: number,
+  belowFloor: boolean,
+) =>
+  ({
     size: resolvedSize,
     'data-density': knobProps.density,
     'data-size': String(resolvedSize),
@@ -423,7 +367,139 @@ export const Input = ({
     'data-ring-offset': '0',
     'data-mp-input-field': 'true',
     ...(belowFloor ? { hitSlop: pressTargetHitSlop(visualHeight) } : undefined),
-  } as const;
+  }) as const;
+
+/** The visible label (unless hidden) and the accessible name (explicit, or the hidden label's text). */
+const resolveLabelNames = (label: ReactNode, ariaLabel: string | undefined, labelHidden = false) => {
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- label is ReactNode; only a string can serve as aria-label
+  const hiddenLabelText = labelHidden && typeof label === 'string' ? label : undefined;
+  return { visibleLabel: labelHidden ? undefined : label, resolvedAriaLabel: ariaLabel ?? hiddenLabelText };
+};
+
+/** Identifier values (tokens, URLs) ride the mono register. */
+const IDENTIFIER_PROPS = {
+  fontFamily: '$mono',
+  letterSpacing: 0,
+  'data-register': 'identifier',
+} as const;
+
+const useCopyHandler = (onCopyResult: ((ok: boolean) => void) | undefined) =>
+  useCallback(
+    async (text: string) => {
+      const ok = await writeToClipboard(text);
+      onCopyResult?.(ok);
+    },
+    [onCopyResult],
+  );
+
+/** FieldLayout keeps the label/helper anatomy; only the control chrome is the skeleton. */
+export const InputSkeleton = ({
+  layout,
+  error,
+  size,
+  height,
+  radius,
+}: {
+  layout: Omit<ComponentProps<typeof FieldLayout>, 'children' | 'error'>;
+  error: ComponentProps<typeof FieldLayout>['error'];
+  size: SizeTokens;
+  height: number;
+  radius?: { borderRadius: string | number };
+}) => (
+  <FieldLayout
+    {...layout}
+    error={error}>
+    <InputParts size={size}>
+      <Skeleton
+        variant="rounded"
+        width="100%"
+        height={height}
+        {...radius}
+      />
+    </InputParts>
+  </FieldLayout>
+);
+
+interface InputFrameInput {
+  form: InputProps['form'];
+  id: InputProps['id'];
+  compact: InputProps['compact'];
+  required: InputProps['required'];
+  validators: InputProps['validators'];
+  label: InputProps['label'];
+  name: InputProps['name'];
+}
+
+/** Shared per-field wiring: touch surface, form/knob resolution, the focus ref and the resolved validators. */
+const useInputFrame = ({ form, id: idProp, compact, required, validators, label, name }: InputFrameInput) => {
+  const hydrationTouch = useTouchSurface();
+  const { resolvedForm, knobProps, control, id } = useFormField({ form, id: idProp, compact });
+  const inputRef = useRef<TamaguiElement>(null);
+  const focusTrigger = useForwardFocus(inputRef);
+  if (isWeb) {
+    ensureInputFieldRingOffset();
+  }
+  const resolvedValidators = useResolvedValidators(required, validators, label, name);
+  return { hydrationTouch, resolvedForm, knobProps, control, id, inputRef, focusTrigger, resolvedValidators };
+};
+
+export const Input = (props: InputProps) => {
+  const {
+    name,
+    form: formProp,
+    validators,
+    label,
+    labelProps,
+    labelHidden,
+    'aria-label': ariaLabel,
+    helperText,
+    error,
+    required,
+    disabled,
+    size,
+    id: idProp,
+    value,
+    defaultValue,
+    onChange,
+    onChangeText,
+    onBlur,
+    secureTextEntry,
+    placeholder,
+    multiline,
+    maxLength,
+    keyboardType,
+    textContentType,
+    autoComplete,
+    purpose,
+    readOnly,
+    linkResolver,
+    leftIcon,
+    rightIcon,
+    rightIconInteractive,
+    inputProps,
+    children,
+    skeleton,
+    compact,
+    chromeless,
+    copy,
+    onCopyResult,
+  } = props;
+  const { hydrationTouch, resolvedForm, knobProps, control, id, inputRef, focusTrigger, resolvedValidators } =
+    useInputFrame({ form: formProp, id: idProp, compact, required, validators, label, name });
+
+  // Purpose → autocomplete token + keyboard hints (DG §32). Explicit
+  // autoComplete/keyboardType/inputProps below eject per key.
+  const purposeInputProps = resolveFieldInputProps(purpose, autoComplete);
+
+  // density ≠ size: compact steps knobProps.sizeToken; an explicit `size`
+  // ejects only the painted box height and leaves density alone.
+  // SAFETY: knobProps.sizeToken is always a Tamagui size token; the cast only narrows its string type.
+  const resolvedSize = (size ?? knobProps.sizeToken) as SizeTokens;
+  const visualHeight = getFieldHeight(resolvedSize, 1, hydrationTouch);
+  const belowFloor = visualHeight < MIN_PRESS_TARGET;
+  const { visibleLabel, resolvedAriaLabel } = resolveLabelNames(label, ariaLabel, labelHidden);
+  const hasChildren = Boolean(children);
+  const boxContract: InputBoxContract = buildBoxContract(knobProps, resolvedSize, visualHeight, belowFloor);
 
   // Chromeless strips border + fill for toolbar bands. The ring
   // stays on InputParts.Box (whole frame, icons included; text-entry
@@ -449,41 +525,20 @@ export const Input = ({
 
   const areaName = resolveAreaName(Boolean(visibleLabel), resolvedAriaLabel);
 
-  const handleCopy = useCallback(
-    async (text: string) => {
-      const ok = await writeToClipboard(text);
-      onCopyResult?.(ok);
-    },
-    [onCopyResult],
-  );
+  const handleCopy = useCopyHandler(onCopyResult);
 
-  // Identifier values (tokens, URLs) ride the mono register.
-  const identifierProps = copy
-    ? ({
-        fontFamily: '$mono',
-        letterSpacing: 0,
-        'data-register': 'identifier',
-      } as const)
-    : undefined;
+  const identifierProps = copy ? IDENTIFIER_PROPS : undefined;
 
-  // Render skeleton placeholder — FieldLayout keeps label/helper anatomy;
-  // only the control chrome is the skeleton.
-  const hasChildren = Boolean(children);
   const hasError = Boolean(error);
 
   if (skeleton === true) {
     return (
-      <FieldLayout
-        {...layoutBind}
-        error={error}>
-        <InputParts size={resolvedSize}>
-          <Skeleton
-            variant="rounded"
-            width="100%"
-            height={visualHeight}
-          />
-        </InputParts>
-      </FieldLayout>
+      <InputSkeleton
+        layout={layoutBind}
+        error={error}
+        size={resolvedSize}
+        height={visualHeight}
+      />
     );
   }
 

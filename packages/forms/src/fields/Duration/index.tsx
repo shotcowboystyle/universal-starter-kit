@@ -1,7 +1,7 @@
 import { ClockIcon } from '@phosphor-icons/react';
 import { useTouchSurface, sizeRecipeForToken } from '@repo/theme';
 import type { KnobProps } from '@repo/theme';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { useCallback, useState } from 'react';
 import type { SizeTokens } from 'tamagui';
 import { Text, XStack, YStack, isWeb } from 'tamagui';
@@ -73,22 +73,66 @@ const defaultPresets: DurationPreset[] = [
 /** Preset chips stay on the $2 row (28px). The field size knob does not reach them. */
 export const DURATION_PRESET_SIZE = '$2' as const;
 
-const DurationSegment = ({
-  id,
-  unit,
-  ariaLabel,
-  value,
-  onCommit,
-  onPasteDuration,
+const SEGMENT_ARROW_STEPS = new Map<string, (value: number) => number>([
+  ['ArrowUp', (value) => value + 1],
+  ['ArrowDown', (value) => Math.max(0, value - 1)],
+]);
+
+const DIGITS_ONLY = /^\d+$/u;
+
+interface SegmentWebInput {
+  locked: boolean;
+  value: number;
+  setDraft: (draft: string | null) => void;
+  onCommit: (next: number) => void;
+  commitDraft: () => void;
+  onPasteDuration: (seconds: number) => void;
+}
+
+/** Web-only: arrow stepping, Enter commit, and whole-duration paste. */
+const segmentWebProps = ({ locked, value, setDraft, onCommit, commitDraft, onPasteDuration }: SegmentWebInput) => ({
+  fontVariantNumeric: 'tabular-nums' as const,
+  onKeyDown: locked
+    ? undefined
+    : (e: KeyEventLike) => {
+        const key = e?.nativeEvent?.key ?? e?.key;
+        const step = SEGMENT_ARROW_STEPS.get(key ?? '');
+        if (step) {
+          e?.preventDefault?.();
+          setDraft(null);
+          onCommit(step(value));
+        } else if (key === 'Enter') {
+          e?.preventDefault?.();
+          commitDraft();
+        }
+      },
+  onPaste: locked
+    ? undefined
+    : (e: PasteEventLike) => {
+        const text = e?.clipboardData?.getData?.('text') ?? '';
+        const parsed = parseDurationText(text);
+        if (parsed == null) {
+          return;
+        }
+        e?.preventDefault?.();
+        setDraft(null);
+        onPasteDuration(parsed);
+      },
+});
+
+const segmentAriaProps = ({
   disabled,
   readOnly,
-  knobProps,
-  wide,
-  placeholder,
   required,
   hasError,
-  sizeToken,
-}: {
+}: Pick<DurationSegmentProps, 'disabled' | 'readOnly' | 'required' | 'hasError'>) => ({
+  'aria-disabled': disabled === true ? true : undefined,
+  'aria-readonly': readOnly === true ? true : undefined,
+  'aria-required': required === true ? true : undefined,
+  'aria-invalid': hasError === true ? true : undefined,
+});
+
+interface DurationSegmentProps {
   id?: string;
   unit: string;
   ariaLabel: string;
@@ -103,7 +147,25 @@ const DurationSegment = ({
   required?: boolean;
   hasError?: boolean;
   sizeToken: string;
-}) => {
+}
+
+const DurationSegment = (props: DurationSegmentProps) => {
+  const {
+    id,
+    unit,
+    ariaLabel,
+    value,
+    onCommit,
+    onPasteDuration,
+    disabled,
+    readOnly,
+    knobProps,
+    wide,
+    placeholder,
+    required,
+    hasError,
+    sizeToken,
+  } = props;
   const [draft, setDraft] = useState<string | null>(null);
   const shown = draft ?? (wide ? String(value) : String(value).padStart(2, '0'));
   const locked = disabled === true || readOnly === true;
@@ -135,10 +197,7 @@ const DurationSegment = ({
         disabled={disabled}
         readOnly={readOnly}
         aria-label={ariaLabel}
-        aria-disabled={disabled === true ? true : undefined}
-        aria-readonly={readOnly === true ? true : undefined}
-        aria-required={required === true ? true : undefined}
-        aria-invalid={hasError === true ? true : undefined}
+        {...segmentAriaProps({ disabled, readOnly, required, hasError })}
         color={formCommonColors.text}
         textAlign="right"
         {...knobProps.controlType}
@@ -156,13 +215,9 @@ const DurationSegment = ({
         maxLength={wide ? 5 : 3}
         {...(isWeb && disabled ? { tabIndex: -1 } : undefined)}
         onChangeText={(text) => {
-          if (locked) {
-            return;
+          if (!locked && (text === '' || DIGITS_ONLY.test(text))) {
+            setDraft(text);
           }
-          if (text !== '' && !/^\d+$/u.test(text)) {
-            return;
-          }
-          setDraft(text);
         }}
         onBlur={locked ? undefined : commitDraft}
         onFocus={
@@ -172,40 +227,7 @@ const DurationSegment = ({
                 setDraft(String(value));
               }
         }
-        {...(isWeb
-          ? {
-              fontVariantNumeric: 'tabular-nums',
-              onKeyDown: locked
-                ? undefined
-                : (e: KeyEventLike) => {
-                    const key = e?.nativeEvent?.key ?? e?.key;
-                    if (key === 'ArrowUp') {
-                      e?.preventDefault?.();
-                      setDraft(null);
-                      onCommit(value + 1);
-                    } else if (key === 'ArrowDown') {
-                      e?.preventDefault?.();
-                      setDraft(null);
-                      onCommit(Math.max(0, value - 1));
-                    } else if (key === 'Enter') {
-                      e?.preventDefault?.();
-                      commitDraft();
-                    }
-                  },
-              onPaste: locked
-                ? undefined
-                : (e: PasteEventLike) => {
-                    const text = e?.clipboardData?.getData?.('text') ?? '';
-                    const parsed = parseDurationText(text);
-                    if (parsed == null) {
-                      return;
-                    }
-                    e?.preventDefault?.();
-                    setDraft(null);
-                    onPasteDuration(parsed);
-                  },
-            }
-          : {})}
+        {...(isWeb ? segmentWebProps({ locked, value, setDraft, onCommit, commitDraft, onPasteDuration }) : {})}
       />
       <Text
         {...knobProps.body}
@@ -218,22 +240,45 @@ const DurationSegment = ({
   );
 };
 
-const DurationControl = ({
-  seconds,
-  onChange,
-  disabled,
-  readOnly,
+interface SegmentSpec {
+  part: keyof DurationParts;
+  id: string | undefined;
+  unit: string;
+  ariaLabel: string;
+  wide?: boolean;
+  placeholder?: string;
+}
+
+/** The d / h / m / s segments to render; hours is the wide, primary-id segment when days are hidden. */
+const durationSegmentSpecs = ({
   hideDays,
   showSeconds,
-  clockIcon,
-  hasError,
   id,
-  hasLabel,
   placeholder,
-  required,
-  size,
-  knobProps,
 }: {
+  hideDays: boolean;
+  showSeconds: boolean;
+  id?: string;
+  placeholder?: string;
+}): SegmentSpec[] => {
+  const all: (SegmentSpec & { show: boolean })[] = [
+    { part: 'days', id, unit: t('d'), ariaLabel: t('Days'), placeholder, show: !hideDays },
+    {
+      part: 'hours',
+      id: hideDays ? id : `${id}-hours`,
+      unit: t('h'),
+      ariaLabel: t('Hours'),
+      wide: true,
+      placeholder: hideDays ? placeholder : undefined,
+      show: true,
+    },
+    { part: 'minutes', id: `${id}-minutes`, unit: t('m'), ariaLabel: t('Min'), show: true },
+    { part: 'seconds', id: `${id}-seconds`, unit: t('s'), ariaLabel: t('Sec'), show: showSeconds },
+  ];
+  return all.filter((spec) => spec.show);
+};
+
+const DurationControl = (props: {
   seconds: number;
   onChange: (seconds: number) => void;
   disabled?: boolean;
@@ -249,11 +294,28 @@ const DurationControl = ({
   size?: SizeTokens;
   knobProps: KnobProps;
 }) => {
+  const {
+    seconds,
+    onChange,
+    disabled,
+    readOnly,
+    hideDays,
+    showSeconds,
+    clockIcon,
+    hasError,
+    id,
+    hasLabel,
+    placeholder,
+    required,
+    size,
+    knobProps,
+  } = props;
   const parts = secondsToParts(seconds, hideDays);
   const effectiveSize = size === undefined || size === '' || size === 0 ? knobProps.sizeToken : size;
   const sizeToken = String(effectiveSize);
   const recipe = sizeRecipeForToken(sizeToken);
   const resolvedClock = clockIcon === undefined ? <ClockIcon size={recipe.iconSize} /> : clockIcon;
+  const segmentSpecs = durationSegmentSpecs({ hideDays, showSeconds, id, placeholder });
 
   const commitParts = useCallback(
     (patch: Partial<DurationParts>) => {
@@ -296,77 +358,27 @@ const DurationControl = ({
             gap={recipe.gap}
             data-duration-row="">
             {resolvedClock == null ? null : <InputParts.Icon adornment="leading">{resolvedClock}</InputParts.Icon>}
-            {hideDays ? null : (
+            {segmentSpecs.map((spec) => (
               <DurationSegment
-                id={id}
-                unit={t('d')}
-                ariaLabel={t('Days')}
-                value={parts.days}
-                onCommit={(days) => {
-                  commitParts({ days });
+                key={spec.part}
+                id={spec.id}
+                unit={spec.unit}
+                ariaLabel={spec.ariaLabel}
+                value={parts[spec.part]}
+                onCommit={(next) => {
+                  commitParts({ [spec.part]: next });
                 }}
                 onPasteDuration={onChange}
                 disabled={disabled}
                 readOnly={readOnly}
                 knobProps={knobProps}
-                placeholder={placeholder}
+                wide={spec.wide}
+                placeholder={spec.placeholder}
                 required={required}
                 hasError={hasError}
                 sizeToken={sizeToken}
               />
-            )}
-            <DurationSegment
-              id={hideDays ? id : `${id}-hours`}
-              unit={t('h')}
-              ariaLabel={t('Hours')}
-              value={parts.hours}
-              onCommit={(hours) => {
-                commitParts({ hours });
-              }}
-              onPasteDuration={onChange}
-              disabled={disabled}
-              readOnly={readOnly}
-              knobProps={knobProps}
-              wide
-              placeholder={hideDays ? placeholder : undefined}
-              required={required}
-              hasError={hasError}
-              sizeToken={sizeToken}
-            />
-            <DurationSegment
-              id={`${id}-minutes`}
-              unit={t('m')}
-              ariaLabel={t('Min')}
-              value={parts.minutes}
-              onCommit={(minutes) => {
-                commitParts({ minutes });
-              }}
-              onPasteDuration={onChange}
-              disabled={disabled}
-              readOnly={readOnly}
-              knobProps={knobProps}
-              required={required}
-              hasError={hasError}
-              sizeToken={sizeToken}
-            />
-            {showSeconds ? (
-              <DurationSegment
-                id={`${id}-seconds`}
-                unit={t('s')}
-                ariaLabel={t('Sec')}
-                value={parts.seconds}
-                onCommit={(secs) => {
-                  commitParts({ seconds: secs });
-                }}
-                onPasteDuration={onChange}
-                disabled={disabled}
-                readOnly={readOnly}
-                knobProps={knobProps}
-                required={required}
-                hasError={hasError}
-                sizeToken={sizeToken}
-              />
-            ) : null}
+            ))}
           </XStack>
         </InputParts.Section>
       </InputParts.Box>
@@ -438,31 +450,63 @@ export interface DurationProps extends ValueFieldProps<number> {
   compact?: boolean;
 }
 
-export const Duration = ({
-  name,
-  form: formProp,
-  validators,
-  label,
-  labelProps,
-  helperText,
-  error,
-  required,
-  size,
-  id: idProp,
-  value,
-  defaultValue,
-  onChange,
-  onBlur,
-  disabled,
-  readOnly,
-  showSeconds = false,
-  hideDays = true,
-  presets = defaultPresets,
-  placeholder = t('Select duration'),
-  clockIcon,
-  skeleton,
-  compact,
-}: DurationProps) => {
+interface DurationBodyProps {
+  current: number;
+  onValueChange: (seconds: number) => void;
+  hasError?: boolean;
+  presets: DurationPreset[];
+  control: Omit<ComponentProps<typeof DurationControl>, 'seconds' | 'onChange' | 'hasError'>;
+}
+
+const DurationBody = ({ current, onValueChange, hasError = false, presets, control }: DurationBodyProps) => {
+  const inTableCell = useIsInTableCell();
+  const { knobProps, readOnly, disabled } = control;
+  return (
+    <YStack {...knobProps.gap}>
+      <DurationControl
+        {...control}
+        seconds={current}
+        onChange={onValueChange}
+        hasError={hasError}
+      />
+      {readOnly === true || disabled === true || inTableCell ? null : (
+        <DurationPresets
+          seconds={current}
+          presets={presets}
+          onChange={onValueChange}
+          knobProps={knobProps}
+        />
+      )}
+    </YStack>
+  );
+};
+
+export const Duration = (props: DurationProps) => {
+  const {
+    name,
+    form: formProp,
+    validators,
+    label,
+    labelProps,
+    helperText,
+    error,
+    required,
+    size,
+    id: idProp,
+    value,
+    defaultValue,
+    onChange,
+    onBlur,
+    disabled,
+    readOnly,
+    showSeconds = false,
+    hideDays = true,
+    presets = defaultPresets,
+    placeholder = t('Select duration'),
+    clockIcon,
+    skeleton,
+    compact,
+  } = props;
   const hydrationTouch = useTouchSurface();
   const { resolvedForm, knobProps, id } = useFormField({
     form: formProp,
@@ -473,7 +517,6 @@ export const Duration = ({
   const isControlled = value !== undefined;
   const [internal, setInternal] = useState(() => normalizeSeconds(defaultValue ?? 0));
   const seconds = normalizeSeconds(isControlled ? value : internal);
-  const inTableCell = useIsInTableCell();
   // SAFETY: the size prop and knobProps.sizeToken are both tamagui size tokens.
   const resolvedSize = (size ?? knobProps.sizeToken) as SizeTokens;
   const visualHeight = getFieldHeight(resolvedSize, 1, hydrationTouch);
@@ -509,33 +552,27 @@ export const Duration = ({
     );
   }
 
+  const control = {
+    disabled,
+    readOnly,
+    hideDays,
+    showSeconds,
+    clockIcon,
+    id,
+    hasLabel: Boolean(label),
+    placeholder,
+    required,
+    size,
+    knobProps,
+  };
   const fieldBody = (current: number, onValueChange: (s: number) => void, hasError = false) => (
-    <YStack {...knobProps.gap}>
-      <DurationControl
-        seconds={current}
-        onChange={onValueChange}
-        disabled={disabled}
-        readOnly={readOnly}
-        hideDays={hideDays}
-        showSeconds={showSeconds}
-        clockIcon={clockIcon}
-        hasError={hasError}
-        id={id}
-        hasLabel={Boolean(label)}
-        placeholder={placeholder}
-        required={required}
-        size={size}
-        knobProps={knobProps}
-      />
-      {readOnly === true || disabled === true || inTableCell ? null : (
-        <DurationPresets
-          seconds={current}
-          presets={presets}
-          onChange={onValueChange}
-          knobProps={knobProps}
-        />
-      )}
-    </YStack>
+    <DurationBody
+      current={current}
+      onValueChange={onValueChange}
+      hasError={hasError}
+      presets={presets}
+      control={control}
+    />
   );
 
   if (resolvedForm == null || name === undefined || name === '') {

@@ -10,7 +10,7 @@ import { ChartSurface } from './ChartSurface';
 import { datumEventProps, resolveCartesianPlot, resolveSeriesFills } from './compose-chart';
 import { createBandScale, createLinearScale, formatChartValue, valueDomain } from './math';
 import { BarSeries } from './series';
-import type { ChartDatum, ChartDatumEvents } from './types';
+import type { ChartDatum, ChartDatumEvents, ChartSize } from './types';
 import { useChartTheme } from './use-chart-theme';
 
 export interface BarChartProps extends ChartDatumEvents, Omit<YStackProps, 'children' | 'width' | 'height'> {
@@ -47,30 +47,116 @@ export interface BarChartProps extends ChartDatumEvents, Omit<YStackProps, 'chil
   domain?: [number, number];
 }
 
+interface BarPlotProps {
+  size: ChartSize;
+  data: ChartDatum[];
+  domainProp: [number, number] | undefined;
+  yTicks: number;
+  showXAxis: boolean;
+  showYAxis: boolean;
+  showGrid: boolean;
+  format: (value: number) => string;
+  fontSize: number;
+  fills: string[];
+  datumProps: ReturnType<typeof datumEventProps>;
+}
+
+const BarPlot = ({
+  size,
+  data,
+  domainProp,
+  yTicks,
+  showXAxis,
+  showYAxis,
+  showGrid,
+  format,
+  fontSize,
+  fills,
+  datumProps,
+}: BarPlotProps) => {
+  const domain = domainProp ?? valueDomain(data.map((datum) => datum.value));
+  // Explicit domains stay literal (nice: false) so a shared 0–255
+  // scale does not drift to 0–260. Auto domains still nice for ticks.
+  const nice = domainProp ? false : undefined;
+  const plot = resolveCartesianPlot({
+    size,
+    domain,
+    nice,
+    yTicks,
+    showXAxis,
+    showYAxis,
+    format,
+    fontSize,
+    count: data.length,
+  });
+  if (!plot) {
+    return null;
+  }
+  const xScale = createBandScale({
+    domain: data.map((datum) => datum.label),
+    range: [plot.x, plot.x + plot.width],
+  });
+  const yScale = createLinearScale({
+    domain,
+    range: [plot.y + plot.height, plot.y],
+    nice,
+  });
+  return (
+    <>
+      {showYAxis || showGrid ? (
+        <YAxis
+          plot={plot}
+          scale={yScale}
+          ticks={yTicks}
+          tickFormat={(value) => format(value)}
+          showLabels={showYAxis}
+          showGrid={showGrid}
+        />
+      ) : null}
+      <BarSeries
+        data={data}
+        xScale={xScale}
+        yScale={yScale}
+        plot={plot}
+        fills={fills}
+        {...datumProps}
+      />
+      {showXAxis ? (
+        <CategoryXAxis
+          plot={plot}
+          scale={xScale}
+          data={data}
+        />
+      ) : null}
+    </>
+  );
+};
+
 /**
  * Categorical bar chart: d3 band/linear scales, zero-based value axis,
  * knob-driven chrome, palette-driven marks, 44px column hit targets.
  */
-export const BarChart = ({
-  data,
-  height = 200,
-  width,
-  categorical = false,
-  color,
-  colors,
-  showXAxis = true,
-  showYAxis = true,
-  showGrid = true,
-  yTicks = 4,
-  valueFormatter,
-  title,
-  label,
-  domain: domainProp,
-  onDatumPress,
-  onDatumHoverIn,
-  onDatumHoverOut,
-  ...stackProps
-}: BarChartProps) => {
+export const BarChart = (allProps: BarChartProps) => {
+  const {
+    data,
+    height = 200,
+    width,
+    categorical = false,
+    color,
+    colors,
+    showXAxis = true,
+    showYAxis = true,
+    showGrid = true,
+    yTicks = 4,
+    valueFormatter,
+    title,
+    label,
+    domain: domainProp,
+    onDatumPress,
+    onDatumHoverIn,
+    onDatumHoverOut,
+    ...stackProps
+  } = allProps;
   const { t } = useTranslation();
   const { palette, labelFontSize } = useChartTheme();
   const fills = resolveSeriesFills(data, palette, { color, colors, categorical });
@@ -96,64 +182,21 @@ export const BarChart = ({
         height={height}
         width={width}
         {...stackProps}>
-        {(size) => {
-          const domain = domainProp ?? valueDomain(data.map((datum) => datum.value));
-          // Explicit domains stay literal (nice: false) so a shared 0–255
-          // scale does not drift to 0–260. Auto domains still nice for ticks.
-          const nice = domainProp ? false : undefined;
-          const plot = resolveCartesianPlot({
-            size,
-            domain,
-            nice,
-            yTicks,
-            showXAxis,
-            showYAxis,
-            format,
-            fontSize: labelFontSize,
-            count: data.length,
-          });
-          if (!plot) {
-            return null;
-          }
-          const xScale = createBandScale({
-            domain: data.map((datum) => datum.label),
-            range: [plot.x, plot.x + plot.width],
-          });
-          const yScale = createLinearScale({
-            domain,
-            range: [plot.y + plot.height, plot.y],
-            nice,
-          });
-          return (
-            <>
-              {showYAxis || showGrid ? (
-                <YAxis
-                  plot={plot}
-                  scale={yScale}
-                  ticks={yTicks}
-                  tickFormat={(value) => format(value)}
-                  showLabels={showYAxis}
-                  showGrid={showGrid}
-                />
-              ) : null}
-              <BarSeries
-                data={data}
-                xScale={xScale}
-                yScale={yScale}
-                plot={plot}
-                fills={fills}
-                {...datumProps}
-              />
-              {showXAxis ? (
-                <CategoryXAxis
-                  plot={plot}
-                  scale={xScale}
-                  data={data}
-                />
-              ) : null}
-            </>
-          );
-        }}
+        {(size) => (
+          <BarPlot
+            size={size}
+            data={data}
+            domainProp={domainProp}
+            yTicks={yTicks}
+            showXAxis={showXAxis}
+            showYAxis={showYAxis}
+            showGrid={showGrid}
+            format={format}
+            fontSize={labelFontSize}
+            fills={fills}
+            datumProps={datumProps}
+          />
+        )}
       </ChartSurface>
     </ChartDataFrame>
   );

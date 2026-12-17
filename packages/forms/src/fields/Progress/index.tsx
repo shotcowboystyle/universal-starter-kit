@@ -162,27 +162,58 @@ interface ProgressTrackProps {
   blurHandler?: BlurHandler;
 }
 
-const ProgressTrack = ({
-  id,
-  label,
-  progressValue,
-  max,
-  required,
-  readOnly,
-  hasError,
-  intent,
-  size,
-  sizeToken,
-  knobProps,
-  elevationWrapperProps,
-  progressProps,
-  showValue,
-  blurHandler,
-}: ProgressTrackProps) => {
+/** Outlined tracks wear the input surface + boundary; flat ones drop the border. */
+const trackSurfaceProps = (knobProps: KnobProps) =>
+  knobProps.outlined
+    ? { ...knobProps.inputSurface, borderColor: formControlColors.boundary }
+    : { borderWidth: 0 as const };
+
+interface ProgressFillProps {
+  intent: ProgressIntent | undefined;
+  knobProps: KnobProps;
+}
+
+const ProgressFill = ({ intent, knobProps }: ProgressFillProps) => {
+  if (intent !== undefined && intent !== 'accent') {
+    return (
+      <Intent name={intent}>
+        <HueFillIndicator transition={knobProps.transition} />
+      </Intent>
+    );
+  }
+  // `accent` rides the base theme's `$accentBackground` — the exact
+  // fill the bespoke XP bar used (the "accent" sub-theme is the SOLID
+  // ramp, wrong for a fill; same reasoning as Gantt bars / Toast).
+  // undefined keeps the styled default (gray form ramp) untouched.
+  return (
+    <ProgressIndicator
+      backgroundColor={intent === 'accent' ? '$accentBackground' : undefined}
+      {...indicatorMotion(knobProps.transition)}
+    />
+  );
+};
+
+const ProgressTrack = (props: ProgressTrackProps) => {
+  const {
+    id,
+    label,
+    progressValue,
+    max,
+    required,
+    readOnly,
+    hasError,
+    intent,
+    size,
+    sizeToken,
+    knobProps,
+    elevationWrapperProps,
+    progressProps,
+    showValue,
+    blurHandler,
+  } = props;
   const describedBy = useFieldDescribedBy();
   const trackSize = size ?? sizeToken;
   const percent = Math.round((progressValue / max) * 100);
-  const motion = indicatorMotion(knobProps.transition);
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- label is ReactNode; only a non-empty string can serve as aria-label
   const name = typeof label === 'string' && label !== '' ? label : t('Progress');
   const valueTextProps = isWeb
@@ -195,8 +226,7 @@ const ProgressTrack = ({
       overflow="hidden"
       outlined={knobProps.outlined}
       {...knobProps.borderRadius}
-      {...(knobProps.outlined ? knobProps.inputSurface : { borderWidth: 0 })}
-      {...(knobProps.outlined ? { borderColor: formControlColors.boundary } : undefined)}
+      {...trackSurfaceProps(knobProps)}
       aria-label={name}
       aria-describedby={describedBy}
       aria-readonly={readOnly === true ? true : undefined}
@@ -211,41 +241,23 @@ const ProgressTrack = ({
       {...(blurHandler === undefined ? undefined : { onBlur: blurHandler })}
       aria-required={required === true ? true : undefined}
       aria-invalid={hasError === true ? true : undefined}>
-      {intent !== undefined && intent !== 'accent' ? (
-        <Intent name={intent}>
-          <HueFillIndicator transition={knobProps.transition} />
-        </Intent>
-      ) : (
-        // `accent` rides the base theme's `$accentBackground` — the exact
-        // fill the bespoke XP bar used (the "accent" sub-theme is the SOLID
-        // ramp, wrong for a fill; same reasoning as Gantt bars / Toast).
-        // undefined keeps the styled default (gray form ramp) untouched.
-        <ProgressIndicator
-          backgroundColor={intent === 'accent' ? '$accentBackground' : undefined}
-          {...motion}
-        />
-      )}
+      <ProgressFill
+        intent={intent}
+        knobProps={knobProps}
+      />
     </ProgressFrame>
   );
 
-  const bar =
-    elevationWrapperProps.elevation !== undefined && elevationWrapperProps.elevation !== 0 ? (
-      <View
-        {...elevationWrapperProps}
-        borderRadius={knobProps.borderRadius.borderRadius}
-        flex={1}
-        minWidth={0}
-        width="100%">
-        {progressElement}
-      </View>
-    ) : (
-      <View
-        flex={1}
-        minWidth={0}
-        width="100%">
-        {progressElement}
-      </View>
-    );
+  const hasElevation = elevationWrapperProps.elevation !== undefined && elevationWrapperProps.elevation !== 0;
+  const bar = (
+    <View
+      {...(hasElevation ? { ...elevationWrapperProps, borderRadius: knobProps.borderRadius.borderRadius } : undefined)}
+      flex={1}
+      minWidth={0}
+      width="100%">
+      {progressElement}
+    </View>
+  );
 
   return (
     <XStack
@@ -268,41 +280,17 @@ const ProgressTrack = ({
   );
 };
 
-export const Progress = ({
-  name,
-  form: formProp,
-  validators,
-  label,
-  labelProps,
-  helperText,
-  error,
-  required,
-  readOnly,
-  size,
-  id: idProp,
-  value,
-  defaultValue,
-  max,
-  onChange: _onChange,
-  onBlur,
-  progressProps,
-  intent,
-  skeleton,
-  compact,
-  showValue: showValueProp,
-}: ProgressProps) => {
-  const { resolvedForm, knobProps, elevation, id } = useFormField({
-    form: formProp,
-    id: idProp,
-    compact,
-  });
-  const resolvedValidators = useResolvedValidators(required, validators, label, name);
-  const resolvedMax = resolveMax(max);
-  const inTableCell = useIsInTableCell();
-  const showValue = showValueProp ?? (Boolean(label) && !inTableCell);
-  const elevationWrapperProps = inTableCell ? {} : getElevationWrapperProps(knobProps, elevation);
-  const trackSize = size ?? knobProps.sizeToken;
+interface ProgressSkeletonProps {
+  id: string;
+  label: ReactNode;
+  size: SizeTokens | undefined;
+  knobProps: KnobProps;
+  trackSize: SizeTokens;
+  showValue: boolean;
+  inTableCell: boolean;
+}
 
+const ProgressSkeleton = ({ id, label, size, knobProps, trackSize, showValue, inTableCell }: ProgressSkeletonProps) => {
   const skeletonTrack = (
     <XStack
       {...knobProps.gap}
@@ -322,19 +310,78 @@ export const Progress = ({
       ) : null}
     </XStack>
   );
+  if (inTableCell) {
+    return skeletonTrack;
+  }
+  return (
+    <FieldLayout
+      id={id}
+      label={label}
+      size={size}
+      knobProps={knobProps}>
+      {skeletonTrack}
+    </FieldLayout>
+  );
+};
+
+/** Table cells render the bare track; elsewhere it sits inside the field layout. */
+// oxlint-disable-next-line typescript/promise-function-async -- ReactNode includes Promise in React 19 types; this renders synchronously
+const TrackInLayout = ({
+  inTableCell,
+  layout,
+  children,
+}: {
+  inTableCell: boolean;
+  layout: Omit<ComponentProps<typeof FieldLayout>, 'children'>;
+  children: ReactNode;
+}) => (inTableCell ? children : <FieldLayout {...layout}>{children}</FieldLayout>);
+
+export const Progress = (props: ProgressProps) => {
+  const {
+    name,
+    form: formProp,
+    validators,
+    label,
+    labelProps,
+    helperText,
+    error,
+    required,
+    readOnly,
+    size,
+    id: idProp,
+    value,
+    defaultValue,
+    max,
+    onBlur,
+    progressProps,
+    intent,
+    skeleton,
+    compact,
+    showValue: showValueProp,
+  } = props;
+  const { resolvedForm, knobProps, elevation, id } = useFormField({
+    form: formProp,
+    id: idProp,
+    compact,
+  });
+  const resolvedValidators = useResolvedValidators(required, validators, label, name);
+  const resolvedMax = resolveMax(max);
+  const inTableCell = useIsInTableCell();
+  const showValue = showValueProp ?? (Boolean(label) && !inTableCell);
+  const elevationWrapperProps = inTableCell ? {} : getElevationWrapperProps(knobProps, elevation);
+  const trackSize = size ?? knobProps.sizeToken;
 
   if (skeleton) {
-    if (inTableCell) {
-      return skeletonTrack;
-    }
     return (
-      <FieldLayout
+      <ProgressSkeleton
         id={id}
         label={label}
         size={size}
-        knobProps={knobProps}>
-        {skeletonTrack}
-      </FieldLayout>
+        knobProps={knobProps}
+        trackSize={trackSize}
+        showValue={showValue}
+        inTableCell={inTableCell}
+      />
     );
   }
 
@@ -358,23 +405,15 @@ export const Progress = ({
     />
   );
 
+  const layoutBase = { id, label, labelProps, required, helperText, size, knobProps };
+
   if (resolvedForm == null || name === undefined || name === '') {
-    const track = renderTrack(value ?? defaultValue ?? 0, undefined, hasErrorValue(error));
-    if (inTableCell) {
-      return track;
-    }
     return (
-      <FieldLayout
-        id={id}
-        label={label}
-        labelProps={labelProps}
-        error={error}
-        required={required}
-        helperText={helperText}
-        size={size}
-        knobProps={knobProps}>
-        {track}
-      </FieldLayout>
+      <TrackInLayout
+        inTableCell={inTableCell}
+        layout={{ ...layoutBase, error }}>
+        {renderTrack(value ?? defaultValue ?? 0, undefined, hasErrorValue(error))}
+      </TrackInLayout>
     );
   }
 
@@ -386,26 +425,16 @@ export const Progress = ({
       validators={resolvedValidators}>
       {(field) => {
         const resolvedError = getFieldError(field, error);
-        const track = renderTrack(
-          field.state.value ?? 0,
-          mergeFieldHandler(field, 'handleBlur', onBlur),
-          hasErrorValue(resolvedError),
-        );
-        if (inTableCell) {
-          return track;
-        }
         return (
-          <FieldLayout
-            id={id}
-            label={label}
-            labelProps={labelProps}
-            error={resolvedError}
-            required={required}
-            helperText={helperText}
-            size={size}
-            knobProps={knobProps}>
-            {track}
-          </FieldLayout>
+          <TrackInLayout
+            inTableCell={inTableCell}
+            layout={{ ...layoutBase, error: resolvedError }}>
+            {renderTrack(
+              field.state.value ?? 0,
+              mergeFieldHandler(field, 'handleBlur', onBlur),
+              hasErrorValue(resolvedError),
+            )}
+          </TrackInLayout>
         );
       }}
     </Field>

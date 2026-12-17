@@ -191,6 +191,29 @@ export const generateBuckets = (
 /** Map key for one (row, bucket) intersection. */
 export const matrixCellKey = (rowId: string, bucketKey: string): string => `${rowId}\u0000${bucketKey}`;
 
+const isFiniteNumber = (value: number | undefined): value is number => value !== undefined && Number.isFinite(value);
+
+/** Accumulate one point into its (row, bucket) summary; later fields win. */
+const foldCellInto = (summary: MatrixCellSummary, cell: MatrixCell): void => {
+  summary.count += 1;
+  summary.cells.push(cell);
+  if (isFiniteNumber(cell.value)) {
+    summary.value = (summary.value ?? 0) + cell.value;
+  }
+  if (isFiniteNumber(cell.intensity)) {
+    summary.intensity = Math.max(summary.intensity ?? 0, cell.intensity);
+  }
+  if (cell.intent !== undefined) {
+    summary.intent = cell.intent;
+  }
+  if (cell.color !== undefined) {
+    summary.color = cell.color;
+  }
+  if (cell.label !== undefined) {
+    summary.label = cell.label;
+  }
+};
+
 /** Fold every point into its (row, bucket) intersection under `rule`. */
 export const summarizeMatrixCells = (
   cells: readonly MatrixCell[],
@@ -211,23 +234,7 @@ export const summarizeMatrixCells = (
       };
       summaries.set(key, summary);
     }
-    summary.count += 1;
-    summary.cells.push(cell);
-    if (cell.value !== undefined && Number.isFinite(cell.value)) {
-      summary.value = (summary.value ?? 0) + cell.value;
-    }
-    if (cell.intensity !== undefined && Number.isFinite(cell.intensity)) {
-      summary.intensity = Math.max(summary.intensity ?? 0, cell.intensity);
-    }
-    if (cell.intent !== undefined) {
-      summary.intent = cell.intent;
-    }
-    if (cell.color !== undefined) {
-      summary.color = cell.color;
-    }
-    if (cell.label !== undefined) {
-      summary.label = cell.label;
-    }
+    foldCellInto(summary, cell);
   }
   return summaries;
 };

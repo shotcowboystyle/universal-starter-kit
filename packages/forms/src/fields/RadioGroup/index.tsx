@@ -233,26 +233,8 @@ interface RadioOptionItemProps {
   elevationWrapperProps: ReturnType<typeof getElevationWrapperProps>;
 }
 
-/**
- * One radio: Primer/Spectrum/Polaris anatomy.
- * Unselected = empty disc (Polaris/Spectrum boundary ring). Selected = accent
- * fill with an inverse inner pip (Primer). Keyboard ring on this glyph only.
- */
-const RadioOptionItem = ({
-  option,
-  itemId,
-  nativeLabel,
-  nativeHint,
-  a11y,
-  selected,
-  isTabStop,
-  knobProps,
-  control,
-  disabledChrome,
-  groupDisabled,
-  readOnly,
-  elevationWrapperProps,
-}: RadioOptionItemProps) => {
+/** Web: track keyboard-modality focus on the radio frame so only keyboard focus paints the ring. */
+const useKeyboardFocusFrame = () => {
   const [kbFocus, setKbFocus] = useState(false);
   ensureKeyboardModalityTracking();
   const detachKb = useRef<(() => void) | null>(null);
@@ -271,7 +253,6 @@ const RadioOptionItem = ({
     const onOut = () => {
       setKbFocus(false);
     };
-    // oxlint-disable-next-line react-doctor/effect-needs-cleanup -- released through detachKb, which the next ref call (or unmount, ref=null) runs
     el.addEventListener('focusin', onIn);
     el.addEventListener('focusout', onOut);
     detachKb.current = () => {
@@ -279,15 +260,30 @@ const RadioOptionItem = ({
       el.removeEventListener('focusout', onOut);
     };
   }, []);
-  const onMark = useReadableTextOn(formSelectedColors.mark);
+  return { kbFocus, frameRef };
+};
+
+/** Frame state styles: radius stripped, fill pinned transparent (the glyph paints the state). */
+const radioFrameStateStyles = (control: KnobRecipe<ControlStateProps>) => {
   const hoverProps = stripRadiusFromStateProps(control.hoverKnobProps);
   const pressProps = stripRadiusFromStateProps(control.pressKnobProps);
   const focusProps = stripRadiusFromStateProps(control.focusKnobProps);
-  const isDisabled = groupDisabled === true || option.disabled === true;
+  return {
+    ...(hoverProps && { hoverStyle: { ...hoverProps, backgroundColor: 'transparent' } }),
+    ...(pressProps && { pressStyle: { ...pressProps, backgroundColor: 'transparent' } }),
+    ...(focusProps && { focusStyle: { ...focusProps, backgroundColor: 'transparent', outlineWidth: 0 } }),
+  };
+};
 
-  const hasElevation = elevationWrapperProps.elevation !== undefined;
+interface RadioDiscProps {
+  selected: boolean;
+  kbFocus: boolean;
+  knobProps: KnobProps;
+}
 
-  const glyph = (
+const RadioDisc = ({ selected, kbFocus, knobProps }: RadioDiscProps) => {
+  const onMark = useReadableTextOn(formSelectedColors.mark);
+  return (
     <RadioGlyph
       size={knobProps.sizeToken}
       borderWidth={radioRingWidth(knobProps.borderRadius.borderWidth)}
@@ -307,6 +303,39 @@ const RadioOptionItem = ({
         {...transitionProps(knobProps.transition)}
       />
     </RadioGlyph>
+  );
+};
+
+/**
+ * One radio: Primer/Spectrum/Polaris anatomy.
+ * Unselected = empty disc (Polaris/Spectrum boundary ring). Selected = accent
+ * fill with an inverse inner pip (Primer). Keyboard ring on this glyph only.
+ */
+const RadioOptionItem = (componentProps: RadioOptionItemProps) => {
+  const {
+    option,
+    itemId,
+    nativeLabel,
+    nativeHint,
+    a11y,
+    selected,
+    isTabStop,
+    knobProps,
+    control,
+    disabledChrome,
+    groupDisabled,
+    readOnly,
+    elevationWrapperProps,
+  } = componentProps;
+  const { kbFocus, frameRef } = useKeyboardFocusFrame();
+  const isDisabled = groupDisabled === true || option.disabled === true;
+
+  const glyph = (
+    <RadioDisc
+      selected={selected}
+      kbFocus={kbFocus}
+      knobProps={knobProps}
+    />
   );
 
   return (
@@ -332,73 +361,303 @@ const RadioOptionItem = ({
       // options came back as bare StaticText with no role and no checked
       // state. The RN prop names are the ones iOS actually reads.
       {...radioItemA11yProps(option, nativeLabel, nativeHint, selected, isDisabled)}
-      {...(hoverProps && {
-        hoverStyle: {
-          ...hoverProps,
-          backgroundColor: 'transparent',
-        },
-      })}
-      {...(pressProps && {
-        pressStyle: {
-          ...pressProps,
-          backgroundColor: 'transparent',
-        },
-      })}
-      {...(focusProps && {
-        focusStyle: {
-          ...focusProps,
-          backgroundColor: 'transparent',
-          outlineWidth: 0,
-        },
-      })}
+      {...radioFrameStateStyles(control)}
       focusVisibleStyle={{ backgroundColor: 'transparent', outlineWidth: 0 }}
       ref={isWeb ? frameRef : undefined}>
-      {hasElevation ? (
+      {elevationWrapperProps.elevation === undefined ? (
+        glyph
+      ) : (
         <View
           {...elevationWrapperProps}
           borderRadius={radioDiscRadius}
           pointerEvents="none">
           {glyph}
         </View>
-      ) : (
-        glyph
       )}
     </RadioItemFrame>
   );
 };
 
-// oxlint-disable-next-line react-doctor/no-giant-component -- one field shell: the standalone and form branches share the item renderers' closure over id, knobs and handlers
-export const RadioGroup = ({
-  name,
-  form: formProp,
-  validators,
-  label,
-  labelProps,
-  helperText,
-  error,
-  required,
-  disabled,
-  readOnly,
-  size,
-  id: idProp,
-  value,
-  defaultValue,
-  onChange,
-  // oxlint-disable-next-line typescript/no-deprecated -- `onValueChange` is a supported alias that must keep firing alongside `onChange`
-  onValueChange,
-  onBlur,
-  options,
-  orientation = 'vertical',
-  radioGroupProps,
-  children,
-  skeleton,
-  compact,
-  card,
-  accessibilityLabel,
-  accessibilityHint,
-  'aria-label': ariaLabel,
-  'aria-labelledby': ariaLabelledBy,
-}: RadioGroupProps) => {
+/**
+ * Tamagui's RadioGroup renders its RovingFocusGroup as a separate View
+ * AROUND the role=radiogroup frame (Radix merges both onto one element via
+ * asChild; the tamagui port does not), leaving a focusable outer div with
+ * no role/name in the tab order (voiceover pass, SchemaForm radiogroup).
+ * Neutralize that wrapper's tabindex on web so only the radiogroup's
+ * radios participate in tab order. The roving group re-applies tabIndex=0
+ * whenever its focusable-item count or tab-back state re-renders, so a
+ * one-shot strip does not hold — an attribute observer keeps it out.
+ */
+const useWrapperTabIndexStrip = () => {
+  const wrapperTabIndexObserver = useRef<MutationObserver | null>(null);
+  return useCallback((node: TamaguiElement | null) => {
+    wrapperTabIndexObserver.current?.disconnect();
+    wrapperTabIndexObserver.current = null;
+    if (!isWeb || !(node instanceof HTMLElement)) {
+      return;
+    }
+    const wrapper = node.parentElement;
+    // The roving wrapper is role-less and carries data-orientation; anything
+    // else means the structure changed and we must not touch it.
+    if (wrapper === null || (wrapper.getAttribute('role') ?? '') !== '' || wrapper.dataset.orientation === undefined) {
+      return;
+    }
+    const strip = () => {
+      if (wrapper.getAttribute('tabindex') === '0') {
+        wrapper.setAttribute('tabindex', '-1');
+      }
+    };
+    strip();
+    const observer = new MutationObserver(strip);
+    observer.observe(wrapper, { attributes: true, attributeFilter: ['tabindex'] });
+    wrapperTabIndexObserver.current = observer;
+  }, []);
+};
+
+const ARROW_KEYS = new Set(['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight']);
+
+const isUncheckedRadio = (el: HTMLElement): boolean =>
+  el.getAttribute('role') === 'radio' && el.getAttribute('aria-checked') !== 'true';
+
+/** Activate the focused radio (if it belongs to this group and is not already checked). */
+const clickFocusedRadio = (idPrefix: string): void => {
+  const { activeElement: active } = document;
+  if (active instanceof HTMLElement && active.id.startsWith(idPrefix) && isUncheckedRadio(active)) {
+    active.click();
+  }
+};
+
+/**
+ * WAI-ARIA radio group: arrow keys move focus AND select the newly
+ * focused radio (Tab entry alone never selects). Tamagui's roving group
+ * moves focus on this same keydown via a deferred focus call, so read
+ * document.activeElement one tick later and activate it — a real click
+ * flows through Tamagui's value machinery (controlled AND uncontrolled).
+ */
+const scheduleArrowSelect = (key: string | undefined, idPrefix: string): void => {
+  if (key !== undefined && ARROW_KEYS.has(key)) {
+    setTimeout(() => {
+      clickFocusedRadio(idPrefix);
+    }, 0);
+  }
+};
+
+interface RadioGroupSkeletonProps {
+  id: string;
+  label: ReactNode;
+  size: RadioGroupProps['size'];
+  knobProps: KnobProps;
+  optionCount: number;
+  orientation: 'horizontal' | 'vertical';
+}
+
+/**
+ * Mirror the real anatomy: each row is a
+ * 20px circular disc (R-IDENTITY — never squares at none / pointy),
+ * then a label bar separated by the real control↔label gap. Label widths
+ * are DETERMINISTIC per index (never %, never random): a percentage width
+ * inside an auto-width horizontal row resolves against a width computed
+ * without it, so the bar paints past the row's edge and fuses with the
+ * next item's control.
+ */
+const RadioGroupSkeleton = ({ id, label, size, knobProps, optionCount, orientation }: RadioGroupSkeletonProps) => {
+  const Container = orientation === 'horizontal' ? XStack : YStack;
+  return (
+    <FieldLayout
+      id={id}
+      label={label}
+      size={size}
+      knobProps={knobProps}>
+      <Container gap="$2">
+        {Array.from({ length: optionCount }, (_, i) => (
+          <XStack
+            key={i}
+            gap="$2"
+            alignItems="center">
+            {/* Mirror the 44px pressable target box around the 20px glyph */}
+            <View
+              width={radioTargetSize}
+              height={radioTargetSize}
+              alignItems="center"
+              justifyContent="center">
+              <Skeleton
+                variant="circular"
+                width={20}
+                height={20}
+                borderRadius={radioDiscRadius}
+              />
+            </View>
+            <Skeleton
+              variant="text"
+              width={skeletonLabelWidths[i % skeletonLabelWidths.length]}
+              height={14}
+            />
+          </XStack>
+        ))}
+      </Container>
+    </FieldLayout>
+  );
+};
+
+interface RadioOptionsShared {
+  id: string;
+  knobProps: KnobProps;
+  text: ReturnType<typeof useFormField>['text'];
+  disabled: boolean | undefined;
+  readOnly: boolean | undefined;
+  disabledChrome: DisabledChromeProps | undefined;
+  resolvedSize: string | number;
+  renderRadioItem: (
+    option: RadioGroupOption,
+    itemId: string,
+    a11y?: RadioA11yRefs,
+    selected?: boolean,
+    isTabStop?: boolean,
+  ) => ReactNode;
+}
+
+interface RadioOptionViewProps {
+  shared: RadioOptionsShared;
+  option: RadioGroupOption;
+  index: number;
+  selected: boolean;
+  isTabStop: boolean;
+  onPick: (value: string) => void;
+}
+
+/** Selection-card row: radio in a leading slot, bold label, muted description; the whole card selects. */
+const RadioCardOption = ({ shared, option, index, selected, isTabStop, onPick }: RadioOptionViewProps) => {
+  const { id, knobProps, disabled, readOnly, disabledChrome, resolvedSize, renderRadioItem } = shared;
+  const layout = getCheckboxCardLayout(knobProps.space);
+  // Include the index so duplicate option values don't produce
+  // duplicate React keys / DOM ids.
+  const itemId = `${id}-${index}-${option.value}`;
+  const labelId = `${itemId}-label`;
+  const hasDescription = (option.description ?? '') !== '';
+  const descriptionId = hasDescription ? `${itemId}-description` : undefined;
+  const isDisabled = disabled === true || option.disabled === true;
+  return (
+    <CheckboxCardFrame
+      active={selected}
+      {...layout}
+      borderRadius={knobProps.borderRadius.borderRadius}
+      // Selection cards dim as chrome (label rides the card).
+      {...(isDisabled ? disabledChrome : undefined)}
+      // Whole card selects. Clicking the radio itself may also fire
+      // this; both emit the same value, so the double emit is
+      // idempotent (same pattern as CheckboxGroup card).
+      onPress={() => {
+        if (!isDisabled && !readOnly) {
+          onPick(option.value);
+        }
+      }}>
+      {renderRadioItem(
+        option,
+        itemId,
+        {
+          'aria-labelledby': labelId,
+          ...(descriptionId === undefined ? undefined : { 'aria-describedby': descriptionId }),
+        },
+        selected,
+        isTabStop,
+      )}
+      <CheckboxCardContent>
+        {/* fontWeight after size: the size variant's font weight
+            would otherwise override the styled bold default */}
+        <CheckboxCardLabel
+          id={labelId}
+          size={toFontSizeToken(resolvedSize)}
+          fontWeight="600">
+          {option.label}
+        </CheckboxCardLabel>
+        {hasDescription ? (
+          <CheckboxCardDescription
+            id={descriptionId}
+            size={getCardDescriptionSize(resolvedSize)}>
+            {option.description}
+          </CheckboxCardDescription>
+        ) : null}
+      </CheckboxCardContent>
+    </CheckboxCardFrame>
+  );
+};
+
+/** Native hides the sibling Label: the radio itself carries the name. Web keeps label/control association. */
+const nativeHiddenLabelProps = () =>
+  isWeb
+    ? undefined
+    : {
+        accessibilityElementsHidden: true,
+        importantForAccessibility: 'no-hide-descendants' as const,
+      };
+
+const RadioPlainOption = ({ shared, option, index, selected, isTabStop }: RadioOptionViewProps) => {
+  const { id, knobProps, text, resolvedSize, renderRadioItem } = shared;
+  const itemId = `${id}-${index}-${option.value}`;
+  const accent = knobProps.textAccentColor;
+  return (
+    <XStack
+      gap="$2"
+      alignItems="center">
+      {renderRadioItem(option, itemId, undefined, selected, isTabStop)}
+      <Label
+        htmlFor={itemId}
+        // On native the radio itself now carries this text as
+        // its accessible name, so leaving the Label in the tree reads
+        // every option twice.
+        {...nativeHiddenLabelProps()}
+        size={toFontSizeToken(resolvedSize)}
+        {...knobProps.body}
+        color={accent}
+        hoverStyle={{ color: accent, ...text.hoverKnobProps }}
+        pressStyle={{ color: accent, ...text.pressKnobProps }}
+        focusStyle={{ color: accent, ...text.focusKnobProps }}
+        focusVisibleStyle={{ color: accent, ...text.focusVisibleKnobProps }}>
+        {option.label}
+      </Label>
+    </XStack>
+  );
+};
+
+/** Index of the one tabbable radio: the checked enabled one, else the first enabled one (WAI-ARIA radio-group pattern). */
+const tabStopIndexFor = (options: RadioGroupOption[], currentValue: string | undefined, groupDisabled = false) => {
+  const isEnabled = (o: RadioGroupOption) => !(groupDisabled || o.disabled === true);
+  const checkedEnabled = options.findIndex((o) => o.value === currentValue && isEnabled(o));
+  return checkedEnabled === -1 ? options.findIndex(isEnabled) : checkedEnabled;
+};
+
+export const RadioGroup = (props: RadioGroupProps) => {
+  const {
+    name,
+    form: formProp,
+    validators,
+    label,
+    labelProps,
+    helperText,
+    error,
+    required,
+    disabled,
+    readOnly,
+    size,
+    id: idProp,
+    value,
+    defaultValue,
+    onChange,
+    // oxlint-disable-next-line typescript/no-deprecated -- `onValueChange` is a supported alias that must keep firing alongside `onChange`
+    onValueChange,
+    onBlur,
+    options,
+    orientation = 'vertical',
+    radioGroupProps,
+    children,
+    skeleton,
+    compact,
+    card,
+    accessibilityLabel,
+    accessibilityHint,
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledBy,
+  } = props;
   // Canonical `onChange` and the alias `onValueChange` both fire from the
   // single emit site below (same reconciliation as Switch).
   const handleValueChange = (val: string) => {
@@ -427,84 +686,19 @@ export const RadioGroup = ({
   // defaultValue-driven group stays stale.
   const [internalValue, setInternalValue] = useState<string | undefined>(defaultValue);
 
-  // Tamagui's RadioGroup renders its RovingFocusGroup as a separate View
-  // AROUND the role=radiogroup frame (Radix merges both onto one element via
-  // asChild; the tamagui port does not), leaving a focusable outer div with
-  // no role/name in the tab order (voiceover pass, SchemaForm radiogroup).
-  // Neutralize that wrapper's tabindex on web so only the radiogroup's
-  // radios participate in tab order. The roving group re-applies tabIndex=0
-  // whenever its focusable-item count or tab-back state re-renders, so a
-  // one-shot strip does not hold — an attribute observer keeps it out.
-  const wrapperTabIndexObserver = useRef<MutationObserver | null>(null);
-  const frameRef = useCallback((node: TamaguiElement | null) => {
-    wrapperTabIndexObserver.current?.disconnect();
-    wrapperTabIndexObserver.current = null;
-    if (!isWeb || !(node instanceof HTMLElement)) {
-      return;
-    }
-    const wrapper = node.parentElement;
-    // The roving wrapper is role-less and carries data-orientation; anything
-    // else means the structure changed and we must not touch it.
-    if (wrapper === null || (wrapper.getAttribute('role') ?? '') !== '' || wrapper.dataset.orientation === undefined) {
-      return;
-    }
-    const strip = () => {
-      if (wrapper.getAttribute('tabindex') === '0') {
-        wrapper.setAttribute('tabindex', '-1');
-      }
-    };
-    strip();
-    const observer = new MutationObserver(strip);
-    // oxlint-disable-next-line react-doctor/effect-needs-cleanup -- disconnected through wrapperTabIndexObserver on the next ref call (or unmount, ref=null)
-    observer.observe(wrapper, { attributes: true, attributeFilter: ['tabindex'] });
-    wrapperTabIndexObserver.current = observer;
-  }, []);
+  const frameRef = useWrapperTabIndexStrip();
 
   // Render skeleton placeholder
   if (skeleton) {
-    // Mirror the real anatomy: each row is a
-    // 20px circular disc (R-IDENTITY — never squares at none / pointy),
-    // then a label bar separated by the real control↔label gap. Label widths
-    // are DETERMINISTIC per index (never %, never random): a percentage width
-    // inside an auto-width horizontal row resolves against a width computed
-    // without it, so the bar paints past the row's edge and fuses with the
-    // next item's control.
-    const optionCount = options?.length ?? 3;
-    const Container = orientation === 'horizontal' ? XStack : YStack;
     return (
-      <FieldLayout
+      <RadioGroupSkeleton
         id={id}
         label={label}
         size={size}
-        knobProps={knobProps}>
-        <Container gap="$2">
-          {Array.from({ length: optionCount }, (_, i) => (
-            <XStack
-              key={i}
-              gap="$2"
-              alignItems="center">
-              {/* Mirror the 44px pressable target box around the 20px glyph */}
-              <View
-                width={radioTargetSize}
-                height={radioTargetSize}
-                alignItems="center"
-                justifyContent="center">
-                <Skeleton
-                  variant="circular"
-                  width={20}
-                  height={20}
-                  borderRadius={radioDiscRadius}
-                />
-              </View>
-              <Skeleton
-                variant="text"
-                width={skeletonLabelWidths[i % skeletonLabelWidths.length]}
-                height={14}
-              />
-            </XStack>
-          ))}
-        </Container>
-      </FieldLayout>
+        knobProps={knobProps}
+        optionCount={options?.length ?? 3}
+        orientation={orientation}
+      />
     );
   }
 
@@ -533,6 +727,17 @@ export const RadioGroup = ({
     />
   );
 
+  const optionsShared: RadioOptionsShared = {
+    id,
+    knobProps,
+    text,
+    disabled,
+    readOnly,
+    disabledChrome: disabledState.chromeKnobProps,
+    resolvedSize,
+    renderRadioItem,
+  };
+
   // oxlint-disable-next-line typescript/promise-function-async -- ReactNode includes Promise in React 19 types; this renders synchronously
   const renderItems = (currentValue: string | undefined, emit: (val: string) => void) => {
     if (hasChildren) {
@@ -544,115 +749,23 @@ export const RadioGroup = ({
     const Container = orientation === 'horizontal' ? XStack : YStack;
     // Exactly one radio stays tabbable: the checked enabled one, else the
     // first enabled one (WAI-ARIA radio-group pattern).
-    const checkedEnabled = options.findIndex(
-      (o) => o.value === currentValue && !(disabled === true || o.disabled === true),
-    );
-    const tabStopIndex =
-      checkedEnabled === -1 ? options.findIndex((o) => !(disabled === true || o.disabled === true)) : checkedEnabled;
-
-    if (card) {
-      const layout = getCheckboxCardLayout(knobProps.space);
-      const descriptionSize = getCardDescriptionSize(resolvedSize);
-      return (
-        <Container gap="$2">
-          {options.map((option, index) => {
-            // Include the index so duplicate option values don't produce
-            // duplicate React keys / DOM ids.
-            const itemId = `${id}-${index}-${option.value}`;
-            const labelId = `${itemId}-label`;
-            const hasDescription = (option.description ?? '') !== '';
-            const descriptionId = hasDescription ? `${itemId}-description` : undefined;
-            const isSelected = currentValue === option.value;
-            const isDisabled = disabled === true || option.disabled === true;
-            return (
-              <CheckboxCardFrame
-                // oxlint-disable-next-line react-doctor/no-array-index-as-key -- option values may repeat; the index disambiguates the key
-                key={`${index}-${option.value}`}
-                active={isSelected}
-                {...layout}
-                borderRadius={knobProps.borderRadius.borderRadius}
-                // Selection cards dim as chrome (label rides the card).
-                {...(isDisabled ? disabledState.chromeKnobProps : undefined)}
-                // Whole card selects. Clicking the radio itself may also fire
-                // this; both emit the same value, so the double emit is
-                // idempotent (same pattern as CheckboxGroup card).
-                onPress={() => {
-                  if (isDisabled || readOnly) {
-                    return;
-                  }
-                  emit(option.value);
-                }}>
-                {renderRadioItem(
-                  option,
-                  itemId,
-                  {
-                    'aria-labelledby': labelId,
-                    ...(descriptionId === undefined ? undefined : { 'aria-describedby': descriptionId }),
-                  },
-                  isSelected,
-                  index === tabStopIndex,
-                )}
-                <CheckboxCardContent>
-                  {/* fontWeight after size: the size variant's font weight
-                      would otherwise override the styled bold default */}
-                  <CheckboxCardLabel
-                    id={labelId}
-                    size={toFontSizeToken(resolvedSize)}
-                    fontWeight="600">
-                    {option.label}
-                  </CheckboxCardLabel>
-                  {hasDescription ? (
-                    <CheckboxCardDescription
-                      id={descriptionId}
-                      size={descriptionSize}>
-                      {option.description}
-                    </CheckboxCardDescription>
-                  ) : null}
-                </CheckboxCardContent>
-              </CheckboxCardFrame>
-            );
-          })}
-        </Container>
-      );
-    }
+    const tabStopIndex = tabStopIndexFor(options, currentValue, disabled);
+    const OptionView = card ? RadioCardOption : RadioPlainOption;
 
     return (
       <Container gap="$2">
-        {options.map((option, index) => {
-          const itemId = `${id}-${index}-${option.value}`;
-          return (
-            <XStack
-              // oxlint-disable-next-line react-doctor/no-array-index-as-key -- option values may repeat; the index disambiguates the key
-              key={`${index}-${option.value}`}
-              gap="$2"
-              alignItems="center">
-              {renderRadioItem(option, itemId, undefined, currentValue === option.value, index === tabStopIndex)}
-              <Label
-                htmlFor={itemId}
-                // On native the radio itself now carries this text as
-                // its accessible name, so leaving the Label in the tree reads
-                // every option twice. Web keeps the label/control association.
-                {...(isWeb
-                  ? undefined
-                  : {
-                      accessibilityElementsHidden: true,
-                      importantForAccessibility: 'no-hide-descendants' as const,
-                    })}
-                size={toFontSizeToken(resolvedSize)}
-                {...knobProps.body}
-                color={knobProps.textAccentColor}
-                hoverStyle={{ color: knobProps.textAccentColor, ...text.hoverKnobProps }}
-                pressStyle={{ color: knobProps.textAccentColor, ...text.pressKnobProps }}
-                focusStyle={{ color: knobProps.textAccentColor, ...text.focusKnobProps }}
-                focusVisibleStyle={{
-                  color: knobProps.textAccentColor,
-                  ...text.focusVisibleKnobProps,
-                }}>
-                {option.label}
-              </Label>
-            </XStack>
-          );
-        })}
+        {options.map((option, index) => (
+          <OptionView
+            // oxlint-disable-next-line react-doctor/no-array-index-as-key -- option values may repeat; the index disambiguates the key
+            key={`${index}-${option.value}`}
+            shared={optionsShared}
+            option={option}
+            index={index}
+            selected={currentValue === option.value}
+            isTabStop={index === tabStopIndex}
+            onPick={emit}
+          />
+        ))}
       </Container>
     );
   };
@@ -680,32 +793,11 @@ export const RadioGroup = ({
     // programmatic value application is not a user edit).
     const valueProps = { value: radioValue };
 
-    // WAI-ARIA radio group: arrow keys move focus AND select the newly
-    // focused radio (Tab entry alone never selects). Tamagui's roving group
-    // moves focus on this same keydown via a deferred focus call, so read
-    // document.activeElement one tick later and activate it — a real click
-    // flows through Tamagui's value machinery (controlled AND uncontrolled).
     const handleArrowSelect = (e: { key?: string }) => {
       if (!options || disabled || readOnly) {
         return;
       }
-      const { key } = e;
-      if (key !== 'ArrowDown' && key !== 'ArrowUp' && key !== 'ArrowLeft' && key !== 'ArrowRight') {
-        return;
-      }
-      setTimeout(() => {
-        const { activeElement: active } = document;
-        if (!(active instanceof HTMLElement) || !active.id.startsWith(`${id}-`)) {
-          return;
-        }
-        if (active.getAttribute('role') !== 'radio') {
-          return;
-        }
-        if (active.getAttribute('aria-checked') === 'true') {
-          return;
-        }
-        active.click();
-      }, 0);
+      scheduleArrowSelect(e.key, `${id}-`);
     };
 
     return (

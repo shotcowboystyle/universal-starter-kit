@@ -1,21 +1,31 @@
-import { Text, View, useTheme } from '@tamagui/core';
+import { useTheme } from '@tamagui/core';
 import { NotificationFeedbackType, notificationAsync } from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState, useEffect } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Alert,
-  Pressable,
-  TextInput,
-  ScrollView,
-} from 'react-native';
+import { KeyboardAvoidingView, Alert, TextInput, ScrollView } from 'react-native';
 
+import { FormField } from '@/components/form-field';
+import { FullScreenSpinner } from '@/components/full-screen-spinner';
 import { renderHeaderLeft, renderHeaderRight } from '@/components/header-buttons';
+import { KEYBOARD_AVOIDING_BEHAVIOR } from '@/constants/keyboard';
 import { useCreateProject, useUpdateProject, useProjects } from '@/hooks/use-projects';
+import { translateOr } from '@/lib/confirm-delete';
+import { textInputStyle } from '@/lib/input-style';
+import { emptyToNull, isNonEmpty } from '@/lib/text';
 import { useAuthStore } from '@/stores/auth';
+
+const projectFormLabels = (t: TFunction, isEditMode: boolean) =>
+  isEditMode
+    ? {
+        title: translateOr(t, 'kanban.project.editProjectTitle', 'Edit Project'),
+        submit: translateOr(t, 'common.save', 'Save'),
+      }
+    : {
+        title: translateOr(t, 'kanban.project.addNewProjectTitle', 'New Project'),
+        submit: translateOr(t, 'common.create', 'Create'),
+      };
 
 const ProjectFormScreen = () => {
   const { boardId, projectId } = useLocalSearchParams<{ boardId: string; projectId?: string }>();
@@ -28,8 +38,9 @@ const ProjectFormScreen = () => {
   const createProjectMutation = useCreateProject();
   const updateProjectMutation = useUpdateProject();
 
-  const isEditMode = projectId !== undefined && projectId !== '';
-  const project = isEditMode ? projects.find((p) => p._id === projectId) : null;
+  const isEditMode = isNonEmpty(projectId);
+  // No project has an empty id, so this finds nothing outside edit mode
+  const project = projects.find((p) => p._id === projectId);
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -42,6 +53,24 @@ const ProjectFormScreen = () => {
     }
   }, [project]);
 
+  const mutationCallbacks = {
+    onSuccess: () => {
+      router.back();
+    },
+    onError: (error: Error) => {
+      Alert.alert(translateOr(t, 'common.error', 'Error'), error.message);
+    },
+  };
+
+  const saveProject = () => {
+    const fields = { title, description: emptyToNull(description) };
+    if (isEditMode) {
+      updateProjectMutation.mutate({ id: projectId, ...fields }, mutationCallbacks);
+    } else if (boardId) {
+      createProjectMutation.mutate({ ...fields, boardId, owner: session?.user._id }, mutationCallbacks);
+    }
+  };
+
   const handleSave = () => {
     if (!title.trim()) {
       Alert.alert('Error', 'Title is required');
@@ -49,80 +78,29 @@ const ProjectFormScreen = () => {
     }
 
     void notificationAsync(NotificationFeedbackType.Success);
-
-    if (isEditMode && projectId) {
-      updateProjectMutation.mutate(
-        {
-          id: projectId,
-          title,
-          description: description || null,
-        },
-        {
-          onSuccess: () => {
-            router.back();
-          },
-          onError: (error) => {
-            Alert.alert(t('common.error') || 'Error', error.message);
-          },
-        },
-      );
-    } else {
-      if (!boardId) {
-        return;
-      }
-      createProjectMutation.mutate(
-        {
-          title,
-          description: description || null,
-          boardId,
-          owner: session?.user._id,
-        },
-        {
-          onSuccess: () => {
-            router.back();
-          },
-          onError: (error) => {
-            Alert.alert(t('common.error') || 'Error', error.message);
-          },
-        },
-      );
-    }
+    saveProject();
   };
 
   if (isEditMode && isLoadingProjects) {
-    return (
-      <View
-        flex={1}
-        alignItems="center"
-        justifyContent="center"
-        backgroundColor="$background">
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <FullScreenSpinner />;
   }
 
-  const isPending = createProjectMutation.isPending || updateProjectMutation.isPending;
+  const isPending = [createProjectMutation, updateProjectMutation].some((mutation) => mutation.isPending);
+  const labels = projectFormLabels(t, isEditMode);
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={KEYBOARD_AVOIDING_BEHAVIOR}
       style={{ flex: 1 }}>
       <Stack.Screen
         options={{
-          title: isEditMode
-            ? t('kanban.project.editProjectTitle') || 'Edit Project'
-            : t('kanban.project.addNewProjectTitle') || 'New Project',
+          title: labels.title,
           presentation: 'formSheet',
           headerLeft: () =>
-            renderHeaderLeft(t('common.cancel') || 'Cancel', () => {
+            renderHeaderLeft(translateOr(t, 'common.cancel', 'Cancel'), () => {
               router.back();
             }),
-          headerRight: () =>
-            renderHeaderRight(
-              isEditMode ? t('common.save') || 'Save' : t('common.create') || 'Create',
-              isPending,
-              handleSave,
-            ),
+          headerRight: () => renderHeaderRight(labels.submit, isPending, handleSave),
         }}
       />
 
@@ -131,58 +109,26 @@ const ProjectFormScreen = () => {
         contentContainerStyle={{ padding: 16, gap: 24 }}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled">
-        {/* Title */}
-        <View gap={8}>
-          <Text
-            fontSize={14}
-            fontWeight="500"
-            color="$mutedForeground">
-            {t('kanban.project.titleLabel') || 'Title'}
-          </Text>
+        <FormField label={translateOr(t, 'kanban.project.titleLabel', 'Title')}>
           <TextInput
-            style={{
-              borderRadius: 8,
-              borderWidth: 1,
-              borderColor: theme.borderColor.val,
-              backgroundColor: theme.input.val,
-              padding: 12,
-              color: theme.color.val,
-              fontSize: 16,
-            }}
+            style={textInputStyle(theme)}
             value={title}
             onChangeText={setTitle}
-            placeholder={t('kanban.project.titlePlaceholder') || 'Project title'}
+            placeholder={translateOr(t, 'kanban.project.titlePlaceholder', 'Project title')}
             placeholderTextColor={theme.mutedForeground.val}
           />
-        </View>
+        </FormField>
 
-        {/* Description */}
-        <View gap={8}>
-          <Text
-            fontSize={14}
-            fontWeight="500"
-            color="$mutedForeground">
-            {t('kanban.project.descriptionLabel') || 'Description'}
-          </Text>
+        <FormField label={translateOr(t, 'kanban.project.descriptionLabel', 'Description')}>
           <TextInput
-            style={{
-              minHeight: 100,
-              borderRadius: 8,
-              borderWidth: 1,
-              borderColor: theme.borderColor.val,
-              backgroundColor: theme.input.val,
-              padding: 12,
-              color: theme.color.val,
-              fontSize: 16,
-              textAlignVertical: 'top',
-            }}
+            style={{ ...textInputStyle(theme), minHeight: 100, textAlignVertical: 'top' }}
             value={description}
             onChangeText={setDescription}
-            placeholder={t('kanban.project.descriptionPlaceholder') || 'Add description...'}
+            placeholder={translateOr(t, 'kanban.project.descriptionPlaceholder', 'Add description...')}
             placeholderTextColor={theme.mutedForeground.val}
             multiline
           />
-        </View>
+        </FormField>
       </ScrollView>
     </KeyboardAvoidingView>
   );

@@ -480,43 +480,48 @@ interface KnobSources {
   activePreset: ReturnType<typeof getPreset>;
 }
 
+/** One knob's value: per-story `parameters.theme`, then the toolbar global, then the active preset, then the default. */
+const resolveKnobValue = (key: keyof Knobs, { storyThemeParams, globals, activePreset }: KnobSources) => {
+  const globalValue: unknown = globals[key];
+  if (storyThemeParams !== undefined && key in storyThemeParams) {
+    return storyThemeParams[key];
+  }
+  if (key in globals && globalValue !== undefined && globalValue !== '') {
+    return parseValue(globalValue);
+  }
+  if (activePreset !== undefined && key in activePreset.knobs) {
+    return activePreset.knobs[key];
+  }
+  return defaultKnobs[key];
+};
+
+/** `hover.fillStyle`-style globals of one interaction state; undefined when none are set. */
+const readInteractionStateKnobs = (globals: Globals, state: string): Record<string, string> | undefined => {
+  const entries = stateKnobFields.flatMap((field) => {
+    const value = readGlobal(globals, `${state}.${field}`);
+    return value !== undefined && value !== '' ? [[field, value] as const] : [];
+  });
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+};
+
 /**
- * Resolves every knob: per-story `parameters.theme`, then the toolbar global,
- * then the active preset, then the defaults. Interaction-state overrides come
- * from `hover.fillStyle`-style globals.
+ * Resolves every knob (see `resolveKnobValue`). Interaction-state overrides
+ * come from `hover.fillStyle`-style globals.
  */
-const resolveKnobUpdate = (knobs: Knobs, { storyThemeParams, globals, activePreset }: KnobSources): Partial<Knobs> => {
+const resolveKnobUpdate = (knobs: Knobs, sources: KnobSources): Partial<Knobs> => {
   const result: Partial<Knobs> = {};
   // SAFETY: Object.keys of a Knobs object yields Knobs keys.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.keys is typed string[]
   const knobKeys = Object.keys(knobs) as (keyof Knobs)[];
   for (const key of knobKeys) {
-    if (interactionStateNames.some((state) => state === key)) {
-      continue;
-    }
-    const globalValue: unknown = globals[key];
-    if (storyThemeParams !== undefined && key in storyThemeParams) {
-      Object.assign(result, { [key]: storyThemeParams[key] });
-    } else if (key in globals && globalValue !== undefined && globalValue !== '') {
-      Object.assign(result, { [key]: parseValue(globalValue) });
-    } else if (activePreset !== undefined && key in activePreset.knobs) {
-      Object.assign(result, { [key]: activePreset.knobs[key] });
-    } else {
-      Object.assign(result, { [key]: defaultKnobs[key] });
+    if (!interactionStateNames.some((state) => state === key)) {
+      Object.assign(result, { [key]: resolveKnobValue(key, sources) });
     }
   }
   for (const state of interactionStateNames) {
-    const stateObj: Record<string, string> = {};
-    let hasValues = false;
-    for (const field of stateKnobFields) {
-      const val = readGlobal(globals, `${state}.${field}`);
-      if (val !== undefined && val !== '') {
-        stateObj[field] = val;
-        hasValues = true;
-      }
-    }
-    if (hasValues) {
-      Object.assign(result, { [state]: stateObj });
+    const stateKnobs = readInteractionStateKnobs(sources.globals, state);
+    if (stateKnobs !== undefined) {
+      Object.assign(result, { [state]: stateKnobs });
     }
   }
   return result;
@@ -554,6 +559,54 @@ interface FrameworkDecoratorConfig {
   themeConfigsByName: Record<string, ThemeConfig>;
 }
 
+/** Applies the `scheme` toolbar global to the app (`system` when unset) and returns the effective light/dark scheme. */
+const useSchemeGlobal = (globals: Globals, setUserScheme: FrameworkDecoratorConfig['setUserScheme']) => {
+  const schemeGlobal = readGlobal(globals, 'scheme');
+  const effectiveSchemeGlobal = schemeGlobal === undefined || schemeGlobal === '' ? 'system' : schemeGlobal;
+  const resolvedScheme = useResolvedScheme(effectiveSchemeGlobal);
+  useLayoutEffect(() => {
+    setUserScheme?.(
+      effectiveSchemeGlobal === 'light' || effectiveSchemeGlobal === 'dark' ? effectiveSchemeGlobal : 'system',
+    );
+  }, [effectiveSchemeGlobal, setUserScheme]);
+  return resolvedScheme;
+};
+
+/** The Tamagui config name selected by the `tamaguiConfig` toolbar global (default when unknown), once activated. */
+const useThemeConfigGlobal = (
+  globals: Globals,
+  { themeConfigNames, themeConfigsByName }: FrameworkDecoratorConfig,
+): string => {
+  const requested = readGlobal(globals, 'tamaguiConfig');
+  return useActiveThemeConfigName(
+    themeConfigsByName,
+    requested !== undefined && themeConfigNames.includes(requested) ? requested : defaultThemeConfigName,
+  );
+};
+
+/**
+ * Resolves the knobs (per-story `parameters.theme` overrides, e.g.
+ * `parameters: { theme: { padding: "large" } }` (AC-5.4), and the active
+ * `preset` global) and pushes them into the theme store.
+ */
+const useKnobUpdate = ({ globals, parameters }: DecoratorContext): Partial<Knobs> => {
+  const [knobs, setKnobs] = useTheme();
+  const storyThemeParams = parameters?.theme;
+  const activePresetName = readGlobal(globals, 'preset');
+  const activePreset =
+    activePresetName !== undefined && activePresetName !== '' ? getPreset(activePresetName) : undefined;
+
+  const knobUpdate = useMemo(
+    () => resolveKnobUpdate(knobs, { storyThemeParams, globals, activePreset }),
+    [knobs, globals, storyThemeParams, activePreset],
+  );
+
+  useEffect(() => {
+    setKnobs(knobUpdate);
+  }, [knobUpdate, setKnobs]);
+  return knobUpdate;
+};
+
 // useTheme() calls useCookies() internally, which requires <CookiesProvider>
 // to be a parent in the React tree. Since the decorator *renders* the provider,
 // we split into an outer shell (provides CookiesProvider) and an inner component
@@ -567,49 +620,17 @@ const FrameworkDecoratorInner = ({
   context: DecoratorContext;
   frameworkConfig: FrameworkDecoratorConfig;
 }) => {
-  const { AppProvider, i18n, setUserScheme, themeConfigNames, themeConfigsByName } = frameworkConfig;
-  const [knobs, setKnobs] = useTheme();
+  const { AppProvider, i18n, setUserScheme, themeConfigsByName } = frameworkConfig;
 
-  const schemeGlobal = readGlobal(context.globals, 'scheme');
-  const effectiveSchemeGlobal = schemeGlobal === undefined || schemeGlobal === '' ? 'system' : schemeGlobal;
-  const resolvedScheme = useResolvedScheme(effectiveSchemeGlobal);
-  useLayoutEffect(() => {
-    setUserScheme?.(
-      effectiveSchemeGlobal === 'light' || effectiveSchemeGlobal === 'dark' ? effectiveSchemeGlobal : 'system',
-    );
-  }, [effectiveSchemeGlobal, setUserScheme]);
+  const resolvedScheme = useSchemeGlobal(context.globals, setUserScheme);
 
   // Resolve the active Tamagui color theme (e.g. "purple", "blue") from
   // the toolbar global. This wraps the story in <Theme name={color}> so
   // all Tamagui components pick it up implicitly through context.
   const colorGlobal = readGlobal(context.globals, 'color') ?? '';
 
-  const requestedThemeConfig = readGlobal(context.globals, 'tamaguiConfig');
-  const themeConfigName = useActiveThemeConfigName(
-    themeConfigsByName,
-    requestedThemeConfig !== undefined && themeConfigNames.includes(requestedThemeConfig)
-      ? requestedThemeConfig
-      : defaultThemeConfigName,
-  );
-
-  // Per-story theme overrides via `parameters.theme` (AC-5.4).
-  // Stories can specify e.g. `parameters: { theme: { padding: "large" } }`
-  // to pin a specific knob configuration for that story.
-  const storyThemeParams = context.parameters?.theme;
-
-  // Resolve the active preset (if any) from the `preset` global.
-  const activePresetName = readGlobal(context.globals, 'preset');
-  const activePreset =
-    activePresetName !== undefined && activePresetName !== '' ? getPreset(activePresetName) : undefined;
-
-  const knobUpdate = useMemo(
-    () => resolveKnobUpdate(knobs, { storyThemeParams, globals: context.globals, activePreset }),
-    [knobs, context.globals, storyThemeParams, activePreset],
-  );
-
-  useEffect(() => {
-    setKnobs(knobUpdate);
-  }, [knobUpdate, setKnobs]);
+  const themeConfigName = useThemeConfigGlobal(context.globals, frameworkConfig);
+  const knobUpdate = useKnobUpdate(context);
 
   const locale = readGlobal(context.globals, 'locale');
   useEffect(() => {

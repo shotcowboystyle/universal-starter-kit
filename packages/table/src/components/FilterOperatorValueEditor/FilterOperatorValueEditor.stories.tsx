@@ -57,12 +57,27 @@ interface HarnessProps {
   heading?: boolean;
 }
 
+const optionLabel = (options: HarnessProps['options'], value: string) =>
+  options?.find((opt) => String(opt.value) === value)?.label ?? value;
+
+const summarizeFilter = (
+  fieldType: DataTableColumnType,
+  options: HarnessProps['options'],
+  operator: FilterOperator,
+  value: string,
+) => {
+  const shownValue = fieldType === 'select' ? optionLabel(options, value) : value;
+  return operatorNeedsNoValue(operator)
+    ? filterOperatorLabel(operator)
+    : `${filterOperatorLabel(operator)} ${shownValue || '(no value)'}`;
+};
+
 /**
  * Drives the editor the way both surfaces do: operator and value live in the
  * caller's state, and the editor only reports changes. The card below is the
  * filter the surface would commit.
  */
-const EditorHarness = ({ fieldType, options, initialOperator, initialValue = '', heading = false }: HarnessProps) => {
+const EditorHarness = ({ fieldType, options, initialOperator, initialValue = '', heading }: HarnessProps) => {
   const [operator, setOperator] = useState<FilterOperator>(initialOperator ?? defaultOperatorForFilterType(fieldType));
   const [value, setValue] = useState(initialValue);
 
@@ -75,11 +90,7 @@ const EditorHarness = ({ fieldType, options, initialOperator, initialValue = '',
     action('onValueChange')(next);
   };
 
-  const shownValue =
-    fieldType === 'select' && options ? (options.find((opt) => String(opt.value) === value)?.label ?? value) : value;
-  const summary = operatorNeedsNoValue(operator)
-    ? filterOperatorLabel(operator)
-    : `${filterOperatorLabel(operator)} ${shownValue || '(no value)'}`;
+  const summary = summarizeFilter(fieldType, options, operator, value);
 
   return (
     <YStack

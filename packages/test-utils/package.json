@@ -23,7 +23,8 @@
     }
   },
   "scripts": {
-    "build": "tsgo --noEmit"
+    "build": "tsgo --noEmit",
+    "test": "vitest run --coverage"
   },
   "dependencies": {
     "@floating-ui/react": "catalog:",

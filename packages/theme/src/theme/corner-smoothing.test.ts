@@ -38,28 +38,31 @@ import { defaultPreset } from './presets';
  * installed but a Playwright cache present would otherwise take the held-out
  * branch below and prove nothing, silently.
  */
+const SHELL_DIR_PREFIX = 'chromium_headless_shell-';
+
+const shellsIn = (root: string): { revision: number; bin: string }[] => {
+  if (!existsSync(root)) {
+    return [];
+  }
+  return readdirSync(root).flatMap((entry) => {
+    const revision = Number(entry.replace(SHELL_DIR_PREFIX, ''));
+    if (!entry.startsWith(SHELL_DIR_PREFIX) || Number.isNaN(revision)) {
+      return [];
+    }
+    return ['mac-arm64', 'mac-x64', 'linux64']
+      .map((arch) => path.join(root, entry, `chrome-headless-shell-${arch}`, 'chrome-headless-shell'))
+      .filter((bin) => existsSync(bin))
+      .map((bin) => ({ revision, bin }));
+  });
+};
+
 const findHeadlessShells = (): string[] => {
   const home = process.env.HOME ?? '';
   const roots = [`${home}/Library/Caches/ms-playwright`, `${home}/.cache/ms-playwright`];
-  const found: { revision: number; bin: string }[] = [];
-  for (const root of roots) {
-    if (!existsSync(root)) {
-      continue;
-    }
-    for (const entry of readdirSync(root)) {
-      const revision = Number(entry.replace('chromium_headless_shell-', ''));
-      if (!entry.startsWith('chromium_headless_shell-') || Number.isNaN(revision)) {
-        continue;
-      }
-      for (const arch of ['mac-arm64', 'mac-x64', 'linux64']) {
-        const bin = path.join(root, entry, `chrome-headless-shell-${arch}`, 'chrome-headless-shell');
-        if (existsSync(bin)) {
-          found.push({ revision, bin });
-        }
-      }
-    }
-  }
-  return found.toSorted((a, b) => b.revision - a.revision).map((f) => f.bin);
+  return roots
+    .flatMap((root) => shellsIn(root))
+    .toSorted((a, b) => b.revision - a.revision)
+    .map((f) => f.bin);
 };
 
 const findChrome = (): string | undefined => {

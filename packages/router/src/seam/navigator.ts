@@ -145,6 +145,23 @@ const parseQuery = (query: string | undefined): NavParams => {
   return Object.fromEntries(params);
 };
 
+/** Fills params from the query and the route's `:param` segments; null when a literal segment differs. */
+const matchSegments = (route: CompiledRoute, parts: string[], query: string | undefined): NavParams | null => {
+  const params = parseQuery(query);
+  for (const [i, part] of parts.entries()) {
+    const seg = route.segments[i];
+    const decoded = decodeURIComponent(part);
+    if (seg.literal !== undefined) {
+      if (seg.literal !== decoded) {
+        return null;
+      }
+    } else if (seg.param !== undefined) {
+      params[seg.param] = decoded;
+    }
+  }
+  return params;
+};
+
 export const hrefToString = (href: Href): string => {
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- discriminates the string | { pathname } Href union
   if (typeof href === 'string') {
@@ -308,21 +325,8 @@ export class StackNavigator {
       if (route.segments.length !== parts.length) {
         continue;
       }
-      const params = parseQuery(query);
-      let ok = true;
-      for (let i = 0; i < parts.length; i += 1) {
-        const seg = route.segments[i];
-        const part = decodeURIComponent(parts[i]);
-        if (seg.literal !== undefined) {
-          if (seg.literal !== part) {
-            ok = false;
-            break;
-          }
-        } else if (seg.param !== undefined) {
-          params[seg.param] = part;
-        }
-      }
-      if (ok) {
+      const params = matchSegments(route, parts, query);
+      if (params !== null) {
         return { route, pathname: path === '' ? '/' : `/${parts.join('/')}`, params };
       }
     }
@@ -362,20 +366,8 @@ export class StackNavigator {
     const { route, pathname, params } = hit;
     this.navSeq += 1;
     const seq = this.navSeq;
-    if (route.loader) {
-      try {
-        const data = await route.loader({ path: pathname, params });
-        // superseded by a newer navigation
-        if (seq !== this.navSeq) {
-          return;
-        }
-        this.loaderDataByTag.set(route.tag, data);
-      } catch (error) {
-        if (seq !== this.navSeq) {
-          return;
-        }
-        console.error(`[stack nav] loader for ${route.tag} failed: ${String(error)}`);
-      }
+    if (route.loader && !(await this.runLoader(route.tag, route.loader, { path: pathname, params }, seq))) {
+      return;
     }
     // Params/pathname/visited land BEFORE the host action so the target page
     // (content mounts on first visit) renders with them by the time the host
@@ -383,34 +375,59 @@ export class StackNavigator {
     this.visitedTags.add(route.tag);
     this.setRouteState(route.tag, pathname, params);
     if (mode === 'replace') {
-      // Replace swaps the top NAVIGATION ENTRY (the layer above the
-      // permanent manifest root) — see the module design notes for the
-      // documented semantics + precedent.
-      const top = this.stackTags.at(-1);
-      // param-only refresh of the showing page
-      if (top === route.tag) {
-        return;
+      this.replaceOnHost(this.host, route.tag);
+    } else {
+      this.pushOnHost(this.host, route.tag);
+    }
+  }
+
+  /** Runs the route's loader; false when a newer navigation superseded this one. */
+  private async runLoader(tag: string, loader: RouteLoader, request: RouteLoaderProps, seq: number): Promise<boolean> {
+    try {
+      const data = await loader(request);
+      // superseded by a newer navigation
+      if (seq !== this.navSeq) {
+        return false;
       }
-      if (this.stackTags.length <= 1) {
-        // Fresh/empty stack: no navigation entry to discard — land above
-        // the root like a push so back affordances survive. replace (not
-        // pushByTag) also materializes the root on a host whose real
-        // stack is still empty (cold start).
-        this.host.replaceWithTags([...this.stackTags, route.tag]);
-        return;
+      this.loaderDataByTag.set(tag, data);
+    } catch (error) {
+      if (seq !== this.navSeq) {
+        return false;
       }
-      // A tag may appear only once: drop an existing occurrence of the target from the back stack.
-      const below = this.stackTags.slice(0, -1).filter((tag) => tag !== route.tag);
-      this.host.replaceWithTags([...below, route.tag]);
+      console.error(`[stack nav] loader for ${tag} failed: ${String(error)}`);
+    }
+    return true;
+  }
+
+  /** Replace swaps the top NAVIGATION ENTRY (the layer above the
+   *  permanent manifest root) — see the module design notes for the
+   *  documented semantics + precedent. */
+  private replaceOnHost(host: NavStackAdapter, tag: string): void {
+    // param-only refresh of the showing page
+    if (this.stackTags.at(-1) === tag) {
       return;
     }
-    const idx = this.stackTags.indexOf(route.tag);
+    if (this.stackTags.length <= 1) {
+      // Fresh/empty stack: no navigation entry to discard — land above
+      // the root like a push so back affordances survive. replace (not
+      // pushByTag) also materializes the root on a host whose real
+      // stack is still empty (cold start).
+      host.replaceWithTags([...this.stackTags, tag]);
+      return;
+    }
+    // A tag may appear only once: drop an existing occurrence of the target from the back stack.
+    const below = this.stackTags.slice(0, -1).filter((existing) => existing !== tag);
+    host.replaceWithTags([...below, tag]);
+  }
+
+  private pushOnHost(host: NavStackAdapter, tag: string): void {
+    const idx = this.stackTags.indexOf(tag);
     if (idx === -1) {
-      this.host.pushByTag(route.tag);
+      host.pushByTag(tag);
     } else if (idx < this.stackTags.length - 1) {
       // Tag already in the nav stack — re-pushing would duplicate it.
       // Interpret as "navigate back to it" (params above still apply).
-      this.host.popToTag(route.tag);
+      host.popToTag(tag);
     }
     // Already on top: param-only navigation, nothing to do on the host side.
   }

@@ -128,21 +128,23 @@ export const startLiftedPointerSession = (options: LiftedPointerSessionOptions):
     }
   };
 
+  /** True once the press has become a drag; a finger that travels first is scrolling, so its session ends instead. */
+  const crossThreshold = (me: PointerEvent): boolean => {
+    if (Math.hypot(me.clientX - startX, me.clientY - startY) < DRAG_THRESHOLD_PX) {
+      return false;
+    }
+    if (pointerType === 'mouse') {
+      lift(me.clientX, me.clientY);
+    } else {
+      teardown();
+    }
+    return lifted;
+  };
+
   const onMove = (me: PointerEvent) => {
     pointerRef.current = { x: me.clientX, y: me.clientY };
-    if (!lifted) {
-      const traveled = Math.hypot(me.clientX - startX, me.clientY - startY);
-      if (pointerType === 'mouse') {
-        if (traveled >= DRAG_THRESHOLD_PX) {
-          lift(me.clientX, me.clientY);
-        }
-      } else if (traveled >= DRAG_THRESHOLD_PX) {
-        // Finger moved before the hold elapsed — this is a scroll, not a drag.
-        teardown();
-      }
-      if (!lifted) {
-        return;
-      }
+    if (!lifted && !crossThreshold(me)) {
+      return;
     }
     options.onDragMove(me);
   };

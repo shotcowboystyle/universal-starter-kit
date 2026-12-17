@@ -67,30 +67,42 @@ const tabbablesIn = (root: Element | null): HTMLElement[] => {
   return [...root.querySelectorAll<HTMLElement>(tabbableSelector)].filter(isTabbable);
 };
 
+/** The last tabbable in (or the whole of) the anchor, for tabbing backward out of the panel. */
+const tabStopInsideAnchor = (anchor: HTMLElement): HTMLElement | undefined => {
+  const inAnchor = tabbablesIn(anchor);
+  if (isTabbable(anchor)) {
+    inAnchor.unshift(anchor);
+  }
+  return inAnchor.at(-1);
+};
+
+/** True for a page tabbable on the wanted side of the anchor that is not part of another panel. */
+const isPageStopBesideAnchor = (anchor: HTMLElement, element: HTMLElement, edge: number): boolean => {
+  if (anchor.contains(element) || !hasPosition(anchor, element, edge)) {
+    return false;
+  }
+  const portal = element.closest(`[${panelPortalAttribute}]`);
+  return portal === null || portal.contains(anchor);
+};
+
+const tabStopOnPage = (anchor: HTMLElement, side: 'before' | 'after'): HTMLElement | undefined => {
+  const edge = side === 'before' ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
+  const page = tabbablesIn(document.body).filter((element) => isPageStopBesideAnchor(anchor, element, edge));
+  return side === 'before' ? page.at(-1) : page.at(0);
+};
+
 /** Tab order resumes beside the trigger, not at the end of the portal host. */
 const focusBesideAnchor = (anchor: HTMLElement | null, side: 'before' | 'after') => {
   if (!anchor) {
     return;
   }
-  const inAnchor = tabbablesIn(anchor);
-  if (side === 'before' && isTabbable(anchor)) {
-    inAnchor.unshift(anchor);
-  }
-  const own = side === 'before' ? inAnchor.at(-1) : undefined;
-  if (own != null) {
-    own.focus();
-    return;
-  }
-  const edge = side === 'before' ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
-  const page = tabbablesIn(document.body).filter((element) => {
-    if (anchor.contains(element) || !hasPosition(anchor, element, edge)) {
-      return false;
-    }
-    const portal = element.closest(`[${panelPortalAttribute}]`);
-    return portal === null || portal.contains(anchor);
-  });
-  (side === 'before' ? page.at(-1) : page.at(0))?.focus();
+  const own = side === 'before' ? tabStopInsideAnchor(anchor) : undefined;
+  (own ?? tabStopOnPage(anchor, side))?.focus();
 };
+
+/** A focus guard entered from before it (or from outside the document) is tabbing forward. */
+const isEnteredForward = (guard: Element, from: EventTarget | null): boolean =>
+  !(from instanceof Node) || hasPosition(guard, from, Node.DOCUMENT_POSITION_PRECEDING);
 
 /**
  * Web: renders a floating panel outside every scroll view between its trigger
@@ -118,9 +130,7 @@ export const PanelPortal = ({ anchor, children }: PanelPortalProps) => {
   }
   // Stands where the panel used to be in tab order: right after the trigger.
   const enterPanel = (event: FocusEvent<HTMLSpanElement>) => {
-    const guard = event.currentTarget;
-    const from = event.relatedTarget;
-    const forward = !(from instanceof Node) || hasPosition(guard, from, Node.DOCUMENT_POSITION_PRECEDING);
+    const forward = isEnteredForward(event.currentTarget, event.relatedTarget);
     const inside = tabbablesIn(portalRef.current);
     const target = forward ? inside.at(0) : inside.at(-1);
     if (target == null) {

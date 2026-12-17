@@ -25,6 +25,7 @@ import { isGitUrl, monorepoCheckout, monorepoUrl, resolveSource } from '../sourc
 import type { SourceSpec } from '../source';
 
 import { finishMerge, git, gitOut, landTree, mergeScaffolds, projectRootOf, requireCleanTree } from './merge';
+import { isNoopMerge } from './merge-outcome';
 import { scaffoldPieces } from './pieces';
 import { PROVENANCE_FILE, cliVersion, mpoRange, packageJsonName, readProvenance, writeProvenance } from './provenance';
 import type { MpoProvenance } from './provenance';
@@ -181,7 +182,7 @@ const updateAdopted = async (
     // The update reconciles the project, so the "never reconciled" flag goes.
     const next: MpoProvenance = { ...provenance, cliVersion: currentVersion, mpoVersion: targetRange, pieces };
     delete next.reconciled;
-    if (!outcome.changed && !outcome.conflicts.length) {
+    if (isNoopMerge(outcome)) {
       if (provenance.cliVersion !== currentVersion || provenance.mpoVersion !== targetRange || firstReconcile) {
         writeProvenance(projectDir, next);
         console.log(`${ALREADY_UP_TO_DATE}; ${PROVENANCE_FILE} refreshed — commit it`);
@@ -226,46 +227,68 @@ interface CloneMerge {
   name: string;
 }
 
-/** Scaffold the recorded base (if any), merge it with theirs into the project, and record the new provenance. */
-const mergeClone = async ({ projectDir, provenance, options, nextSpec, theirs, name }: CloneMerge): Promise<void> => {
+/** Where the project's scaffold is read from: --source, else the recorded url, else the update's own source. */
+const cloneSourceUrl = ({ provenance, options, nextSpec }: CloneMerge): string =>
+  options.source ?? provenance.source?.url ?? nextSpec.source;
+
+/** The recorded commit scaffolded as the merge base; none for a template-era project (empty base). */
+const scaffoldRecordedBase = async (merge: CloneMerge): Promise<TempScaffold | undefined> => {
+  const { provenance, options, name } = merge;
   const recorded = provenance.source;
-  const { apps } = provenance;
-  const nextSha = theirs.provenance.source.sha;
-  let base: TempScaffold | undefined;
+  if (!recorded) {
+    return undefined;
+  }
+  // The recorded commit is read from the same source (a mirror or a local clone must hold that commit too).
+  return await scaffoldToTemp({
+    source: cloneSourceUrl(merge),
+    ref: recorded.sha,
+    apps: provenance.apps,
+    services: provenance.services,
+    mpoVersion: `^${provenance.cliVersion}`,
+    name,
+    verbose: options.verbose,
+  });
+};
+
+/** Provenance written once the project sits at the new scaffold commit. */
+const nextCloneProvenance = (merge: CloneMerge): MpoProvenance => ({
+  cliVersion: merge.theirs.provenance.cliVersion || (cliVersion() ?? '0.0.0'),
+  source: { sha: merge.theirs.provenance.source.sha, url: cloneSourceUrl(merge) },
+  apps: merge.provenance.apps,
+  services: merge.provenance.services,
+  pieces: [],
+});
+
+const dropProvenanceFiles = (...scaffolds: (TempScaffold | undefined)[]): void => {
+  for (const scaffold of scaffolds) {
+    if (scaffold) {
+      rmSync(path.join(scaffold.dir, PROVENANCE_FILE), { force: true });
+    }
+  }
+};
+
+const mergeCloneScaffolds = async ({ projectDir, provenance, theirs }: CloneMerge, base: TempScaffold | undefined) =>
+  await mergeScaffolds({
+    projectDir,
+    baseDir: base?.dir,
+    theirsDir: theirs.dir,
+    baseLabel: provenance.source ? `mpo scaffold ${provenance.source.sha}` : 'mpo scaffold (empty base)',
+    theirsLabel: `mpo scaffold ${theirs.provenance.source.sha}`,
+  });
+
+/** `<old sha> → <new sha>` for the commit line; a template-era project has no old sha. */
+const cloneUpdateLabel = (recorded: MpoProvenance['source'], nextSha: string): string =>
+  `${recorded ? recorded.sha.slice(0, 12) : 'template'} → ${nextSha.slice(0, 12)}`;
+
+/** Scaffold the recorded base (if any), merge it with theirs into the project, and record the new provenance. */
+const mergeClone = async (merge: CloneMerge): Promise<void> => {
+  const { projectDir, provenance, options, theirs } = merge;
+  const base = await scaffoldRecordedBase(merge);
   try {
-    if (recorded) {
-      base = await scaffoldToTemp({
-        // base: the recorded commit, read from --source when given (a mirror
-        // or a local clone must hold that commit too).
-        source: options.source ?? recorded.url ?? nextSpec.source,
-        ref: recorded.sha,
-        apps,
-        services: provenance.services,
-        mpoVersion: `^${provenance.cliVersion}`,
-        name,
-        verbose: options.verbose,
-      });
-    }
-    for (const scaffold of [theirs, base]) {
-      if (scaffold) {
-        rmSync(path.join(scaffold.dir, PROVENANCE_FILE), { force: true });
-      }
-    }
-    const outcome = await mergeScaffolds({
-      projectDir,
-      baseDir: base?.dir,
-      theirsDir: theirs.dir,
-      baseLabel: recorded ? `mpo scaffold ${recorded.sha}` : 'mpo scaffold (empty base)',
-      theirsLabel: `mpo scaffold ${nextSha}`,
-    });
-    const next: MpoProvenance = {
-      cliVersion: theirs.provenance.cliVersion || (cliVersion() ?? '0.0.0'),
-      source: { sha: nextSha, url: options.source ?? recorded?.url ?? nextSpec.source },
-      apps,
-      services: provenance.services,
-      pieces: [],
-    };
-    if (!outcome.changed && !outcome.conflicts.length) {
+    dropProvenanceFiles(theirs, base);
+    const outcome = await mergeCloneScaffolds(merge, base);
+    const next = nextCloneProvenance(merge);
+    if (isNoopMerge(outcome)) {
       writeProvenance(projectDir, next);
       console.log(`${ALREADY_UP_TO_DATE}; ${PROVENANCE_FILE} refreshed — commit it`);
       return;
@@ -273,12 +296,25 @@ const mergeClone = async ({ projectDir, provenance, options, nextSpec, theirs, n
     await landTree(projectDir, outcome.mergedTree);
     await dropStalePnpmfileChecksum(projectDir);
     writeProvenance(projectDir, next);
-    const label = `${recorded ? recorded.sha.slice(0, 12) : 'template'} → ${nextSha.slice(0, 12)}`;
+    const label = cloneUpdateLabel(provenance.source, theirs.provenance.source.sha);
     await finishMerge(projectDir, outcome, `chore: mpo update ${label}`, options);
   } finally {
     base?.cleanup();
   }
 };
+
+/** --source/--checkout pick the commit to update to; otherwise the CLI's own source commit. */
+const resolveNextSpec = (options: UpdateAppOptions): SourceSpec => {
+  const nextSpec = resolveSource({ source: options.source, checkout: options.checkout });
+  if (isNonEmpty(nextSpec.warning)) {
+    console.warn(`⚠️  ${nextSpec.warning}`);
+  }
+  return nextSpec;
+};
+
+/** The project already sits at the commit it would update to (unless --version asks for a new range). */
+const isAtRecordedCommit = async (recorded: MpoProvenance['source'], nextSpec: SourceSpec): Promise<boolean> =>
+  recorded !== undefined && (await resolveSha(nextSpec)) === recorded.sha;
 
 const updateClone = async (projectDir: string, provenance: MpoProvenance, options: UpdateAppOptions): Promise<void> => {
   const recorded = provenance.source;
@@ -288,19 +324,13 @@ const updateClone = async (projectDir: string, provenance: MpoProvenance, option
   }
 
   // theirs: the CLI's source commit unless --source/--checkout say otherwise.
-  const nextSpec = resolveSource({ source: options.source, checkout: options.checkout });
-  if (isNonEmpty(nextSpec.warning)) {
-    console.warn(`⚠️  ${nextSpec.warning}`);
-  }
+  const nextSpec = resolveNextSpec(options);
   const pinnedVersion = isNonEmpty(options.version);
   announceCloneUpdate(provenance, nextSpec);
 
-  if (recorded && !pinnedVersion) {
-    const nextSha = await resolveSha(nextSpec);
-    if (nextSha === recorded.sha) {
-      console.log(ALREADY_UP_TO_DATE);
-      return;
-    }
+  if (!pinnedVersion && (await isAtRecordedCommit(recorded, nextSpec))) {
+    console.log(ALREADY_UP_TO_DATE);
+    return;
   }
 
   // Both scaffolds carry the project's own root package name, so the name
@@ -316,7 +346,7 @@ const updateClone = async (projectDir: string, provenance: MpoProvenance, option
     verbose: options.verbose,
   });
   try {
-    if (recorded && theirs.provenance.source.sha === recorded.sha && !pinnedVersion) {
+    if (!pinnedVersion && theirs.provenance.source.sha === recorded?.sha) {
       console.log(ALREADY_UP_TO_DATE);
       return;
     }

@@ -326,56 +326,21 @@ const PaneSash = ({
   );
 };
 
-const ResizablePanes = ({
-  vertical,
-  primary,
-  secondary,
-  primaryFlex,
-  secondaryFlex,
-  minFraction,
-  maxFraction,
-  fraction: fractionProp,
-  onFractionChange,
-}: {
-  vertical: boolean;
-  primary: ReactNode;
-  secondary: ReactNode;
+interface SashFractionArgs {
   primaryFlex: number;
   secondaryFlex: number;
   minFraction: number;
   maxFraction: number;
   fraction?: number;
   onFractionChange?: (fraction: number) => void;
-}) => {
-  const sashId = useId();
-  const rtl = useDirection() === 'rtl';
-  // RTL mirrors the inline axis only; a vertical seam has no mirror.
-  const dirSign = !vertical && rtl ? -1 : 1;
+}
+
+/** Controlled / uncontrolled primary-pane fraction, clamped to its bounds. */
+const useSashFraction = (args: SashFractionArgs) => {
+  const { primaryFlex, secondaryFlex, minFraction, maxFraction, fraction: fractionProp, onFractionChange } = args;
   const defaultFraction = primaryFlex / Math.max(primaryFlex + secondaryFlex, 1);
   const [uncontrolled, setUncontrolled] = useState(defaultFraction);
   const fraction = clampFraction(fractionProp ?? uncontrolled, minFraction, maxFraction);
-  const [hot, setHot] = useState(false);
-  const [kbFocus, setKbFocus] = useState(false);
-  const [dragging, setDragging] = useState(false);
-  const sizeRef = useRef(0);
-  const rowRef = useRef<TamaguiElement>(null);
-  const dragRef = useRef<DragSession | null>(null);
-  const lastTapRef = useRef(0);
-  const resizeCursor = vertical ? 'row-resize' : 'col-resize';
-
-  const measureSize = useCallback(() => {
-    const row = rowRef.current;
-    // Native views have no getBoundingClientRect.
-    const size = axisSize(
-      vertical,
-      row !== null && 'getBoundingClientRect' in row ? row.getBoundingClientRect() : null,
-    );
-    if (size) {
-      sizeRef.current = size;
-    }
-  }, [vertical]);
-
-  ensureKeyboardModalityTracking();
 
   const commit = useCallback(
     (next: number) => {
@@ -392,17 +357,55 @@ const ResizablePanes = ({
     commit(defaultFraction);
   }, [commit, defaultFraction]);
 
+  return { fraction, commit, reset };
+};
+
+interface SashLive {
+  size: number;
+  drag: DragSession | null;
+  lastTap: number;
+}
+
+interface SashDragArgs {
+  vertical: boolean;
+  dirSign: number;
+  fraction: number;
+  commit: (next: number) => void;
+  reset: () => void;
+}
+
+/** Pointer drag of the sash: native responder events, or window-level tracking on web. */
+const useSashDrag = ({ vertical, dirSign, fraction, commit, reset }: SashDragArgs) => {
+  const [hot, setHot] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const rowRef = useRef<TamaguiElement>(null);
+  // Live drag state read by pointer handlers; nothing here renders.
+  const live = useRef<SashLive>({ size: 0, drag: null, lastTap: 0 });
+  const resizeCursor: 'row-resize' | 'col-resize' = vertical ? 'row-resize' : 'col-resize';
+
+  const measureSize = useCallback(() => {
+    const row = rowRef.current;
+    // Native views have no getBoundingClientRect.
+    const size = axisSize(
+      vertical,
+      row !== null && 'getBoundingClientRect' in row ? row.getBoundingClientRect() : null,
+    );
+    if (size) {
+      live.current.size = size;
+    }
+  }, [vertical]);
+
   const finishDrag = useCallback(() => {
-    const session = dragRef.current;
-    dragRef.current = null;
+    const session = live.current.drag;
+    live.current.drag = null;
     setDragging(false);
     setHot(false);
     if (session !== null && !session.moved) {
       const now = Date.now();
-      if (now - lastTapRef.current < 400) {
+      if (now - live.current.lastTap < 400) {
         reset();
       }
-      lastTapRef.current = now;
+      live.current.lastTap = now;
     }
   }, [reset]);
 
@@ -415,11 +418,11 @@ const ResizablePanes = ({
   };
 
   const onMove = useEffectEvent((e: PointerEvent) => {
-    const session = dragRef.current;
-    if (sizeRef.current <= 0) {
+    const session = live.current.drag;
+    if (live.current.size <= 0) {
       measureSize();
     }
-    const size = sizeRef.current;
+    const { size } = live.current;
     if (session === null || size <= 0) {
       return;
     }
@@ -440,7 +443,7 @@ const ResizablePanes = ({
     [dragging, finishDrag, resizeCursor],
   );
 
-  const onSashPointerDown = (e: SashPointerEvent) => {
+  const onPointerDown = (e: SashPointerEvent) => {
     if (e.button !== undefined && e.button !== 0) {
       return;
     }
@@ -452,7 +455,7 @@ const ResizablePanes = ({
       /* native / no capture */
     }
     measureSize();
-    dragRef.current = {
+    live.current.drag = {
       start: pointerPos(vertical, e),
       startFraction: fraction,
       moved: false,
@@ -461,28 +464,50 @@ const ResizablePanes = ({
     setHot(true);
   };
 
-  const onSashPointerMove = (e: PointerLike) => {
-    const session = dragRef.current;
+  const onPointerMove = (e: PointerLike) => {
+    const session = live.current.drag;
     if (session === null || isWeb) {
       return;
     }
-    const size = sizeRef.current;
+    const { size } = live.current;
     if (size <= 0) {
       return;
     }
     dragTo(session, size, e);
   };
 
-  const onSashKeyDown = (e: SashKeyEvent) => {
-    const next = resolveSashKey({
-      key: e.key,
-      large: e.shiftKey === true,
-      fraction,
-      vertical,
-      dirSign,
-      minFraction,
-      maxFraction,
-    });
+  const onLayout = (e: { nativeEvent: { layout: { width: number; height: number } } }) => {
+    live.current.size = axisSize(vertical, e.nativeEvent.layout);
+  };
+
+  return {
+    rowRef,
+    hot,
+    setHot,
+    dragging,
+    resizeCursor,
+    onLayout,
+    onPointerDown,
+    onPointerMove,
+    onPointerEnd: isWeb ? undefined : finishDrag,
+  };
+};
+
+type SashDrag = ReturnType<typeof useSashDrag>;
+
+/** Keyboard + hover + focus wiring for the sash, assembled into the props the sash spreads. */
+const useSashHandlers = (
+  drag: SashDrag,
+  keys: Omit<Parameters<typeof resolveSashKey>[0], 'key' | 'large'> & {
+    commit: (next: number) => void;
+    reset: () => void;
+  },
+) => {
+  const [kbFocus, setKbFocus] = useState(false);
+  const { commit, reset, ...keyArgs } = keys;
+
+  const onKeyDown = (e: SashKeyEvent) => {
+    const next = resolveSashKey({ ...keyArgs, key: e.key, large: e.shiftKey === true });
     if (next === null) {
       return;
     }
@@ -494,17 +519,17 @@ const ResizablePanes = ({
     }
   };
 
-  const sashHandlers: SashHandlers = {
-    onPointerDown: onSashPointerDown,
-    onPointerMove: onSashPointerMove,
-    onPointerUp: isWeb ? undefined : finishDrag,
-    onPointerCancel: isWeb ? undefined : finishDrag,
+  const handlers: SashHandlers = {
+    onPointerDown: drag.onPointerDown,
+    onPointerMove: drag.onPointerMove,
+    onPointerUp: drag.onPointerEnd,
+    onPointerCancel: drag.onPointerEnd,
     onHoverIn: () => {
-      setHot(true);
+      drag.setHot(true);
     },
     onHoverOut: () => {
-      if (!dragging) {
-        setHot(false);
+      if (!drag.dragging) {
+        drag.setHot(false);
       }
     },
     onFocus: () => {
@@ -515,8 +540,40 @@ const ResizablePanes = ({
     onBlur: () => {
       setKbFocus(false);
     },
-    onKeyDown: onSashKeyDown,
+    onKeyDown,
   };
+  return { kbFocus, handlers };
+};
+
+const ResizablePanes = (allProps: {
+  vertical: boolean;
+  primary: ReactNode;
+  secondary: ReactNode;
+  primaryFlex: number;
+  secondaryFlex: number;
+  minFraction: number;
+  maxFraction: number;
+  fraction?: number;
+  onFractionChange?: (fraction: number) => void;
+}) => {
+  const { vertical, primary, secondary, minFraction, maxFraction } = allProps;
+  const sashId = useId();
+  const rtl = useDirection() === 'rtl';
+  // RTL mirrors the inline axis only; a vertical seam has no mirror.
+  const dirSign = !vertical && rtl ? -1 : 1;
+  const { fraction, commit, reset } = useSashFraction(allProps);
+  const drag = useSashDrag({ vertical, dirSign, fraction, commit, reset });
+  ensureKeyboardModalityTracking();
+  const { kbFocus, handlers } = useSashHandlers(drag, {
+    fraction,
+    vertical,
+    dirSign,
+    minFraction,
+    maxFraction,
+    commit,
+    reset,
+  });
+  const { rowRef, hot, dragging, resizeCursor, onLayout } = drag;
 
   return (
     <XStack
@@ -529,9 +586,7 @@ const ResizablePanes = ({
       minHeight={0}
       width="100%"
       alignItems="stretch"
-      onLayout={(e) => {
-        sizeRef.current = axisSize(vertical, e.nativeEvent.layout);
-      }}>
+      onLayout={onLayout}>
       <YStack
         flexGrow={fraction}
         flexShrink={1}
@@ -557,7 +612,7 @@ const ResizablePanes = ({
           percent={Math.round(fraction * 100)}
           lineHot={hot || dragging || kbFocus}
           kbFocus={kbFocus}
-          handlers={sashHandlers}
+          handlers={handlers}
         />
       </YStack>
       <YStack
@@ -657,28 +712,31 @@ const StackedScaffold = ({
   </YStack>
 );
 
-const SplitScaffold = ({
-  primary,
-  secondary,
-  orientation,
-  sizeClass,
-  rootProps,
-  gap,
-  paneFlex: [primaryFlex, secondaryFlex],
-  resizable: resizableProp,
-  minFraction,
-  maxFraction,
-  primaryFraction,
-  onPrimaryFractionChange,
-}: ScaffoldVariantProps & {
-  gap: XStackProps['gap'];
-  paneFlex: [number, number];
-  resizable: boolean | undefined;
-  minFraction: number;
-  maxFraction: number;
-  primaryFraction: number | undefined;
-  onPrimaryFractionChange: ((fraction: number) => void) | undefined;
-}) => {
+const SplitScaffold = (
+  allProps: ScaffoldVariantProps & {
+    gap: XStackProps['gap'];
+    paneFlex: [number, number];
+    resizable: boolean | undefined;
+    minFraction: number;
+    maxFraction: number;
+    primaryFraction: number | undefined;
+    onPrimaryFractionChange: ((fraction: number) => void) | undefined;
+  },
+) => {
+  const {
+    primary,
+    secondary,
+    orientation,
+    sizeClass,
+    rootProps,
+    gap,
+    paneFlex: [primaryFlex, secondaryFlex],
+    resizable: resizableProp,
+    minFraction,
+    maxFraction,
+    primaryFraction,
+    onPrimaryFractionChange,
+  } = allProps;
   const gapped = gap !== undefined;
   const vertical = orientation === 'vertical';
   const resizable = !gapped && (resizableProp ?? true);
@@ -762,27 +820,71 @@ const SinglePaneScaffold = ({
   </YStack>
 );
 
+type SplitOptions = Pick<
+  Parameters<typeof SplitScaffold>[0],
+  'paneFlex' | 'resizable' | 'minFraction' | 'maxFraction' | 'primaryFraction' | 'onPrimaryFractionChange'
+>;
+
+const PaneModeContent = ({
+  mode,
+  variant,
+  paneGap,
+  split,
+  activePane,
+}: {
+  mode: PaneMode;
+  variant: ScaffoldVariantProps;
+  paneGap: XStackProps['gap'];
+  split: SplitOptions;
+  activePane: PaneRole;
+}) => {
+  if (mode === 'stack') {
+    return (
+      <StackedScaffold
+        {...variant}
+        gap={paneGap}
+      />
+    );
+  }
+  if (mode === 'split') {
+    return (
+      <SplitScaffold
+        {...variant}
+        gap={paneGap}
+        {...split}
+      />
+    );
+  }
+  return (
+    <SinglePaneScaffold
+      {...variant}
+      activePane={activePane}
+    />
+  );
+};
+
 /**
  * Adaptive one-/two-pane shell. Geometry only — surface colors stay stable
  * across breakpoints (Material M-L5).
  */
-export const PaneScaffold = ({
-  primary,
-  secondary,
-  orientation = 'horizontal',
-  activePane: activePaneProp,
-  narrowLayout: narrowLayoutProp,
-  maxPanes: maxPanesProp,
-  paneFlex = DEFAULT_PANE_FLEX,
-  paneGap,
-  resizable,
-  minPaneFraction = DEFAULT_MIN_FRACTION,
-  maxPaneFraction = DEFAULT_MAX_FRACTION,
-  primaryFraction,
-  onPrimaryFractionChange,
-  sizeClass: sizeClassProp,
-  ...rest
-}: PaneScaffoldProps) => {
+export const PaneScaffold = (allProps: PaneScaffoldProps) => {
+  const {
+    primary,
+    secondary,
+    orientation = 'horizontal',
+    activePane: activePaneProp,
+    narrowLayout: narrowLayoutProp,
+    maxPanes: maxPanesProp,
+    paneFlex = DEFAULT_PANE_FLEX,
+    paneGap,
+    resizable,
+    minPaneFraction = DEFAULT_MIN_FRACTION,
+    maxPaneFraction = DEFAULT_MAX_FRACTION,
+    primaryFraction,
+    onPrimaryFractionChange,
+    sizeClass: sizeClassProp,
+    ...rest
+  } = allProps;
   const liveClass = useLayoutSizeClass();
   const inheritedClass = useContext(PaneSizeClassContext);
   const sizeClass = sizeClassProp ?? inheritedClass ?? liveClass;
@@ -802,35 +904,22 @@ export const PaneScaffold = ({
   // auto-height scroll flows (Screen scroll pages) and the scaffold collapses,
   // painting pane content over whatever follows. Bounded parents still fill
   // (grow 1) exactly as before.
-  let content: ReactNode;
-  if (mode === 'stack') {
-    content = (
-      <StackedScaffold
-        {...variant}
-        gap={paneGap}
-      />
-    );
-  } else if (mode === 'split') {
-    content = (
-      <SplitScaffold
-        {...variant}
-        gap={paneGap}
-        paneFlex={paneFlex}
-        resizable={resizable}
-        minFraction={minPaneFraction}
-        maxFraction={maxPaneFraction}
-        primaryFraction={primaryFraction}
-        onPrimaryFractionChange={onPrimaryFractionChange}
-      />
-    );
-  } else {
-    content = (
-      <SinglePaneScaffold
-        {...variant}
-        activePane={activePaneProp ?? 'primary'}
-      />
-    );
-  }
+  const content = (
+    <PaneModeContent
+      mode={mode}
+      variant={variant}
+      paneGap={paneGap}
+      split={{
+        paneFlex,
+        resizable,
+        minFraction: minPaneFraction,
+        maxFraction: maxPaneFraction,
+        primaryFraction,
+        onPrimaryFractionChange,
+      }}
+      activePane={activePaneProp ?? 'primary'}
+    />
+  );
 
   return <PaneSizeClassContext.Provider value={sizeClass}>{content}</PaneSizeClassContext.Provider>;
 };

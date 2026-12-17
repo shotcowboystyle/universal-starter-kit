@@ -3,10 +3,12 @@ import { Text, View, useTheme } from '@tamagui/core';
 import { Image } from 'expo-image';
 import { Link, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable } from 'react-native';
+import { Pressable } from 'react-native';
 
 import { useDeleteProject } from '@/hooks/use-projects';
 import { useTasks } from '@/hooks/use-tasks';
+import { confirmDelete, translateOr } from '@/lib/confirm-delete';
+import { filterTasksByStatus, taskCountLabel } from '@/lib/task-view';
 
 import { SortableTaskList } from './sortable-task-list';
 
@@ -20,24 +22,24 @@ export const ProjectColumn = ({ project, boardId, statusFilter }: ProjectColumnP
   const { t } = useTranslation();
   const theme = useTheme();
   const { data: allTasks = [] } = useTasks(project._id);
-  const hasStatusFilter = statusFilter != null;
-  const tasks = hasStatusFilter ? allTasks.filter((task) => task.status === statusFilter) : allTasks;
+  const tasks = filterTasksByStatus(allTasks, statusFilter);
   const deleteProjectMutation = useDeleteProject();
 
   const handleDelete = () => {
-    Alert.alert(
-      t('kanban.project.confirmDeleteTitle', { title: project.title }) || 'Delete Project',
-      t('kanban.project.confirmDeleteDescription') || 'Are you sure you want to delete this project?',
-      [
-        { text: t('common.cancel') || 'Cancel', style: 'cancel' },
-        {
-          text: t('common.delete') || 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            deleteProjectMutation.mutate({ id: project._id, boardId });
-          },
-        },
-      ],
+    confirmDelete(
+      {
+        title: translateOr(t, 'kanban.project.confirmDeleteTitle', 'Delete Project', { title: project.title }),
+        message: translateOr(
+          t,
+          'kanban.project.confirmDeleteDescription',
+          'Are you sure you want to delete this project?',
+        ),
+        cancelLabel: translateOr(t, 'common.cancel', 'Cancel'),
+        deleteLabel: translateOr(t, 'common.delete', 'Delete'),
+      },
+      () => {
+        deleteProjectMutation.mutate({ id: project._id, boardId });
+      },
     );
   };
 
@@ -77,7 +79,7 @@ export const ProjectColumn = ({ project, boardId, statusFilter }: ProjectColumnP
               fontSize={12}
               color="$mutedForeground"
               style={{ fontVariant: ['tabular-nums'] }}>
-              {hasStatusFilter ? `${tasks.length}/${allTasks.length}` : tasks.length}
+              {taskCountLabel(tasks.length, allTasks.length, statusFilter != null)}
             </Text>
           </View>
         </View>
@@ -100,13 +102,13 @@ export const ProjectColumn = ({ project, boardId, statusFilter }: ProjectColumnP
               onPress={() => {
                 router.push(`/projects/new?boardId=${boardId}&projectId=${project._id}`);
               }}>
-              {t('common.edit') || 'Edit'}
+              {translateOr(t, 'common.edit', 'Edit')}
             </Link.MenuAction>
             <Link.MenuAction
               icon="trash"
               destructive
               onPress={handleDelete}>
-              {t('common.delete') || 'Delete'}
+              {translateOr(t, 'common.delete', 'Delete')}
             </Link.MenuAction>
           </Link.Menu>
         </Link>
@@ -142,7 +144,7 @@ export const ProjectColumn = ({ project, boardId, statusFilter }: ProjectColumnP
               fontSize={14}
               fontWeight="500"
               color="$color">
-              {t('kanban.task.addNewTask') || '+ Add New Task'}
+              {translateOr(t, 'kanban.task.addNewTask', '+ Add New Task')}
             </Text>
           </Pressable>
         </Link>

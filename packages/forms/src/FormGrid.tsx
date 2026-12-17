@@ -110,32 +110,29 @@ const FormGridWeb = ({ columns, maxColumns, gap, gapFragment, density, size, chi
   );
 };
 
-const FormGridNative = ({ columns, maxColumns, gap, gapFragment, density, size, children }: FormGridImplProps) => {
-  const media = useMedia();
-  // React Native defines a `window` global without DOM event methods or
-  // innerWidth, so bare `typeof window` checks are not enough — the resize
-  // listener crashed on native ("window.addEventListener is not a function").
+// React Native defines a `window` global without DOM event methods or
+// innerWidth, so bare `typeof window` checks are not enough — the resize
+// listener crashed on native ("window.addEventListener is not a function").
+const hasDomResize = () =>
   /* oxlint-disable anti-slop/no-runtime-typeof -- RN's `window` global lacks DOM members; only a runtime typeof probe distinguishes it */
-  const canUseDomResize =
-    typeof window !== 'undefined' &&
-    typeof window.addEventListener === 'function' &&
-    typeof window.innerWidth === 'number';
-  /* oxlint-enable anti-slop/no-runtime-typeof */
-  // Prefer live viewport width when available; fall back to Tamagui media
-  // (`xs` = v5 minWidth 460, nearest key to FORM_GRID_COLLAPSE_WIDTH 480 —
-  // the old `gtSm` key died with the v5 media map), which stays
-  // reactive on native.
-  const [domViewportWide, setDomViewportWide] = useState(() =>
-    canUseDomResize ? window.innerWidth >= FORM_GRID_COLLAPSE_WIDTH : true,
-  );
+  typeof window !== 'undefined' &&
+  typeof window.addEventListener === 'function' &&
+  typeof window.innerWidth === 'number';
+/* oxlint-enable anti-slop/no-runtime-typeof */
+
+const isWindowWide = () => window.innerWidth >= FORM_GRID_COLLAPSE_WIDTH;
+
+/** Live window width against the collapse width; only meaningful where `hasDomResize()` holds. */
+const useDomViewportWide = (enabled: boolean) => {
+  const [wide, setWide] = useState(() => (enabled ? isWindowWide() : true));
 
   useEffect(() => {
-    if (!canUseDomResize) {
+    if (!enabled) {
       // oxlint-disable-next-line unicorn/no-useless-undefined -- the effect returns a cleanup on other paths; a bare return trips consistent-return
       return undefined;
     }
     const handler = () => {
-      setDomViewportWide(window.innerWidth >= FORM_GRID_COLLAPSE_WIDTH);
+      setWide(isWindowWide());
     };
     handler();
     // oxlint-disable-next-line github/prefer-observers -- RN/DOM viewport width has no observer API; ResizeObserver tracks elements, not the window
@@ -143,17 +140,32 @@ const FormGridNative = ({ columns, maxColumns, gap, gapFragment, density, size, 
     return () => {
       window.removeEventListener('resize', handler);
     };
-  }, [canUseDomResize]);
+  }, [enabled]);
 
-  const viewportWide = canUseDomResize ? domViewportWide : media.xs;
-  const effectiveColumns: FormGridColumns = columns <= 1 || !viewportWide ? 1 : columns;
+  return wide;
+};
 
+const chunkRows = (children: ReactNode, perRow: number) => {
   // oxlint-disable-next-line react/no-react-children -- children are chunked into rows; toArray drops null/boolean and assigns stable keys
   const childArray = Children.toArray(children);
   const rows: ReactNode[][] = [];
-  for (let i = 0; i < childArray.length; i += effectiveColumns) {
-    rows.push(childArray.slice(i, i + effectiveColumns));
+  for (let i = 0; i < childArray.length; i += perRow) {
+    rows.push(childArray.slice(i, i + perRow));
   }
+  return rows;
+};
+
+const FormGridNative = ({ columns, maxColumns, gap, gapFragment, density, size, children }: FormGridImplProps) => {
+  const media = useMedia();
+  const canUseDomResize = hasDomResize();
+  // Prefer live viewport width when available; fall back to Tamagui media
+  // (`xs` = v5 minWidth 460, nearest key to FORM_GRID_COLLAPSE_WIDTH 480 —
+  // the old `gtSm` key died with the v5 media map), which stays
+  // reactive on native.
+  const domViewportWide = useDomViewportWide(canUseDomResize);
+  const viewportWide = canUseDomResize ? domViewportWide : media.xs;
+  const effectiveColumns: FormGridColumns = columns <= 1 || !viewportWide ? 1 : columns;
+  const rows = chunkRows(children, effectiveColumns);
 
   return (
     <YStack

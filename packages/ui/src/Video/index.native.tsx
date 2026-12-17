@@ -54,13 +54,30 @@ interface NativeSurfaceProps {
 
 type ExpoSurfaceProps = NativeSurfaceProps & { expoVideo: ExpoVideoModule };
 
-/**
- * Isolated so `useVideoPlayer` always runs unconditionally when a src exists.
- * Remount via `key={src}` when the URL changes.
- */
-const ExpoVideoSurface = ({ expoVideo, src, muted, autoPlay, controls, loop, poster, title }: ExpoSurfaceProps) => {
-  const { knobProps } = useResolvedKnobs({ component: 'Video' });
-  const { useVideoPlayer, VideoView } = expoVideo;
+const hasPosterUri = (poster: string | undefined) => poster !== undefined && poster !== '';
+
+/** Contained poster frame painted over the surface until the first frame renders. */
+const PosterImage = ({ show, poster }: { show: boolean; poster: string | undefined }) => {
+  if (!show || poster === undefined || poster === '') {
+    return null;
+  }
+  return (
+    <Image
+      source={{ uri: poster }}
+      style={StyleSheet.absoluteFill}
+      resizeMode="contain"
+      accessibilityIgnoresInvertColors
+    />
+  );
+};
+
+/** The expo-video player, kept in step with the loop / muted / autoPlay props. */
+const useExpoPlayer = (
+  expoVideo: ExpoVideoModule,
+  src: string,
+  { loop, muted, autoPlay }: Pick<NativeSurfaceProps, 'loop' | 'muted' | 'autoPlay'>,
+) => {
+  const { useVideoPlayer } = expoVideo;
   // oxlint-disable-next-line react/hooks -- the hook comes from the lazily required expo-video module; its identity is fixed once loaded (loadExpoVideo caches it)
   const player = useVideoPlayer(src, (instance) => {
     instance.loop = loop;
@@ -69,8 +86,6 @@ const ExpoVideoSurface = ({ expoVideo, src, muted, autoPlay, controls, loop, pos
       instance.play();
     }
   });
-  const hasPoster = poster !== undefined && poster !== '';
-  const [showPoster, setShowPoster] = useState(hasPoster && !autoPlay);
 
   useEffect(() => {
     // oxlint-disable-next-line react/immutability -- expo-video's player is an imperative native handle configured by assignment
@@ -85,6 +100,19 @@ const ExpoVideoSurface = ({ expoVideo, src, muted, autoPlay, controls, loop, pos
       player.pause();
     }
   }, [player, autoPlay]);
+
+  return player;
+};
+
+/**
+ * Isolated so `useVideoPlayer` always runs unconditionally when a src exists.
+ * Remount via `key={src}` when the URL changes.
+ */
+const ExpoVideoSurface = ({ expoVideo, src, muted, autoPlay, controls, loop, poster, title }: ExpoSurfaceProps) => {
+  const { knobProps } = useResolvedKnobs({ component: 'Video' });
+  const { VideoView } = expoVideo;
+  const player = useExpoPlayer(expoVideo, src, { loop, muted, autoPlay });
+  const [showPoster, setShowPoster] = useState(() => hasPosterUri(poster) && !autoPlay);
 
   return (
     <YStack
@@ -103,14 +131,10 @@ const ExpoVideoSurface = ({ expoVideo, src, muted, autoPlay, controls, loop, pos
           setShowPoster(false);
         }}
       />
-      {showPoster && hasPoster ? (
-        <Image
-          source={{ uri: poster }}
-          style={StyleSheet.absoluteFill}
-          resizeMode="contain"
-          accessibilityIgnoresInvertColors
-        />
-      ) : null}
+      <PosterImage
+        show={showPoster}
+        poster={poster}
+      />
     </YStack>
   );
 };
@@ -126,14 +150,10 @@ const PosterOnlySurface = ({ poster, title }: NativeSurfaceProps) => {
       {...mediaTileFrameProps(knobProps)}
       position="relative"
       accessibilityLabel={title}>
-      {poster !== undefined && poster !== '' ? (
-        <Image
-          source={{ uri: poster }}
-          style={StyleSheet.absoluteFill}
-          resizeMode="contain"
-          accessibilityIgnoresInvertColors
-        />
-      ) : null}
+      <PosterImage
+        show
+        poster={poster}
+      />
     </YStack>
   );
 };

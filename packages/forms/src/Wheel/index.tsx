@@ -350,29 +350,205 @@ interface WheelMotionInput<T> {
   geometry: WheelGeometry;
 }
 
-const useWheelMotion = <T,>({ items, value, onChange, onItemCross, geometry }: WheelMotionInput<T>) => {
-  const { n, itemHeight, loopEnabled, containerHeight, paddingItems, minOffset, maxOffset, snapDurationMs } = geometry;
-  const [scrollOffset, setScrollOffset] = useState(0);
-  const [selectedIndex, setSelectedIndex] = useState(0);
+interface FrameRefs {
+  animationRef: RefObject<number | null>;
+  isAnimatingRef: RefObject<boolean>;
+}
 
-  // Keep a ref in sync with scrollOffset to avoid stale closures
-  const scrollOffsetRef = useRef(scrollOffset);
-  useLayoutEffect(() => {
-    scrollOffsetRef.current = scrollOffset;
-  });
+/** Start a frame loop, replacing any one already running. */
+const startFrames = ({ animationRef, isAnimatingRef }: FrameRefs, animate: (time: number) => void) => {
+  isAnimatingRef.current = true;
+  if (animationRef.current !== null) {
+    cancelAnimationFrame(animationRef.current);
+  }
+  animationRef.current = requestAnimationFrame(animate);
+};
 
-  // Animation state
-  const animationRef = useRef<number | null>(null);
-  const isAnimatingRef = useRef(false);
-  const hasMountedRef = useRef(false);
-  const selectedIndexRef = useRef(selectedIndex);
-  useLayoutEffect(() => {
-    selectedIndexRef.current = selectedIndex;
-  });
-  const isDraggingRef = useRef(false);
+interface OffsetRefs extends FrameRefs {
+  scrollOffsetRef: RefObject<number>;
+  setScrollOffset: (offset: number) => void;
+}
 
-  const liveDataIndex = liveIndexFor(n, loopEnabled, scrollOffset, itemHeight);
+interface TweenInput {
+  startOffset: number;
+  distance: number;
+  duration: number;
+  startTime: number;
+  refs: OffsetRefs;
+  onDone: () => void;
+}
 
+/** One cubic ease-out frame handler from `startOffset` over `distance`. */
+const createTween = ({ startOffset, distance, duration, startTime, refs, onDone }: TweenInput) => {
+  const animate = (currentTime: number) => {
+    const progress = Math.min((currentTime - startTime) / duration, 1);
+    const eased = 1 - (1 - progress) ** 3;
+    const newOffset = startOffset + distance * eased;
+    refs.scrollOffsetRef.current = newOffset;
+    refs.setScrollOffset(newOffset);
+    if (progress < 1) {
+      refs.animationRef.current = requestAnimationFrame(animate);
+      return;
+    }
+    onDone();
+  };
+  return animate;
+};
+
+interface MomentumState {
+  offset: number;
+  velocity: number;
+}
+
+interface MomentumLimits {
+  loopEnabled: boolean;
+  minOffset: number;
+  maxOffset: number;
+  containerHeight: number;
+}
+
+/** Past a non-looping edge the offset rubber-bands and the velocity halves. */
+const clampToEdges = ({ offset, velocity }: MomentumState, limits: MomentumLimits): MomentumState => {
+  if (limits.loopEnabled) {
+    return { offset, velocity };
+  }
+  if (offset < limits.minOffset) {
+    return {
+      offset: limits.minOffset + rubberBand(offset - limits.minOffset, limits.containerHeight),
+      velocity: velocity * 0.5,
+    };
+  }
+  if (offset > limits.maxOffset) {
+    return {
+      offset: limits.maxOffset + rubberBand(offset - limits.maxOffset, limits.containerHeight),
+      velocity: velocity * 0.5,
+    };
+  }
+  return { offset, velocity };
+};
+
+/** One momentum frame: decay, advance, then edge handling. */
+const stepMomentum = (state: MomentumState, limits: MomentumLimits): MomentumState => {
+  const velocity = state.velocity * friction;
+  return clampToEdges({ offset: state.offset + velocity, velocity }, limits);
+};
+
+/** Reduced motion, an explicit jump, or a distance too small to see all land without a tween. */
+const snapsInstantly = (animated: boolean, durationMs: number, distance: number) =>
+  !animated || durationMs <= 0 || Math.abs(distance) < 0.5;
+
+interface MomentumLoopInput {
+  initialVelocity: number;
+  limits: MomentumLimits;
+  refs: OffsetRefs;
+  onSettle: () => void;
+}
+
+/** iOS-style deceleration frame handler: coasts from `initialVelocity` until it falls below `minVelocity`, then settles. */
+const createMomentumLoop = ({ initialVelocity, limits, refs, onSettle }: MomentumLoopInput) => {
+  let state: MomentumState = {
+    offset: refs.scrollOffsetRef.current,
+    velocity: initialVelocity * momentumMultiplier,
+  };
+  const animate = () => {
+    state = stepMomentum(state, limits);
+    refs.scrollOffsetRef.current = state.offset;
+    refs.setScrollOffset(state.offset);
+    if (Math.abs(state.velocity) > minVelocity) {
+      refs.animationRef.current = requestAnimationFrame(animate);
+      return;
+    }
+    onSettle();
+  };
+  return animate;
+};
+
+interface HitTestInput {
+  tapY: number;
+  offset: number;
+  n: number;
+  itemHeight: number;
+  paddingItems: number;
+  loopEnabled: boolean;
+  containerHeight: number;
+}
+
+/** The data index of the row whose centre is within one row height of `tapY`, if any. */
+interface RowHit {
+  dataIndex: number;
+  dist: number;
+}
+
+const rowExists = (virtualRow: number, n: number, loopEnabled: boolean) =>
+  loopEnabled || (virtualRow >= 0 && virtualRow < n);
+
+/** Strictly closer wins, so the first of equally close rows is kept. */
+const closerRow = (best: RowHit | undefined, hit: RowHit) => (best === undefined || hit.dist < best.dist ? hit : best);
+
+const closestHit = (hits: RowHit[]) => {
+  let best: RowHit | undefined;
+  for (const hit of hits) {
+    best = closerRow(best, hit);
+  }
+  return best;
+};
+
+const rowHit = (virtualRow: number, { tapY, offset, n, itemHeight, loopEnabled, containerHeight }: HitTestInput) => {
+  const { translateY } = getItemTransform(virtualRow, offset, itemHeight, containerHeight);
+  return {
+    dataIndex: loopEnabled ? modIndex(virtualRow, n) : virtualRow,
+    dist: Math.abs(translateY + itemHeight / 2 - tapY),
+  };
+};
+
+const withinReach = (best: RowHit | undefined, reach: number) =>
+  best !== undefined && best.dist <= reach ? best.dataIndex : null;
+
+const hitTestRows = (input: HitTestInput) => {
+  const { offset, n, itemHeight, paddingItems, loopEnabled } = input;
+  const centerRow = Math.round(offset / itemHeight);
+  const rowBuffer = paddingItems + 5;
+  const hits: RowHit[] = [];
+  for (let virtualRow = centerRow - rowBuffer; virtualRow <= centerRow + rowBuffer; virtualRow += 1) {
+    if (rowExists(virtualRow, n, loopEnabled)) {
+      hits.push(rowHit(virtualRow, input));
+    }
+  }
+  return withinReach(closestHit(hits), itemHeight);
+};
+
+type SyncAction = 'ignore' | 'land' | 'follow' | 'snap';
+
+interface SyncInput {
+  index: number;
+  mounted: boolean;
+  dragging: boolean;
+  selectedIndex: number;
+  animating: boolean;
+}
+
+const controlledSyncAction = ({ index, mounted, dragging, selectedIndex, animating }: SyncInput): SyncAction => {
+  if (index === -1) {
+    return 'ignore';
+  }
+  if (!mounted) {
+    return 'land';
+  }
+  // Continuous drag owns the offset — don't fight the pointer.
+  if (dragging) {
+    return 'follow';
+  }
+  // Already settled on this value (e.g. onChange echo) — keep offset.
+  return index === selectedIndex && !animating ? 'ignore' : 'snap';
+};
+
+/** Fires `onItemCross` and a haptic whenever the centre row changes. */
+const useItemCross = <T,>(
+  items: (T | WheelItem<T>)[],
+  n: number,
+  liveDataIndex: number,
+  onItemCross: ((value: T, index: number) => void) | undefined,
+) => {
   const lastCrossIndexRef = useRef<number | null>(null);
   const onItemCrossRef = useRef(onItemCross);
   useLayoutEffect(() => {
@@ -382,236 +558,118 @@ const useWheelMotion = <T,>({ items, value, onChange, onItemCross, geometry }: W
     if (n === 0) {
       return;
     }
-    if (lastCrossIndexRef.current === null) {
-      lastCrossIndexRef.current = liveDataIndex;
-      return;
-    }
-    if (lastCrossIndexRef.current === liveDataIndex) {
-      return;
-    }
+    const previous = lastCrossIndexRef.current;
     lastCrossIndexRef.current = liveDataIndex;
     const item = items[liveDataIndex];
-    if (item === undefined) {
+    if (previous === null || previous === liveDataIndex || item === undefined) {
       return;
     }
-    // oxlint-disable-next-line react-doctor/no-pass-live-state-to-parent -- onItemCross is an event the consumer asked for, fired when the center row changes; it carries the item, not state to mirror
     onItemCrossRef.current?.(getItemValue(item), liveDataIndex);
     fireSelectionHaptic();
   }, [liveDataIndex, items, n]);
+};
 
-  const runSnapComplete = useCallback(
-    (finalOffset: number, dataIndex: number) => {
-      const safeIdx = Math.max(0, Math.min(dataIndex, n - 1));
-      const settled = loopEnabled && n > 0 ? equivalentOffsetNear(0, finalOffset, n, itemHeight) : finalOffset;
-      scrollOffsetRef.current = settled;
-      setScrollOffset(settled);
-      setSelectedIndex(safeIdx);
-      onChange?.(getItemValue(items[safeIdx]));
-      isAnimatingRef.current = false;
-    },
-    [items, n, onChange, loopEnabled, itemHeight],
-  );
+interface ControlledSyncInput<T> {
+  value: T | undefined;
+  items: (T | WheelItem<T>)[];
+  selectedIndexRef: RefObject<number>;
+  isAnimatingRef: RefObject<boolean>;
+  isDraggingRef: RefObject<boolean>;
+  setSelectedIndex: (index: number) => void;
+  landInstantly: (index: number) => void;
+  snapToIndex: (index: number, animated?: boolean) => void;
+}
 
-  const animateToOffset = useCallback(
-    (targetOffset: number, dataIndex: number, animated: boolean) => {
-      const startOffset = scrollOffsetRef.current;
-      const goal = loopEnabled && n > 0 ? equivalentOffsetNear(startOffset, targetOffset, n, itemHeight) : targetOffset;
-
-      if (!animated || snapDurationMs <= 0) {
-        runSnapComplete(goal, dataIndex);
-        return;
-      }
-
-      const distance = goal - startOffset;
-      if (Math.abs(distance) < 0.5) {
-        runSnapComplete(goal, dataIndex);
-        return;
-      }
-      const duration = snapDurationMs;
-      const startTime = performance.now();
-
-      const animate = (currentTime: number) => {
-        const elapsed = currentTime - startTime;
-        const progress = Math.min(elapsed / duration, 1);
-        const eased = 1 - (1 - progress) ** 3;
-        const newOffset = startOffset + distance * eased;
-        scrollOffsetRef.current = newOffset;
-        setScrollOffset(newOffset);
-
-        if (progress < 1) {
-          animationRef.current = requestAnimationFrame(animate);
-        } else {
-          runSnapComplete(goal, dataIndex);
-        }
-      };
-
-      isAnimatingRef.current = true;
-      if (animationRef.current !== null) {
-        cancelAnimationFrame(animationRef.current);
-      }
-      animationRef.current = requestAnimationFrame(animate);
-    },
-    [loopEnabled, n, itemHeight, runSnapComplete, snapDurationMs],
-  );
-
-  /** Snap selection to a data index (0..n-1). */
-  const snapToIndex = useCallback(
-    (targetIndex: number, animated = true) => {
-      if (n === 0) {
-        return;
-      }
-      const clampedData = Math.max(0, Math.min(targetIndex, n - 1));
-
-      if (!loopEnabled) {
-        const targetOffset = clampedData * itemHeight;
-        animateToOffset(targetOffset, clampedData, animated);
-        return;
-      }
-
-      const currentR = Math.round(scrollOffsetRef.current / itemHeight);
-      const targetR = nearestRowForDataIndex(currentR, clampedData, n);
-      const targetOffset = targetR * itemHeight;
-      const dataIdx = modIndex(targetR, n);
-      animateToOffset(targetOffset, dataIdx, animated);
-    },
-    [n, itemHeight, loopEnabled, animateToOffset],
-  );
-
-  /** First paint: land on `index` instantly (no entrance tween from 0). */
-  const landInstantly = useCallback(
-    (index: number) => {
-      setSelectedIndex(index);
-      const raw = index * itemHeight;
-      const settled = loopEnabled && n > 1 ? equivalentOffsetNear(0, raw, n, itemHeight) : raw;
-      scrollOffsetRef.current = settled;
-      setScrollOffset(settled);
-    },
-    [itemHeight, loopEnabled, n],
-  );
-
-  // Sync from controlled value — discrete jumps animate; drag stays live.
+/** Sync from the controlled value — discrete jumps animate; drag stays live. */
+const useControlledSync = <T,>({
+  value,
+  items,
+  selectedIndexRef,
+  isAnimatingRef,
+  isDraggingRef,
+  setSelectedIndex,
+  landInstantly,
+  snapToIndex,
+}: ControlledSyncInput<T>) => {
+  const hasMountedRef = useRef(false);
   useEffect(() => {
     if (value === undefined) {
       return;
     }
     const index = items.findIndex((item) => getItemValue(item) === value);
-    if (index === -1) {
-      return;
-    }
-
-    if (!hasMountedRef.current) {
+    const action = controlledSyncAction({
+      index,
+      mounted: hasMountedRef.current,
+      dragging: isDraggingRef.current,
+      selectedIndex: selectedIndexRef.current,
+      animating: isAnimatingRef.current,
+    });
+    if (action === 'land') {
       hasMountedRef.current = true;
       landInstantly(index);
-      return;
-    }
-
-    // Continuous drag owns the offset — don't fight the pointer.
-    if (isDraggingRef.current) {
-      // oxlint-disable-next-line react-doctor/no-chain-state-updates -- an independent branch: while dragging, only the selected index follows the controlled value
+    } else if (action === 'follow') {
+      // oxlint-disable-next-line react-doctor/no-pass-live-state-to-parent -- an independent branch: while dragging, only the selected index follows the controlled value
       setSelectedIndex(index);
-      return;
+    } else if (action === 'snap') {
+      snapToIndex(index, true);
     }
+  }, [value, items, landInstantly, snapToIndex, selectedIndexRef, isAnimatingRef, isDraggingRef, setSelectedIndex]);
+};
 
-    if (index === selectedIndexRef.current && !isAnimatingRef.current) {
-      // Already settled on this value (e.g. onChange echo) — keep offset.
-      return;
-    }
+interface SnapTarget {
+  offset: number;
+  dataIndex: number;
+}
 
-    snapToIndex(index, true);
-  }, [value, items, landInstantly, snapToIndex]);
+interface RowMath {
+  n: number;
+  itemHeight: number;
+  loopEnabled: boolean;
+}
 
-  /** After free scroll, land on the nearest row (drag / wheel / momentum). */
-  const snapToNearestRow = useCallback(
-    (animated = true) => {
-      if (n === 0) {
-        return;
-      }
-      const r = Math.round(scrollOffsetRef.current / itemHeight);
-      if (loopEnabled) {
-        const targetOffset = r * itemHeight;
-        const dataIdx = modIndex(r, n);
-        animateToOffset(targetOffset, dataIdx, animated);
-      } else {
-        const dataIdx = Math.max(0, Math.min(r, n - 1));
-        animateToOffset(dataIdx * itemHeight, dataIdx, animated);
-      }
-    },
-    [n, itemHeight, loopEnabled, animateToOffset],
-  );
+const clampIndex = (index: number, n: number) => Math.max(0, Math.min(index, n - 1));
 
-  const hitTestDataIndex = useCallback(
-    (tapY: number): number | null => {
-      if (n === 0) {
-        return null;
-      }
-      const offset = scrollOffsetRef.current;
-      const centerRow = Math.round(offset / itemHeight);
-      const rowBuffer = paddingItems + 5;
-      let best: { dataIndex: number; dist: number } | null = null;
-      for (let vr = centerRow - rowBuffer; vr <= centerRow + rowBuffer; vr += 1) {
-        if (!loopEnabled && (vr < 0 || vr >= n)) {
-          continue;
-        }
-        const dataIndex = loopEnabled ? modIndex(vr, n) : vr;
-        const { translateY } = getItemTransform(vr, offset, itemHeight, containerHeight);
-        const dist = Math.abs(translateY + itemHeight / 2 - tapY);
-        if (!best || dist < best.dist) {
-          best = { dataIndex, dist };
-        }
-      }
-      if (best && best.dist <= itemHeight) {
-        return best.dataIndex;
-      }
-      return null;
-    },
-    [n, itemHeight, paddingItems, loopEnabled, containerHeight],
-  );
+/** Offset (and data index) that centres `targetIndex`, taking the nearest lap when looping. */
+const snapTargetForIndex = ({ n, itemHeight, loopEnabled }: RowMath, currentOffset: number, targetIndex: number) => {
+  const clamped = clampIndex(targetIndex, n);
+  if (!loopEnabled) {
+    return { offset: clamped * itemHeight, dataIndex: clamped } satisfies SnapTarget;
+  }
+  const targetRow = nearestRowForDataIndex(Math.round(currentOffset / itemHeight), clamped, n);
+  return { offset: targetRow * itemHeight, dataIndex: modIndex(targetRow, n) } satisfies SnapTarget;
+};
 
-  // Momentum animation (iOS-style deceleration). At animation "none"
-  // / PRM there is no coast — jump to the nearest row (Apple Reduce Motion,
-  // GOV.UK scroll-behavior:auto, Material spatial-motion off).
-  const startMomentum = useCallback(
-    (initialVelocity: number) => {
-      if (snapDurationMs <= 0) {
-        snapToNearestRow(false);
-        return;
-      }
-      let velocity = initialVelocity * momentumMultiplier;
-      let offset = scrollOffsetRef.current;
+/** Offset (and data index) of the row nearest to `currentOffset`. */
+const snapTargetForNearestRow = ({ n, itemHeight, loopEnabled }: RowMath, currentOffset: number) => {
+  const row = Math.round(currentOffset / itemHeight);
+  if (loopEnabled) {
+    return { offset: row * itemHeight, dataIndex: modIndex(row, n) } satisfies SnapTarget;
+  }
+  const dataIndex = clampIndex(row, n);
+  return { offset: dataIndex * itemHeight, dataIndex } satisfies SnapTarget;
+};
 
-      const animate = () => {
-        velocity *= friction;
-        offset += velocity;
+/** A loop's offset is folded back near zero once a snap settles, so it never grows without bound. */
+const settleOffset = ({ n, itemHeight, loopEnabled }: RowMath, offset: number, minRows: number) =>
+  loopEnabled && n > minRows ? equivalentOffsetNear(0, offset, n, itemHeight) : offset;
 
-        if (!loopEnabled) {
-          if (offset < minOffset) {
-            offset = minOffset + rubberBand(offset - minOffset, containerHeight);
-            velocity *= 0.5;
-          } else if (offset > maxOffset) {
-            offset = maxOffset + rubberBand(offset - maxOffset, containerHeight);
-            velocity *= 0.5;
-          }
-        }
+/** Scroll offset, selected row and the refs the animation callbacks read, so none of them close over stale values. */
+const useMotionState = () => {
+  const [scrollOffset, setScrollOffset] = useState(0);
+  const [selectedIndex, setSelectedIndex] = useState(0);
 
-        scrollOffsetRef.current = offset;
-        setScrollOffset(offset);
+  // Keep a ref in sync with scrollOffset to avoid stale closures
+  const scrollOffsetRef = useRef(scrollOffset);
+  useLayoutEffect(() => {
+    scrollOffsetRef.current = scrollOffset;
+  });
 
-        if (Math.abs(velocity) > minVelocity) {
-          animationRef.current = requestAnimationFrame(animate);
-        } else {
-          snapToNearestRow(true);
-        }
-      };
+  const selectedIndexRef = useRef(selectedIndex);
+  useLayoutEffect(() => {
+    selectedIndexRef.current = selectedIndex;
+  });
 
-      isAnimatingRef.current = true;
-      if (animationRef.current !== null) {
-        cancelAnimationFrame(animationRef.current);
-      }
-      animationRef.current = requestAnimationFrame(animate);
-    },
-    [loopEnabled, minOffset, maxOffset, containerHeight, snapToNearestRow, snapDurationMs],
-  );
-
+  const animationRef = useRef<number | null>(null);
   // Cleanup animation on unmount
   useEffect(
     () => () => {
@@ -626,11 +684,208 @@ const useWheelMotion = <T,>({ items, value, onChange, onItemCross, geometry }: W
     scrollOffset,
     setScrollOffset,
     selectedIndex,
-    liveDataIndex,
+    setSelectedIndex,
     scrollOffsetRef,
+    selectedIndexRef,
     animationRef,
-    isAnimatingRef,
-    isDraggingRef,
+    isAnimatingRef: useRef(false),
+    isDraggingRef: useRef(false),
+  };
+};
+
+type MotionStateBag = ReturnType<typeof useMotionState>;
+
+interface SnappingInput<T> {
+  items: (T | WheelItem<T>)[];
+  onChange: ((value: T) => void) | undefined;
+  geometry: WheelGeometry;
+  state: MotionStateBag;
+}
+
+/** Snap to a data index or the nearest row, with a tween (or an instant jump under reduced motion). */
+const useSnapping = <T,>({ items, onChange, geometry, state }: SnappingInput<T>) => {
+  const { n, itemHeight, loopEnabled, snapDurationMs } = geometry;
+  const { setScrollOffset, setSelectedIndex, scrollOffsetRef, animationRef, isAnimatingRef } = state;
+
+  const runSnapComplete = useCallback(
+    (finalOffset: number, dataIndex: number) => {
+      const safeIdx = clampIndex(dataIndex, n);
+      const settled = settleOffset({ n, itemHeight, loopEnabled }, finalOffset, 0);
+      scrollOffsetRef.current = settled;
+      setScrollOffset(settled);
+      setSelectedIndex(safeIdx);
+      onChange?.(getItemValue(items[safeIdx]));
+      isAnimatingRef.current = false;
+    },
+    [items, n, onChange, loopEnabled, itemHeight, scrollOffsetRef, setScrollOffset, setSelectedIndex, isAnimatingRef],
+  );
+
+  const animateToOffset = useCallback(
+    (targetOffset: number, dataIndex: number, animated: boolean) => {
+      const startOffset = scrollOffsetRef.current;
+      const goal = loopEnabled && n > 0 ? equivalentOffsetNear(startOffset, targetOffset, n, itemHeight) : targetOffset;
+      const distance = goal - startOffset;
+      if (snapsInstantly(animated, snapDurationMs, distance)) {
+        runSnapComplete(goal, dataIndex);
+        return;
+      }
+      const animate = createTween({
+        startOffset,
+        distance,
+        duration: snapDurationMs,
+        startTime: performance.now(),
+        refs: { scrollOffsetRef, setScrollOffset, animationRef, isAnimatingRef },
+        onDone: () => {
+          runSnapComplete(goal, dataIndex);
+        },
+      });
+      startFrames({ animationRef, isAnimatingRef }, animate);
+    },
+    [
+      loopEnabled,
+      n,
+      itemHeight,
+      runSnapComplete,
+      snapDurationMs,
+      scrollOffsetRef,
+      setScrollOffset,
+      animationRef,
+      isAnimatingRef,
+    ],
+  );
+
+  /** Snap selection to a data index (0..n-1). */
+  const snapToIndex = useCallback(
+    (targetIndex: number, animated = true) => {
+      if (n === 0) {
+        return;
+      }
+      const target = snapTargetForIndex({ n, itemHeight, loopEnabled }, scrollOffsetRef.current, targetIndex);
+      animateToOffset(target.offset, target.dataIndex, animated);
+    },
+    [n, itemHeight, loopEnabled, animateToOffset, scrollOffsetRef],
+  );
+
+  /** First paint: land on `index` instantly (no entrance tween from 0). */
+  const landInstantly = useCallback(
+    (index: number) => {
+      setSelectedIndex(index);
+      const settled = settleOffset({ n, itemHeight, loopEnabled }, index * itemHeight, 1);
+      scrollOffsetRef.current = settled;
+      setScrollOffset(settled);
+    },
+    [itemHeight, loopEnabled, n, scrollOffsetRef, setScrollOffset, setSelectedIndex],
+  );
+
+  /** After free scroll, land on the nearest row (drag / wheel / momentum). */
+  const snapToNearestRow = useCallback(
+    (animated = true) => {
+      if (n === 0) {
+        return;
+      }
+      const target = snapTargetForNearestRow({ n, itemHeight, loopEnabled }, scrollOffsetRef.current);
+      animateToOffset(target.offset, target.dataIndex, animated);
+    },
+    [n, itemHeight, loopEnabled, animateToOffset, scrollOffsetRef],
+  );
+
+  return { snapToIndex, landInstantly, snapToNearestRow };
+};
+
+interface RowGestureInput {
+  geometry: WheelGeometry;
+  state: MotionStateBag;
+  snapToNearestRow: (animated?: boolean) => void;
+}
+
+/** Tap hit-testing and the momentum fling that follows a drag. */
+const useRowGestures = ({ geometry, state, snapToNearestRow }: RowGestureInput) => {
+  const { n, itemHeight, loopEnabled, containerHeight, paddingItems, minOffset, maxOffset, snapDurationMs } = geometry;
+  const { setScrollOffset, scrollOffsetRef, animationRef, isAnimatingRef } = state;
+
+  const hitTestDataIndex = useCallback(
+    (tapY: number): number | null =>
+      n === 0
+        ? null
+        : hitTestRows({
+            tapY,
+            offset: scrollOffsetRef.current,
+            n,
+            itemHeight,
+            paddingItems,
+            loopEnabled,
+            containerHeight,
+          }),
+    [n, itemHeight, paddingItems, loopEnabled, containerHeight, scrollOffsetRef],
+  );
+
+  // Momentum animation (iOS-style deceleration). At animation "none"
+  // / PRM there is no coast — jump to the nearest row (Apple Reduce Motion,
+  // GOV.UK scroll-behavior:auto, Material spatial-motion off).
+  const startMomentum = useCallback(
+    (initialVelocity: number) => {
+      if (snapDurationMs <= 0) {
+        snapToNearestRow(false);
+        return;
+      }
+      const animate = createMomentumLoop({
+        initialVelocity,
+        limits: { loopEnabled, minOffset, maxOffset, containerHeight },
+        refs: { scrollOffsetRef, setScrollOffset, animationRef, isAnimatingRef },
+        onSettle: () => {
+          snapToNearestRow(true);
+        },
+      });
+
+      startFrames({ animationRef, isAnimatingRef }, animate);
+    },
+    [
+      loopEnabled,
+      minOffset,
+      maxOffset,
+      containerHeight,
+      snapToNearestRow,
+      snapDurationMs,
+      scrollOffsetRef,
+      setScrollOffset,
+      animationRef,
+      isAnimatingRef,
+    ],
+  );
+
+  return { hitTestDataIndex, startMomentum };
+};
+
+const useWheelMotion = <T,>({ items, value, onChange, onItemCross, geometry }: WheelMotionInput<T>) => {
+  const { n, itemHeight, loopEnabled } = geometry;
+  const state = useMotionState();
+  const { scrollOffset, selectedIndex } = state;
+
+  const liveDataIndex = liveIndexFor(n, loopEnabled, scrollOffset, itemHeight);
+  useItemCross(items, n, liveDataIndex, onItemCross);
+
+  const { snapToIndex, landInstantly, snapToNearestRow } = useSnapping({ items, onChange, geometry, state });
+  useControlledSync({
+    value,
+    items,
+    selectedIndexRef: state.selectedIndexRef,
+    isAnimatingRef: state.isAnimatingRef,
+    isDraggingRef: state.isDraggingRef,
+    setSelectedIndex: state.setSelectedIndex,
+    landInstantly,
+    snapToIndex,
+  });
+  const { hitTestDataIndex, startMomentum } = useRowGestures({ geometry, state, snapToNearestRow });
+
+  return {
+    scrollOffset,
+    setScrollOffset: state.setScrollOffset,
+    selectedIndex,
+    liveDataIndex,
+    scrollOffsetRef: state.scrollOffsetRef,
+    animationRef: state.animationRef,
+    isAnimatingRef: state.isAnimatingRef,
+    isDraggingRef: state.isDraggingRef,
     snapToIndex,
     snapToNearestRow,
     hitTestDataIndex,
@@ -688,211 +943,239 @@ interface WheelInputConfig {
   motion: ReturnType<typeof useWheelMotion>;
 }
 
-const useWheelInput = ({ geometry, disabled, motion }: WheelInputConfig) => {
-  const { n, visibleItems, loopEnabled, containerHeight, minOffset, maxOffset } = geometry;
-  const {
-    setScrollOffset,
-    selectedIndex,
-    scrollOffsetRef,
-    animationRef,
-    isAnimatingRef,
-    isDraggingRef,
-    snapToIndex,
-    snapToNearestRow,
-    hitTestDataIndex,
-    startMomentum,
-  } = motion;
-  const containerRef = useRef<HTMLDivElement>(null);
+type MotionState = ReturnType<typeof useWheelMotion>;
 
-  // Drag state
-  const lastYRef = useRef(0);
-  const downYRef = useRef(0);
-  const dragDistanceRef = useRef(0);
-  const lastTimeRef = useRef(0);
-  const dragVelocitiesRef = useRef<number[]>([]);
+/** Cancel any running tween or momentum frame. */
+const stopAnimation = ({ animationRef, isAnimatingRef }: FrameRefs) => {
+  if (animationRef.current !== null) {
+    cancelAnimationFrame(animationRef.current);
+    isAnimatingRef.current = false;
+  }
+};
 
-  // Handle pointer/mouse down
+/** A drag resists past a non-looping edge instead of stopping dead. */
+const resistEdges = (offset: number, limits: MomentumLimits) =>
+  limits.loopEnabled ? offset : clampToEdges({ offset, velocity: 0 }, limits).offset;
+
+const clampOffset = (offset: number, { loopEnabled, minOffset, maxOffset }: MomentumLimits) =>
+  loopEnabled ? offset : Math.max(minOffset, Math.min(offset, maxOffset));
+
+/** Normalized to ~60fps; only the last five samples are kept for averaging. */
+const recordVelocity = (velocities: number[], deltaY: number, deltaTime: number) => {
+  if (deltaTime <= 0) {
+    return;
+  }
+  velocities.push((deltaY / deltaTime) * 16);
+  if (velocities.length > 5) {
+    velocities.shift();
+  }
+};
+
+const averageVelocity = (velocities: number[]) =>
+  velocities.length === 0 ? 0 : velocities.reduce((a, b) => a + b, 0) / velocities.length;
+
+const containerTop = (container: HTMLDivElement | null) => container?.getBoundingClientRect().top ?? 0;
+
+const capturePointer = (container: HTMLDivElement | null, pointerId: number) => {
+  if (isWeb && container) {
+    container.setPointerCapture(pointerId);
+    container.style.cursor = 'grabbing';
+  }
+};
+
+const releasePointer = (container: HTMLDivElement | null, pointerId: number, disabled: boolean) => {
+  if (!isWeb || !container) {
+    return;
+  }
+  try {
+    container.releasePointerCapture(pointerId);
+  } catch {
+    // already released
+  }
+  container.style.cursor = wheelCursor(disabled);
+};
+
+interface DragRefs {
+  lastYRef: RefObject<number>;
+  dragDistanceRef: RefObject<number>;
+  lastTimeRef: RefObject<number>;
+  dragVelocitiesRef: RefObject<number[]>;
+}
+
+interface DragInput {
+  geometry: WheelGeometry;
+  disabled: boolean;
+  motion: MotionState;
+  containerRef: RefObject<HTMLDivElement | null>;
+}
+
+/** Reset the drag bookkeeping for a fresh press. */
+const beginDrag = (drag: DragRefs, clientY: number) => {
+  drag.lastYRef.current = clientY;
+  drag.dragDistanceRef.current = 0;
+  drag.lastTimeRef.current = performance.now();
+  drag.dragVelocitiesRef.current = [];
+};
+
+/** Record a pointer move and return how far it traveled since the last one (positive scrolls forward). */
+const trackDragMove = (drag: DragRefs, clientY: number) => {
+  const currentTime = performance.now();
+  const deltaY = drag.lastYRef.current - clientY;
+  drag.dragDistanceRef.current += Math.abs(deltaY);
+  recordVelocity(drag.dragVelocitiesRef.current, deltaY, currentTime - drag.lastTimeRef.current);
+  drag.lastYRef.current = clientY;
+  drag.lastTimeRef.current = currentTime;
+  return deltaY;
+};
+
+const useDragRefs = (): DragRefs => ({
+  lastYRef: useRef(0),
+  dragDistanceRef: useRef(0),
+  lastTimeRef: useRef(0),
+  dragVelocitiesRef: useRef<number[]>([]),
+});
+
+/** Pointer down / move / up: a 1:1 drag, a tap-to-center, and a momentum fling on release. */
+const usePointerDrag = ({ geometry, disabled, motion, containerRef }: DragInput) => {
+  const { loopEnabled, containerHeight, minOffset, maxOffset } = geometry;
+  const { setScrollOffset, scrollOffsetRef, isDraggingRef, snapToIndex, snapToNearestRow, hitTestDataIndex } = motion;
+  const { startMomentum } = motion;
+  const drag = useDragRefs();
+
   const handlePointerDown = useCallback(
     (e: WheelPointer) => {
       if (disabled) {
         return;
       }
-
-      // Stop any ongoing animation
-      if (animationRef.current !== null) {
-        cancelAnimationFrame(animationRef.current);
-        isAnimatingRef.current = false;
-      }
-
+      stopAnimation(motion);
       isDraggingRef.current = true;
-      lastYRef.current = e.clientY;
-      downYRef.current = e.clientY;
-      dragDistanceRef.current = 0;
-      lastTimeRef.current = performance.now();
-      dragVelocitiesRef.current = [];
-
-      if (isWeb && containerRef.current) {
-        containerRef.current.setPointerCapture(e.pointerId);
-        containerRef.current.style.cursor = 'grabbing';
-      }
+      beginDrag(drag, e.clientY);
+      capturePointer(containerRef.current, e.pointerId);
     },
-    [disabled, animationRef, isAnimatingRef, isDraggingRef],
+    [disabled, motion, isDraggingRef, drag, containerRef],
   );
 
-  // Handle pointer/mouse move
   const handlePointerMove = useCallback(
     (e: WheelPointer) => {
       if (!isDraggingRef.current || disabled) {
         return;
       }
-
-      const currentY = e.clientY;
-      const currentTime = performance.now();
-      const deltaY = lastYRef.current - currentY;
-      const deltaTime = currentTime - lastTimeRef.current;
-      dragDistanceRef.current += Math.abs(deltaY);
-
-      // Calculate velocity
-      if (deltaTime > 0) {
-        // Normalize to ~60fps
-        const velocity = (deltaY / deltaTime) * 16;
-        dragVelocitiesRef.current.push(velocity);
-        // Keep only last 5 velocities for averaging
-        if (dragVelocitiesRef.current.length > 5) {
-          dragVelocitiesRef.current.shift();
-        }
-      }
-
-      let newOffset = scrollOffsetRef.current + deltaY;
-      if (!loopEnabled) {
-        if (newOffset < minOffset) {
-          newOffset = minOffset + rubberBand(newOffset - minOffset, containerHeight);
-        } else if (newOffset > maxOffset) {
-          newOffset = maxOffset + rubberBand(newOffset - maxOffset, containerHeight);
-        }
-      }
-
+      const deltaY = trackDragMove(drag, e.clientY);
+      const newOffset = resistEdges(scrollOffsetRef.current + deltaY, {
+        loopEnabled,
+        minOffset,
+        maxOffset,
+        containerHeight,
+      });
       // Update ref immediately so subsequent pointer events use the correct base offset
       // (React 18 may batch multiple setScrollOffset calls, leaving scrollOffsetRef stale)
       scrollOffsetRef.current = newOffset;
       setScrollOffset(newOffset);
-      lastYRef.current = currentY;
-      lastTimeRef.current = currentTime;
     },
-    [disabled, loopEnabled, minOffset, maxOffset, containerHeight, isDraggingRef, scrollOffsetRef, setScrollOffset],
+    [
+      disabled,
+      loopEnabled,
+      minOffset,
+      maxOffset,
+      containerHeight,
+      isDraggingRef,
+      scrollOffsetRef,
+      setScrollOffset,
+      drag,
+    ],
   );
 
-  // Handle pointer/mouse up
   const handlePointerUp = useCallback(
     (e: WheelPointer) => {
       if (!isDraggingRef.current) {
         return;
       }
-
       isDraggingRef.current = false;
-
-      if (isWeb && containerRef.current) {
-        try {
-          containerRef.current.releasePointerCapture(e.pointerId);
-        } catch {
-          // already released
-        }
-        containerRef.current.style.cursor = wheelCursor(disabled);
-      }
+      releasePointer(containerRef.current, e.pointerId, disabled);
 
       // iOS: a tap on a visible row snaps that row to center.
-      if (dragDistanceRef.current < tapSlopPx) {
-        const rect = containerRef.current?.getBoundingClientRect();
-        const tapY = e.locationY ?? e.clientY - (rect?.top ?? 0);
-        const tapped = hitTestDataIndex(tapY);
-        if (tapped != null) {
-          snapToIndex(tapped, true);
-          return;
-        }
+      const tapped =
+        drag.dragDistanceRef.current < tapSlopPx
+          ? hitTestDataIndex(e.locationY ?? e.clientY - containerTop(containerRef.current))
+          : null;
+      if (tapped !== null) {
+        snapToIndex(tapped, true);
+        return;
       }
 
-      // Calculate average velocity for momentum
-      const velocities = dragVelocitiesRef.current;
-      if (velocities.length > 0) {
-        const avgVelocity = velocities.reduce((a, b) => a + b, 0) / velocities.length;
-
-        if (Math.abs(avgVelocity) > minVelocity * 2) {
-          startMomentum(avgVelocity);
-        } else {
-          snapToNearestRow(true);
-        }
+      const velocity = averageVelocity(drag.dragVelocitiesRef.current);
+      if (Math.abs(velocity) > minVelocity * 2) {
+        startMomentum(velocity);
       } else {
         snapToNearestRow(true);
       }
     },
-    [snapToNearestRow, startMomentum, hitTestDataIndex, snapToIndex, disabled, isDraggingRef],
+    [snapToNearestRow, startMomentum, hitTestDataIndex, snapToIndex, disabled, isDraggingRef, containerRef, drag],
   );
 
-  // The pan responder is created once; it reaches the latest handlers through these refs.
+  return { handlePointerDown, handlePointerMove, handlePointerUp };
+};
+
+type PointerHandler = (e: WheelPointer) => void;
+
+/** The pan responder is created once; it reaches the latest handlers through refs. */
+const useNativePan = (disabled: boolean, handlers: Record<'down' | 'move' | 'up', PointerHandler>) => {
   const disabledRef = useRef(disabled);
+  const pointerDownRef = useRef(handlers.down);
+  const pointerMoveRef = useRef(handlers.move);
+  const pointerUpRef = useRef(handlers.up);
   useLayoutEffect(() => {
     disabledRef.current = disabled;
-  });
-  const pointerDownRef = useRef(handlePointerDown);
-  useLayoutEffect(() => {
-    pointerDownRef.current = handlePointerDown;
-  });
-  const pointerMoveRef = useRef(handlePointerMove);
-  useLayoutEffect(() => {
-    pointerMoveRef.current = handlePointerMove;
-  });
-  const pointerUpRef = useRef(handlePointerUp);
-  useLayoutEffect(() => {
-    pointerUpRef.current = handlePointerUp;
+    pointerDownRef.current = handlers.down;
+    pointerMoveRef.current = handlers.move;
+    pointerUpRef.current = handlers.up;
   });
 
-  const panResponder = useMemo(() => {
+  return useMemo(() => {
     if (isWeb) {
       return { panHandlers: {} };
     }
     // oxlint-disable-next-line react/refs -- created once; the gesture reaches the latest handlers through these refs when it fires, never during render
     return createWheelPanResponder({ disabledRef, pointerDownRef, pointerMoveRef, pointerUpRef });
   }, []);
+};
 
-  // Handle mouse wheel
+/** After the wheel stops moving, settle on the nearest row unless a drag or tween took over. */
+const scheduleWheelSettle = (animationRef: RefObject<number | null>, settle: () => void) => {
+  animationRef.current = requestAnimationFrame(() => {
+    setTimeout(settle, 100);
+  });
+};
+
+/** Mouse wheel: scroll the offset directly, then settle once the wheel goes quiet. */
+const useWheelScroll = (
+  containerRef: RefObject<HTMLDivElement | null>,
+  geometry: WheelGeometry,
+  disabled: boolean,
+  motion: MotionState,
+) => {
+  const { loopEnabled, minOffset, maxOffset, containerHeight } = geometry;
+  const { setScrollOffset, scrollOffsetRef, animationRef, isAnimatingRef, isDraggingRef, snapToNearestRow } = motion;
+
   const handleWheel = useCallback(
     (e: ReactWheelEvent | WheelEvent) => {
       if (disabled) {
         return;
       }
       e.preventDefault();
-
-      // Stop any ongoing animation
-      if (animationRef.current !== null) {
-        cancelAnimationFrame(animationRef.current);
-        isAnimatingRef.current = false;
-      }
-
-      // Use deltaY for scrolling
-      const delta = e.deltaY;
-      const currentOffset = scrollOffsetRef.current;
-      let newOffset = currentOffset + delta;
-
-      if (!loopEnabled) {
-        if (newOffset < minOffset) {
-          newOffset = minOffset;
-        } else if (newOffset > maxOffset) {
-          newOffset = maxOffset;
-        }
-      }
-
+      stopAnimation({ animationRef, isAnimatingRef });
+      const newOffset = clampOffset(scrollOffsetRef.current + e.deltaY, {
+        loopEnabled,
+        minOffset,
+        maxOffset,
+        containerHeight,
+      });
       scrollOffsetRef.current = newOffset;
       setScrollOffset(newOffset);
-
-      if (animationRef.current !== null) {
-        cancelAnimationFrame(animationRef.current);
-      }
-      animationRef.current = requestAnimationFrame(() => {
-        setTimeout(() => {
-          if (!isDraggingRef.current && !isAnimatingRef.current) {
-            snapToNearestRow(true);
-          }
-        }, 100);
+      scheduleWheelSettle(animationRef, () => {
+        if (!isDraggingRef.current && !isAnimatingRef.current) {
+          snapToNearestRow(true);
+        }
       });
     },
     [
@@ -900,6 +1183,7 @@ const useWheelInput = ({ geometry, disabled, motion }: WheelInputConfig) => {
       loopEnabled,
       minOffset,
       maxOffset,
+      containerHeight,
       snapToNearestRow,
       animationRef,
       isAnimatingRef,
@@ -909,65 +1193,12 @@ const useWheelInput = ({ geometry, disabled, motion }: WheelInputConfig) => {
     ],
   );
 
-  // Handle keyboard
-  const handleKeyDown = useCallback(
-    (e: ReactKeyboardEvent | KeyboardEvent) => {
-      if (disabled) {
-        return;
-      }
-
-      let delta = 0;
-      switch (e.key) {
-        case 'ArrowUp':
-        case 'k': {
-          delta = -1;
-          break;
-        }
-        case 'ArrowDown':
-        case 'j': {
-          delta = 1;
-          break;
-        }
-        case 'PageUp': {
-          delta = -visibleItems;
-          break;
-        }
-        case 'PageDown': {
-          delta = visibleItems;
-          break;
-        }
-        case 'Home': {
-          snapToIndex(0);
-          e.preventDefault();
-          return;
-        }
-        case 'End': {
-          snapToIndex(n - 1);
-          e.preventDefault();
-          return;
-        }
-        default: {
-          return;
-        }
-      }
-
-      e.preventDefault();
-      const newIndex = loopEnabled
-        ? modIndex(selectedIndex + delta, n)
-        : Math.max(0, Math.min(selectedIndex + delta, n - 1));
-      snapToIndex(newIndex);
-    },
-    [disabled, selectedIndex, n, visibleItems, snapToIndex, loopEnabled],
-  );
-
-  // Set up event listeners for web
+  // Wheel event with passive: false to allow preventDefault
   useEffect(() => {
     const container = containerRef.current;
     if (!isWeb || !container) {
       return noopCleanup;
     }
-
-    // Wheel event with passive: false to allow preventDefault
     const wheelHandler = (e: WheelEvent) => {
       handleWheel(e);
     };
@@ -977,7 +1208,82 @@ const useWheelInput = ({ geometry, disabled, motion }: WheelInputConfig) => {
     return () => {
       container.removeEventListener('wheel', wheelHandler);
     };
-  }, [handleWheel]);
+  }, [handleWheel, containerRef]);
+};
+
+const UNIT_KEY_STEP = new Map([
+  ['ArrowUp', -1],
+  ['k', -1],
+  ['ArrowDown', 1],
+  ['j', 1],
+]);
+const PAGE_KEY_STEP = new Map([
+  ['PageUp', -1],
+  ['PageDown', 1],
+]);
+
+const edgeKeyIndex = (key: string, n: number) => {
+  if (key === 'Home') {
+    return 0;
+  }
+  return key === 'End' ? n - 1 : undefined;
+};
+
+const stepForKey = (key: string, visibleItems: number) => {
+  const unit = UNIT_KEY_STEP.get(key);
+  if (unit !== undefined) {
+    return unit;
+  }
+  const page = PAGE_KEY_STEP.get(key);
+  return page === undefined ? undefined : page * visibleItems;
+};
+
+const steppedIndex = (selectedIndex: number, delta: number, n: number, loopEnabled: boolean) =>
+  loopEnabled ? modIndex(selectedIndex + delta, n) : Math.max(0, Math.min(selectedIndex + delta, n - 1));
+
+/** The data index a key press should land on, or `undefined` for keys the wheel ignores. */
+const keyTargetIndex = (key: string, geometry: WheelGeometry, selectedIndex: number) => {
+  const edge = edgeKeyIndex(key, geometry.n);
+  if (edge !== undefined) {
+    return edge;
+  }
+  const delta = stepForKey(key, geometry.visibleItems);
+  return delta === undefined ? undefined : steppedIndex(selectedIndex, delta, geometry.n, geometry.loopEnabled);
+};
+
+const useWheelKeys = (geometry: WheelGeometry, disabled: boolean, motion: MotionState) => {
+  const { selectedIndex, snapToIndex } = motion;
+  return useCallback(
+    (e: ReactKeyboardEvent | KeyboardEvent) => {
+      if (disabled) {
+        return;
+      }
+      const target = keyTargetIndex(e.key, geometry, selectedIndex);
+      if (target === undefined) {
+        return;
+      }
+      e.preventDefault();
+      snapToIndex(target);
+    },
+    [disabled, geometry, selectedIndex, snapToIndex],
+  );
+};
+
+const useWheelInput = ({ geometry, disabled, motion }: WheelInputConfig) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const { handlePointerDown, handlePointerMove, handlePointerUp } = usePointerDrag({
+    geometry,
+    disabled,
+    motion,
+    containerRef,
+  });
+  const panResponder = useNativePan(disabled, {
+    down: handlePointerDown,
+    move: handlePointerMove,
+    up: handlePointerUp,
+  });
+  useWheelScroll(containerRef, geometry, disabled, motion);
+  const handleKeyDown = useWheelKeys(geometry, disabled, motion);
 
   return {
     containerRef,
@@ -1164,22 +1470,123 @@ const buildWheelRows = <T,>({
 
 // ── Wheel Component ───────────────────────────────────────────
 
-export const Wheel = <T = string | number,>({
-  items,
-  value,
-  onChange,
-  visibleItems = 5,
-  itemHeight: itemHeightProp,
-  width: widthProp,
-  renderItem,
-  disabled = false,
-  size: sizeProp,
-  loop = false,
-  highlightEdges = 'all',
-  flex,
-  onItemCross,
-  'aria-label': ariaLabel,
-}: WheelProps<T>) => {
+type WheelInput = ReturnType<typeof useWheelInput>;
+type WheelHandlers = Pick<WheelInput, 'handlePointerDown' | 'handlePointerMove' | 'handlePointerUp' | 'handleKeyDown'>;
+
+interface WheelSurfaceProps {
+  rows: readonly WheelRowModel[];
+  itemHeight: number;
+  containerHeight: number;
+  paddingItems: number;
+  disabled: boolean;
+  disabledAttr: true | undefined;
+}
+
+interface WebWheelSurfaceProps extends WheelSurfaceProps {
+  containerRef: WheelInput['containerRef'];
+  handlers: WheelHandlers;
+  ariaLabel: string | undefined;
+  n: number;
+  selectedIndex: number;
+  valueText: string | undefined;
+}
+
+const WebWheelSurface = ({
+  containerRef,
+  handlers,
+  rows,
+  itemHeight,
+  containerHeight,
+  disabled,
+  disabledAttr,
+  ariaLabel,
+  n,
+  selectedIndex,
+  valueText,
+}: WebWheelSurfaceProps) => (
+  <div
+    ref={containerRef}
+    className="mp1-wheel-wrapper"
+    tabIndex={disabled ? -1 : 0}
+    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a drag/wheel/keyboard picker over absolutely positioned rows; <input type="range"> cannot host them
+    role="slider"
+    aria-label={ariaLabel ?? t('Value picker')}
+    aria-orientation="vertical"
+    aria-valuemin={0}
+    aria-valuemax={Math.max(0, n - 1)}
+    aria-valuenow={selectedIndex}
+    aria-valuetext={valueText}
+    aria-disabled={disabledAttr}
+    data-disabled={disabledAttr}
+    style={{
+      width: '100%',
+      height: containerHeight,
+      position: 'relative',
+      perspective: `${perspectivePx}px`,
+      perspectiveOrigin: 'center center',
+      overflow: 'hidden',
+      userSelect: 'none',
+      touchAction: 'none',
+      cursor: wheelCursor(disabled),
+      ...wheelMaskStyle,
+    }}
+    onPointerDown={handlers.handlePointerDown}
+    onPointerMove={handlers.handlePointerMove}
+    onPointerUp={handlers.handlePointerUp}
+    onPointerCancel={handlers.handlePointerUp}
+    onKeyDown={handlers.handleKeyDown}
+    data-testid="wheel-wrapper">
+    <WebWheelRows
+      rows={rows}
+      itemHeight={itemHeight}
+    />
+  </div>
+);
+
+const NativeWheelSurface = ({
+  panHandlers,
+  rows,
+  itemHeight,
+  containerHeight,
+  paddingItems,
+  disabled,
+  disabledAttr,
+}: WheelSurfaceProps & { panHandlers: WheelInput['panHandlers'] }) => (
+  <View
+    width="100%"
+    height={containerHeight}
+    position="relative"
+    overflow="hidden"
+    cursor={wheelCursor(disabled)}
+    data-testid="wheel-wrapper"
+    data-disabled={disabledAttr}
+    aria-disabled={disabledAttr}
+    {...panHandlers}>
+    <NativeWheelRows
+      rows={rows}
+      itemHeight={itemHeight}
+    />
+    <WheelEdgeFade height={paddingItems * itemHeight} />
+  </View>
+);
+
+export const Wheel = <T = string | number,>(props: WheelProps<T>) => {
+  const {
+    items,
+    value,
+    onChange,
+    visibleItems = 5,
+    itemHeight: itemHeightProp,
+    width: widthProp,
+    renderItem,
+    disabled = false,
+    size: sizeProp,
+    loop = false,
+    highlightEdges = 'all',
+    flex,
+    onItemCross,
+    'aria-label': ariaLabel,
+  } = props;
   const { knobProps } = useResolvedKnobs();
   const size = fontSizeFor(sizeProp, knobProps.size);
   // Row geometry rides nestedControl (density-aware, 32px at medium — iOS
@@ -1197,17 +1604,11 @@ export const Wheel = <T = string | number,>({
 
   const motion = useWheelMotion({ items, value, onChange, onItemCross, geometry });
   const { scrollOffset, selectedIndex, liveDataIndex } = motion;
-  const { containerRef, handlePointerDown, handlePointerMove, handlePointerUp, handleKeyDown, panHandlers } =
-    useWheelInput({ geometry, disabled, motion });
+  const { containerRef, panHandlers, ...handlers } = useWheelInput({ geometry, disabled, motion });
 
-  const renderRows = visibleRowsFor(geometry, scrollOffset);
-
-  const radiusToken = knobProps.borderRadius.borderRadius;
-  const highlightStyle = highlightBandStyle(highlightEdges, radiusToken, knobProps.pointy);
-  const highlightSmoothClass = knobProps.borderRadius.className;
-
+  const highlightStyle = highlightBandStyle(highlightEdges, knobProps.borderRadius.borderRadius, knobProps.pointy);
   const rows = buildWheelRows({
-    renderRows,
+    renderRows: visibleRowsFor(geometry, scrollOffset),
     scrollOffset,
     geometry,
     liveDataIndex,
@@ -1218,6 +1619,8 @@ export const Wheel = <T = string | number,>({
     knobProps,
   });
   const stretches = flex !== undefined && flex !== 0;
+  const disabledAttr: true | undefined = disabled ? true : undefined;
+  const surfaceProps = { rows, itemHeight, containerHeight, paddingItems, disabled, disabledAttr };
 
   return (
     <WheelContainer
@@ -1226,12 +1629,12 @@ export const Wheel = <T = string | number,>({
       minWidth={stretches ? 0 : columnWidth}
       flex={flex}
       data-testid="wheel"
-      data-disabled={disabled ? true : undefined}
-      aria-disabled={disabled ? true : undefined}
+      data-disabled={disabledAttr}
+      aria-disabled={disabledAttr}
       opacity={1}>
       {/* iOS 14+ selection fill — selected=fill, never hairline borders */}
       <SelectionIndicator
-        className={highlightSmoothClass}
+        className={knobProps.borderRadius.className}
         backgroundColor="$color4"
         top={paddingItems * itemHeight}
         height={itemHeight}
@@ -1241,60 +1644,20 @@ export const Wheel = <T = string | number,>({
 
       {/* Interactive container */}
       {isWeb ? (
-        <div
-          ref={containerRef}
-          className="mp1-wheel-wrapper"
-          tabIndex={disabled ? -1 : 0}
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a drag/wheel/keyboard picker over absolutely positioned rows; <input type="range"> cannot host them
-          role="slider"
-          aria-label={ariaLabel ?? t('Value picker')}
-          aria-orientation="vertical"
-          aria-valuemin={0}
-          aria-valuemax={Math.max(0, n - 1)}
-          aria-valuenow={selectedIndex}
-          aria-valuetext={valueTextFor(items, selectedIndex)}
-          aria-disabled={disabled ? true : undefined}
-          data-disabled={disabled ? true : undefined}
-          style={{
-            width: '100%',
-            height: containerHeight,
-            position: 'relative',
-            perspective: `${perspectivePx}px`,
-            perspectiveOrigin: 'center center',
-            overflow: 'hidden',
-            userSelect: 'none',
-            touchAction: 'none',
-            cursor: wheelCursor(disabled),
-            ...wheelMaskStyle,
-          }}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
-          onKeyDown={handleKeyDown}
-          data-testid="wheel-wrapper">
-          <WebWheelRows
-            rows={rows}
-            itemHeight={itemHeight}
-          />
-        </div>
+        <WebWheelSurface
+          {...surfaceProps}
+          containerRef={containerRef}
+          handlers={handlers}
+          ariaLabel={ariaLabel}
+          n={n}
+          selectedIndex={selectedIndex}
+          valueText={valueTextFor(items, selectedIndex)}
+        />
       ) : (
-        <View
-          width="100%"
-          height={containerHeight}
-          position="relative"
-          overflow="hidden"
-          cursor={wheelCursor(disabled)}
-          data-testid="wheel-wrapper"
-          data-disabled={disabled ? true : undefined}
-          aria-disabled={disabled ? true : undefined}
-          {...panHandlers}>
-          <NativeWheelRows
-            rows={rows}
-            itemHeight={itemHeight}
-          />
-          <WheelEdgeFade height={paddingItems * itemHeight} />
-        </View>
+        <NativeWheelSurface
+          {...surfaceProps}
+          panHandlers={panHandlers}
+        />
       )}
     </WheelContainer>
   );

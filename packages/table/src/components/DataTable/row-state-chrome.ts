@@ -9,6 +9,19 @@
 import { tablePressFill, tableZebraFill } from '@repo/table-primitives';
 import { keyboardFocusRingProps } from '@repo/theme';
 
+const isZebraRow = (zebraOn = false, index = 0) => zebraOn && index % 2 === 1;
+
+const restFill = (selected: boolean, zebra: boolean) => {
+  if (selected) {
+    return '$color4';
+  }
+  return zebra ? tableZebraFill('$color1') : '$color1';
+};
+
+const stateFlag = (on: boolean) => (on ? 'true' : 'false');
+
+const focusRingProps = (focused: boolean) => (focused ? keyboardFocusRingProps : {});
+
 export const tableRowStateProps = (opts: {
   selected?: boolean;
   keyboardFocused?: boolean;
@@ -18,13 +31,7 @@ export const tableRowStateProps = (opts: {
 }) => {
   const selected = Boolean(opts.selected);
   const keyboardFocused = Boolean(opts.keyboardFocused);
-  const zebra = Boolean(opts.zebraOn) && (opts.index ?? 0) % 2 === 1;
-  let rest = '$color1';
-  if (selected) {
-    rest = '$color4';
-  } else if (zebra) {
-    rest = tableZebraFill('$color1');
-  }
+  const rest = restFill(selected, isZebraRow(opts.zebraOn, opts.index));
   const hover = selected ? tablePressFill(rest) : '$color3';
   return {
     backgroundColor: rest,
@@ -32,16 +39,14 @@ export const tableRowStateProps = (opts: {
     // A pointer press is hovered too, so the press steps off the hover fill.
     // oxlint-disable-next-line anti-slop/no-conditional-empty-object-spread -- an inactive state must leave the style key absent so Tamagui defaults apply
     ...(opts.pressable ? { pressStyle: { backgroundColor: tablePressFill(hover) } } : {}),
-    // oxlint-disable-next-line anti-slop/no-conditional-empty-object-spread -- an inactive state must leave the ring keys absent so Tamagui defaults apply
-    ...(keyboardFocused ? keyboardFocusRingProps : {}),
-    'aria-selected': selected ? true : undefined,
-    'data-row-selected': selected ? 'true' : 'false',
-    'data-row-keyboard-focus': keyboardFocused ? 'true' : 'false',
+    ...focusRingProps(keyboardFocused),
+    'aria-selected': selected || undefined,
+    'data-row-selected': stateFlag(selected),
+    'data-row-keyboard-focus': stateFlag(keyboardFocused),
   };
 };
 
 export const tableCellKeyboardProps = (focused: boolean) => ({
-  // oxlint-disable-next-line anti-slop/no-conditional-empty-object-spread -- an inactive state must leave the ring keys absent so Tamagui defaults apply
-  ...(focused ? keyboardFocusRingProps : {}),
-  'data-cell-keyboard-focus': focused ? 'true' : 'false',
+  ...focusRingProps(focused),
+  'data-cell-keyboard-focus': stateFlag(focused),
 });

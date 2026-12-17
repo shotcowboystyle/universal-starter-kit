@@ -59,34 +59,34 @@ const subscribeReducedMotion = (notify: () => void) => {
 const usePrefersReducedMotion = (): boolean =>
   useSyncExternalStore(subscribeReducedMotion, readReducedMotion, serverReducedMotion);
 
+const applySurfaceSize = (knobs: Knobs, surfaceSize: SurfaceIntent['size'], override: boolean): Knobs => {
+  if (surfaceSize === 'unset') {
+    return knobs;
+  }
+  if (!override) {
+    return { ...knobs, size: surfaceSize };
+  }
+  const size = clampSurfaceSize(knobs.size, surfaceSize);
+  return size === 'unset' || size === knobs.size ? knobs : { ...knobs, size };
+};
+
+const applySurfaceDensity = (knobs: Knobs, surfaceDensity: SurfaceIntent['density'], override: boolean): Knobs => {
+  if (surfaceDensity === 'unset') {
+    return knobs;
+  }
+  if (!override) {
+    return { ...knobs, density: surfaceDensity };
+  }
+  const density = clampSurfaceDensity(knobs.density, surfaceDensity);
+  return density === 'unset' || density === knobs.density ? knobs : { ...knobs, density };
+};
+
 const applySurfaceToKnobs = (
   knobs: Knobs,
   surface: SurfaceIntent,
   opts: { sizeOverride: boolean; densityOverride: boolean },
-): Knobs => {
-  let next = knobs;
-  if (surface.size !== 'unset') {
-    if (opts.sizeOverride) {
-      const size = clampSurfaceSize(next.size, surface.size);
-      if (size !== 'unset' && size !== next.size) {
-        next = { ...next, size };
-      }
-    } else {
-      next = { ...next, size: surface.size };
-    }
-  }
-  if (surface.density !== 'unset') {
-    if (opts.densityOverride) {
-      const density = clampSurfaceDensity(next.density, surface.density);
-      if (density !== 'unset' && density !== next.density) {
-        next = { ...next, density };
-      }
-    } else {
-      next = { ...next, density: surface.density };
-    }
-  }
-  return next;
-};
+): Knobs =>
+  applySurfaceDensity(applySurfaceSize(knobs, surface.size, opts.sizeOverride), surface.density, opts.densityOverride);
 
 export interface UseResolvedKnobsOptions {
   intent?: string;

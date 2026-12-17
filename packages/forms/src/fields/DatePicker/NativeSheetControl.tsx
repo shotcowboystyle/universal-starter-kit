@@ -34,70 +34,121 @@ interface NativeSheetControlProps {
   onBlur?: () => void;
 }
 
-/** Native picker control: a pressable trigger that opens the OS date/time sheet. */
-const NativeSheetControl = ({
-  mode,
+const ReadOnlySheetValue = ({
+  display,
+  placeholder,
+  required,
+  hasError,
+}: Pick<NativeSheetControlProps, 'display' | 'placeholder' | 'required' | 'hasError'>) => (
+  <InputParts.Box>
+    <InputParts.Area
+      value={display}
+      readOnly
+      aria-readonly="true"
+      aria-required={required === true || undefined}
+      aria-invalid={hasError || undefined}
+      placeholder={placeholder}
+    />
+  </InputParts.Box>
+);
+
+type SheetTriggerProps = Pick<
+  NativeSheetControlProps,
+  'a11yLabel' | 'hasLabel' | 'display' | 'placeholder' | 'id' | 'open' | 'disabled' | 'required' | 'hasError'
+> & { onOpen: () => void; onClear: () => void };
+
+/** Pressable trigger that opens the OS sheet. */
+const SheetTrigger = ({
   a11yLabel,
   hasLabel,
   display,
   placeholder,
   id,
-  selected,
   open,
-  onOpenChange,
-  readOnly,
   disabled,
   required,
   hasError,
-  minDate,
-  maxDate,
+  onOpen,
   onClear,
-  onConfirm,
-  onBlur,
-}: NativeSheetControlProps) => {
+}: SheetTriggerProps) => (
+  <RNPressable
+    onPress={() => {
+      if (!disabled) {
+        onOpen();
+      }
+    }}
+    disabled={disabled}
+    accessibilityRole="button"
+    accessibilityLabel={hasLabel ? undefined : a11yLabel}
+    accessibilityValue={{ text: display === '' ? placeholder : display }}
+    style={{ width: '100%' }}>
+    <DatePickerInputTrigger
+      value={display}
+      placeholder={placeholder}
+      disabled={disabled}
+      open={open}
+      onReset={onClear}
+      onButtonPress={() => {
+        // The wrapping Pressable opens the sheet.
+      }}
+      error={hasError}
+      id={id}
+      aria-label={hasLabel ? undefined : a11yLabel}
+      aria-required={required === true || undefined}
+      aria-invalid={hasError || undefined}
+    />
+  </RNPressable>
+);
+
+/** Native picker control: a pressable trigger that opens the OS date/time sheet. */
+const NativeSheetControl = (props: NativeSheetControlProps) => {
+  const {
+    mode,
+    a11yLabel,
+    hasLabel,
+    display,
+    placeholder,
+    id,
+    selected,
+    open,
+    onOpenChange,
+    readOnly,
+    disabled,
+    required,
+    hasError,
+    minDate,
+    maxDate,
+    onClear,
+    onConfirm,
+    onBlur,
+  } = props;
   if (readOnly) {
     return (
-      <InputParts.Box>
-        <InputParts.Area
-          value={display}
-          readOnly
-          aria-readonly="true"
-          aria-required={required === true || undefined}
-          aria-invalid={hasError || undefined}
-          placeholder={placeholder}
-        />
-      </InputParts.Box>
+      <ReadOnlySheetValue
+        display={display}
+        placeholder={placeholder}
+        required={required}
+        hasError={hasError}
+      />
     );
   }
   return (
     <>
-      <RNPressable
-        onPress={() => {
-          if (!disabled) {
-            onOpenChange(true);
-          }
-        }}
+      <SheetTrigger
+        a11yLabel={a11yLabel}
+        hasLabel={hasLabel}
+        display={display}
+        placeholder={placeholder}
+        id={id}
+        open={open}
         disabled={disabled}
-        accessibilityRole="button"
-        accessibilityLabel={hasLabel ? undefined : a11yLabel}
-        accessibilityValue={{ text: display === '' ? placeholder : display }}
-        style={{ width: '100%' }}>
-        <DatePickerInputTrigger
-          value={display}
-          placeholder={placeholder}
-          disabled={disabled}
-          open={open}
-          onReset={onClear}
-          onButtonPress={() => {
-            // The wrapping Pressable opens the sheet.
-          }}
-          error={hasError}
-          id={id}
-          aria-label={hasLabel ? undefined : a11yLabel}
-          aria-required={required === true || undefined}
-          aria-invalid={hasError || undefined}
-        />
-      </RNPressable>
+        required={required}
+        hasError={hasError}
+        onOpen={() => {
+          onOpenChange(true);
+        }}
+        onClear={onClear}
+      />
       <OsDateTimeSheet
         open={open}
         // oxlint-disable-next-line react/purity -- the sheet opens on the current time when nothing is selected yet

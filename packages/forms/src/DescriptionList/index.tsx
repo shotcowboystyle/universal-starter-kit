@@ -336,18 +336,9 @@ const DescriptionListRowView = ({
   );
 };
 
-const DescriptionListWeb = ({
-  rows,
-  stacked,
-  hasAction,
-  rhythm,
-  quiet,
-  labelColumnWidth,
-  density,
-  size,
-  placement,
-  framed,
-}: {
+const flag = (value: boolean) => (value ? 'true' : 'false');
+
+interface ListLayout {
   rows: DescriptionListItem[];
   stacked: boolean;
   hasAction: boolean;
@@ -358,14 +349,54 @@ const DescriptionListWeb = ({
   size: string;
   placement: DescriptionListPlacement;
   framed: boolean;
-}) => {
-  // Write tracks after commit: React's style setter (and invalid `min()`
-  // track syntax) otherwise leave a one-column computed grid.
-  const labelTrack = labelColumnGridTrack(labelColumnWidth);
-  const sideColumns = hasAction ? `${labelTrack} minmax(0, 1fr) max-content` : `${labelTrack} minmax(0, 1fr)`;
-  const columns = stacked ? undefined : sideColumns;
-  const listRef = useRef<HTMLDivElement>(null);
+}
 
+const listDataAttrs = ({
+  stacked,
+  hasAction,
+  rhythm,
+  quiet,
+  labelColumnWidth,
+  density,
+  size,
+  placement,
+  framed,
+}: Omit<ListLayout, 'rows'>) => ({
+  'data-mpo-description-list': '',
+  'data-placement': placement,
+  'data-stacked': flag(stacked),
+  'data-compact': flag(rhythm.compact),
+  'data-framed': flag(framed),
+  'data-quiet': flag(Boolean(quiet)),
+  'data-has-action': flag(hasAction),
+  'data-label-column-width': labelColumnWidth,
+  'data-density': density,
+  'data-size': size,
+});
+
+const ListRows = ({
+  rows,
+  stacked,
+  hasAction,
+  rhythm,
+  quiet,
+}: Pick<ListLayout, 'rows' | 'stacked' | 'hasAction' | 'rhythm' | 'quiet'>) =>
+  rows.map((row, index) => (
+    <DescriptionListRowView
+      // oxlint-disable-next-line react-doctor/no-array-index-as-key -- rows carry no stable id (term is a ReactNode) and are positional
+      key={index}
+      row={row}
+      stacked={stacked}
+      hasActionColumn={hasAction}
+      rhythm={rhythm}
+      showRule={index > 0}
+      quiet={quiet}
+    />
+  ));
+
+/** Write the grid tracks after commit: React's style setter (and invalid `min()` track syntax) otherwise leave a one-column computed grid. */
+const useGridTemplateColumns = (columns: string | undefined) => {
+  const listRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = listRef.current;
     if (!el) {
@@ -377,40 +408,40 @@ const DescriptionListWeb = ({
       el.style.setProperty('grid-template-columns', columns);
     }
   }, [columns]);
+  return listRef;
+};
 
-  const style: CSSProperties = stacked
-    ? { display: 'block', width: '100%', minWidth: 0 }
-    : { display: 'grid', width: '100%', minWidth: 0 };
+const DescriptionListWeb = ({ rows, ...layout }: ListLayout) => {
+  const { stacked, hasAction, labelColumnWidth } = layout;
+  const labelTrack = labelColumnGridTrack(labelColumnWidth);
+  const sideColumns = hasAction ? `${labelTrack} minmax(0, 1fr) max-content` : `${labelTrack} minmax(0, 1fr)`;
+  const listRef = useGridTemplateColumns(stacked ? undefined : sideColumns);
+  const style: CSSProperties = { display: stacked ? 'block' : 'grid', width: '100%', minWidth: 0 };
 
   return (
     <div
       ref={listRef}
-      data-mpo-description-list=""
-      data-placement={placement}
-      data-stacked={stacked ? 'true' : 'false'}
-      data-compact={rhythm.compact ? 'true' : 'false'}
-      data-framed={framed ? 'true' : 'false'}
-      data-quiet={quiet ? 'true' : 'false'}
-      data-has-action={hasAction ? 'true' : 'false'}
-      data-label-column-width={labelColumnWidth}
-      data-density={density}
-      data-size={size}
+      {...listDataAttrs(layout)}
       style={style}>
-      {rows.map((row, index) => (
-        <DescriptionListRowView
-          // oxlint-disable-next-line react-doctor/no-array-index-as-key -- rows carry no stable id (term is a ReactNode) and are positional
-          key={index}
-          row={row}
-          stacked={stacked}
-          hasActionColumn={hasAction}
-          rhythm={rhythm}
-          showRule={index > 0}
-          quiet={quiet}
-        />
-      ))}
+      <ListRows
+        rows={rows}
+        {...layout}
+      />
     </div>
   );
 };
+
+const DescriptionListNative = ({ rows, ...layout }: ListLayout) => (
+  <YStack
+    {...listDataAttrs(layout)}
+    width="100%"
+    minWidth={0}>
+    <ListRows
+      rows={rows}
+      {...layout}
+    />
+  </YStack>
+);
 
 interface HostLayoutEvent {
   nativeEvent: { layout: { width: number } };
@@ -470,6 +501,26 @@ const useContainerWide = (enabled: boolean) => {
   return { ref, wide, onLayout };
 };
 
+const useDescriptionRows = (items: DescriptionListProps['items'], children: DescriptionListProps['children']) =>
+  useMemo(() => {
+    const fromItems = (items ?? []).filter((row) => !row.hidden);
+    if (fromItems.length > 0) {
+      return fromItems;
+    }
+    return itemsFromChildren(children);
+  }, [items, children]);
+
+const framedHostProps = (framed: boolean, knobProps: ReturnType<typeof useResolvedKnobs>['knobProps']) =>
+  framed
+    ? {
+        backgroundColor: '$color3',
+        borderWidth: 1,
+        borderColor: '$color5',
+        ...knobProps.containerRadius,
+        ...knobProps.panelPadding,
+      }
+    : undefined;
+
 export const DescriptionList = ({
   items,
   children,
@@ -483,70 +534,21 @@ export const DescriptionList = ({
 }: DescriptionListProps) => {
   const { knobProps } = useResolvedKnobs(compact === undefined ? undefined : { compact });
   const placement = resolvePlacement(placementProp, knobProps.fieldLabelPlacement);
-  const rhythm = listItemRhythm(knobProps.density);
-  const rows = useMemo(() => {
-    const fromItems = (items ?? []).filter((row) => !row.hidden);
-    if (fromItems.length > 0) {
-      return fromItems;
-    }
-    return itemsFromChildren(children);
-  }, [items, children]);
-  const hasAction = rows.some(rowHasAction);
-  const measureCollapse = placement === 'side';
-  const { ref, wide, onLayout } = useContainerWide(measureCollapse);
-  const stacked = placement === 'top' || (placement === 'side' && !wide);
-
-  const list = (
-    <DescriptionListSlotProvider>
-      {isWeb ? (
-        <DescriptionListWeb
-          rows={rows}
-          stacked={stacked}
-          hasAction={hasAction}
-          rhythm={rhythm}
-          quiet={quiet}
-          labelColumnWidth={labelColumnWidth}
-          density={knobProps.density}
-          size={knobProps.size}
-          placement={placement}
-          framed={framed}
-        />
-      ) : (
-        <YStack
-          data-mpo-description-list=""
-          data-placement={placement}
-          data-stacked={stacked ? 'true' : 'false'}
-          data-compact={rhythm.compact ? 'true' : 'false'}
-          data-framed={framed ? 'true' : 'false'}
-          data-quiet={quiet ? 'true' : 'false'}
-          data-has-action={hasAction ? 'true' : 'false'}
-          data-label-column-width={labelColumnWidth}
-          data-density={knobProps.density}
-          data-size={knobProps.size}
-          width="100%"
-          minWidth={0}>
-          {rows.map((row, index) => (
-            <DescriptionListRowView
-              // oxlint-disable-next-line react-doctor/no-array-index-as-key -- rows carry no stable id (term is a ReactNode) and are positional
-              key={index}
-              row={row}
-              stacked={stacked}
-              hasActionColumn={hasAction}
-              rhythm={rhythm}
-              showRule={index > 0}
-              quiet={quiet}
-            />
-          ))}
-        </YStack>
-      )}
-    </DescriptionListSlotProvider>
-  );
-
-  const widthProps = {
-    width: '100%' as const,
-    maxWidth: maxWidth === 'fluid' ? undefined : maxWidth,
-    alignSelf: maxWidth === 'fluid' ? undefined : ('flex-start' as const),
+  const rows = useDescriptionRows(items, children);
+  const { ref, wide, onLayout } = useContainerWide(placement === 'side');
+  const layout: ListLayout = {
+    rows,
+    stacked: placement === 'top' || (placement === 'side' && !wide),
+    hasAction: rows.some(rowHasAction),
+    rhythm: listItemRhythm(knobProps.density),
+    quiet,
+    labelColumnWidth,
+    density: knobProps.density,
+    size: knobProps.size,
+    placement,
+    framed,
   };
+  const fluid = maxWidth === 'fluid';
 
   return (
     <YStack
@@ -555,17 +557,13 @@ export const DescriptionList = ({
       data-testid={testID}
       onLayout={onLayout}
       minWidth={0}
-      {...widthProps}
-      {...(framed
-        ? {
-            backgroundColor: '$color3',
-            borderWidth: 1,
-            borderColor: '$color5',
-            ...knobProps.containerRadius,
-            ...knobProps.panelPadding,
-          }
-        : undefined)}>
-      {list}
+      width="100%"
+      maxWidth={fluid ? undefined : maxWidth}
+      alignSelf={fluid ? undefined : 'flex-start'}
+      {...framedHostProps(framed, knobProps)}>
+      <DescriptionListSlotProvider>
+        {isWeb ? <DescriptionListWeb {...layout} /> : <DescriptionListNative {...layout} />}
+      </DescriptionListSlotProvider>
     </YStack>
   );
 };

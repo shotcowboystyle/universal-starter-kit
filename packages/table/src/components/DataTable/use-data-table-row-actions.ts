@@ -58,7 +58,8 @@ export const useDataTableRowActions = <TData extends DataTableData>({
   );
 
   const handleAddRow = useCallback(() => {
-    const atMaxRows = maxRows !== undefined && maxRows !== 0 && data.length >= maxRows;
+    // maxRows undefined or 0 means unbounded
+    const atMaxRows = data.length >= (maxRows === undefined || maxRows === 0 ? Number.POSITIVE_INFINITY : maxRows);
     if (readOnly || disabled || atMaxRows) {
       return;
     }

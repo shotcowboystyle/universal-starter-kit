@@ -11,19 +11,15 @@ declare const module: {
   hot?: { accept: () => void; dispose: (callback: () => void) => void };
 };
 
-const bootstrap = async () => {
-  const app = await NestFactory.create(AppModule, {
-    bodyParser: true,
-    logger: ['error', 'warn', 'log', 'debug', 'verbose'],
-  });
+const hasEnv = (name: string): boolean => (process.env[name] ?? '') !== '';
 
-  const port = process.env.PORT === undefined || process.env.PORT === '' ? API_PORT : process.env.PORT;
+const listenPort = (): string | number => {
+  const configured = process.env.PORT;
+  return configured === undefined || configured === '' ? API_PORT : configured;
+};
 
-  // Parse cookies before CORS middleware
-  app.use(cookieParser());
-
-  // Define allowed origins
-  const allowedOrigins: (string | RegExp)[] = [
+const allowedCorsOrigins = (): (string | RegExp)[] =>
+  [
     // Production frontend URL from environment variables (undefined/empty values are filtered out below)
     process.env.NEXT_PUBLIC_WEB_URL,
     // Explicit production frontend URL as fallback
@@ -36,6 +32,19 @@ const bootstrap = async () => {
     'http://localhost:8081',
     'http://localhost:19006',
   ].filter((o): o is string | RegExp => o !== undefined && o !== '');
+
+const bootstrap = async () => {
+  const app = await NestFactory.create(AppModule, {
+    bodyParser: true,
+    logger: ['error', 'warn', 'log', 'debug', 'verbose'],
+  });
+
+  const port = listenPort();
+
+  // Parse cookies before CORS middleware
+  app.use(cookieParser());
+
+  const allowedOrigins = allowedCorsOrigins();
 
   app.enableCors({
     origin: (origin: string | undefined, respond: (error: Error | null, allow?: boolean) => void) => {
@@ -112,7 +121,7 @@ const bootstrap = async () => {
   });
 
   // For Vercel deployment, we'll export the NestJS app's HTTP adapter
-  if (process.env.VERCEL !== undefined && process.env.VERCEL !== '') {
+  if (hasEnv('VERCEL')) {
     await app.init();
     const instance: unknown = app.getHttpAdapter().getInstance();
     return instance;

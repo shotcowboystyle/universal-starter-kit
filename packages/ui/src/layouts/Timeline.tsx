@@ -1033,23 +1033,24 @@ interface ComposerBoxProps {
   sendingLabel: string;
 }
 
-const ComposerBox = ({
-  value,
-  onChange,
-  onSubmit,
-  onCancel,
-  placeholder,
-  autoFocus,
-  expanded,
-  onFocus,
-  onBlur,
-  ariaLabel,
-  avatar,
-  isAddingComment,
-  cancelLabel,
-  commentLabel,
-  sendingLabel,
-}: ComposerBoxProps) => {
+const ComposerBox = (allProps: ComposerBoxProps) => {
+  const {
+    value,
+    onChange,
+    onSubmit,
+    onCancel,
+    placeholder,
+    autoFocus,
+    expanded,
+    onFocus,
+    onBlur,
+    ariaLabel,
+    avatar,
+    isAddingComment,
+    cancelLabel,
+    commentLabel,
+    sendingLabel,
+  } = allProps;
   const { compact, knobProps, radiusToken } = useTimelineView();
   return (
     <XStack
@@ -1312,53 +1313,148 @@ const deriveFeedStatus = (error: TimelineProps['error'], isLoading: boolean, ent
   };
 };
 
-const TimelineContent = ({
-  entries,
-  label,
-  headingLevel,
-  disabled,
-  isLoading,
-  error,
-  onRetry,
-  enableAddComment,
-  onCommentAdded,
-  onCommentSubmit,
-  onReply,
-  onEntryClick,
-  commentValue,
-  defaultCommentValue,
-  onCommentChange,
-  renderEmpty,
-  renderEntry,
-  formatTimestamp,
+type TimelineComposerState = ReturnType<typeof useTimelineComposer>;
+interface ComposerLabels {
+  isAddingComment: boolean;
+  cancelLabel: string;
+  commentLabel: string;
+  sendingLabel: string;
+}
+
+/** The top-of-feed composer; expands once focused or holding text, hidden when commenting is off. */
+const TopComposer = ({
+  composer,
+  composerLabels,
+  placeholder,
+  ariaLabel,
+  metrics,
   compact,
-  labels,
-  placeholder: placeholderProp,
-  replyPlaceholder: replyPlaceholderProp,
-  ...stackProps
-}: ResolvedTimelineProps) => {
+}: {
+  composer: TimelineComposerState;
+  composerLabels: ComposerLabels;
+  placeholder: string;
+  ariaLabel: string;
+  metrics: TimelineMetrics;
+  compact: boolean;
+}) => {
+  const { composerText, setComposerText, setComposerFocused, handleAddComment } = composer;
+  if (!composer.canCompose) {
+    return null;
+  }
+  return (
+    <ComposerBox
+      {...composerLabels}
+      value={composerText}
+      onChange={setComposerText}
+      onSubmit={handleAddComment}
+      onCancel={() => {
+        setComposerText('');
+        setComposerFocused(false);
+      }}
+      placeholder={placeholder}
+      expanded={composer.composerFocused || composerText.trim().length > 0}
+      onFocus={() => {
+        setComposerFocused(true);
+      }}
+      onBlur={() => {
+        if (!composerText.trim()) {
+          setComposerFocused(false);
+        }
+      }}
+      ariaLabel={ariaLabel}
+      avatar={
+        <ComposerAvatar
+          size={metrics.avatarSize}
+          iconPx={compact ? 12 : 14}
+        />
+      }
+    />
+  );
+};
+
+/** Exactly one of: error → loading skeleton → empty → feed. */
+const TimelineBody = (props: {
+  error: TimelineProps['error'];
+  onRetry: TimelineProps['onRetry'];
+  loadFailedLabel: string;
+  showSkeleton: boolean;
+  showEmpty: boolean;
+  emptyState: React.ReactNode;
+  compact: boolean;
+  columnPx: number;
+  canCompose: boolean;
+  feedItems: React.ComponentProps<typeof TimelineFeed>['items'];
+  feedLabel: string;
+  renderEntry: TimelineProps['renderEntry'];
+  onEntryClick: TimelineProps['onEntryClick'];
+  renderReplyComposer: (parentEntry: TimelineEntry) => React.ReactNode;
+}) => {
+  const { t } = useTranslation();
+  const { error, onRetry, loadFailedLabel, showSkeleton, showEmpty, emptyState, compact, columnPx, canCompose } = props;
+  return (
+    <AsyncBoundary
+      compact
+      error={error}
+      onRetry={onRetry}
+      errorTitle={loadFailedLabel}
+      loading={
+        showSkeleton ? (
+          <TimelineSkeleton
+            compact={compact}
+            avatarPx={columnPx}
+            loadingLabel={t('Loading')}
+          />
+        ) : (
+          false
+        )
+      }
+      empty={showEmpty ? emptyState : false}>
+      <YStack paddingTop={canCompose ? '$2' : undefined}>
+        <TimelineFeed
+          items={props.feedItems}
+          feedLabel={props.feedLabel}
+          renderEntry={props.renderEntry}
+          onEntryClick={props.onEntryClick}
+          renderReplyComposer={props.renderReplyComposer}
+        />
+      </YStack>
+    </AsyncBoundary>
+  );
+};
+
+const TimelineContent = (allProps: ResolvedTimelineProps) => {
+  const {
+    entries,
+    label,
+    headingLevel,
+    disabled,
+    isLoading,
+    error,
+    onRetry,
+    enableAddComment,
+    onCommentAdded,
+    onCommentSubmit,
+    onReply,
+    onEntryClick,
+    commentValue,
+    defaultCommentValue,
+    onCommentChange,
+    renderEmpty,
+    renderEntry,
+    formatTimestamp,
+    compact,
+    labels,
+    placeholder: placeholderProp,
+    replyPlaceholder: replyPlaceholderProp,
+    ...stackProps
+  } = allProps;
   const { t } = useTranslation();
   const { knobProps, control } = useResolvedKnobs();
   // Reply arrow bends back toward the quoted message — direction-of-travel,
   // so the glyph pair swaps under RTL (Axiom 15 / useDirection pattern).
   const ReplyIcon = useDirection() === 'rtl' ? ArrowBendUpRightIcon : ArrowBendUpLeftIcon;
-  const placeholder = placeholderProp ?? t('Add a comment...');
-  const replyPlaceholder = replyPlaceholderProp ?? t('Write a reply...');
-
-  const {
-    noActivityLabel,
-    addCommentLabel,
-    cancelLabel,
-    commentLabel,
-    sendingLabel,
-    replyLabel,
-    madeChangesLabel,
-    addedAttachmentLabel,
-    assignedLabel,
-    entryLabel,
-    entriesLabel,
-    loadFailedLabel,
-  } = resolveTimelineLabels(labels, t);
+  const timelineLabels = resolveTimelineLabels(labels, t);
+  const { addCommentLabel, cancelLabel, commentLabel, sendingLabel, replyLabel } = timelineLabels;
 
   const composer = useTimelineComposer({
     commentValue,
@@ -1370,32 +1466,18 @@ const TimelineContent = ({
     enableAddComment,
     disabled,
   });
-  const {
-    composerText,
-    setComposerText,
-    setComposerFocused,
-    isAddingComment,
-    replyTarget,
-    replyText,
-    setReplyText,
-    setReplyTarget,
-    canCompose,
-    handleAddComment,
-    handleSubmitReply,
-  } = composer;
+  const { isAddingComment, replyTarget, replyText, setReplyText, setReplyTarget, canCompose } = composer;
 
   const { hasError, showSkeleton, showEmpty } = deriveFeedStatus(error, isLoading, entries.length);
 
   const threads = useMemo(() => threadEntries(entries), [entries]);
   const feedItems = useMemo(() => flattenFeedItems(threads, entries, replyTarget), [threads, entries, replyTarget]);
 
-  const sz = knobProps.sizeToken;
   const radiusToken = knobProps.borderRadius.borderRadius;
-  const metrics = computeTimelineMetrics(compact, sz);
+  const metrics = computeTimelineMetrics(compact, knobProps.sizeToken);
   // The comment card is a padded content container, so it caps
   // at its own padding, not at the panelPadding knob it does not use.
   const commentPad: CommentPad = compact ? '$2' : '$3';
-  const commentRadius = resolveCommentRadius(radiusToken, commentPad);
 
   const view = buildTimelineView({
     compact,
@@ -1404,10 +1486,14 @@ const TimelineContent = ({
     radiusToken,
     metrics,
     commentPad,
-    commentRadius,
+    commentRadius: resolveCommentRadius(radiusToken, commentPad),
     formatTimestamp,
     replyLabel,
-    actionLabels: { madeChanges: madeChangesLabel, addedAttachment: addedAttachmentLabel, assigned: assignedLabel },
+    actionLabels: {
+      madeChanges: timelineLabels.madeChangesLabel,
+      addedAttachment: timelineLabels.addedAttachmentLabel,
+      assigned: timelineLabels.assignedLabel,
+    },
     showReplyAction: composer.showReplyAction,
     onReplyPress: composer.handleReplyPress,
     ReplyIcon,
@@ -1415,65 +1501,17 @@ const TimelineContent = ({
 
   const composerLabels = { isAddingComment, cancelLabel, commentLabel, sendingLabel };
 
-  const emptyState = renderEmpty ? (
-    renderEmpty()
-  ) : (
-    <TimelineEmptyState
-      compact={compact}
-      iconSize={metrics.emptyIconSize}
-      sizeToken={sz}
-      label={noActivityLabel}
-      knobProps={knobProps}
-    />
-  );
-
-  const renderComposer = () => {
-    if (!canCompose) {
-      return null;
-    }
-    const expanded = composer.composerFocused || composerText.trim().length > 0;
-    return (
-      <ComposerBox
-        {...composerLabels}
-        value={composerText}
-        onChange={setComposerText}
-        onSubmit={handleAddComment}
-        onCancel={() => {
-          setComposerText('');
-          setComposerFocused(false);
-        }}
-        placeholder={placeholder}
-        expanded={expanded}
-        onFocus={() => {
-          setComposerFocused(true);
-        }}
-        onBlur={() => {
-          if (!composerText.trim()) {
-            setComposerFocused(false);
-          }
-        }}
-        ariaLabel={addCommentLabel}
-        avatar={
-          <ComposerAvatar
-            size={metrics.avatarSize}
-            iconPx={compact ? 12 : 14}
-          />
-        }
-      />
-    );
-  };
-
   const renderReplyComposer = (parentEntry: TimelineEntry) => (
     <ComposerBox
       {...composerLabels}
       value={replyText}
       onChange={setReplyText}
-      onSubmit={handleSubmitReply}
+      onSubmit={composer.handleSubmitReply}
       onCancel={() => {
         setReplyText('');
         setReplyTarget(null);
       }}
-      placeholder={replyPlaceholder}
+      placeholder={replyPlaceholderProp ?? t('Write a reply...')}
       autoFocus
       expanded
       ariaLabel={`${replyLabel} ${getEntryDisplayName(parentEntry)}`}
@@ -1498,44 +1536,53 @@ const TimelineContent = ({
             compact={compact}
             entryCount={entries.length}
             hasError={hasError}
-            entryLabel={entryLabel}
-            entriesLabel={entriesLabel}
+            entryLabel={timelineLabels.entryLabel}
+            entriesLabel={timelineLabels.entriesLabel}
             textAccentColor={knobProps.textAccentColor}
           />
         )}
 
         {/* Composer hides on error: commenting into a feed that failed to load
             would silently drop context */}
-        {!hasError && renderComposer()}
+        {!hasError && (
+          <TopComposer
+            composer={composer}
+            composerLabels={composerLabels}
+            placeholder={placeholderProp ?? t('Add a comment...')}
+            ariaLabel={addCommentLabel}
+            metrics={metrics}
+            compact={compact}
+          />
+        )}
 
-        {/* Exactly one of: error → loading skeleton → empty → feed */}
-        <AsyncBoundary
-          compact
+        <TimelineBody
           error={error}
           onRetry={onRetry}
-          errorTitle={loadFailedLabel}
-          loading={
-            showSkeleton ? (
-              <TimelineSkeleton
-                compact={compact}
-                avatarPx={metrics.columnPx}
-                loadingLabel={t('Loading')}
-              />
+          loadFailedLabel={timelineLabels.loadFailedLabel}
+          showSkeleton={showSkeleton}
+          showEmpty={showEmpty}
+          emptyState={
+            renderEmpty ? (
+              renderEmpty()
             ) : (
-              false
+              <TimelineEmptyState
+                compact={compact}
+                iconSize={metrics.emptyIconSize}
+                sizeToken={knobProps.sizeToken}
+                label={timelineLabels.noActivityLabel}
+                knobProps={knobProps}
+              />
             )
           }
-          empty={showEmpty ? emptyState : false}>
-          <YStack paddingTop={canCompose ? '$2' : undefined}>
-            <TimelineFeed
-              items={feedItems}
-              feedLabel={label ?? t('Activity feed')}
-              renderEntry={renderEntry}
-              onEntryClick={onEntryClick}
-              renderReplyComposer={renderReplyComposer}
-            />
-          </YStack>
-        </AsyncBoundary>
+          compact={compact}
+          columnPx={metrics.columnPx}
+          canCompose={canCompose}
+          feedItems={feedItems}
+          feedLabel={label ?? t('Activity feed')}
+          renderEntry={renderEntry}
+          onEntryClick={onEntryClick}
+          renderReplyComposer={renderReplyComposer}
+        />
       </YStack>
     </TimelineViewContext.Provider>
   );

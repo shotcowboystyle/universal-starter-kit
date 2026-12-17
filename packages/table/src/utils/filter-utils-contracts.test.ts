@@ -48,6 +48,16 @@ describe(validateFilter, () => {
     expect(ok.isValid).toBe(true);
   });
 
+  it('rejects a between operator with no values at all', () => {
+    const result = validateFilter(makeFilter({ value: { operator: 'isBetween' } as any }));
+    expect(result.errors).toContain('Between operators require at least 2 values');
+  });
+
+  it('accepts an option operator that carries a single value', () => {
+    const ok = validateFilter(makeFilter({ value: { operator: 'isAnyOf', value: 'x' } as any }));
+    expect(ok).toStrictEqual({ isValid: true, errors: [] });
+  });
+
   it('requires values or a value for option operators', () => {
     const bad = validateFilter(makeFilter({ value: { operator: 'isAnyOf' } as any }));
     expect(bad.isValid).toBe(false);

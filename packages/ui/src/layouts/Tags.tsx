@@ -9,7 +9,7 @@ import {
   wasKeyboardFocus,
 } from '@repo/theme';
 import type React from 'react';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Input, Label, Popover, Text, View, XStack, YStack, isWeb, styled } from 'tamagui';
 import type { InputProps, YStackProps } from 'tamagui';
 
@@ -19,6 +19,9 @@ import { componentColors } from '../component-colors';
 import { ScrollView } from '../ScrollView';
 import { useTranslation } from '../shared/i18n';
 import { withInterp } from '../shared/t';
+
+import { acceptableTagName, listboxRowAria, resolveTagKey, stepActiveIndex } from './tags-logic';
+import type { TagKeyAction } from './tags-logic';
 
 const AddTagTarget = styled(View, { name: 'AddTagTarget' });
 
@@ -160,16 +163,6 @@ const resolveTagLabels = (labels: NonNullable<TagsProps['labels']>, t: Translate
   createTagLabel: labels.createTag ?? ((value: string) => withInterp(t('Create "{{value}}"'), { value })),
 });
 
-const stepActiveIndex = (current: number, count: number, direction: 'down' | 'up'): number => {
-  if (count === 0) {
-    return -1;
-  }
-  if (direction === 'down') {
-    return current < 0 ? 0 : Math.min(current + 1, count - 1);
-  }
-  return current < 0 ? count - 1 : Math.max(current - 1, 0);
-};
-
 interface CanAddArgs {
   disabled: boolean;
   enableAdd: boolean;
@@ -220,30 +213,21 @@ interface TagInputArgs {
   createTagLabel: (value: string) => string;
 }
 
-const useTagInput = ({
-  tags,
-  suggestions,
-  disabled,
-  enableAdd,
-  enableRemove,
-  maxTags,
-  onAdd,
-  onRemove,
-  createTagLabel,
-}: TagInputArgs) => {
-  const inputRef = useRef<React.ComponentRef<typeof Input>>(null);
-  const [inputValue, setInputValue] = useState('');
-  const [isPopoverOpen, setIsPopoverOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(-1);
-  const [kbNav, setKbNav] = useState(false);
+interface TagSuggestionArgs {
+  tags: TagItem[];
+  suggestions: TagItem[];
+  inputValue: string;
+  canAdd: boolean;
+  createTagLabel: (value: string) => string;
+}
 
+/** Derived option list: applied-name set, filtered suggestions and the optional "create" row. */
+const useTagSuggestions = ({ tags, suggestions, inputValue, canAdd, createTagLabel }: TagSuggestionArgs) => {
   const appliedTagNames = useMemo(() => new Set(tags.map((tag) => tag.label.toLowerCase())), [tags]);
   const availableSuggestions = useMemo(
     () => filterSuggestions(suggestions, appliedTagNames, inputValue),
     [suggestions, appliedTagNames, inputValue],
   );
-
-  const canAdd = computeCanAdd({ disabled, enableAdd, hasOnAdd: onAdd != null, maxTags, tagCount: tags.length });
   const trimmedInput = inputValue.trim();
   const canCreate = canAdd && trimmedInput.length > 0 && !appliedTagNames.has(trimmedInput.toLowerCase());
 
@@ -258,40 +242,69 @@ const useTagInput = ({
     return rows;
   }, [canCreate, createTagLabel, trimmedInput, availableSuggestions]);
 
-  const handleAddTag = useCallback(
-    (tagName: string) => {
-      const trimmedName = tagName.trim();
-      if (!trimmedName || !canAdd) {
-        return;
-      }
-      if (appliedTagNames.has(trimmedName.toLowerCase())) {
-        return;
-      }
+  return { appliedTagNames, availableSuggestions, trimmedInput, canCreate, listOptions };
+};
 
-      setInputValue('');
-      setActiveIndex(-1);
-      onAdd?.(trimmedName);
-    },
-    [canAdd, appliedTagNames, onAdd],
-  );
+/** Popover open state, highlighted row and keyboard-vs-pointer navigation mode. */
+const useTagPopover = () => {
+  const inputRef = useRef<React.ComponentRef<typeof Input>>(null);
+  const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const [kbNav, setKbNav] = useState(false);
 
-  const handleSelectOption = useCallback(
-    (option: ListOption) => {
-      if (option.kind === 'create') {
-        handleAddTag(trimmedInput);
-        return;
-      }
-      handleAddTag(option.label);
-    },
-    [handleAddTag, trimmedInput],
-  );
+  useEffect(() => {
+    if (isPopoverOpen) {
+      inputRef.current?.focus();
+    }
+  }, [isPopoverOpen]);
 
-  const handleInputChange = useCallback((text: string) => {
+  return { inputRef, isPopoverOpen, setIsPopoverOpen, activeIndex, setActiveIndex, kbNav, setKbNav };
+};
+
+const useTagInput = ({
+  tags,
+  suggestions,
+  disabled,
+  enableAdd,
+  enableRemove,
+  maxTags,
+  onAdd,
+  onRemove,
+  createTagLabel,
+}: TagInputArgs) => {
+  const [inputValue, setInputValue] = useState('');
+  const popover = useTagPopover();
+  const { isPopoverOpen, setIsPopoverOpen, activeIndex, setActiveIndex, setKbNav } = popover;
+
+  const canAdd = computeCanAdd({ disabled, enableAdd, hasOnAdd: onAdd != null, maxTags, tagCount: tags.length });
+  const { appliedTagNames, availableSuggestions, trimmedInput, canCreate, listOptions } = useTagSuggestions({
+    tags,
+    suggestions,
+    inputValue,
+    canAdd,
+    createTagLabel,
+  });
+
+  const handleAddTag = (tagName: string) => {
+    const name = acceptableTagName(tagName, canAdd, appliedTagNames);
+    if (name === null) {
+      return;
+    }
+    setInputValue('');
+    setActiveIndex(-1);
+    onAdd?.(name);
+  };
+
+  const handleSelectOption = (option: ListOption) => {
+    handleAddTag(option.kind === 'create' ? trimmedInput : option.label);
+  };
+
+  const handleInputChange = (text: string) => {
     setInputValue(text);
     setIsPopoverOpen(true);
     setKbNav(false);
     setActiveIndex(0);
-  }, []);
+  };
 
   const submitEnter = () => {
     const option = activeIndex >= 0 ? listOptions[activeIndex] : undefined;
@@ -304,57 +317,52 @@ const useTagInput = ({
 
   const lastTag = tags.at(-1);
   const canBackspaceRemove = enableRemove && onRemove != null && lastTag !== undefined;
+  const count = listOptions.length;
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.nativeEvent?.isComposing) {
-      return;
-    }
-    const count = listOptions.length;
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
+  const keyHandlers: Record<Exclude<TagKeyAction, 'none'>, () => void> = {
+    down: () => {
       setIsPopoverOpen(true);
       setKbNav(true);
       setActiveIndex((i) => stepActiveIndex(i, count, 'down'));
-      return;
-    }
-    if (e.key === 'ArrowUp') {
-      e.preventDefault();
+    },
+    up: () => {
       setKbNav(true);
       setActiveIndex((i) => stepActiveIndex(i, count, 'up'));
-      return;
-    }
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      submitEnter();
-      return;
-    }
-    if (e.key === 'Escape') {
-      e.preventDefault();
+    },
+    enter: submitEnter,
+    escape: () => {
       setIsPopoverOpen(false);
       setInputValue('');
       setActiveIndex(-1);
-      return;
-    }
-    if (e.key === 'Backspace' && !inputValue && canBackspaceRemove) {
-      e.preventDefault();
-      onRemove(lastTag);
-      return;
-    }
-    if (e.key === ',' && trimmedInput) {
-      e.preventDefault();
+    },
+    'remove-last': () => {
+      if (lastTag !== undefined) {
+        onRemove?.(lastTag);
+      }
+    },
+    'add-typed': () => {
       handleAddTag(trimmedInput);
-    }
+    },
   };
 
-  useEffect(() => {
-    if (isPopoverOpen) {
-      inputRef.current?.focus();
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    const action = resolveTagKey({
+      key: e.key,
+      composing: e.nativeEvent?.isComposing,
+      inputValue,
+      trimmedInput,
+      canBackspaceRemove,
+    });
+    if (action === 'none') {
+      return;
     }
-  }, [isPopoverOpen]);
+    e.preventDefault();
+    keyHandlers[action]();
+  };
 
   // Keep the active row inside the (possibly shrunken) option list.
-  if (activeIndex >= listOptions.length) {
-    setActiveIndex(listOptions.length === 0 ? -1 : 0);
+  if (activeIndex >= count) {
+    setActiveIndex(count === 0 ? -1 : 0);
   }
 
   const openAdd = () => {
@@ -367,14 +375,8 @@ const useTagInput = ({
   const hasActiveOption = isPopoverOpen && activeIndex >= 0 && listOptions[activeIndex] != null;
 
   return {
-    inputRef,
+    ...popover,
     inputValue,
-    isPopoverOpen,
-    setIsPopoverOpen,
-    activeIndex,
-    setActiveIndex,
-    kbNav,
-    setKbNav,
     canAdd,
     listOptions,
     handleSelectOption,
@@ -518,6 +520,12 @@ interface TagListboxRowProps {
   onSelect: (option: ListOption) => void;
 }
 
+/** Highlight fill and keyboard ring for a listbox row. */
+const listboxRowChrome = (isActive: boolean, kbNav: boolean) => ({
+  backgroundColor: isActive ? componentColors.interactive.hover : 'transparent',
+  ...(isActive && kbNav ? ensureFocusVisibleRing({ outlineOffset: -2 }) : { outlineWidth: 0 as const }),
+});
+
 const TagListboxRow = ({
   option,
   index,
@@ -527,51 +535,41 @@ const TagListboxRow = ({
   knobProps,
   onHover,
   onSelect,
-}: TagListboxRowProps) => {
-  const rowRing = isActive && kbNav ? ensureFocusVisibleRing({ outlineOffset: -2 }) : { outlineWidth: 0 as const };
-  const fill = isActive ? componentColors.interactive.hover : 'transparent';
-  const isCreate = option.kind === 'create';
-  return (
-    <XStack
-      {...menuRowFrame}
-      // `menuRowFrame` deliberately leaves vertical sizing to the
-      // consumer; without it the rows collapse to text height while the
-      // "Suggestions" caption above them keeps its own padding, so the
-      // list reads as unevenly spaced.
-      minHeight={knobProps.sizeToken}
-      paddingVertical="$1.5"
-      gap="$2"
-      id={`${listboxId}-opt-${index}`}
-      role={isCreate ? 'button' : 'option'}
-      aria-label={isCreate ? option.label : undefined}
-      aria-selected={isCreate ? undefined : isActive}
-      data-active={isActive || undefined}
-      backgroundColor={fill}
-      hoverStyle={{
-        backgroundColor: componentColors.interactive.hover,
-        borderRadius: 0,
-      }}
-      pressStyle={{
-        backgroundColor: componentColors.interactive.active,
-        borderRadius: 0,
-      }}
-      cursor="pointer"
-      {...rowRing}
-      onMouseEnter={() => {
-        onHover(index);
-      }}
-      onPress={() => {
-        onSelect(option);
-      }}>
-      {isCreate ? <PlusIcon size={16} /> : null}
-      <Text
-        {...knobProps.body}
-        color={componentColors.text.primary}>
-        {option.label}
-      </Text>
-    </XStack>
-  );
-};
+}: TagListboxRowProps) => (
+  <XStack
+    {...menuRowFrame}
+    // `menuRowFrame` deliberately leaves vertical sizing to the
+    // consumer; without it the rows collapse to text height while the
+    // "Suggestions" caption above them keeps its own padding, so the
+    // list reads as unevenly spaced.
+    minHeight={knobProps.sizeToken}
+    paddingVertical="$1.5"
+    gap="$2"
+    {...listboxRowAria(option.kind, option.label, isActive, listboxId, index)}
+    hoverStyle={{
+      backgroundColor: componentColors.interactive.hover,
+      borderRadius: 0,
+    }}
+    pressStyle={{
+      backgroundColor: componentColors.interactive.active,
+      borderRadius: 0,
+    }}
+    cursor="pointer"
+    {...listboxRowChrome(isActive, kbNav)}
+    onMouseEnter={() => {
+      onHover(index);
+    }}
+    onPress={() => {
+      onSelect(option);
+    }}>
+    {option.kind === 'create' ? <PlusIcon size={16} /> : null}
+    <Text
+      {...knobProps.body}
+      color={componentColors.text.primary}>
+      {option.label}
+    </Text>
+  </XStack>
+);
 
 interface TagListboxProps {
   listOptions: ListOption[];
@@ -723,80 +721,118 @@ const AddTagTrigger = ({ label, chipSize, compact, knobProps, onOpen }: AddTagTr
 // Component
 // ---------------------------------------------------------------------------
 
+interface TagChipListProps extends Omit<TagChipItemProps, 'tag'> {
+  tags: TagItem[];
+}
+
+const TagChipList = ({ tags, ...itemProps }: TagChipListProps) =>
+  tags.map((tag) => (
+    <TagChipItem
+      key={tag.id}
+      tag={tag}
+      {...itemProps}
+    />
+  ));
+
+interface TagInputFieldProps {
+  inputRef: ReturnType<typeof useTagInput>['inputRef'];
+  value: string;
+  onChangeText: (text: string) => void;
+  onKeyDown: (e: React.KeyboardEvent) => void;
+  onFocus: () => void;
+  placeholder: string;
+  chipSize: ChipSize;
+  knobProps: ResolvedKnobProps;
+  isPopoverOpen: boolean;
+  listboxId: string;
+  activeOptionId: string | undefined;
+}
+
+const TagInputField = ({
+  inputRef,
+  value,
+  onChangeText,
+  onKeyDown,
+  onFocus,
+  placeholder,
+  chipSize,
+  knobProps,
+  isPopoverOpen,
+  listboxId,
+  activeOptionId,
+}: TagInputFieldProps) => (
+  <Input
+    ref={inputRef}
+    value={value}
+    onChangeText={onChangeText}
+    onKeyDown={onKeyDown}
+    onFocus={onFocus}
+    placeholder={placeholder}
+    flexGrow={1}
+    flexShrink={1}
+    flexBasis={96}
+    minWidth={96}
+    height="auto"
+    padding={0}
+    margin={0}
+    borderWidth={0}
+    backgroundColor="transparent"
+    outlineWidth={0}
+    focusStyle={{ outlineWidth: 0, borderWidth: 0 }}
+    focusVisibleStyle={{ outlineWidth: 0 }}
+    {...knobProps.body}
+    // Chip-scale type: the input shares its row with the tag chips, so
+    // it rides the same recipe font channel their labels do -- with
+    // the body size it set the text a step larger and the placeholder
+    // sat off the chips' optical line.
+    fontSize={chipTextSize(chipSize)}
+    color={componentColors.text.primary}
+    // SAFETY: textAccentColor is a Tamagui color token string, which placeholderTextColor accepts.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- textAccentColor is typed `string` but always a theme color token; the prop only accepts the token union
+    placeholderTextColor={knobProps.textAccentColor as InputProps['placeholderTextColor']}
+    autoComplete="off"
+    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui Input already renders a native <input>; role adds the combobox semantics
+    role="combobox"
+    aria-autocomplete="list"
+    aria-expanded={isPopoverOpen}
+    aria-controls={listboxId}
+    aria-activedescendant={activeOptionId}
+  />
+);
+
 type DefaultedTagsProp = 'suggestions' | 'disabled' | 'maxTags' | 'enableAdd' | 'enableRemove' | 'variant' | 'labels';
 
 type ResolvedTagsProps = Omit<TagsProps, DefaultedTagsProp> & Required<Pick<TagsProps, DefaultedTagsProp>>;
 
-const TagsContent = ({
-  tags,
-  suggestions,
-  label,
-  disabled,
-  maxTags,
-  onTagClick,
-  onAdd,
-  onRemove,
-  renderEmpty,
-  renderTag,
-  enableAdd,
-  enableRemove,
-  compact,
-  variant,
-  theme: chipTheme,
-  labels,
-  placeholder: placeholderProp,
-  ...stackProps
-}: ResolvedTagsProps) => {
-  const { t } = useTranslation();
-  const placeholder = placeholderProp ?? t('Add tag...');
-  const { knobProps, disabledState } = useResolvedKnobs();
-  const listboxId = useId();
-  if (isWeb) {
-    ensureCompositeFocusRing();
-    ensureKeyboardModalityTracking();
-  }
+type TagInputState = ReturnType<typeof useTagInput>;
 
-  const chipSize = resolveChipSize(knobProps.sizeToken, compact);
-  const { addTagLabel, noTagsLabel, suggestionsLabel, noAvailableTagsLabel, createTagLabel } = resolveTagLabels(
-    labels,
-    t,
-  );
-  const {
-    inputRef,
-    inputValue,
-    isPopoverOpen,
-    setIsPopoverOpen,
-    activeIndex,
-    setActiveIndex,
-    kbNav,
-    setKbNav,
-    canAdd,
-    listOptions,
-    handleSelectOption,
-    handleInputChange,
-    handleKeyDown,
-    openAdd,
-    showEmptyMessage,
-    hasActiveOption,
-  } = useTagInput({ tags, suggestions, disabled, enableAdd, enableRemove, maxTags, onAdd, onRemove, createTagLabel });
+interface TagsFieldProps {
+  tags: TagsProps['tags'];
+  disabled: boolean;
+  enableAdd: boolean;
+  enableRemove: boolean;
+  compact: TagsProps['compact'];
+  knobProps: ResolvedKnobProps;
+  disabledState: ReturnType<typeof useResolvedKnobs>['disabledState'];
+  chipSize: ReturnType<typeof resolveChipSize>;
+  chipVariant: ReturnType<typeof resolveChipVariant>;
+  chipColor: ReturnType<typeof resolveChipColor>;
+  onTagClick: TagsProps['onTagClick'];
+  onRemove: TagsProps['onRemove'];
+  renderTag: TagsProps['renderTag'];
+  emptyState: React.ReactNode;
+  addTagLabel: string;
+  placeholder: string;
+  listboxId: string;
+  input: TagInputState;
+}
 
-  const emptyState = renderEmpty ? (
-    renderEmpty()
-  ) : (
-    <TagsEmptyState
-      compact={compact}
-      label={noTagsLabel}
-      knobProps={knobProps}
-    />
-  );
-
-  const chipVariant = resolveChipVariant(variant);
-  const chipColor = resolveChipColor(chipTheme);
-  const activeOptionId = hasActiveOption ? `${listboxId}-opt-${activeIndex}` : undefined;
-
+/** The input-surface field: chips (or the empty state), the add trigger and the typing input. */
+const TagsField = (props: TagsFieldProps) => {
+  const { tags, disabled, enableAdd, compact, knobProps, disabledState, emptyState, listboxId, input } = props;
+  const { inputRef, canAdd, openAdd, activeIndex, hasActiveOption, isPopoverOpen, setIsPopoverOpen } = input;
   const pad = fieldPadding(compact);
-
-  const field = (
+  return (
     <XStack
       data-testid="tags-field"
       flexWrap="wrap"
@@ -830,27 +866,26 @@ const TagsContent = ({
         openAdd();
         inputRef.current?.focus();
       }}>
-      {tags.length === 0 && !enableAdd
-        ? emptyState
-        : tags.map((tag) => (
-            <TagChipItem
-              key={tag.id}
-              tag={tag}
-              chipSize={chipSize}
-              chipVariant={chipVariant}
-              chipColor={chipColor}
-              disabled={disabled}
-              enableRemove={enableRemove}
-              onTagClick={onTagClick}
-              onRemove={onRemove}
-              renderTag={renderTag}
-            />
-          ))}
+      {tags.length === 0 && !enableAdd ? (
+        emptyState
+      ) : (
+        <TagChipList
+          tags={tags}
+          chipSize={props.chipSize}
+          chipVariant={props.chipVariant}
+          chipColor={props.chipColor}
+          disabled={disabled}
+          enableRemove={props.enableRemove}
+          onTagClick={props.onTagClick}
+          onRemove={props.onRemove}
+          renderTag={props.renderTag}
+        />
+      )}
 
       {canAdd && (
         <AddTagTrigger
-          label={addTagLabel}
-          chipSize={chipSize}
+          label={props.addTagLabel}
+          chipSize={props.chipSize}
           compact={compact}
           knobProps={knobProps}
           onOpen={openAdd}
@@ -858,47 +893,168 @@ const TagsContent = ({
       )}
 
       {canAdd && (
-        <Input
-          ref={inputRef}
-          value={inputValue}
-          onChangeText={handleInputChange}
-          onKeyDown={handleKeyDown}
+        <TagInputField
+          inputRef={inputRef}
+          value={input.inputValue}
+          onChangeText={input.handleInputChange}
+          onKeyDown={input.handleKeyDown}
           onFocus={() => {
             setIsPopoverOpen(true);
           }}
-          placeholder={placeholder}
-          flexGrow={1}
-          flexShrink={1}
-          flexBasis={96}
-          minWidth={96}
-          height="auto"
-          padding={0}
-          margin={0}
-          borderWidth={0}
-          backgroundColor="transparent"
-          outlineWidth={0}
-          focusStyle={{ outlineWidth: 0, borderWidth: 0 }}
-          focusVisibleStyle={{ outlineWidth: 0 }}
-          {...knobProps.body}
-          // Chip-scale type: the input shares its row with the tag chips, so
-          // it rides the same recipe font channel their labels do -- with
-          // the body size it set the text a step larger and the placeholder
-          // sat off the chips' optical line.
-          fontSize={chipTextSize(chipSize)}
-          color={componentColors.text.primary}
-          // SAFETY: textAccentColor is a Tamagui color token string, which placeholderTextColor accepts.
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- textAccentColor is typed `string` but always a theme color token; the prop only accepts the token union
-          placeholderTextColor={knobProps.textAccentColor as InputProps['placeholderTextColor']}
-          autoComplete="off"
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui Input already renders a native <input>; role adds the combobox semantics
-          role="combobox"
-          aria-autocomplete="list"
-          aria-expanded={isPopoverOpen}
-          aria-controls={listboxId}
-          aria-activedescendant={activeOptionId}
+          placeholder={props.placeholder}
+          chipSize={props.chipSize}
+          knobProps={knobProps}
+          isPopoverOpen={isPopoverOpen}
+          listboxId={listboxId}
+          activeOptionId={hasActiveOption ? `${listboxId}-opt-${activeIndex}` : undefined}
         />
       )}
     </XStack>
+  );
+};
+
+/** The field, wrapped in the suggestions popover when adding is possible. */
+const TagsPopoverShell = ({
+  field,
+  knobProps,
+  listboxId,
+  input,
+  suggestionsLabel,
+  noAvailableTagsLabel,
+}: {
+  field: React.ReactElement;
+  knobProps: ResolvedKnobProps;
+  listboxId: string;
+  input: TagInputState;
+  suggestionsLabel: string;
+  noAvailableTagsLabel: string;
+}) => {
+  if (!input.canAdd) {
+    return field;
+  }
+  const handleOpenChange = input.setIsPopoverOpen;
+  return (
+    <Popover
+      open={input.isPopoverOpen}
+      onOpenChange={handleOpenChange}
+      placement="bottom-start"
+      offset={4}
+      stayInFrame
+      allowFlip>
+      {field}
+      <Popover.Content
+        {...knobProps.elevatedSurface}
+        padding={0}
+        overflow="hidden"
+        minWidth={220}
+        transition={knobProps.transition}
+        enterStyle={{ y: -4, opacity: 0 }}
+        exitStyle={{ y: -4, opacity: 0 }}>
+        {/*
+          The scroller has to be told to fill the overlay. Its content
+          container shrink-wraps by default, and every row inside takes
+          its width from `menuRowFrame`'s `width: "100%"` -- so without
+          this the highlight on the active row stops short of the panel
+          edge on both sides instead of spanning it (SP-EDGE).
+        */}
+        <ScrollView
+          width="100%"
+          maxHeight={240}
+          contentContainerStyle={{ minWidth: '100%' }}>
+          <TagListbox
+            listOptions={input.listOptions}
+            activeIndex={input.activeIndex}
+            kbNav={input.kbNav}
+            listboxId={listboxId}
+            knobProps={knobProps}
+            suggestionsLabel={suggestionsLabel}
+            noAvailableTagsLabel={noAvailableTagsLabel}
+            showEmptyMessage={input.showEmptyMessage}
+            onHover={(index) => {
+              input.setKbNav(false);
+              input.setActiveIndex(index);
+            }}
+            onSelect={input.handleSelectOption}
+          />
+        </ScrollView>
+      </Popover.Content>
+    </Popover>
+  );
+};
+
+const TagsContent = (props: ResolvedTagsProps) => {
+  const {
+    tags,
+    suggestions,
+    label,
+    disabled,
+    maxTags,
+    onAdd,
+    onRemove,
+    renderEmpty,
+    enableAdd,
+    enableRemove,
+    compact,
+    variant,
+    theme: chipTheme,
+    labels,
+    placeholder: placeholderProp,
+    onTagClick,
+    renderTag,
+    ...stackProps
+  } = props;
+  const { t } = useTranslation();
+  const { knobProps, disabledState } = useResolvedKnobs();
+  const listboxId = useId();
+  if (isWeb) {
+    ensureCompositeFocusRing();
+    ensureKeyboardModalityTracking();
+  }
+
+  const tagLabels = resolveTagLabels(labels, t);
+  const input = useTagInput({
+    tags,
+    suggestions,
+    disabled,
+    enableAdd,
+    enableRemove,
+    maxTags,
+    onAdd,
+    onRemove,
+    createTagLabel: tagLabels.createTagLabel,
+  });
+
+  const field = (
+    <TagsField
+      tags={tags}
+      disabled={disabled}
+      enableAdd={enableAdd}
+      enableRemove={enableRemove}
+      compact={compact}
+      knobProps={knobProps}
+      disabledState={disabledState}
+      chipSize={resolveChipSize(knobProps.sizeToken, compact)}
+      chipVariant={resolveChipVariant(variant)}
+      chipColor={resolveChipColor(chipTheme)}
+      onTagClick={onTagClick}
+      onRemove={onRemove}
+      renderTag={renderTag}
+      emptyState={
+        renderEmpty ? (
+          renderEmpty()
+        ) : (
+          <TagsEmptyState
+            compact={compact}
+            label={tagLabels.noTagsLabel}
+            knobProps={knobProps}
+          />
+        )
+      }
+      addTagLabel={tagLabels.addTagLabel}
+      placeholder={placeholderProp ?? t('Add tag...')}
+      listboxId={listboxId}
+      input={input}
+    />
   );
 
   return (
@@ -915,55 +1071,14 @@ const TagsContent = ({
       )}
 
       <YStack width="100%">
-        {canAdd ? (
-          <Popover
-            open={isPopoverOpen}
-            onOpenChange={setIsPopoverOpen}
-            placement="bottom-start"
-            offset={4}
-            stayInFrame
-            allowFlip>
-            {field}
-            <Popover.Content
-              {...knobProps.elevatedSurface}
-              padding={0}
-              overflow="hidden"
-              minWidth={220}
-              transition={knobProps.transition}
-              enterStyle={{ y: -4, opacity: 0 }}
-              exitStyle={{ y: -4, opacity: 0 }}>
-              {/*
-                The scroller has to be told to fill the overlay. Its content
-                container shrink-wraps by default, and every row inside takes
-                its width from `menuRowFrame`'s `width: "100%"` -- so without
-                this the highlight on the active row stops short of the panel
-                edge on both sides instead of spanning it (SP-EDGE).
-              */}
-              <ScrollView
-                width="100%"
-                maxHeight={240}
-                contentContainerStyle={{ minWidth: '100%' }}>
-                <TagListbox
-                  listOptions={listOptions}
-                  activeIndex={activeIndex}
-                  kbNav={kbNav}
-                  listboxId={listboxId}
-                  knobProps={knobProps}
-                  suggestionsLabel={suggestionsLabel}
-                  noAvailableTagsLabel={noAvailableTagsLabel}
-                  showEmptyMessage={showEmptyMessage}
-                  onHover={(index) => {
-                    setKbNav(false);
-                    setActiveIndex(index);
-                  }}
-                  onSelect={handleSelectOption}
-                />
-              </ScrollView>
-            </Popover.Content>
-          </Popover>
-        ) : (
-          field
-        )}
+        <TagsPopoverShell
+          field={field}
+          knobProps={knobProps}
+          listboxId={listboxId}
+          input={input}
+          suggestionsLabel={tagLabels.suggestionsLabel}
+          noAvailableTagsLabel={tagLabels.noAvailableTagsLabel}
+        />
       </YStack>
     </YStack>
   );

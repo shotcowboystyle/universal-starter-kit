@@ -8,11 +8,13 @@ import {
 } from '@phosphor-icons/react';
 import { MIN_PRESS_TARGET, ensureKeyboardModalityTracking, useResolvedKnobs, transitionProps } from '@repo/theme';
 import { useCallback, useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SizableText, Theme, View, XStack, YStack, getTokens, getVariableValue } from 'tamagui';
 
 import { componentColors } from '../component-colors';
+
+import { seekBarKeyTarget } from './video-keys';
 
 /** Overlay within the media stage (same tier as forms `zIndex.localTop`). */
 const CHROME_Z_INDEX = 10;
@@ -66,6 +68,11 @@ const sizePxOf = (token: string): number | undefined => {
   }
   const value: unknown = getVariableValue(entry);
   return Number.isFinite(value) ? Number(value) : undefined;
+};
+
+const swallowEvent = (e: KeyEventLike) => {
+  e.preventDefault?.();
+  e.stopPropagation?.();
 };
 
 const activateOnKey = (e: KeyEventLike, action: () => void) => {
@@ -125,6 +132,54 @@ const ChromeButton = ({
   );
 };
 
+interface ScrubEvent {
+  clientX?: number;
+  currentTarget?: HTMLElement;
+  stopPropagation?: () => void;
+  preventDefault?: () => void;
+}
+
+/** Pointer-down on the bar: seek to the press, then follow the pointer until release. */
+const startScrub = (
+  e: ScrubEvent,
+  seekAt: (clientX: number, target: HTMLElement) => void,
+  onSeekingChange: (seeking: boolean) => void,
+) => {
+  swallowEvent(e);
+  const target = e.currentTarget;
+  if (target == null || e.clientX == null) {
+    return;
+  }
+  onSeekingChange(true);
+  seekAt(e.clientX, target);
+  const move = (ev: PointerEvent) => {
+    seekAt(ev.clientX, target);
+  };
+  const up = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    onSeekingChange(false);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+};
+
+/** Usable media length in seconds, or 0 while unknown (NaN / Infinity / non-positive). */
+const seekableDuration = (duration: number): number => (duration > 0 && Number.isFinite(duration) ? duration : 0);
+
+const playedRatio = (currentTime: number, max: number): number =>
+  max > 0 ? Math.min(1, Math.max(0, currentTime / max)) : 0;
+
+/** Track and thumb sizes; both grow while the pointer is over the bar. */
+const seekGeometry = (hot: boolean) => {
+  const size = hot ? 14 : 12;
+  return { trackHeight: hot ? 6 : 4, thumb: { size, offset: -size / 2 } };
+};
+
+/** Seek time for a pointer at `clientX` over `rect`, or undefined when nothing can be sought. */
+const seekTimeAt = (clientX: number, rect: { left: number; width: number }, max: number): number | undefined =>
+  max > 0 && rect.width > 0 ? Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) * max : undefined;
+
 const SeekBar = ({
   currentTime,
   duration,
@@ -141,19 +196,16 @@ const SeekBar = ({
   const { t } = useTranslation();
   const { control, knobProps } = useResolvedKnobs({ component: 'Video' });
   const [hot, setHot] = useState(false);
-  const max = duration > 0 && Number.isFinite(duration) ? duration : 0;
-  const ratio = max > 0 ? Math.min(1, Math.max(0, currentTime / max)) : 0;
+  const max = seekableDuration(duration);
+  const ratio = playedRatio(currentTime, max);
+  const { trackHeight, thumb } = seekGeometry(hot);
 
   const seekAt = useCallback(
     (clientX: number, target: HTMLElement) => {
-      if (max <= 0) {
-        return;
+      const time = seekTimeAt(clientX, target.getBoundingClientRect(), max);
+      if (time !== undefined) {
+        onSeek(time);
       }
-      const rect = target.getBoundingClientRect();
-      if (rect.width <= 0) {
-        return;
-      }
-      onSeek(Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) * max);
     },
     [max, onSeek],
   );
@@ -180,59 +232,21 @@ const SeekBar = ({
         onHoverOut: () => {
           setHot(false);
         },
-        onPointerDown: (e: {
-          clientX?: number;
-          currentTarget?: HTMLElement;
-          stopPropagation?: () => void;
-          preventDefault?: () => void;
-        }) => {
-          e.stopPropagation?.();
-          e.preventDefault?.();
-          const target = e.currentTarget;
-          if (target == null || e.clientX == null) {
-            return;
-          }
-          onSeekingChange(true);
-          seekAt(e.clientX, target);
-          const move = (ev: PointerEvent) => {
-            seekAt(ev.clientX, target);
-          };
-          const up = () => {
-            window.removeEventListener('pointermove', move);
-            window.removeEventListener('pointerup', up);
-            onSeekingChange(false);
-          };
-          window.addEventListener('pointermove', move);
-          window.addEventListener('pointerup', up);
+        onPointerDown: (e: ScrubEvent) => {
+          startScrub(e, seekAt, onSeekingChange);
         },
         onKeyDown: (e: KeyEventLike) => {
-          if (max <= 0) {
-            return;
-          }
-          const step = max < 15 ? 1 : 5;
-          if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
-            e.preventDefault?.();
-            e.stopPropagation?.();
-            onSeek(Math.max(0, currentTime - step));
-          } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
-            e.preventDefault?.();
-            e.stopPropagation?.();
-            onSeek(Math.min(max, currentTime + step));
-          } else if (e.key === 'Home') {
-            e.preventDefault?.();
-            e.stopPropagation?.();
-            onSeek(0);
-          } else if (e.key === 'End') {
-            e.preventDefault?.();
-            e.stopPropagation?.();
-            onSeek(max);
+          const next = seekBarKeyTarget(e.key, currentTime, max);
+          if (next !== undefined) {
+            swallowEvent(e);
+            onSeek(next);
           }
         },
       }}>
       <YStack
         position="relative"
         width="100%"
-        height={hot ? 6 : 4}
+        height={trackHeight}
         justifyContent="center">
         <YStack
           height="100%"
@@ -251,10 +265,10 @@ const SeekBar = ({
           position="absolute"
           top="50%"
           left={`${ratio * 100}%`}
-          width={hot ? 14 : 12}
-          height={hot ? 14 : 12}
-          x={hot ? -7 : -6}
-          y={hot ? -7 : -6}
+          width={thumb.size}
+          height={thumb.size}
+          x={thumb.offset}
+          y={thumb.offset}
           backgroundColor="$color12"
           borderRadius={radius}
           pointerEvents="none"
@@ -270,21 +284,78 @@ const SeekBar = ({
  * auto-hide while playing. Tokens only; dark theme so glyphs read over
  * any frame. Keyboard rings ride each control.
  */
-export const PlayerChrome = ({
-  playing,
-  currentTime,
-  duration,
-  muted,
-  fullscreen,
-  visible,
-  onTogglePlay,
-  onSeek,
-  onToggleMuted,
-  onToggleFullscreen,
-  onHoverChange,
-  onFocusChange,
-  onSeekingChange,
-}: PlayerChromeProps) => {
+type PhosphorIcon = ComponentType<{ size: number; color: string; weight: 'fill' | 'bold' }>;
+
+/** A transport button that swaps label and glyph with its on/off state. */
+const StateChromeButton = ({
+  on,
+  onLabel,
+  offLabel,
+  OnIcon,
+  OffIcon,
+  weight,
+  glyph,
+  size,
+  radius,
+  onPress,
+}: {
+  on: boolean;
+  onLabel: string;
+  offLabel: string;
+  OnIcon: PhosphorIcon;
+  OffIcon: PhosphorIcon;
+  weight: 'fill' | 'bold';
+  glyph: number;
+  size: number;
+  radius: number;
+  onPress: () => void;
+}) => {
+  const Icon = on ? OnIcon : OffIcon;
+  return (
+    <ChromeButton
+      label={on ? onLabel : offLabel}
+      onPress={onPress}
+      size={size}
+      radius={radius}>
+      <Icon
+        size={glyph}
+        color="currentColor"
+        weight={weight}
+      />
+    </ChromeButton>
+  );
+};
+
+const chromeMetrics = (knobProps: ReturnType<typeof useResolvedKnobs>['knobProps']) => {
+  const sizePx = sizePxOf(knobProps.sizeToken) ?? MIN_PRESS_TARGET;
+  const target = Math.max(sizePx, MIN_PRESS_TARGET);
+  const centerToken = knobProps.density === 'compact' ? knobProps.sizeToken : '$6';
+  const centerPx = Math.max(target, sizePxOf(centerToken) ?? 64);
+  return {
+    target,
+    glyph: Math.max(16, Math.round(sizePx / 2)),
+    radius: knobProps.pointy ? 0 : 1000,
+    centerPx,
+    centerGlyph: Math.round(centerPx * 0.45),
+  };
+};
+
+export const PlayerChrome = (allProps: PlayerChromeProps) => {
+  const {
+    playing,
+    currentTime,
+    duration,
+    muted,
+    fullscreen,
+    visible,
+    onTogglePlay,
+    onSeek,
+    onToggleMuted,
+    onToggleFullscreen,
+    onHoverChange,
+    onFocusChange,
+    onSeekingChange,
+  } = allProps;
   const { t } = useTranslation();
   const { knobProps } = useResolvedKnobs({ component: 'Video' });
   ensureKeyboardModalityTracking();
@@ -293,13 +364,7 @@ export const PlayerChrome = ({
     ensureKeyboardModalityTracking();
   }, []);
 
-  const sizePx = sizePxOf(knobProps.sizeToken) ?? MIN_PRESS_TARGET;
-  const target = Math.max(sizePx, MIN_PRESS_TARGET);
-  const glyph = Math.max(16, Math.round(sizePx / 2));
-  const radius = knobProps.pointy ? 0 : 1000;
-  const centerToken = knobProps.density === 'compact' ? knobProps.sizeToken : '$6';
-  const centerPx = Math.max(target, sizePxOf(centerToken) ?? 64);
-  const centerGlyph = Math.round(centerPx * 0.45);
+  const { target, glyph, radius, centerPx, centerGlyph } = chromeMetrics(knobProps);
 
   return (
     <Theme name="dark">
@@ -384,25 +449,18 @@ export const PlayerChrome = ({
             {...knobProps.gap}
             alignItems="center"
             position="relative">
-            <ChromeButton
-              label={playing ? t('Pause') : t('Play')}
-              onPress={onTogglePlay}
+            <StateChromeButton
+              on={playing}
+              onLabel={t('Pause')}
+              offLabel={t('Play')}
+              OnIcon={PauseIcon}
+              OffIcon={PlayIcon}
+              weight="fill"
+              glyph={glyph}
               size={target}
-              radius={radius}>
-              {playing ? (
-                <PauseIcon
-                  size={glyph}
-                  color="currentColor"
-                  weight="fill"
-                />
-              ) : (
-                <PlayIcon
-                  size={glyph}
-                  color="currentColor"
-                  weight="fill"
-                />
-              )}
-            </ChromeButton>
+              radius={radius}
+              onPress={onTogglePlay}
+            />
             <SizableText
               {...knobProps.label}
               color="$color12"
@@ -425,44 +483,30 @@ export const PlayerChrome = ({
               {...TABULAR_NUMS}>
               {formatPlayerTime(duration)}
             </SizableText>
-            <ChromeButton
-              label={muted ? t('Unmute') : t('Mute')}
+            <StateChromeButton
+              on={muted}
+              onLabel={t('Unmute')}
+              offLabel={t('Mute')}
+              OnIcon={SpeakerSlashIcon}
+              OffIcon={SpeakerHighIcon}
+              weight="bold"
+              glyph={glyph}
+              size={target}
+              radius={radius}
               onPress={onToggleMuted}
+            />
+            <StateChromeButton
+              on={fullscreen}
+              onLabel={t('Exit fullscreen')}
+              offLabel={t('Enter fullscreen')}
+              OnIcon={CornersInIcon}
+              OffIcon={CornersOutIcon}
+              weight="bold"
+              glyph={glyph}
               size={target}
-              radius={radius}>
-              {muted ? (
-                <SpeakerSlashIcon
-                  size={glyph}
-                  color="currentColor"
-                  weight="bold"
-                />
-              ) : (
-                <SpeakerHighIcon
-                  size={glyph}
-                  color="currentColor"
-                  weight="bold"
-                />
-              )}
-            </ChromeButton>
-            <ChromeButton
-              label={fullscreen ? t('Exit fullscreen') : t('Enter fullscreen')}
+              radius={radius}
               onPress={onToggleFullscreen}
-              size={target}
-              radius={radius}>
-              {fullscreen ? (
-                <CornersInIcon
-                  size={glyph}
-                  color="currentColor"
-                  weight="bold"
-                />
-              ) : (
-                <CornersOutIcon
-                  size={glyph}
-                  color="currentColor"
-                  weight="bold"
-                />
-              )}
-            </ChromeButton>
+            />
           </XStack>
         </YStack>
       </YStack>

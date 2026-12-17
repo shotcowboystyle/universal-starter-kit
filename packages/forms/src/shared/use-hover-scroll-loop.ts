@@ -49,12 +49,7 @@ export const useHoverScrollLoop = <TDirection extends string>({
     }
     activeRef.current = true;
     lastTimeRef.current = performance.now();
-    const tick = () => {
-      const el = scrollRef.current;
-      if (!el || !hoveringRef.current || !activeRef.current) {
-        activeRef.current = false;
-        return;
-      }
+    const stepScroll = (el: HTMLElement) => {
       const now = performance.now();
       const elapsed = now - lastTimeRef.current;
       lastTimeRef.current = now;
@@ -64,6 +59,14 @@ export const useHoverScrollLoop = <TDirection extends string>({
         arrowScrollDirRef.current = direction;
         scrollToward(el, px);
       }
+    };
+    const tick = () => {
+      const el = scrollRef.current;
+      if (!el || !hoveringRef.current || !activeRef.current) {
+        activeRef.current = false;
+        return;
+      }
+      stepScroll(el);
       animationFrameRef.current = requestAnimationFrame(tick);
     };
     animationFrameRef.current = requestAnimationFrame(tick);

@@ -32,19 +32,20 @@ const cellMarkdown = (cell: HTMLElement, inline: TurndownService): string => {
   return md.replaceAll(/\n+/gu, ' ').replaceAll('|', '\\|').trim();
 };
 
+const INLINE_HTML_TAGS = new Set(['U', 'SUB', 'SUP', 'MARK']);
+
+/** Marks markdown cannot express: underline, sub/superscript, highlight, and color-carrying spans. */
+const keepsAsInlineHtml = (node: HTMLElement): boolean =>
+  INLINE_HTML_TAGS.has(node.nodeName) ||
+  (node.nodeName === 'SPAN' && (node.getAttribute('style') ?? '').includes('color'));
+
+/** Inline marks, plus collapsible <details> sections: raw HTML in markdown (GitLab behavior), kept whole. */
+const keepsAsHtml = (node: HTMLElement): boolean => keepsAsInlineHtml(node) || node.nodeName === 'DETAILS';
+
 /** Inline-only converter for table cells (tables cannot nest in GFM cells) */
 const createInlineTurndown = (): TurndownService => {
   const service = new TurndownService({ codeBlockStyle: 'fenced' });
-  service.keep((node) => {
-    const name = node.nodeName;
-    if (name === 'U' || name === 'SUB' || name === 'SUP' || name === 'MARK') {
-      return true;
-    }
-    if (name === 'SPAN') {
-      return (node.getAttribute('style') ?? '').includes('color');
-    }
-    return false;
-  });
+  service.keep(keepsAsInlineHtml);
   service.addRule('strikethrough', {
     filter: ['del', 's'],
     replacement: (content) => `~~${content}~~`,
@@ -63,20 +64,7 @@ const createTurndown = (): TurndownService => {
   // underline, sub/superscript, highlight, and color-carrying spans.
   // Collapsible <details> sections are raw HTML in markdown (GitLab
   // behavior) — kept whole, children included.
-  service.keep((node) => {
-    const name = node.nodeName;
-    if (name === 'U' || name === 'SUB' || name === 'SUP' || name === 'MARK') {
-      return true;
-    }
-    if (name === 'DETAILS') {
-      return true;
-    }
-    if (name === 'SPAN') {
-      const style = node.getAttribute('style') ?? '';
-      return style.includes('color');
-    }
-    return false;
-  });
+  service.keep(keepsAsHtml);
 
   service.addRule('strikethrough', {
     filter: ['del', 's'],

@@ -14,7 +14,7 @@ export const FormContext = createContext<AnyFormApi | undefined>(undefined);
  * (callers such as `useFormField` fall back to an explicit `form` prop).
  */
 // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- the default shape of a form's values when the caller names none
-type DefaultFormValues = Record<string, unknown>;
+export type DefaultFormValues = Record<string, unknown>;
 
 export const useFormContext = <TParentData = DefaultFormValues>(): FormApiFor<TParentData> =>
   // SAFETY: every field and action rendered inside a <Form> sees the form it provides; callers outside one pass an explicit `form` and never read this value.

@@ -134,6 +134,121 @@ export interface ControlGroupProps extends GetProps<typeof ControlGroupFrame> {
   className?: string;
 }
 
+type Knobs = ReturnType<typeof useResolvedKnobs>;
+
+const focusFill = (outlined: boolean) => (outlined ? 'transparent' : formInputColors.background.focus);
+
+/** Native: a lone child (Stepper showButtons={false} renders just the input) must fill the frame — RN TextInput has no intrinsic width, so a content-sized wrapper measures 0pt wide and iOS culls the zero-rect subtree from the a11y tree. Web keeps the content-sized wrapper. Polaris Connected: the primary field flexes; addons stay content-sized. */
+const itemFlexProps = (child: ReactElement, position: string, count: number, isVertical: boolean) => {
+  const isLoneNativeChild = !isWeb && count === 1;
+  const needsFlex = !isControlGroupAddon(child) && (position === 'middle' || count === 2 || isLoneNativeChild);
+  if (!needsFlex) {
+    return { flexGrow: 0, flexShrink: 0 };
+  }
+  return { flex: 1, ...(isVertical ? { minHeight: 0 } : { minWidth: 0 }) };
+};
+
+const renderGroupItems = (items: ReactElement[], isVertical: boolean) => {
+  const count = items.length;
+  const nodes: ReactNode[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const child = items[index];
+    const position = getGroupPosition(index, count);
+    nodes.push(
+      <GroupPositionContext.Provider
+        key={child.key ?? index}
+        value={position}>
+        <View
+          {...itemFlexProps(child, position, count, isVertical)}
+          borderRadius={0}
+          overflow="hidden"
+          data-mp-group-position={position}
+          data-mp-inner-radius="0">
+          {child}
+        </View>
+      </GroupPositionContext.Provider>,
+    );
+    if (index < count - 1) {
+      nodes.push(
+        <View
+          key={`seam-${index}`}
+          {...(isVertical ? hairline.line : hairline.vline)}
+          backgroundColor={formInputColors.border.base}
+          flexGrow={0}
+          flexShrink={0}
+          alignSelf="stretch"
+          aria-hidden
+        />,
+      );
+    }
+  }
+  return nodes;
+};
+
+const groupFocusStyles = (control: Knobs['control'], outlined: boolean) => ({
+  ...(control.focusKnobProps
+    ? {
+        focusStyle: {
+          borderColor: formInputColors.border.focus,
+          backgroundColor: focusFill(outlined),
+          ...control.focusKnobProps,
+        },
+      }
+    : undefined),
+  ...(control.focusVisibleKnobProps
+    ? {
+        focusVisibleStyle: {
+          borderColor: formInputColors.border.focus,
+          backgroundColor: focusFill(outlined),
+          ...ensureFocusVisibleRing({
+            ...control.focusVisibleKnobProps,
+            outlineOffset: -2,
+          }),
+        },
+      }
+    : {
+        focusVisibleStyle: {
+          borderColor: formInputColors.border.focus,
+          ...ensureFocusVisibleRing({ outlineOffset: -2 }),
+        },
+      }),
+});
+
+const groupClassName = (className: string | undefined) =>
+  isWeb
+    ? {
+        className: ['mp-control-group', 'mp-composite-ring', 'mp-composite-ring-deep', className]
+          .filter(Boolean)
+          .join(' '),
+      }
+    : undefined;
+
+const groupFocusedOverride = (focused: boolean, control: Knobs['control'], outlined: boolean) =>
+  focused
+    ? {
+        borderColor: formInputColors.border.focus,
+        backgroundColor: focusFill(outlined),
+        ...control.focusKnobProps,
+        ...ensureFocusVisibleRing({ outlineOffset: -2 }),
+      }
+    : undefined;
+
+interface GroupFocusProps {
+  focused: boolean;
+  setFocused: (focused: boolean) => void;
+  children: ReactNode;
+}
+
+const GroupProviders = ({ focused, setFocused, children }: GroupFocusProps) => (
+  <ControlGroupCtx.Provider value={true}>
+    <FocusContext.Provider
+      focused={focused}
+      setFocused={setFocused}>
+      {children}
+    </FocusContext.Provider>
+  </ControlGroupCtx.Provider>
+);
+
 const ControlGroupImpl = ({ children, orientation = 'horizontal', ...props }: ControlGroupProps) => {
   const [focused, setFocused] = useState(false);
   const { knobProps, control, elevation } = useResolvedKnobs();
@@ -148,149 +263,58 @@ const ControlGroupImpl = ({ children, orientation = 'horizontal', ...props }: Co
   const transitionName = typeof knobProps.transition === 'string' ? knobProps.transition : undefined;
   const items = groupItems(children);
 
-  const renderItems = (seams: boolean) => {
-    const count = items.length;
-    const nodes: ReactNode[] = [];
-    for (let index = 0; index < count; index += 1) {
-      const child = items[index];
-      const position = getGroupPosition(index, count);
-      const isMiddle = position === 'middle';
-      // Native: a lone child (Stepper showButtons={false} renders just
-      // the input) must fill the frame — RN TextInput has no intrinsic
-      // width, so a content-sized wrapper measures 0pt wide and iOS
-      // culls the zero-rect subtree from the a11y tree. Web keeps the
-      // content-sized wrapper (CSS inputs have intrinsic width).
-      // Polaris Connected: the primary field flexes; addons stay content-sized.
-      const isLoneNativeChild = !isWeb && count === 1;
-      const needsFlex = !isControlGroupAddon(child) && (isMiddle || count === 2 || isLoneNativeChild);
-      const flexProps = needsFlex
-        ? { flex: 1, ...(isVertical ? { minHeight: 0 } : { minWidth: 0 }) }
-        : { flexGrow: 0, flexShrink: 0 };
-      nodes.push(
-        <GroupPositionContext.Provider
-          key={child.key ?? index}
-          value={position}>
-          <View
-            {...flexProps}
-            borderRadius={0}
-            overflow="hidden"
-            data-mp-group-position={position}
-            data-mp-inner-radius="0">
-            {child}
-          </View>
-        </GroupPositionContext.Provider>,
-      );
-      if (seams && index < count - 1) {
-        nodes.push(
-          <View
-            key={`seam-${index}`}
-            {...(isVertical ? hairline.line : hairline.vline)}
-            backgroundColor={formInputColors.border.base}
-            flexGrow={0}
-            flexShrink={0}
-            alignSelf="stretch"
-            aria-hidden
-          />,
-        );
-      }
-    }
-    return nodes;
-  };
-
   // Chromeless rendering inside table cells
   if (inTableCell) {
     return (
-      <ControlGroupCtx.Provider value={true}>
-        <FocusContext.Provider
-          focused={focused}
-          setFocused={setFocused}>
-          <ControlGroupFrame
-            {...knobProps.body}
-            flexDirection={isVertical ? 'column' : 'row'}
-            borderWidth={0}
-            borderRadius={0}
-            backgroundColor="transparent"
-            data-mp-control-group=""
-            data-orientation={orientation}
-            {...props}>
-            {items.map((child) => (
-              <View
-                key={child.key}
-                flex={1}
-                minWidth={0}
-                borderRadius={0}>
-                {child}
-              </View>
-            ))}
-          </ControlGroupFrame>
-        </FocusContext.Provider>
-      </ControlGroupCtx.Provider>
-    );
-  }
-
-  return (
-    <ControlGroupCtx.Provider value={true}>
-      <FocusContext.Provider
+      <GroupProviders
         focused={focused}
         setFocused={setFocused}>
         <ControlGroupFrame
           {...knobProps.body}
-          {...(isVertical ? undefined : { size: knobProps.sizeToken })}
           flexDirection={isVertical ? 'column' : 'row'}
-          backgroundColor={knobProps.outlined ? 'transparent' : formInputColors.background.base}
-          {...knobProps.inputSurface}
-          {...knobProps.borderRadius}
-          {...elevationWrapperProps}
-          {...getInputFrameTransitionProps(transitionName)}
-          {...(control.focusKnobProps
-            ? {
-                focusStyle: {
-                  borderColor: formInputColors.border.focus,
-                  backgroundColor: knobProps.outlined ? 'transparent' : formInputColors.background.focus,
-                  ...control.focusKnobProps,
-                },
-              }
-            : undefined)}
-          {...(control.focusVisibleKnobProps
-            ? {
-                focusVisibleStyle: {
-                  borderColor: formInputColors.border.focus,
-                  backgroundColor: knobProps.outlined ? 'transparent' : formInputColors.background.focus,
-                  ...ensureFocusVisibleRing({
-                    ...control.focusVisibleKnobProps,
-                    outlineOffset: -2,
-                  }),
-                },
-              }
-            : {
-                focusVisibleStyle: {
-                  borderColor: formInputColors.border.focus,
-                  ...ensureFocusVisibleRing({ outlineOffset: -2 }),
-                },
-              })}
-          {...props}
-          {...(isWeb
-            ? {
-                className: ['mp-control-group', 'mp-composite-ring', 'mp-composite-ring-deep', props.className]
-                  .filter(Boolean)
-                  .join(' '),
-              }
-            : undefined)}
-          {...(focused
-            ? {
-                borderColor: formInputColors.border.focus,
-                backgroundColor: knobProps.outlined ? 'transparent' : formInputColors.background.focus,
-                ...control.focusKnobProps,
-                ...ensureFocusVisibleRing({ outlineOffset: -2 }),
-              }
-            : undefined)}
-          overflow="hidden"
+          borderWidth={0}
+          borderRadius={0}
+          backgroundColor="transparent"
           data-mp-control-group=""
-          data-orientation={orientation}>
-          {renderItems(true)}
+          data-orientation={orientation}
+          {...props}>
+          {items.map((child) => (
+            <View
+              key={child.key}
+              flex={1}
+              minWidth={0}
+              borderRadius={0}>
+              {child}
+            </View>
+          ))}
         </ControlGroupFrame>
-      </FocusContext.Provider>
-    </ControlGroupCtx.Provider>
+      </GroupProviders>
+    );
+  }
+
+  return (
+    <GroupProviders
+      focused={focused}
+      setFocused={setFocused}>
+      <ControlGroupFrame
+        {...knobProps.body}
+        {...(isVertical ? undefined : { size: knobProps.sizeToken })}
+        flexDirection={isVertical ? 'column' : 'row'}
+        backgroundColor={knobProps.outlined ? 'transparent' : formInputColors.background.base}
+        {...knobProps.inputSurface}
+        {...knobProps.borderRadius}
+        {...elevationWrapperProps}
+        {...getInputFrameTransitionProps(transitionName)}
+        {...groupFocusStyles(control, knobProps.outlined)}
+        {...props}
+        {...groupClassName(props.className)}
+        {...groupFocusedOverride(focused, control, knobProps.outlined)}
+        overflow="hidden"
+        data-mp-control-group=""
+        data-orientation={orientation}>
+        {renderGroupItems(items, isVertical)}
+      </ControlGroupFrame>
+    </GroupProviders>
   );
 };
 

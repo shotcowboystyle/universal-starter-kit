@@ -293,11 +293,8 @@ const isInteractiveChild = (e: { target: unknown; currentTarget: unknown }): boo
   // SAFETY: on web, press events carry DOM nodes as target/currentTarget; on native they are plain instances without `closest`, which the optional chain below treats as non-interactive.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see the SAFETY note above
   const { target, currentTarget } = e as { target: DomNode | null; currentTarget: unknown };
-  if (!target?.closest || currentTarget == null) {
-    return false;
-  }
-  const interactive = target.closest(INTERACTIVE_SELECTOR);
-  return interactive != null && interactive !== currentTarget;
+  const interactive = target?.closest?.(INTERACTIVE_SELECTOR);
+  return interactive != null && currentTarget != null && interactive !== currentTarget;
 };
 
 interface ImageFileActionsInput {
@@ -523,29 +520,88 @@ const nativeA11yProps = ({ canInteract, disabled, nativeLabel, nativeHint }: Nat
         accessibilityState: { disabled: !!disabled },
       };
 
-const ImageControl = ({
-  id,
-  label,
-  currentValue,
-  errorProp,
+const isRemovable = (hasValue: boolean, canInteract: boolean, inTableCell: boolean, showRemove = false) =>
+  showRemove && hasValue && canInteract && !inTableCell;
+
+const frameAriaProps = ({
   required,
-  disabled,
+  hasError,
   readOnly,
-  accept,
-  maxSize,
+  disabled,
+  describedBy,
+}: {
+  required: boolean | undefined;
+  hasError: boolean;
+  readOnly: boolean | undefined;
+  disabled: boolean | undefined;
+  describedBy: string | undefined;
+}) => ({
+  'aria-required': required ? true : undefined,
+  'aria-invalid': hasError ? true : undefined,
+  'aria-readonly': readOnly ? true : undefined,
+  'aria-disabled': disabled ? true : undefined,
+  'aria-describedby': describedBy,
+});
+
+interface FrameContentProps {
+  previewSrc: string | null;
+  altText: string;
+  imageWidth: ComponentProps<typeof Image>['width'];
+  imageHeight: ComponentProps<typeof Image>['height'];
+  objectFit: ComponentProps<typeof Image>['objectFit'];
+  setBroken: (broken: boolean) => void;
+  placeholder: ComponentProps<typeof FramePlaceholder>;
+}
+
+/** The loaded image, or the placeholder while there is nothing (valid) to show. */
+const FrameContent = ({
+  previewSrc,
+  altText,
   imageWidth,
   imageHeight,
-  showRemove,
-  placeholder,
   objectFit,
-  knobProps,
-  disabledSurface,
-  onChange,
-  onChangeProp,
-  onValueChange,
-  onInvalid,
-  blurHandler,
-}: ImageControlProps) => {
+  setBroken,
+  placeholder,
+}: FrameContentProps) =>
+  previewSrc === null ? (
+    <FramePlaceholder {...placeholder} />
+  ) : (
+    <Image
+      src={previewSrc}
+      alt={altText}
+      width={imageWidth}
+      height={imageHeight}
+      objectFit={objectFit}
+      onError={() => {
+        setBroken(true);
+      }}
+    />
+  );
+
+const ImageControl = (props: ImageControlProps) => {
+  const {
+    id,
+    label,
+    currentValue,
+    errorProp,
+    required,
+    disabled,
+    readOnly,
+    accept,
+    maxSize,
+    imageWidth,
+    imageHeight,
+    showRemove,
+    placeholder,
+    objectFit,
+    knobProps,
+    disabledSurface,
+    onChange,
+    onChangeProp,
+    onValueChange,
+    onInvalid,
+    blurHandler,
+  } = props;
   const describedBy = useFieldDescribedBy();
   const fieldA11y = useFieldA11y();
   const inTableCell = useIsInTableCell();
@@ -573,7 +629,7 @@ const ImageControl = ({
   const { caption, showCaption, iconSize } = describeCaption(placeholder, hasPreview, imageWidth, imageHeight);
   const { labelText, altText, emptyName } = describeNames(label, fieldA11y?.label);
   const hasError = hasErrorValue(errorProp);
-  const removable = hasValue && canInteract && !inTableCell;
+  const removable = isRemovable(hasValue, canInteract, inTableCell, showRemove);
 
   return (
     <YStack
@@ -595,11 +651,7 @@ const ImageControl = ({
           disabled,
           disabledSurface,
         })}
-        aria-required={required ? true : undefined}
-        aria-invalid={hasError ? true : undefined}
-        aria-readonly={readOnly ? true : undefined}
-        aria-disabled={disabled ? true : undefined}
-        aria-describedby={describedBy}
+        {...frameAriaProps({ required, hasError, readOnly, disabled, describedBy })}
         {...nativeA11yProps({
           canInteract,
           disabled,
@@ -617,26 +669,15 @@ const ImageControl = ({
           onKeyDown: handleFrameKeyDown,
           drop,
         })}>
-        {previewSrc === null ? (
-          <FramePlaceholder
-            iconSize={iconSize}
-            caption={caption}
-            showCaption={showCaption}
-            loadFailed={hasValue && broken}
-            knobProps={knobProps}
-          />
-        ) : (
-          <Image
-            src={previewSrc}
-            alt={altText}
-            width={imageWidth}
-            height={imageHeight}
-            objectFit={objectFit}
-            onError={() => {
-              setBroken(true);
-            }}
-          />
-        )}
+        <FrameContent
+          previewSrc={previewSrc}
+          altText={altText}
+          imageWidth={imageWidth}
+          imageHeight={imageHeight}
+          objectFit={objectFit}
+          setBroken={setBroken}
+          placeholder={{ iconSize, caption, showCaption, loadFailed: hasValue && broken, knobProps }}
+        />
 
         <HiddenFileInput
           inputRef={fileInputRef}
@@ -646,7 +687,7 @@ const ImageControl = ({
         />
       </ImageFrame>
 
-      {showRemove && removable && (
+      {removable && (
         <Button
           chromeless
           size="$2"
@@ -660,35 +701,36 @@ const ImageControl = ({
   );
 };
 
-export const ImageField = ({
-  name,
-  form: formProp,
-  validators,
-  label,
-  labelProps,
-  helperText,
-  error,
-  required,
-  disabled,
-  readOnly,
-  size,
-  id: idProp,
-  value,
-  defaultValue,
-  onChange: onChangeProp,
-  // oxlint-disable-next-line typescript/no-deprecated -- this field implements the deprecated onValueChange prop until it is removed
-  onValueChange,
-  onBlur,
-  accept = 'image/*',
-  maxSize,
-  imageWidth = 48,
-  imageHeight = 48,
-  showRemove = true,
-  placeholder,
-  objectFit = 'cover',
-  skeleton,
-  compact,
-}: ImageFieldProps) => {
+export const ImageField = (props: ImageFieldProps) => {
+  const {
+    name,
+    form: formProp,
+    validators,
+    label,
+    labelProps,
+    helperText,
+    error,
+    required,
+    disabled,
+    readOnly,
+    size,
+    id: idProp,
+    value,
+    defaultValue,
+    onChange: onChangeProp,
+    // oxlint-disable-next-line typescript/no-deprecated -- this field implements the deprecated onValueChange prop until it is removed
+    onValueChange,
+    onBlur,
+    accept = 'image/*',
+    maxSize,
+    imageWidth = 48,
+    imageHeight = 48,
+    showRemove = true,
+    placeholder,
+    objectFit = 'cover',
+    skeleton,
+    compact,
+  } = props;
   const { resolvedForm, knobProps, disabledState, id } = useFormField({
     form: formProp,
     id: idProp,

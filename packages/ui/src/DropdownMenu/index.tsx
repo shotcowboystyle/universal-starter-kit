@@ -29,9 +29,9 @@ import {
 } from 'react';
 import type { ComponentProps, KeyboardEvent as ReactKeyboardEvent, ReactElement, ReactNode, RefObject } from 'react';
 import type { TamaguiElement } from 'tamagui';
-import { YStack, isWeb, useControllableState, withStaticProperties } from 'tamagui';
+import { YStack, isWeb, withStaticProperties } from 'tamagui';
 
-import { MenuLabel, createMenuParts, useMenuListKeyboard } from '../shared/menu-parts';
+import { MenuLabel, createMenuParts, useMenuListKeyboard, useMenuOpenState } from '../shared/menu-parts';
 import type {
   MenuCheckboxItemProps,
   MenuItemProps,
@@ -371,34 +371,16 @@ const createCloseAutoFocusEvent = (skipReturnFocusRef: RefObject<boolean>): Drop
   },
 });
 
-const DropdownMenuRoot = ({
-  children,
-  items,
-  open: openProp,
-  defaultOpen = false,
-  onOpenChange,
-  placement = 'bottom-start',
-  maxHeight,
-  closeOnSelect,
-}: DropdownMenuProps) => {
-  const [open, setOpen] = useControllableState({
-    prop: openProp,
-    defaultProp: defaultOpen,
-    onChange: onOpenChange,
-  });
-  const pendingFocusRef = useRef<'first' | 'last'>('first');
-
-  const scanned: ScannedChildren =
-    items === undefined
-      ? scanChildren(children, maxHeight)
-      : { trigger: children, body: renderEntries(items), maxHeight };
-
+/**
+ * Fires Content's `onCloseAutoFocus` on the actual open → closed transition,
+ * including parent-controlled closes. A rejected controlled close request
+ * must not move focus out of an open menu. Returns the skip-return-focus flag.
+ */
+const useCloseAutoFocus = (open: boolean, onCloseAutoFocus: DropdownMenuContentProps['onCloseAutoFocus']) => {
   // Content's onCloseAutoFocus, synced from the Content child scanned this
   // render. A ref because both close paths (own close and parent-controlled)
   // have to reach the same handler.
   const closeAutoFocusRef = useRef<DropdownMenuContentProps['onCloseAutoFocus'] | null>(null);
-  // Notify on the actual state transition, including parent-controlled closes.
-  // A rejected controlled close request must not move focus out of an open menu.
   const wasOpenRef = useRef(false);
   const skipReturnFocusRef = useRef(false);
 
@@ -406,12 +388,8 @@ const DropdownMenuRoot = ({
     closeAutoFocusRef.current?.(createCloseAutoFocusEvent(skipReturnFocusRef));
   }, []);
 
-  const close = useCallback(() => {
-    setOpen(false);
-  }, [setOpen]);
-
   useLayoutEffect(() => {
-    closeAutoFocusRef.current = scanned.onCloseAutoFocus ?? null;
+    closeAutoFocusRef.current = onCloseAutoFocus ?? null;
   });
 
   useLayoutEffect(() => {
@@ -424,9 +402,32 @@ const DropdownMenuRoot = ({
     }
   }, [open, fireCloseAutoFocus]);
 
+  return skipReturnFocusRef;
+};
+
+const DropdownMenuRoot = (allProps: DropdownMenuProps) => {
+  const {
+    children,
+    items,
+    open: openProp,
+    defaultOpen = false,
+    onOpenChange,
+    placement = 'bottom-start',
+    maxHeight,
+    closeOnSelect,
+  } = allProps;
+  const { open, setOpen, close, pendingFocusRef } = useMenuOpenState({ open: openProp, defaultOpen, onOpenChange });
+
+  const scanned: ScannedChildren =
+    items === undefined
+      ? scanChildren(children, maxHeight)
+      : { trigger: children, body: renderEntries(items), maxHeight };
+
+  const skipReturnFocusRef = useCloseAutoFocus(open, scanned.onCloseAutoFocus);
+
   const ctx = useMemo<DropdownMenuContextValue>(
     () => ({ open, setOpen, close, closeOnSelect, pendingFocusRef }),
-    [open, setOpen, close, closeOnSelect],
+    [open, setOpen, close, closeOnSelect, pendingFocusRef],
   );
 
   const onArrow = useCallback(
@@ -436,7 +437,7 @@ const DropdownMenuRoot = ({
         setOpen(true);
       }
     },
-    [open, setOpen],
+    [open, setOpen, pendingFocusRef],
   );
 
   return (

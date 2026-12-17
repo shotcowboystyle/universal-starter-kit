@@ -32,10 +32,19 @@ const to12Hour = (h24: number): Hour12 => ({
   period: h24 >= 12 ? 'PM' : 'AM',
 });
 
-const hours24 = generateRange(0, 23);
-const hours12 = generateRange(1, 12);
-const secondsAll = generateRange(0, 59);
-const periods = ['AM', 'PM'] as const;
+const HOUR_ITEMS_24 = generateRange(0, 23).map((h) => ({ value: h, label: pad2(h) }));
+const HOUR_ITEMS_12 = generateRange(1, 12).map((h) => ({ value: h, label: String(h) }));
+const SECOND_ITEMS = generateRange(0, 59).map((s) => ({ value: s, label: pad2(s) }));
+const PERIOD_ITEMS = (['AM', 'PM'] as const).map((p) => ({ value: p, label: p }));
+
+/** The hour column's items, shown value, and how a picked value maps back to 24h. */
+const hourColumn = (timeFormat: TimeFormat, hour24: number) => {
+  if (timeFormat === '24h') {
+    return { items: HOUR_ITEMS_24, value: hour24, toHour24: (next: number) => next };
+  }
+  const { h, period } = to12Hour(hour24);
+  return { items: HOUR_ITEMS_12, value: h, toHour24: (next: number) => to24Hour(next, period) };
+};
 
 const columnEdge = (index: number, count: number): WheelHighlightEdges => {
   if (count <= 1) {
@@ -77,6 +86,7 @@ export const TimeWheels = ({
   const itemHeight = knobProps.nestedControl.px;
   const minutes = useMemo(() => generateRange(0, 59, minuteStep), [minuteStep]);
   const { h: hour12, period } = to12Hour(hour24);
+  const hour = hourColumn(timeFormat, hour24);
   const showPeriod = timeFormat === '12h';
   const columnCount = 2 + (showSeconds ? 1 : 0) + (showPeriod ? 1 : 0);
 
@@ -101,14 +111,10 @@ export const TimeWheels = ({
       justifyContent="center"
       data-testid="time-picker-wheels">
       <Wheel
-        items={
-          timeFormat === '24h'
-            ? hours24.map((h) => ({ value: h, label: pad2(h) }))
-            : hours12.map((h) => ({ value: h, label: String(h) }))
-        }
-        value={timeFormat === '24h' ? hour24 : hour12}
+        items={hour.items}
+        value={hour.value}
         onChange={(next) => {
-          emit(timeFormat === '24h' ? next : to24Hour(next, period), minute, second);
+          emit(hour.toHour24(next), minute, second);
         }}
         loop
         visibleItems={5}
@@ -132,7 +138,7 @@ export const TimeWheels = ({
       />
       {showSeconds ? (
         <Wheel
-          items={secondsAll.map((s) => ({ value: s, label: pad2(s) }))}
+          items={SECOND_ITEMS}
           value={second}
           onChange={(next) => {
             emit(hour24, minute, next);
@@ -147,7 +153,7 @@ export const TimeWheels = ({
       ) : null}
       {showPeriod ? (
         <Wheel
-          items={periods.map((p) => ({ value: p, label: p }))}
+          items={PERIOD_ITEMS}
           value={period}
           onChange={(next) => {
             emit(to24Hour(hour12, next), minute, second);

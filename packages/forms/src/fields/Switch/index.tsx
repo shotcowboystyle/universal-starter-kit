@@ -665,42 +665,50 @@ const joinClassNames = (...names: (string | undefined)[]): string | undefined =>
   return present.length > 0 ? present.join(' ') : undefined;
 };
 
+const cellTrackFocusProps = (kbFocus: boolean) =>
+  kbFocus ? { className: SWITCH_KB_RING_CLASS, ...ensureFocusVisibleRing() } : { outlineWidth: 0 };
+
+/** The listed keys of `source` that are set; unset keys stay off the element. */
+const pickDefined = <T extends object, K extends keyof T>(source: T, keys: readonly K[]) => {
+  const picked: Partial<Pick<T, K>> = {};
+  for (const key of keys) {
+    const entry = source[key];
+    if (entry !== undefined && entry !== null) {
+      picked[key] = entry;
+    }
+  }
+  return picked;
+};
+
 /** The painted track in grown-target mode: the frame is a transparent target, this is what the eye sees. */
-const CellTrackOverlay = ({
-  cellTrack,
-  displayChecked,
-  trackOffFill,
-  motion,
-  kbFocus,
-  radiusResolution,
-}: {
+const CellTrackOverlay = (props: {
   cellTrack: SwitchCellTrack;
   displayChecked: boolean;
   trackOffFill: string;
   motion: string;
   kbFocus: boolean;
   radiusResolution?: RadiusResolutionDeclaration;
-}) => (
-  <View
-    position="absolute"
-    left={0}
-    right={0}
-    top="50%"
-    y={-cellTrack.height / 2}
-    height={cellTrack.height}
-    borderRadius={cellTrack.borderRadius}
-    {...radiusResolution}
-    borderWidth={cellTrack.borderWidth}
-    {...trackPaint(displayChecked, trackOffFill)}
-    transition={motion}
-    pointerEvents="none"
-    className={kbFocus ? SWITCH_KB_RING_CLASS : undefined}
-    {...(kbFocus ? ensureFocusVisibleRing() : { outlineWidth: 0 })}
-    {...(cellTrack.hoverStyle && { hoverStyle: cellTrack.hoverStyle })}
-    {...(cellTrack.pressStyle && { pressStyle: cellTrack.pressStyle })}
-    {...(cellTrack.focusStyle && { focusStyle: cellTrack.focusStyle })}
-  />
-);
+}) => {
+  const { cellTrack, displayChecked, trackOffFill, motion, kbFocus, radiusResolution } = props;
+  return (
+    <View
+      position="absolute"
+      left={0}
+      right={0}
+      top="50%"
+      y={-cellTrack.height / 2}
+      height={cellTrack.height}
+      borderRadius={cellTrack.borderRadius}
+      {...radiusResolution}
+      borderWidth={cellTrack.borderWidth}
+      {...trackPaint(displayChecked, trackOffFill)}
+      transition={motion}
+      pointerEvents="none"
+      {...cellTrackFocusProps(kbFocus)}
+      {...pickDefined(cellTrack, ['hoverStyle', 'pressStyle', 'focusStyle'])}
+    />
+  );
+};
 
 /** `switchProps` minus the handlers and class the control layers over (it calls the consumer's own). */
 const withoutOwnedHandlers = (switchProps: SwitchControlProps['switchProps']) => {
@@ -830,37 +838,70 @@ const useSwitchEventProps = ({
   };
 };
 
-const SwitchControl = ({
-  checked,
-  onCheckedChange,
-  onBlur,
-  disabled,
-  readOnly,
-  required,
-  hasError,
-  id,
-  sizeToken,
-  footprint,
-  thumbRadius,
-  transition,
-  frameProps,
-  switchProps,
-  leftIcon,
-  rightIcon,
-  inputSurface,
-  hoverStyle,
-  pressStyle,
-  focusStyle,
-  thumbHoverStyle,
-  thumbPressStyle,
-  thumbFocusStyle,
-  accessibilityLabel,
-  accessibilityHint,
-  ariaLabel,
-  ariaLabelledBy,
-  cellTrack,
-  radiusResolution,
-}: SwitchControlProps) => {
+type ThumbPlacementInput = Parameters<typeof thumbPlacement>[0];
+type ThumbStateInput = Parameters<typeof thumbStateProps>[0];
+
+interface SwitchThumbProps extends ThumbStateInput {
+  thumbRadius: ComponentProps<typeof StyledSwitch.Thumb>['borderRadius'];
+  radiusResolution: RadiusResolutionDeclaration | undefined;
+  thumbSize: number;
+  thumbInset: ThumbPlacementInput['thumbInset'];
+  thumbX: number;
+  cellTrack: ThumbPlacementInput['cellTrack'];
+  handleColor: string | undefined;
+  motion: string;
+}
+
+const SwitchThumb = (props: SwitchThumbProps) => {
+  const { thumbRadius, radiusResolution, thumbSize, thumbInset, thumbX, cellTrack, handleColor, motion } = props;
+  const { thumbHoverStyle, thumbPressStyle, thumbFocusStyle } = props;
+  return (
+    <StyledSwitch.Thumb
+      borderRadius={thumbRadius}
+      {...radiusResolution}
+      width={thumbSize}
+      height={thumbSize}
+      {...thumbPlacement({ thumbX, thumbInset, thumbSize, cellTrack })}
+      alignSelf="flex-start"
+      {...(hasText(handleColor) ? { backgroundColor: handleColor } : undefined)}
+      transition={motion}
+      {...thumbStateProps({ thumbHoverStyle, thumbPressStyle, thumbFocusStyle })}
+    />
+  );
+};
+
+const SwitchControl = (props: SwitchControlProps) => {
+  const {
+    checked,
+    onCheckedChange,
+    onBlur,
+    disabled,
+    readOnly,
+    required,
+    hasError,
+    id,
+    sizeToken,
+    footprint,
+    thumbRadius,
+    transition,
+    frameProps,
+    switchProps,
+    leftIcon,
+    rightIcon,
+    inputSurface,
+    hoverStyle,
+    pressStyle,
+    focusStyle,
+    thumbHoverStyle,
+    thumbPressStyle,
+    thumbFocusStyle,
+    accessibilityLabel,
+    accessibilityHint,
+    ariaLabel,
+    ariaLabelledBy,
+    cellTrack,
+    radiusResolution,
+  } = props;
   if (isWeb) {
     ensureKeyboardModalityTracking();
     ensureSwitchKbRingCss();
@@ -942,16 +983,18 @@ const SwitchControl = ({
         placement="right"
         icon={rightIcon}
       />
-      <StyledSwitch.Thumb
-        borderRadius={thumbRadius}
-        {...radiusResolution}
-        width={thumbSize}
-        height={thumbSize}
-        {...thumbPlacement({ thumbX: dragX ?? restingX, thumbInset, thumbSize, cellTrack })}
-        alignSelf="flex-start"
-        {...(hasText(thumbHandleColor) ? { backgroundColor: thumbHandleColor } : undefined)}
-        transition={dragX === null ? motion : 'none'}
-        {...thumbStateProps({ thumbHoverStyle, thumbPressStyle, thumbFocusStyle })}
+      <SwitchThumb
+        thumbRadius={thumbRadius}
+        radiusResolution={radiusResolution}
+        thumbSize={thumbSize}
+        thumbInset={thumbInset}
+        thumbX={dragX ?? restingX}
+        cellTrack={cellTrack}
+        handleColor={thumbHandleColor}
+        motion={dragX === null ? motion : 'none'}
+        thumbHoverStyle={thumbHoverStyle}
+        thumbPressStyle={thumbPressStyle}
+        thumbFocusStyle={thumbFocusStyle}
       />
     </StyledSwitch>
   );
@@ -1018,8 +1061,7 @@ const resolveTargetHeight = ({
 };
 
 /** An error prop is set when it is a non-empty message or `true`. */
-const isErrorValue = (value: string | boolean | undefined): boolean =>
-  value !== undefined && value !== false && value !== '';
+const isErrorValue = (value?: string | boolean): boolean => value !== undefined && value !== false && value !== '';
 
 /** Keeps a state bag's radius only as a px number: the grown-target cell track paints its own corners. */
 const cellTrackRadiusStyle = (state?: SwitchStateStyle): CellTrackRadiusStyle | undefined => {
@@ -1217,44 +1259,68 @@ interface SwitchTrackProps {
   rightIcon?: ReactNode;
 }
 
-/** The painted switch: radius, frame, state styles and the optional elevation surface around it. */
-const SwitchTrack = ({
-  switchChecked,
-  onToggle,
-  onBlur,
-  hasError,
-  errorMessage,
-  id,
-  sizeToken,
-  footprint,
-  targetHeight,
+/** Track/thumb radii: a `switchProps.borderRadius` override wins, otherwise the BINARY class at each element's height. */
+const resolveSwitchRadii = ({
+  overrideRadius,
   knobProps,
-  control,
-  elevationWrapperProps,
-  switchProps,
   pointy,
-  disabled,
-  readOnly,
-  required,
-  label,
-  helperText,
-  ariaLabel,
-  ariaLabelledBy,
-  leftIcon,
-  rightIcon,
-}: SwitchTrackProps) => {
-  const { trackHeight, trackWidth } = footprint;
-  const grownTarget = targetHeight !== undefined;
-  const overrideRadius = switchProps?.borderRadius;
+  footprint,
+}: {
+  overrideRadius: ComponentProps<typeof StyledSwitch>['borderRadius'];
+  knobProps: SwitchTrackProps['knobProps'];
+  pointy: boolean | undefined;
+  footprint: SwitchTrackProps['footprint'];
+}) => {
   const hasRadiusOverride = overrideRadius != null;
   const radiusStop = resolveSwitchRadiusStop(knobProps.borderRadius.borderRadius, pointy);
   const resolveRadius = (heightPx: number) =>
     hasRadiusOverride
       ? (resolveRadiusValue(overrideRadius) ?? 1000)
       : resolveRadiusClass('BINARY', radiusStop, { heightPx });
-  const trackRadius = resolveRadius(trackHeight);
-  const thumbRadius = resolveRadius(footprint.thumbSize);
-  const radiusResolution = hasRadiusOverride ? undefined : radiusResolutionProps('BINARY');
+  return {
+    hasRadiusOverride,
+    trackRadius: resolveRadius(footprint.trackHeight),
+    thumbRadius: resolveRadius(footprint.thumbSize),
+    radiusResolution: hasRadiusOverride ? undefined : radiusResolutionProps('BINARY'),
+  };
+};
+
+/** The painted switch: radius, frame, state styles and the optional elevation surface around it. */
+const SwitchTrack = (props: SwitchTrackProps) => {
+  const {
+    switchChecked,
+    onToggle,
+    onBlur,
+    hasError,
+    errorMessage,
+    id,
+    sizeToken,
+    footprint,
+    targetHeight,
+    knobProps,
+    control,
+    elevationWrapperProps,
+    switchProps,
+    pointy,
+    disabled,
+    readOnly,
+    required,
+    label,
+    helperText,
+    ariaLabel,
+    ariaLabelledBy,
+    leftIcon,
+    rightIcon,
+  } = props;
+  const { trackHeight, trackWidth } = footprint;
+  const grownTarget = targetHeight !== undefined;
+  const overrideRadius = switchProps?.borderRadius;
+  const { hasRadiusOverride, trackRadius, thumbRadius, radiusResolution } = resolveSwitchRadii({
+    overrideRadius,
+    knobProps,
+    pointy,
+    footprint,
+  });
   const styles = resolveSwitchStateStyles({
     control,
     hasRadiusOverride,
@@ -1377,55 +1443,15 @@ const SwitchRow = ({
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- emptiness predicate over any field value, by design (same contract as useResolvedValidators)
 const isOffValue = (value: unknown): boolean => value === false || value == null || value === '' || value === 0;
 
-export const Switch = ({
-  name,
-  form: formProp,
-  validators,
-  label,
-  labelProps,
-  helperText,
-  error,
-  required,
-  disabled,
-  readOnly,
-  size,
-  id: idProp,
+/** Internal state of an uncontrolled switch; it follows a changed `defaultValue`, adjusted during render so the stale value never paints. */
+const useInternalChecked = ({
   checked,
   defaultValue,
-  onChange,
-  onCheckedChange,
-  onBlur,
-  'aria-label': ariaLabel,
-  'aria-labelledby': ariaLabelledBy,
-  leftIcon,
-  rightIcon,
-  switchProps,
-  pointy,
-  skeleton,
-  compact,
-  minTargetHeight,
-}: SwitchProps) => {
-  const hydrationTouch = useTouchSurface();
-  // Canonical `onChange` and the alias `onCheckedChange` both fire; standalone
-  // (formless) callers get real toggling from either name.
-  const handleValueChange = (val: boolean) => {
-    onChange?.(val);
-    onCheckedChange?.(val);
-  };
-  const { resolvedForm, knobProps, control, text, elevation, id } = useFormField({
-    form: formProp,
-    id: idProp,
-    compact,
-  });
-  const { mode: saveMode, onAutoCommit } = useFormSaveMode();
-  const resolvedValidators = useResolvedValidators(required, validators, label, name, isOffValue);
-  const elevationWrapperProps = getElevationWrapperProps(knobProps, elevation);
-  const inTableCell = useIsInTableCell();
-
+}: {
+  checked: boolean | undefined;
+  defaultValue: boolean | undefined;
+}) => {
   const [internalChecked, setInternalChecked] = useState(defaultValue ?? false);
-
-  // An uncontrolled switch follows a changed `defaultValue`. Adjusted during
-  // render so the stale value never paints.
   const controlled = checked !== undefined;
   const [syncedDefault, setSyncedDefault] = useState({ defaultValue, controlled });
   if (syncedDefault.defaultValue !== defaultValue || syncedDefault.controlled !== controlled) {
@@ -1434,6 +1460,203 @@ export const Switch = ({
       setInternalChecked(defaultValue);
     }
   }
+  return { internalChecked, setInternalChecked, controlled };
+};
+
+interface SwitchSkeletonProps {
+  id: string;
+  size: SizeTokens | undefined;
+  knobProps: FormFieldView['knobProps'];
+  pointy: boolean | undefined;
+  sizeToken: SizeTokens;
+  footprint: SwitchTrackProps['footprint'];
+  hasLabel: boolean;
+}
+
+/**
+ * Mirrors the real anatomy: same track size as the real switch, BINARY radius
+ * matching the real control, and a deterministic px label width — never %
+ * inside this auto-width row (%-width collapses and overflows the next sibling).
+ */
+const SwitchSkeleton = ({ id, size, knobProps, pointy, sizeToken, footprint, hasLabel }: SwitchSkeletonProps) => {
+  const skeletonStop = resolveSwitchRadiusStop(knobProps.borderRadius.borderRadius, pointy);
+  return (
+    <FieldLayout
+      id={id}
+      size={size}
+      knobProps={knobProps}
+      compactSpacing>
+      <XStack
+        {...knobProps.gap}
+        alignItems="center"
+        height={sizeToken}>
+        <Skeleton
+          variant="rounded"
+          width={footprint.trackWidth}
+          height={footprint.trackHeight}
+          borderRadius={resolveRadiusClass('BINARY', skeletonStop, { heightPx: footprint.trackHeight })}
+        />
+        {hasLabel ? (
+          <Skeleton
+            variant="text"
+            width={96}
+            // Label bone tracks the recipe type channel (skeleton mirrors anatomy).
+            height={sizeRecipeForToken(String(sizeToken)).fontSize}
+          />
+        ) : null}
+      </XStack>
+    </FieldLayout>
+  );
+};
+
+type SwitchRowProps = Parameters<typeof SwitchRow>[0];
+
+interface BoundSwitchProps {
+  form: NonNullable<ReturnType<typeof useFormField>['resolvedForm']>;
+  name: string;
+  defaultValue: boolean | undefined;
+  validators: ReturnType<typeof useResolvedValidators>;
+  error: SwitchProps['error'];
+  checked: boolean | undefined;
+  onBlur: AnyHandler | undefined;
+  row: Omit<SwitchRowProps, 'error' | 'track' | 'labelNode'>;
+  renderTrack: (
+    switchChecked: boolean,
+    handleChange: ((val: boolean) => void) | undefined,
+    handleBlur: AnyHandler | undefined,
+    errorProp: string | boolean | undefined,
+  ) => ReactNode;
+  renderLabel: (color: string, stateColor: string) => ReactNode;
+}
+
+/** Switch wired to a TanStack field: declarative save mode commits each toggle immediately. */
+const BoundSwitch = ({
+  form,
+  name,
+  defaultValue,
+  validators,
+  error,
+  checked,
+  onBlur,
+  row,
+  renderTrack,
+  renderLabel,
+}: BoundSwitchProps) => {
+  const { mode: saveMode, onAutoCommit } = useFormSaveMode();
+  return (
+    <Field
+      form={form}
+      name={name}
+      defaultValue={defaultValue}
+      validators={validators}>
+      {(field) => {
+        const resolvedError = getFieldError(field, error);
+        const labelColor = isErrorValue(resolvedError) ? formCommonColors.error : row.knobProps.textAccentColor;
+        return (
+          <SwitchRow
+            {...row}
+            error={resolvedError}
+            track={renderTrack(
+              // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- form values are untyped at runtime; a missing value must read as off
+              checked ?? Boolean(field.state.value),
+              (val) => {
+                // SAFETY: the field is bound to this switch's boolean value, so handleChange accepts the boolean it is given.
+                // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the field API's value type is erased to `never` for a form of unknown shape
+                field.handleChange(val as never);
+                if (saveMode === 'declarative') {
+                  commitImmediateField(form, name, val);
+                  onAutoCommit?.(name, val);
+                }
+              },
+              mergeFieldHandler(field, 'handleBlur', onBlur),
+              resolvedError,
+            )}
+            labelNode={renderLabel(labelColor, labelColor)}
+          />
+        );
+      }}
+    </Field>
+  );
+};
+
+interface SwitchFrameInput {
+  form: SwitchProps['form'];
+  id: SwitchProps['id'];
+  compact: SwitchProps['compact'];
+  required: SwitchProps['required'];
+  validators: SwitchProps['validators'];
+  label: SwitchProps['label'];
+  name: SwitchProps['name'];
+}
+
+/** Per-field wiring shared by every Switch render path: touch surface, form/knob resolution, validators, elevation and table-cell context. */
+const useSwitchFrame = ({ form, id: idProp, compact, required, validators, label, name }: SwitchFrameInput) => {
+  const hydrationTouch = useTouchSurface();
+  const { resolvedForm, knobProps, control, text, elevation, id } = useFormField({ form, id: idProp, compact });
+  const resolvedValidators = useResolvedValidators(required, validators, label, name, isOffValue);
+  const elevationWrapperProps = getElevationWrapperProps(knobProps, elevation);
+  const inTableCell = useIsInTableCell();
+  return {
+    hydrationTouch,
+    resolvedForm,
+    knobProps,
+    control,
+    text,
+    id,
+    resolvedValidators,
+    elevationWrapperProps,
+    inTableCell,
+  };
+};
+
+export const Switch = (props: SwitchProps) => {
+  const {
+    name,
+    form: formProp,
+    validators,
+    label,
+    labelProps,
+    helperText,
+    error,
+    required,
+    disabled,
+    readOnly,
+    size,
+    id: idProp,
+    checked,
+    defaultValue,
+    onChange,
+    onCheckedChange,
+    onBlur,
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledBy,
+    leftIcon,
+    rightIcon,
+    switchProps,
+    pointy,
+    skeleton,
+    compact,
+    minTargetHeight,
+  } = props;
+  // Canonical `onChange` and the alias `onCheckedChange` both fire; standalone
+  // (formless) callers get real toggling from either name.
+  const handleValueChange = (val: boolean) => {
+    onChange?.(val);
+    onCheckedChange?.(val);
+  };
+  const {
+    hydrationTouch,
+    resolvedForm,
+    knobProps,
+    control,
+    text,
+    id,
+    resolvedValidators,
+    elevationWrapperProps,
+    inTableCell,
+  } = useSwitchFrame({ form: formProp, id: idProp, compact, required, validators, label, name });
+
+  const { internalChecked, setInternalChecked, controlled } = useInternalChecked({ checked, defaultValue });
 
   // Coordinated geometry: ONE size token drives the control (track,
   // thumb) AND the row slot, so an explicit `size` prop can never make the
@@ -1511,39 +1734,17 @@ export const Switch = ({
       />
     ) : null;
 
-  // Render skeleton placeholder
   if (skeleton) {
-    // Mirror the real anatomy: same track
-    // size as the real switch, BINARY radius matching the real control, and a
-    // deterministic px label width — never % inside this auto-width row
-    // (%-width collapses and overflows the next sibling).
-    const skeletonStop = resolveSwitchRadiusStop(knobProps.borderRadius.borderRadius, pointy);
     return (
-      <FieldLayout
+      <SwitchSkeleton
         id={id}
         size={size}
         knobProps={knobProps}
-        compactSpacing>
-        <XStack
-          {...knobProps.gap}
-          alignItems="center"
-          height={sizeToken}>
-          <Skeleton
-            variant="rounded"
-            width={footprint.trackWidth}
-            height={footprint.trackHeight}
-            borderRadius={resolveRadiusClass('BINARY', skeletonStop, { heightPx: footprint.trackHeight })}
-          />
-          {hasLabel ? (
-            <Skeleton
-              variant="text"
-              width={96}
-              // Label bone tracks the recipe type channel (skeleton mirrors anatomy).
-              height={sizeRecipeForToken(String(sizeToken)).fontSize}
-            />
-          ) : null}
-        </XStack>
-      </FieldLayout>
+        pointy={pointy}
+        sizeToken={sizeToken}
+        footprint={footprint}
+        hasLabel={hasLabel}
+      />
     );
   }
 
@@ -1577,43 +1778,17 @@ export const Switch = ({
   }
 
   return (
-    <Field
+    <BoundSwitch
       form={resolvedForm}
       name={name}
       defaultValue={defaultValue}
-      validators={resolvedValidators}>
-      {(field) => {
-        const resolvedError = getFieldError(field, error);
-        const formLabelColor = isErrorValue(resolvedError) ? formCommonColors.error : knobProps.textAccentColor;
-        return (
-          <SwitchRow
-            id={id}
-            error={resolvedError}
-            helperText={helperText}
-            size={size}
-            knobProps={knobProps}
-            disabled={disabled}
-            sizeToken={sizeToken}
-            rowMinHeight={rowMinHeight}
-            track={renderTrack(
-              // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- form values are untyped at runtime; a missing value must read as off
-              checked ?? Boolean(field.state.value),
-              (val) => {
-                // SAFETY: the field is bound to this switch's boolean value, so handleChange accepts the boolean it is given.
-                // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the field API's value type is erased to `never` for a form of unknown shape
-                field.handleChange(val as never);
-                if (saveMode === 'declarative') {
-                  commitImmediateField(resolvedForm, name, val);
-                  onAutoCommit?.(name, val);
-                }
-              },
-              mergeFieldHandler(field, 'handleBlur', onBlur),
-              resolvedError,
-            )}
-            labelNode={renderLabel(formLabelColor, formLabelColor)}
-          />
-        );
-      }}
-    </Field>
+      validators={resolvedValidators}
+      error={error}
+      checked={checked}
+      onBlur={onBlur}
+      row={{ id, helperText, size, knobProps, disabled, sizeToken, rowMinHeight }}
+      renderTrack={renderTrack}
+      renderLabel={renderLabel}
+    />
   );
 };

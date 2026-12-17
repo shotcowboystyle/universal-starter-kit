@@ -6,6 +6,7 @@
 
 import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey, NodeSelection } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
 
 const HANDLE_WIDTH = 20;
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -58,19 +59,74 @@ const createHandleElement = (): HTMLDivElement => {
   return el;
 };
 
+const hideHandle = (handle: HTMLElement): void => {
+  handle.style.opacity = '0';
+};
+
+/** Top-level block containing document position `pos`, or null when `pos` is not inside one. */
+const topLevelBlockPos = (view: EditorView, pos: number): number | null => {
+  const $pos = view.state.doc.resolve(pos);
+  if ($pos.depth === 0) {
+    return null;
+  }
+  const topLevelPos = $pos.before(1);
+  return view.state.doc.nodeAt(topLevelPos) ? topLevelPos : null;
+};
+
+/** The top-level block under the pointer, or null when the pointer is outside the editor or between blocks. */
+const hoveredBlockPos = (view: EditorView, event: MouseEvent): number | null => {
+  if (!(event.target instanceof Node) || !view.dom.contains(event.target)) {
+    return null;
+  }
+  const pos = view.posAtCoords({ left: event.clientX, top: event.clientY });
+  return pos ? topLevelBlockPos(view, pos.pos) : null;
+};
+
+/** Parks `handle` beside the block's DOM node, or hides it when there is nothing to park beside. */
+const placeHandle = (handle: HTMLElement, container: HTMLElement | null, blockDom: Node | null): void => {
+  if (!(blockDom instanceof Element) || !container) {
+    hideHandle(handle);
+    return;
+  }
+  const editorRect = container.getBoundingClientRect();
+  const blockRect = blockDom.getBoundingClientRect();
+
+  handle.style.left = `${blockRect.left - editorRect.left - HANDLE_WIDTH - 2}px`;
+  handle.style.top = `${blockRect.top - editorRect.top + 2}px`;
+  handle.style.opacity = '1';
+};
+
+/** Selects the block at `pos` and hands it to ProseMirror as the thing being dragged. */
+const startBlockDrag = (view: EditorView, pos: number, event: DragEvent): void => {
+  if (!view.state.doc.nodeAt(pos)) {
+    return;
+  }
+
+  const sel = NodeSelection.create(view.state.doc, pos);
+  view.dispatch(view.state.tr.setSelection(sel));
+
+  view.dragging = {
+    slice: sel.content(),
+    move: true,
+  };
+
+  const dragImage = view.nodeDOM(pos);
+  if (dragImage instanceof Element) {
+    event.dataTransfer?.setDragImage(dragImage, 0, 0);
+  }
+};
+
 export const BlockDragHandle = Extension.create({
   name: 'blockDragHandle',
 
   addProseMirrorPlugins() {
-    let handle: HTMLDivElement | null = null;
-    let currentBlockPos: number | null = null;
-
     return [
       new Plugin({
         key: new PluginKey('blockDragHandle'),
 
         view(editorView) {
-          handle = createHandleElement();
+          const handle = createHandleElement();
+          let currentBlockPos: number | null = null;
           const container = editorView.dom.parentElement;
           if (container) {
             container.append(handle);
@@ -78,83 +134,18 @@ export const BlockDragHandle = Extension.create({
           }
 
           const onMouseMove = (event: MouseEvent) => {
-            if (!handle || !(event.target instanceof Node) || !editorView.dom.contains(event.target)) {
-              if (handle) {
-                handle.style.opacity = '0';
-              }
-              currentBlockPos = null;
-              return;
-            }
-
-            const pos = editorView.posAtCoords({
-              left: event.clientX,
-              top: event.clientY,
-            });
-            if (!pos) {
-              handle.style.opacity = '0';
-              currentBlockPos = null;
-              return;
-            }
-
-            const $pos = editorView.state.doc.resolve(pos.pos);
-            const { depth } = $pos;
-            if (depth === 0) {
-              handle.style.opacity = '0';
-              currentBlockPos = null;
-              return;
-            }
-
-            const topLevelPos = $pos.before(1);
-            const node = editorView.state.doc.nodeAt(topLevelPos);
-            if (!node) {
-              handle.style.opacity = '0';
-              currentBlockPos = null;
-              return;
-            }
-
-            currentBlockPos = topLevelPos;
-
-            const domNode = editorView.nodeDOM(topLevelPos);
-            if (!(domNode instanceof Element) || !container) {
-              handle.style.opacity = '0';
-              return;
-            }
-
-            const editorRect = container.getBoundingClientRect();
-            const blockRect = domNode.getBoundingClientRect();
-
-            handle.style.left = `${blockRect.left - editorRect.left - HANDLE_WIDTH - 2}px`;
-            handle.style.top = `${blockRect.top - editorRect.top + 2}px`;
-            handle.style.opacity = '1';
+            currentBlockPos = hoveredBlockPos(editorView, event);
+            placeHandle(handle, container, currentBlockPos === null ? null : editorView.nodeDOM(currentBlockPos));
           };
 
           const onMouseLeave = () => {
-            if (handle) {
-              handle.style.opacity = '0';
-            }
+            hideHandle(handle);
             currentBlockPos = null;
           };
 
           const onDragStart = (event: DragEvent) => {
-            if (currentBlockPos === null) {
-              return;
-            }
-            const node = editorView.state.doc.nodeAt(currentBlockPos);
-            if (!node) {
-              return;
-            }
-
-            const sel = NodeSelection.create(editorView.state.doc, currentBlockPos);
-            editorView.dispatch(editorView.state.tr.setSelection(sel));
-
-            editorView.dragging = {
-              slice: sel.content(),
-              move: true,
-            };
-
-            const dragImage = editorView.nodeDOM(currentBlockPos);
-            if (dragImage instanceof Element) {
-              event.dataTransfer?.setDragImage(dragImage, 0, 0);
+            if (currentBlockPos !== null) {
+              startBlockDrag(editorView, currentBlockPos, event);
             }
           };
 
@@ -164,7 +155,7 @@ export const BlockDragHandle = Extension.create({
 
           return {
             destroy() {
-              handle?.remove();
+              handle.remove();
               editorView.dom.removeEventListener('mousemove', onMouseMove);
               editorView.dom.removeEventListener('mouseleave', onMouseLeave);
             },

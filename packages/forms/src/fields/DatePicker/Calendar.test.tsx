@@ -9,8 +9,10 @@ import { CalendarDays, isSameDay, useCalendarData } from './parts';
 // oxlint-disable-next-line vitest/prefer-import-in-mock -- factory is a partial stub of the module; a typed import() would require the full module shape
 vi.mock('@phosphor-icons/react', () => ({
   CalendarBlankIcon: () => null,
+  CaretDownIcon: () => null,
   CaretLeftIcon: () => null,
   CaretRightIcon: () => null,
+  CaretUpIcon: () => null,
   ClockIcon: () => null,
   XIcon: () => null,
 }));

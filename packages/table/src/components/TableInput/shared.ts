@@ -35,62 +35,65 @@ export const childRowAttrs = {
 
 const STEPPER_FIELD = 'stepper';
 
+interface ChildTableKeyEvent {
+  key: string;
+  shiftKey: boolean;
+  altKey: boolean;
+  metaKey: boolean;
+  ctrlKey: boolean;
+}
+
+interface ChildTableKeyContext {
+  rowIndex: number;
+  rowCount: number;
+  columnId: string | null;
+  inLastDataCell: boolean;
+  field: string | null;
+  tagName: string;
+  listboxOpen: boolean;
+  canAddRow: boolean;
+}
+
+type ChildTableKeyAction = { type: 'addRow' } | { type: 'move'; rowIndex: number; columnId: string } | null;
+
+/** Modified keys and controls that own their keys (textarea, stepper, open listbox) are not the grid's. */
+const isForeignKey = (e: ChildTableKeyEvent, ctx: ChildTableKeyContext) => {
+  const modified = e.altKey || e.metaKey || e.ctrlKey;
+  const ownsKeys = ctx.tagName === 'TEXTAREA' || ctx.field === STEPPER_FIELD;
+  return modified || ownsKeys || ctx.listboxOpen;
+};
+
+const ROW_STEP_BY_KEY = new Map([
+  ['ArrowUp', -1],
+  ['ArrowDown', 1],
+]);
+
+const tabAction = (ctx: ChildTableKeyContext): ChildTableKeyAction =>
+  ctx.inLastDataCell && ctx.rowIndex === ctx.rowCount - 1 && ctx.canAddRow ? { type: 'addRow' } : null;
+
+const moveAction = (step: number, ctx: ChildTableKeyContext): ChildTableKeyAction => {
+  const next = ctx.rowIndex + step;
+  if (ctx.columnId === null || ctx.columnId === '' || next < 0 || next >= ctx.rowCount) {
+    return null;
+  }
+  return { type: 'move', rowIndex: next, columnId: ctx.columnId };
+};
+
 /**
  * Grid keyboard: Tab on the last data cell of the last row
  * inserts a row; Up/Down move to the same column in the adjacent row.
  * Returns the action the grid should take, or null when the event is not ours
  * (textarea, stepper, open listbox, etc.).
  */
-export const childTableKeyAction = (
-  e: {
-    key: string;
-    shiftKey: boolean;
-    altKey: boolean;
-    metaKey: boolean;
-    ctrlKey: boolean;
-  },
-  ctx: {
-    rowIndex: number;
-    rowCount: number;
-    columnId: string | null;
-    inLastDataCell: boolean;
-    field: string | null;
-    tagName: string;
-    listboxOpen: boolean;
-    canAddRow: boolean;
-  },
-): { type: 'addRow' } | { type: 'move'; rowIndex: number; columnId: string } | null => {
-  if (e.altKey || e.metaKey || e.ctrlKey) {
+export const childTableKeyAction = (e: ChildTableKeyEvent, ctx: ChildTableKeyContext): ChildTableKeyAction => {
+  if (isForeignKey(e, ctx)) {
     return null;
   }
-  if (ctx.tagName === 'TEXTAREA') {
-    return null;
+  if (e.key === 'Tab') {
+    return e.shiftKey ? null : tabAction(ctx);
   }
-  if (ctx.field === STEPPER_FIELD) {
-    return null;
-  }
-  if (ctx.listboxOpen) {
-    return null;
-  }
-
-  if (e.key === 'Tab' && !e.shiftKey) {
-    if (ctx.inLastDataCell && ctx.rowIndex === ctx.rowCount - 1 && ctx.canAddRow) {
-      return { type: 'addRow' };
-    }
-    return null;
-  }
-
-  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') {
-    return null;
-  }
-  if (ctx.columnId === null || ctx.columnId === '') {
-    return null;
-  }
-  const next = e.key === 'ArrowDown' ? ctx.rowIndex + 1 : ctx.rowIndex - 1;
-  if (next < 0 || next >= ctx.rowCount) {
-    return null;
-  }
-  return { type: 'move', rowIndex: next, columnId: ctx.columnId };
+  const step = ROW_STEP_BY_KEY.get(e.key);
+  return step === undefined ? null : moveAction(step, ctx);
 };
 
 /**

@@ -25,7 +25,8 @@ import { useTranslation } from '../shared/i18n';
 import { Skeleton } from '../Skeleton';
 
 import { isDomElement, useDomRefCallback, webOnlyProps } from './dom-interop';
-import { isNumber } from './guards';
+import { hotkeyOr, isNumber } from './guards';
+import { useKeyboardFocusEntry } from './use-keyboard-focus-entry';
 
 /**
  * Configurable hotkey bindings for the ImageGrid component.
@@ -262,23 +263,13 @@ interface ImageGridKeyboardOptions<T> {
   onItemClick: ((item: T) => void) | undefined;
 }
 
-/** Roving focus index + keyboard navigation via @tanstack/react-hotkeys. */
-const useImageGridKeyboard = <T,>({
+/** Roving focus index and the focus moves the hotkeys drive. */
+const useGridFocus = <T,>({
   items,
-  columns,
   gridId,
-  isRTL,
-  target,
-  overrides,
   onItemClick,
-}: ImageGridKeyboardOptions<T>) => {
-  const [focusedIndex, setFocusedIndex] = useState(-1);
-  const handleContainerFocus = useCallback(() => {
-    if (!wasKeyboardFocus()) {
-      return;
-    }
-    setFocusedIndex((prev) => Math.max(prev, 0));
-  }, []);
+}: Pick<ImageGridKeyboardOptions<T>, 'items' | 'gridId' | 'onItemClick'>) => {
+  const { focusedIndex, setFocusedIndex, handleContainerFocus } = useKeyboardFocusEntry();
 
   // Scroll to focused item using DOM scrollIntoView
   const scrollToIndex = useCallback(
@@ -305,40 +296,19 @@ const useImageGridKeyboard = <T,>({
         return next;
       });
     },
-    [items.length, scrollToIndex],
+    [items.length, scrollToIndex, setFocusedIndex],
   );
 
-  // Photos: Left/Right walk reading order (wrap to the next row); Up/Down
-  // jump a row. Physical arrows flip on RTL so visual direction holds.
-  const hotkeyOpts = { target };
-
-  useHotkey(
-    overrides?.right ?? 'ArrowRight',
-    () => {
-      moveFocus(isRTL ? -1 : 1);
+  const focusEdge = useCallback(
+    (edge: 'first' | 'last') => {
+      if (items.length === 0) {
+        return;
+      }
+      const index = edge === 'first' ? 0 : items.length - 1;
+      setFocusedIndex(index);
+      scrollToIndex(index);
     },
-    hotkeyOpts,
-  );
-  useHotkey(
-    overrides?.left ?? 'ArrowLeft',
-    () => {
-      moveFocus(isRTL ? 1 : -1);
-    },
-    hotkeyOpts,
-  );
-  useHotkey(
-    overrides?.down ?? 'ArrowDown',
-    () => {
-      moveFocus(columns);
-    },
-    hotkeyOpts,
-  );
-  useHotkey(
-    overrides?.up ?? 'ArrowUp',
-    () => {
-      moveFocus(-columns);
-    },
-    hotkeyOpts,
+    [items.length, scrollToIndex, setFocusedIndex],
   );
 
   const activateFocused = useCallback(() => {
@@ -347,36 +317,79 @@ const useImageGridKeyboard = <T,>({
     }
   }, [focusedIndex, items, onItemClick]);
 
-  useHotkey(overrides?.select ?? 'Enter', activateFocused, hotkeyOpts);
+  return { focusedIndex, setFocusedIndex, handleContainerFocus, moveFocus, focusEdge, activateFocused };
+};
+
+/** Photos: Left/Right walk reading order (wrap to the next row); Up/Down jump a row. Physical arrows flip on RTL so visual direction holds. */
+const useGridHotkeys = ({
+  focus,
+  columns,
+  isRTL,
+  target,
+  overrides,
+}: Pick<ImageGridKeyboardOptions<unknown>, 'columns' | 'isRTL' | 'target' | 'overrides'> & {
+  focus: Pick<ReturnType<typeof useGridFocus>, 'moveFocus' | 'focusEdge' | 'activateFocused'>;
+}) => {
+  const { moveFocus, focusEdge, activateFocused } = focus;
+  const hotkeyOpts = { target };
+
+  useHotkey(
+    hotkeyOr(overrides, 'right', 'ArrowRight'),
+    () => {
+      moveFocus(isRTL ? -1 : 1);
+    },
+    hotkeyOpts,
+  );
+  useHotkey(
+    hotkeyOr(overrides, 'left', 'ArrowLeft'),
+    () => {
+      moveFocus(isRTL ? 1 : -1);
+    },
+    hotkeyOpts,
+  );
+  useHotkey(
+    hotkeyOr(overrides, 'down', 'ArrowDown'),
+    () => {
+      moveFocus(columns);
+    },
+    hotkeyOpts,
+  );
+  useHotkey(
+    hotkeyOr(overrides, 'up', 'ArrowUp'),
+    () => {
+      moveFocus(-columns);
+    },
+    hotkeyOpts,
+  );
+  useHotkey(hotkeyOr(overrides, 'select', 'Enter'), activateFocused, hotkeyOpts);
   // Photos opens the focused thumbnail with Space as well as Return.
   useHotkey('Space', activateFocused, hotkeyOpts);
-
   useHotkey(
-    overrides?.first ?? 'Home',
+    hotkeyOr(overrides, 'first', 'Home'),
     () => {
-      if (items.length === 0) {
-        return;
-      }
-      setFocusedIndex(0);
-      scrollToIndex(0);
+      focusEdge('first');
     },
     hotkeyOpts,
   );
-
   useHotkey(
-    overrides?.last ?? 'End',
+    hotkeyOr(overrides, 'last', 'End'),
     () => {
-      if (items.length === 0) {
-        return;
-      }
-      const last = items.length - 1;
-      setFocusedIndex(last);
-      scrollToIndex(last);
+      focusEdge('last');
     },
     hotkeyOpts,
   );
+};
 
-  return { focusedIndex, setFocusedIndex, handleContainerFocus };
+/** Roving focus index + keyboard navigation via @tanstack/react-hotkeys. */
+const useImageGridKeyboard = <T,>(options: ImageGridKeyboardOptions<T>) => {
+  const { items, columns, gridId, isRTL, target, overrides, onItemClick } = options;
+  const focus = useGridFocus({ items, gridId, onItemClick });
+  useGridHotkeys({ focus, columns, isRTL, target, overrides });
+  return {
+    focusedIndex: focus.focusedIndex,
+    setFocusedIndex: focus.setFocusedIndex,
+    handleContainerFocus: focus.handleContainerFocus,
+  };
 };
 
 interface InfiniteLoadOptions {
@@ -425,6 +438,284 @@ const useInfiniteLoad = ({ height, hasMore, isLoading, onLoadMore, containerRef 
   return { sentinelRef, handleScroll: canLoadMore && onLoadMore ? handleScroll : undefined };
 };
 
+/** Gutters are the rows' flex `gap`; a token resolves to px. */
+const gridGutter = (gapToken: Parameters<typeof spaceTokenPx>[0] | number): number =>
+  isNumber(gapToken) ? gapToken : spaceTokenPx(gapToken);
+
+/**
+ * Responsive default: a fixed count that looks right on desktop renders
+ * skinny slivers on a phone. Explicit `columns` always wins; a `tileSize`
+ * rung derives the count from the theme's generated ladder at the
+ * live gutter. Otherwise column count is a structural layout decision, so
+ * it consumes the canonical layout size classes
+ * instead of a raw pixel ladder.
+ */
+const useGridColumns = (
+  columnsProp: number | undefined,
+  tileSize: ImageGridProps<unknown>['tileSize'],
+  gutter: number,
+) => {
+  const { width: windowWidth } = useWindowDimensions();
+  if (columnsProp !== undefined) {
+    return columnsProp;
+  }
+  return tileSize
+    ? tileColumnsForWidth(windowWidth, tileSizeLadder[tileSize], gutter)
+    : COLUMNS_BY_SIZE_CLASS[getLayoutSizeClass(windowWidth)];
+};
+
+/** The grid container's ref pair: the DOM ref hotkeys target and the view ref callback. */
+const useGridContainer = () => {
+  const containerRef = useRef<HTMLElement | null>(null);
+  const containerViewRef = useDomRefCallback(containerRef);
+  return { containerRef, containerViewRef };
+};
+
+/** Error wins over empty; the initial load shows the skeleton twin. */
+const gridAsyncState = (error: ImageGridProps<unknown>['error'], isLoading: boolean, count: number) => {
+  const hasError = resolveAsyncStatus({ error }) === 'error';
+  return { loadingEmpty: !hasError && isLoading && count === 0, empty: !hasError && count === 0 };
+};
+
+interface ImageGridRowsProps<T> {
+  items: T[];
+  columns: number;
+  gridId: string;
+  gutter: number;
+  effectiveFocused: number;
+  showKeyboardRing: boolean;
+  radiusFragment: { borderRadius?: string | number; className?: string };
+  renderItem: ImageGridProps<T>['renderItem'];
+  onItemClick: ((item: T) => void) | undefined;
+  setFocusedIndex: (index: number) => void;
+}
+
+/** The grid's rows of tiles; a short last row is topped up with empty tracks so its tiles keep the full-row width. */
+const ImageGridRows = <T,>(props: ImageGridRowsProps<T>) => {
+  const { items, columns, gridId, gutter, effectiveFocused, showKeyboardRing, radiusFragment } = props;
+  const { renderItem, onItemClick, setFocusedIndex } = props;
+  const rowCount = Math.ceil(items.length / columns);
+  return (
+    <YStack
+      gap={gutter}
+      maxWidth="100%">
+      {Array.from({ length: rowCount }, (_, row) => {
+        const start = row * columns;
+        const rowItems = items.slice(start, start + columns);
+        return (
+          <XStack
+            key={`${gridId}-row-${row}`}
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui XStack is the cross-platform primitive (no native <tr> on RN); role supplies the accessibility semantics
+            role="row"
+            gap={gutter}>
+            {rowItems.map((item, col) => {
+              const index = start + col;
+              const isFocused = effectiveFocused === index;
+              return (
+                <ImageGridTile
+                  key={`${gridId}-item-${index}`}
+                  id={`${gridId}-item-${index}`}
+                  isFocused={isFocused}
+                  showRing={isFocused && showKeyboardRing}
+                  clickable={Boolean(onItemClick)}
+                  colIndex={col + 1}
+                  rowIndex={row + 1}
+                  radiusFragment={radiusFragment}
+                  onPress={
+                    onItemClick
+                      ? () => {
+                          setFocusedIndex(index);
+                          onItemClick(item);
+                        }
+                      : undefined
+                  }>
+                  {renderItem(item)}
+                </ImageGridTile>
+              );
+            })}
+            {Array.from({ length: columns - rowItems.length }, (_pad, pad) => (
+              <View
+                key={`${gridId}-pad-${row}-${pad}`}
+                {...tileTrack}
+                aria-hidden
+              />
+            ))}
+          </XStack>
+        );
+      })}
+    </YStack>
+  );
+};
+
+type ImageGridViewProps<T> = Omit<ImageGridProps<T>, 'estimateSize' | 'overscan'>;
+
+interface ImageGridModelOptions<T> extends Pick<ImageGridViewProps<T>, 'items' | 'onItemClick' | 'onLoadMore'> {
+  columns: ImageGridViewProps<T>['columns'];
+  tileSize: ImageGridViewProps<T>['tileSize'];
+  height: ImageGridViewProps<T>['height'];
+  hotkeys: ImageGridViewProps<T>['hotkeys'];
+  hasMore: boolean;
+  isLoading: boolean;
+}
+
+/** Layout, focus and infinite-load state of the grid. */
+const useImageGridModel = <T,>(options: ImageGridModelOptions<T>) => {
+  const {
+    items,
+    onItemClick,
+    onLoadMore,
+    columns: columnsProp,
+    tileSize,
+    height,
+    hotkeys,
+    hasMore,
+    isLoading,
+  } = options;
+  const { knobProps } = useResolvedKnobs({ component: 'ImageGrid' });
+  const isRTL = useDirection() === 'rtl';
+  // Every tile takes an equal flex share of its row (web and native, no CSS
+  // calc). Never a negative half-gutter margin — that widened scrollWidth
+  // past the viewport at 390 (FB-390-grid-overflow-x).
+  const gutter = gridGutter(knobProps.gap.gap);
+  const columns = useGridColumns(columnsProp, tileSize, gutter);
+  const gridId = useId();
+  const { containerRef, containerViewRef } = useGridContainer();
+  if (typeof document !== 'undefined') {
+    ensureKeyboardModalityTracking();
+  }
+  const { focusedIndex, setFocusedIndex, handleContainerFocus } = useImageGridKeyboard({
+    items,
+    columns,
+    gridId,
+    isRTL,
+    target: containerRef,
+    overrides: hotkeys,
+    onItemClick,
+  });
+  const { sentinelRef, handleScroll } = useInfiniteLoad({ height, hasMore, isLoading, onLoadMore, containerRef });
+  // Clamp focused index if items shrunk
+  const effectiveFocused = focusedIndex >= items.length ? -1 : focusedIndex;
+  const scrollerProps =
+    height === undefined ? null : webOnlyProps({ style: { height, overflowY: 'auto' }, onScroll: handleScroll });
+  return {
+    knobProps,
+    gutter,
+    columns,
+    gridId,
+    containerViewRef,
+    sentinelRef,
+    setFocusedIndex,
+    handleContainerFocus,
+    effectiveFocused,
+    scrollerProps,
+  };
+};
+
+type ImageGridModel = ReturnType<typeof useImageGridModel>;
+
+interface ImageGridBodyProps<T> extends Pick<ImageGridViewProps<T>, 'items' | 'renderItem' | 'onItemClick'> {
+  model: ImageGridModel;
+  isLoading: boolean;
+}
+
+/** The focusable grid: rows of tiles, the loading-more spinner and the infinite-scroll sentinel. */
+const ImageGridBody = <T,>(body: ImageGridBodyProps<T>) => {
+  const { model, items, renderItem, onItemClick, isLoading } = body;
+  const { t } = useTranslation();
+  const { knobProps, gutter, columns, gridId, effectiveFocused, scrollerProps } = model;
+  const { containerViewRef, sentinelRef, setFocusedIndex, handleContainerFocus } = model;
+  return (
+    <View
+      ref={containerViewRef}
+      role="grid"
+      aria-label={t('Image grid')}
+      aria-colcount={columns}
+      aria-rowcount={Math.ceil(items.length / columns)}
+      aria-activedescendant={effectiveFocused >= 0 ? `${gridId}-item-${effectiveFocused}` : undefined}
+      tabIndex={0}
+      outlineWidth={0}
+      focusStyle={{ outlineWidth: 0 }}
+      focusVisibleStyle={{ outlineWidth: 0 }}
+      onFocus={handleContainerFocus}
+      {...scrollerProps}>
+      <ImageGridRows
+        items={items}
+        columns={columns}
+        gridId={gridId}
+        gutter={gutter}
+        effectiveFocused={effectiveFocused}
+        showKeyboardRing={effectiveFocused >= 0 && wasKeyboardFocus()}
+        // media-19 UNCLAMPED: spread the scale radius fragment, never
+        // `containerRadius` / `cardSurface`. Tile has no padding for
+        // CONTAINER-CAP to bite on.
+        radiusFragment={knobProps.borderRadius}
+        renderItem={renderItem}
+        onItemClick={onItemClick}
+        setFocusedIndex={setFocusedIndex}
+      />
+      {isLoading && items.length > 0 && (
+        <YStack
+          padding="$2"
+          alignItems="center">
+          <Spinner size="small" />
+        </YStack>
+      )}
+      <View
+        ref={sentinelRef}
+        height={1}
+      />
+    </View>
+  );
+};
+
+/** Separates the grid's own props from the stack props the async boundary receives. */
+const splitGridProps = <T,>(props: ImageGridViewProps<T>) => {
+  const { onRetry, columns, tileSize, mediaAspect, height, hotkeys, emptyMessage, ...rest } = props;
+  return { layout: { columns, tileSize, height, hotkeys }, onRetry, mediaAspect, emptyMessage, rest };
+};
+
+const ImageGridView = <T,>(props: ImageGridViewProps<T>) => {
+  const { items, renderItem, onItemClick, onLoadMore, hasMore = false, isLoading = false, error = null } = props;
+  const { layout, onRetry, mediaAspect, emptyMessage, rest } = splitGridProps(props);
+  const { t } = useTranslation();
+  const model = useImageGridModel({ items, onItemClick, onLoadMore, hasMore, isLoading, ...layout });
+  const { loadingEmpty, empty } = gridAsyncState(error, isLoading, items.length);
+
+  // Exactly one of: error → loading skeleton → empty → grid
+  return (
+    <AsyncBoundary
+      compact
+      error={error}
+      onRetry={onRetry}
+      errorTitle={t("Couldn't load images")}
+      emptyTitle={emptyMessage ?? t('No items found')}
+      loading={
+        loadingEmpty ? (
+          <ImageGridSkeleton
+            columns={model.columns}
+            gutter={model.gutter}
+            aspect={resolveMediaAspect(mediaAspect)}
+            loadingLabel={t('Loading')}
+          />
+        ) : (
+          false
+        )
+      }
+      empty={empty}
+      {...rest}>
+      {items.length === 0 ? null : (
+        <ImageGridBody
+          model={model}
+          items={items}
+          renderItem={renderItem}
+          onItemClick={onItemClick}
+          isLoading={isLoading}
+        />
+      )}
+    </AsyncBoundary>
+  );
+};
+
 /**
  * Generic image grid component with keyboard navigation.
  *
@@ -446,188 +737,7 @@ const useInfiniteLoad = ({ height, hasMore, isLoading, onLoadMore, containerRef 
  * />
  * ```
  */
-export const ImageGrid = <T,>({
-  items,
-  renderItem,
-  onItemClick,
-  onLoadMore,
-  hasMore = false,
-  isLoading = false,
-  error = null,
-  onRetry,
-  columns: columnsProp,
-  tileSize,
-  mediaAspect,
-  estimateSize: _estimateSize,
-  overscan: _overscan,
-  height: heightProp,
-  emptyMessage: emptyMessageProp,
-  hotkeys: hotkeyOverrides,
-  ...stackProps
-}: ImageGridProps<T>) => {
-  const { t } = useTranslation();
-  const emptyMessage = emptyMessageProp ?? t('No items found');
-  const { knobProps } = useResolvedKnobs({ component: 'ImageGrid' });
-  const isRTL = useDirection() === 'rtl';
-  // Gutters are the rows' flex `gap`, and every tile takes an equal flex
-  // share of its row (web and native, no CSS calc). A short last row is
-  // topped up with empty tracks so its tiles keep the full-row width.
-  // Never a negative half-gutter margin — that widened scrollWidth past
-  // the viewport at 390 (FB-390-grid-overflow-x).
-  const gapToken = knobProps.gap.gap;
-  const gutter = isNumber(gapToken) ? gapToken : spaceTokenPx(gapToken);
-
-  // Responsive default: a fixed count that looks right on desktop renders
-  // skinny slivers on a phone. Explicit `columns` always wins; a `tileSize`
-  // rung derives the count from the theme's generated ladder at the
-  // live gutter. Otherwise column count is a structural layout decision, so
-  // it consumes the canonical layout size classes
-  // instead of a raw pixel ladder.
-  const { width: windowWidth } = useWindowDimensions();
-  const columns =
-    columnsProp ??
-    (tileSize
-      ? tileColumnsForWidth(windowWidth, tileSizeLadder[tileSize], gutter)
-      : COLUMNS_BY_SIZE_CLASS[getLayoutSizeClass(windowWidth)]);
-  const height = heightProp;
-  const gridId = useId();
-  const containerRef = useRef<HTMLElement | null>(null);
-  const containerViewRef = useDomRefCallback(containerRef);
-  if (typeof document !== 'undefined') {
-    ensureKeyboardModalityTracking();
-  }
-  const { focusedIndex, setFocusedIndex, handleContainerFocus } = useImageGridKeyboard({
-    items,
-    columns,
-    gridId,
-    isRTL,
-    target: containerRef,
-    overrides: hotkeyOverrides,
-    onItemClick,
-  });
-  const { sentinelRef, handleScroll } = useInfiniteLoad({
-    height,
-    hasMore,
-    isLoading,
-    onLoadMore,
-    containerRef,
-  });
-
-  // Error wins over empty; initial load renders the grid twin.
-  const hasError = resolveAsyncStatus({ error }) === 'error';
-
-  // Clamp focused index if items shrunk
-  const effectiveFocused = focusedIndex >= items.length ? -1 : focusedIndex;
-  const showKeyboardRing = effectiveFocused >= 0 && wasKeyboardFocus();
-  const rowCount = Math.ceil(items.length / columns);
-  // media-19 UNCLAMPED: spread the scale radius fragment, never
-  // `containerRadius` / `cardSurface`. Tile has no padding for
-  // CONTAINER-CAP to bite on.
-  const radiusFragment = knobProps.borderRadius;
-
-  const scrollerProps =
-    height === undefined ? null : webOnlyProps({ style: { height, overflowY: 'auto' }, onScroll: handleScroll });
-
-  const gridBody =
-    items.length === 0 ? null : (
-      <View
-        ref={containerViewRef}
-        role="grid"
-        aria-label={t('Image grid')}
-        aria-colcount={columns}
-        aria-rowcount={rowCount}
-        aria-activedescendant={effectiveFocused >= 0 ? `${gridId}-item-${effectiveFocused}` : undefined}
-        tabIndex={0}
-        outlineWidth={0}
-        focusStyle={{ outlineWidth: 0 }}
-        focusVisibleStyle={{ outlineWidth: 0 }}
-        onFocus={handleContainerFocus}
-        {...scrollerProps}>
-        <YStack
-          gap={gutter}
-          maxWidth="100%">
-          {Array.from({ length: rowCount }, (_, row) => {
-            const start = row * columns;
-            const rowItems = items.slice(start, start + columns);
-            return (
-              <XStack
-                key={`${gridId}-row-${row}`}
-                // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui XStack is the cross-platform primitive (no native <tr> on RN); role supplies the accessibility semantics
-                role="row"
-                gap={gutter}>
-                {rowItems.map((item, col) => {
-                  const index = start + col;
-                  const isFocused = effectiveFocused === index;
-                  return (
-                    <ImageGridTile
-                      key={`${gridId}-item-${index}`}
-                      id={`${gridId}-item-${index}`}
-                      isFocused={isFocused}
-                      showRing={isFocused && showKeyboardRing}
-                      clickable={Boolean(onItemClick)}
-                      colIndex={col + 1}
-                      rowIndex={row + 1}
-                      radiusFragment={radiusFragment}
-                      onPress={
-                        onItemClick
-                          ? () => {
-                              setFocusedIndex(index);
-                              onItemClick(item);
-                            }
-                          : undefined
-                      }>
-                      {renderItem(item)}
-                    </ImageGridTile>
-                  );
-                })}
-                {Array.from({ length: columns - rowItems.length }, (_pad, pad) => (
-                  <View
-                    key={`${gridId}-pad-${row}-${pad}`}
-                    {...tileTrack}
-                    aria-hidden
-                  />
-                ))}
-              </XStack>
-            );
-          })}
-        </YStack>
-        {isLoading && items.length > 0 && (
-          <YStack
-            padding="$2"
-            alignItems="center">
-            <Spinner size="small" />
-          </YStack>
-        )}
-        <View
-          ref={sentinelRef}
-          height={1}
-        />
-      </View>
-    );
-
-  // Exactly one of: error → loading skeleton → empty → grid
-  return (
-    <AsyncBoundary
-      compact
-      error={error}
-      onRetry={onRetry}
-      errorTitle={t("Couldn't load images")}
-      emptyTitle={emptyMessage}
-      loading={
-        !hasError && isLoading && items.length === 0 ? (
-          <ImageGridSkeleton
-            columns={columns}
-            gutter={gutter}
-            aspect={resolveMediaAspect(mediaAspect)}
-            loadingLabel={t('Loading')}
-          />
-        ) : (
-          false
-        )
-      }
-      empty={!hasError && items.length === 0}
-      {...stackProps}>
-      {gridBody}
-    </AsyncBoundary>
-  );
-};
+// `estimateSize` / `overscan` are accepted for List parity but unused by the flex grid.
+export const ImageGrid = <T,>({ estimateSize: _estimateSize, overscan: _overscan, ...props }: ImageGridProps<T>) => (
+  <ImageGridView {...props} />
+);

@@ -9,7 +9,7 @@ import {
 import type { KnobProps } from '@repo/theme';
 import type { ComponentProps, KeyboardEvent, ReactNode, RefObject } from 'react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import type { SizeTokens, TamaguiElement } from 'tamagui';
+import type { SizeTokens } from 'tamagui';
 import { ScrollView, Spinner, Text, View, XStack, YStack, isWeb } from 'tamagui';
 
 import { AdaptivePopup } from '../../AdaptivePopup';
@@ -18,8 +18,6 @@ import { Button } from '../../Button';
 import { Field, FieldLayout } from '../../FieldLayout';
 import { FloatingPanel, useViewportGtSm } from '../../FloatingPanel';
 import { Input as InputParts } from '../../InputParts';
-import { queryPermissionState } from '../../shared/capability-preflight';
-import type { CapabilityPreflightResult } from '../../shared/capability-preflight';
 import { formCommonColors, formInputColors } from '../../shared/color-ramps';
 import { pressSlopProps } from '../../shared/press-slop-props';
 import { t } from '../../shared/t';
@@ -35,12 +33,16 @@ import {
 import { zIndex } from '../../shared/z-index';
 import { Skeleton } from '../../Skeleton';
 
-import { detectGeoFormat, formatGeoValue, parseGeoValue } from './geo-value';
+import { coordinateKey } from './geo-types';
+import type { LocatePhase, SearchStatus } from './geo-types';
+import { parseGeoValue } from './geo-value';
 import type { GeocodeFn, GeocodeResult, Geocoder, ReverseGeocodeFn } from './geocoder';
 import { clampLat, clampLng, formatCoordPair, formatPlace, parseLatLngPair, resolveGeocoder } from './geocoder';
 import { useGeocoder } from './geocoder-context';
 import { GeolocationMap } from './GeolocationMap';
-import { createNativeSearchFocus } from './native-search-focus';
+import { focusOrOpenResults } from './search-activation';
+import { useGeoController } from './use-geo-controller';
+import type { GeoController, GeoHandlers } from './use-geo-controller';
 
 export type {
   GeocodeFn,
@@ -51,6 +53,7 @@ export type {
   ReverseGeocodeQuery,
 } from './geocoder';
 export { clampLat, clampLng, formatCoordPair, formatPlace, parseLatLngPair, resolveGeocoder } from './geocoder';
+export { preflightGeolocation } from './geo-locate';
 
 // role="listbox" is a valid ARIA role but outside RN's `Role` union; this web-only
 // bag forwards it to the DOM node without the prop type narrowing it.
@@ -60,84 +63,15 @@ const noLocationLabel = () => t('No location set');
 
 const SEARCH_STATUS_TEST_ID = 'geolocation-search-status';
 
-/** What the search input exposes on both platforms; `isFocused` exists on the native text input only. */
-interface SearchInputHandle {
-  isFocused?: () => boolean;
-  focus: (options?: FocusOptions) => void;
-}
-
 type AnyHandler = NonNullable<ComponentProps<typeof FieldLayout>['onBlur']>;
 
-type LocatePhase = 'idle' | 'locating' | 'error';
-type SearchStatus = 'idle' | 'searching' | 'results' | 'empty' | 'error';
-interface ResolvedAddress {
-  key: string;
-  label: string;
-}
-
-const coordinateKey = ({ lat, lng }: { lat: number; lng: number }): string => `${lat},${lng}`;
-
 /** An error prop is set when it is a non-empty message or `true`. */
-const isErrorValue = (value: string | boolean | undefined): boolean =>
-  value !== undefined && value !== false && value !== '';
+type ErrorProp = string | boolean | undefined;
 
-const SEARCH_DEBOUNCE_MS = 300;
-const ignoreChange = (_value: string): void => undefined;
-const noCleanup = (): void => undefined;
+const isErrorValue = (value: ErrorProp): boolean => value !== undefined && value !== false && value !== '';
+
 const COORD_LINE_HEIGHT = 28;
 const RESULTS_PANEL_SHADOW = '0px 8px 28px rgba(0,0,0,0.12), 0px 2px 6px rgba(0,0,0,0.04)';
-
-/**
- * Geolocation capability pre-flight. Runs BEFORE
- * the locate surface / permission prompt is presented: checks secure context,
- * geolocation API support, and that permission is not hard-denied. A `prompt`
- * permission state passes — the prompt happens inside the stable locate
- * surface, never as a locating-flash-then-fail flicker.
- */
-// oxlint-disable-next-line react-doctor/only-export-components -- public preflight helper consumed through this module path (tests, package exports)
-export const preflightGeolocation = async (): Promise<CapabilityPreflightResult> => {
-  if (typeof navigator === 'undefined' || navigator.geolocation == null) {
-    const insecure = typeof window !== 'undefined' && !window.isSecureContext;
-    return {
-      ok: false,
-      reason: insecure
-        ? t('Geolocation unavailable: insecure context (HTTPS required).')
-        : t('Geolocation unavailable: not supported in this browser.'),
-    };
-  }
-  const permission = await queryPermissionState('geolocation');
-  if (permission === 'denied') {
-    return {
-      ok: false,
-      reason: t('Geolocation unavailable: permission denied. Allow location access in browser settings.'),
-    };
-  }
-  return { ok: true };
-};
-
-/** Runs the preflight and always clears the in-flight flag, even if the preflight throws. */
-const preflightOnce = async (inFlight: { current: boolean }): Promise<CapabilityPreflightResult> => {
-  try {
-    return await preflightGeolocation();
-  } finally {
-    inFlight.current = false;
-  }
-};
-
-const mapGeolocationError = (err: GeolocationPositionError | { message?: string; code?: number }): string => {
-  const code = 'code' in err ? err.code : undefined;
-  if (code === 1) {
-    return t('Location permission denied. Please allow location access.');
-  }
-  if (code === 2) {
-    return t('Location unavailable. Try again or enter coordinates manually.');
-  }
-  if (code === 3) {
-    return t('Location request timed out. Try again.');
-  }
-  const { message } = err;
-  return message !== undefined && message !== '' ? message : t('Failed to get location');
-};
 
 // oxlint-disable-next-line unicorn/prefer-number-coercion -- lenient draft parse: "12e" or "5°" mid-keystroke must read as 12 and 5, which Number() would reject as NaN
 const parseDraftNumber = (text: string): number => Number.parseFloat(text);
@@ -161,28 +95,15 @@ const tryParseCoord = (text: string, clamp: (n: number) => number): number | und
   return clamp(n);
 };
 
-/**
- * Draft Lat/Lng editor hosted inside FloatingPanel.
- * Valid parses commit live — no Apply/Done. Outside/Escape closes the panel;
- * parent flushes any remaining draft via `flushRef` on dismiss.
- */
-const CoordinatesPanel = ({
-  lat,
-  lng,
-  onCommit,
-  flushRef,
-  knobProps,
-  required,
-  hasError,
-}: {
+interface CoordDraftsInput {
   lat: number;
   lng: number;
   onCommit: (lat: number, lng: number) => void;
   flushRef: RefObject<(() => void) | null>;
-  knobProps: KnobProps;
-  required?: boolean;
-  hasError?: boolean;
-}) => {
+}
+
+/** Text drafts for the lat/lng inputs; valid parses commit live and `flushRef` commits whatever remains on dismiss. */
+const useCoordDrafts = ({ lat, lng, onCommit, flushRef }: CoordDraftsInput) => {
   const [latText, setLatText] = useState(String(lat));
   const [lngText, setLngText] = useState(String(lng));
   const [boundPair, setBoundPair] = useState({ lat, lng });
@@ -247,56 +168,99 @@ const CoordinatesPanel = ({
     }
   };
 
+  return { latText, lngText, handleLatChange, handleLngChange, flushDraft };
+};
+
+interface CoordFieldProps {
+  caption: string;
+  value: string;
+  placeholder: string;
+  ariaLabel: string;
+  onChangeText: (text: string) => void;
+  onBlur: () => void;
+  knobProps: KnobProps;
+  required: boolean | undefined;
+  hasError: boolean | undefined;
+}
+
+const CoordField = (props: CoordFieldProps) => {
+  const { caption, value, placeholder, ariaLabel, onChangeText, onBlur, knobProps, required, hasError } = props;
+  return (
+    <YStack gap="$1">
+      <Text
+        fontSize="$1"
+        {...knobProps.body}
+        color={formCommonColors.muted}>
+        {caption}
+      </Text>
+      <InputParts size={knobProps.sizeToken}>
+        <InputParts.Box>
+          <InputParts.Area
+            value={value}
+            onChangeText={onChangeText}
+            onBlur={onBlur}
+            placeholder={placeholder}
+            inputMode="decimal"
+            aria-label={ariaLabel}
+            aria-required={required ? true : undefined}
+            aria-invalid={hasError ? true : undefined}
+          />
+        </InputParts.Box>
+      </InputParts>
+    </YStack>
+  );
+};
+
+/**
+ * Draft Lat/Lng editor hosted inside FloatingPanel.
+ * Valid parses commit live — no Apply/Done. Outside/Escape closes the panel;
+ * parent flushes any remaining draft via `flushRef` on dismiss.
+ */
+const CoordinatesPanel = (props: {
+  lat: number;
+  lng: number;
+  onCommit: (lat: number, lng: number) => void;
+  flushRef: RefObject<(() => void) | null>;
+  knobProps: KnobProps;
+  required?: boolean;
+  hasError?: boolean;
+}) => {
+  const { lat, lng, onCommit, flushRef, knobProps, required, hasError } = props;
+  const { latText, lngText, handleLatChange, handleLngChange, flushDraft } = useCoordDrafts({
+    lat,
+    lng,
+    onCommit,
+    flushRef,
+  });
+
   return (
     <YStack
       testID="geolocation-coords-panel"
       gap="$3"
       minWidth={260}
       {...knobProps.panelPadding}>
-      <YStack gap="$1">
-        <Text
-          fontSize="$1"
-          {...knobProps.body}
-          color={formCommonColors.muted}>
-          {t('Lat')}
-        </Text>
-        <InputParts size={knobProps.sizeToken}>
-          <InputParts.Box>
-            <InputParts.Area
-              value={latText}
-              onChangeText={handleLatChange}
-              onBlur={flushDraft}
-              placeholder={t('-90 to 90')}
-              inputMode="decimal"
-              aria-label={t('Latitude')}
-              aria-required={required ? true : undefined}
-              aria-invalid={hasError ? true : undefined}
-            />
-          </InputParts.Box>
-        </InputParts>
-      </YStack>
-      <YStack gap="$1">
-        <Text
-          fontSize="$1"
-          {...knobProps.body}
-          color={formCommonColors.muted}>
-          {t('Lng')}
-        </Text>
-        <InputParts size={knobProps.sizeToken}>
-          <InputParts.Box>
-            <InputParts.Area
-              value={lngText}
-              onChangeText={handleLngChange}
-              onBlur={flushDraft}
-              placeholder={t('-180 to 180')}
-              inputMode="decimal"
-              aria-label={t('Longitude')}
-              aria-required={required ? true : undefined}
-              aria-invalid={hasError ? true : undefined}
-            />
-          </InputParts.Box>
-        </InputParts>
-      </YStack>
+      <CoordField
+        caption={t('Lat')}
+        value={latText}
+        placeholder={t('-90 to 90')}
+        ariaLabel={t('Latitude')}
+        onChangeText={handleLatChange}
+        onBlur={flushDraft}
+        knobProps={knobProps}
+        required={required}
+        hasError={hasError}
+      />
+      <CoordField
+        caption={t('Lng')}
+        value={lngText}
+        placeholder={t('-180 to 180')}
+        ariaLabel={t('Longitude')}
+        onChangeText={handleLngChange}
+        onBlur={flushDraft}
+        knobProps={knobProps}
+        required={required}
+        hasError={hasError}
+      />
     </YStack>
   );
 };
@@ -642,21 +606,7 @@ const CoordLine = ({
   );
 };
 
-const MapFrame = ({
-  id,
-  knobProps,
-  hasError,
-  interactive,
-  hasValue,
-  mapLat,
-  mapLng,
-  mapHeight,
-  disabled,
-  readOnly,
-  customMap,
-  onMapChange,
-  onKeyDown,
-}: {
+const MapFrame = (props: {
   id?: string;
   knobProps: KnobProps;
   hasError?: boolean;
@@ -670,62 +620,79 @@ const MapFrame = ({
   customMap: ReactNode;
   onMapChange: (lat: number, lng: number) => void;
   onKeyDown: (event: KeyboardEvent) => void;
-}) => (
-  <YStack
-    testID="geolocation-map"
-    id={id}
-    {...knobProps.borderRadius}
-    {...knobProps.inputSurface}
-    borderRadius={clampRadiusForLargeComponent(knobProps.borderRadius.borderRadius)}
-    borderColor={hasError ? formCommonColors.error : formInputColors.border.base}
-    overflow="hidden"
-    height={mapHeight}
-    position="relative"
-    outlineWidth={0}
-    focusStyle={{ outlineWidth: 0 }}
-    focusVisibleStyle={interactive ? overlayFocusRing : { outlineWidth: 0 }}
-    {...(interactive && isWeb
-      ? {
-          tabIndex: 0,
-          role: 'application',
-          'aria-label': t('Location map'),
-          'aria-valuetext': hasValue ? formatCoordPair(mapLat, mapLng) : noLocationLabel(),
-          onKeyDown,
-        }
-      : {})}>
-    {customMap ?? (
-      <GeolocationMap
-        lat={mapLat}
-        lng={mapLng}
-        delta={hasValue ? 0.02 : 40}
-        onChange={onMapChange}
-        disabled={disabled}
-        readOnly={readOnly}
-        hasValue={hasValue}
-      />
-    )}
+}) => {
+  const {
+    id,
+    knobProps,
+    hasError,
+    interactive,
+    hasValue,
+    mapLat,
+    mapLng,
+    mapHeight,
+    disabled,
+    readOnly,
+    customMap,
+    onMapChange,
+    onKeyDown,
+  } = props;
+  return (
+    <YStack
+      testID="geolocation-map"
+      id={id}
+      {...knobProps.borderRadius}
+      {...knobProps.inputSurface}
+      borderRadius={clampRadiusForLargeComponent(knobProps.borderRadius.borderRadius)}
+      borderColor={hasError ? formCommonColors.error : formInputColors.border.base}
+      overflow="hidden"
+      height={mapHeight}
+      position="relative"
+      outlineWidth={0}
+      focusStyle={{ outlineWidth: 0 }}
+      focusVisibleStyle={interactive ? overlayFocusRing : { outlineWidth: 0 }}
+      {...(interactive && isWeb
+        ? {
+            tabIndex: 0,
+            role: 'application',
+            'aria-label': t('Location map'),
+            'aria-valuetext': hasValue ? formatCoordPair(mapLat, mapLng) : noLocationLabel(),
+            onKeyDown,
+          }
+        : {})}>
+      {customMap ?? (
+        <GeolocationMap
+          lat={mapLat}
+          lng={mapLng}
+          delta={hasValue ? 0.02 : 40}
+          onChange={onMapChange}
+          disabled={disabled}
+          readOnly={readOnly}
+          hasValue={hasValue}
+        />
+      )}
 
-    {hasValue ? null : (
-      <YStack
-        testID="geolocation-empty"
-        position="absolute"
-        top={0}
-        right={0}
-        bottom={0}
-        left={0}
-        zIndex={2}
-        alignItems="center"
-        justifyContent="center"
-        pointerEvents="none">
-        <Text
-          {...knobProps.body}
-          color={formCommonColors.muted}>
-          {noLocationLabel()}
-        </Text>
-      </YStack>
-    )}
-  </YStack>
-);
+      {hasValue ? null : (
+        <YStack
+          testID="geolocation-empty"
+          position="absolute"
+          top={0}
+          right={0}
+          bottom={0}
+          left={0}
+          zIndex={2}
+          alignItems="center"
+          justifyContent="center"
+          pointerEvents="none">
+          <Text
+            {...knobProps.body}
+            color={formCommonColors.muted}>
+            {noLocationLabel()}
+          </Text>
+        </YStack>
+      )}
+    </YStack>
+  );
+};
 
 const LocateErrorPanel = ({
   knobProps,
@@ -770,17 +737,7 @@ const LocateErrorPanel = ({
   </YStack>
 );
 
-const MapFooter = ({
-  coordLine,
-  showLocate,
-  disabled,
-  locating,
-  hasValue,
-  locationIcon,
-  onUseMyLocation,
-  expandIcon,
-  onExpand,
-}: {
+const MapFooter = (props: {
   coordLine: ReactNode;
   showLocate: boolean;
   disabled: boolean;
@@ -791,6 +748,8 @@ const MapFooter = ({
   expandIcon?: ReactNode;
   onExpand?: () => void;
 }) => {
+  const { coordLine, showLocate, disabled, locating, hasValue, locationIcon, onUseMyLocation, expandIcon, onExpand } =
+    props;
   const useLocationLabel = t('Use my current location');
   return (
     <XStack
@@ -833,26 +792,7 @@ const MapFooter = ({
   );
 };
 
-const GeoMapSurface = ({
-  id,
-  coordinates,
-  onCommitCoordinates,
-  onUseMyLocation,
-  onRetryLocate,
-  onCloseLocate,
-  onMapChange,
-  disabled,
-  readOnly,
-  locatePhase,
-  locateError,
-  knobProps,
-  locationIcon,
-  expandIcon,
-  renderMap,
-  required,
-  hasError,
-  mapHeight,
-}: {
+const GeoMapSurface = (props: {
   id?: string;
   coordinates: { lat: number; lng: number } | null;
   onCommitCoordinates: (lat: number, lng: number) => void;
@@ -872,6 +812,26 @@ const GeoMapSurface = ({
   hasError?: boolean;
   mapHeight: number;
 }) => {
+  const {
+    id,
+    coordinates,
+    onCommitCoordinates,
+    onUseMyLocation,
+    onRetryLocate,
+    onCloseLocate,
+    onMapChange,
+    disabled,
+    readOnly,
+    locatePhase,
+    locateError,
+    knobProps,
+    locationIcon,
+    expandIcon,
+    renderMap,
+    required,
+    hasError,
+    mapHeight,
+  } = props;
   const [expanded, setExpanded] = useState(false);
   const [coordsOpen, setCoordsOpen] = useState(false);
   const coordsFlushRef = useRef<(() => void) | null>(null);
@@ -1099,785 +1059,541 @@ const GeolocationValueSync = ({
   return null;
 };
 
-// oxlint-disable-next-line react-doctor/no-giant-component -- search, locate and reverse-geocode share one set of generation refs and handlers; splitting them is a separate refactor
-export const Geolocation = ({
-  name,
-  form: formProp,
-  validators,
-  label,
-  labelProps,
-  helperText,
-  error,
-  required,
-  size,
-  id: idProp,
-  value,
-  defaultValue,
-  onChange,
-  onBlur,
-  disabled,
-  readOnly,
-  locationIcon,
-  expandIcon,
-  renderMap,
-  skeleton,
-  compact,
-  geocode: geocodeProp,
-  reverseGeocode: reverseGeocodeProp,
-  geocoder,
-}: GeolocationProps) => {
-  const hydrationTouch = useTouchSurface();
-  const { resolvedForm, knobProps, id } = useFormField({ form: formProp, id: idProp, compact });
-  const resolvedValidators = useResolvedValidators(required, validators, label, name);
-  const glyphColor = useGlyphColor();
-  const resolvedLocationIcon =
-    locationIcon === undefined ? (
-      <NavigationArrowIcon
-        size={16}
-        color={glyphColor}
-      />
-    ) : (
-      locationIcon
-    );
-  const inTableCell = useIsInTableCell();
-  const viewportGtSm = useViewportGtSm();
-  const shouldUseSheet = !isWeb || !viewportGtSm;
-  const contextGeocoder = useGeocoder();
-  const { geocode, reverseGeocode } = resolveGeocoder({
-    geocode: geocodeProp,
-    reverseGeocode: reverseGeocodeProp,
-    geocoder: geocoder === undefined ? (contextGeocoder ?? undefined) : (geocoder ?? undefined),
-  });
-  const searchEnabled = geocode !== undefined && !disabled && !readOnly;
-  const listId = useId();
+interface GeoView {
+  props: GeolocationProps;
+  controller: GeoController;
+  id: string;
+  listId: string;
+  knobProps: ReturnType<typeof useFormField>['knobProps'];
+  glyphColor: string;
+  locationIcon: ReactNode;
+  inTableCell: boolean;
+  shouldUseSheet: boolean;
+  mapHeight: number;
+  displayError: ErrorProp;
+}
 
-  const [locatePhase, setLocatePhase] = useState<LocatePhase>('idle');
-  const [locateError, setLocateError] = useState<string | null>(null);
-  const [preflightError, setPreflightError] = useState<string | undefined>();
-  const [address, setAddress] = useState<ResolvedAddress | null>(null);
-  const [query, setQuery] = useState('');
-  const [resultsOpen, setResultsOpen] = useState(false);
-  const [searchStatus, setSearchStatus] = useState<SearchStatus>('idle');
-  const [results, setResults] = useState<GeocodeResult[]>([]);
-  const [cellOpen, setCellOpen] = useState(false);
-  const preflightingRef = useRef(false);
-  const onValueChangeRef = useRef<(value: string) => void>(ignoreChange);
-  // The value being replaced, so an async locate writes back in the
-  // format the doc arrived in instead of forcing this repo's compact format.
-  const currentValueRef = useRef<string>('');
-  const searchGenRef = useRef(0);
-  const reverseGenRef = useRef(0);
-  const searchRootRef = useRef<TamaguiElement | null>(null);
-  const searchInputRef = useRef<SearchInputHandle | null>(null);
-  const sheetSearchInputRef = useRef<SearchInputHandle | null>(null);
-  const closingSearchRef = useRef(false);
-  // oxlint-disable-next-line react/hook-use-state -- a per-instance tracker created once; it is never replaced, so there is no setter to name
-  const [nativeSearchFocus] = useState(createNativeSearchFocus);
+interface SearchPlacement {
+  sheetHeader?: boolean;
+  editingCell?: boolean;
+}
+
+/** Input events shared by web and native; native adds press/blur hooks that drive the modal results sheet. */
+const searchInputEvents = (view: GeoView, placement: SearchPlacement) => {
+  const { controller, listId } = view;
+  const { box, searchEnabled } = controller;
+  const { nativeSearchFocus, closingSearchRef } = box;
   // Not DOM focus: the tracker's own blur event, pulled out so it reads as such.
   const { blur: releaseSearchFocus } = nativeSearchFocus;
-  // The input owns return focus. FloatingPanel's delayed restore would run
-  // onFocus after dismissal and reopen its own results sheet.
-  const skipResultsReturnFocusRef = useRef(true);
-  const closeSearch = useCallback(
-    (restoreFocus = true) => {
-      if (!isWeb) {
-        nativeSearchFocus.dismiss();
-      }
-      closingSearchRef.current = true;
-      setResultsOpen(false);
-      if (isWeb && restoreFocus) {
-        searchInputRef.current?.focus({ preventScroll: true });
-      }
-      closingSearchRef.current = false;
-    },
-    [nativeSearchFocus],
-  );
-  const queryIsAddressRef = useRef(true);
-  const selectedPlaceRef = useRef<{ key: string; place: GeocodeResult } | null>(null);
-  const locateGenRef = useRef(0);
-  const interactive = !disabled && !readOnly;
-  const interactiveRef = useRef(interactive);
-  useEffect(() => {
-    interactiveRef.current = interactive;
-  }, [interactive]);
-  const cancelLocate = useCallback(() => {
-    locateGenRef.current += 1;
-    setLocatePhase('idle');
-    setLocateError(null);
-  }, []);
-  // Going read-only or disabled drops any locate in flight. The phase resets
-  // during render so no stale error paints; the effect only retires the
-  // generation, which a render must not write.
-  const [wasInteractive, setWasInteractive] = useState(interactive);
-  if (wasInteractive !== interactive) {
-    setWasInteractive(interactive);
-    if (!interactive) {
-      setLocatePhase('idle');
-      setLocateError(null);
+  const sheetHeader = Boolean(placement.sheetHeader);
+  const inputRef = sheetHeader ? box.sheetSearchInputRef : box.searchInputRef;
+  const openResults = () => {
+    if (searchEnabled) {
+      box.setResultsOpen(true);
     }
-  }
-  useEffect(() => {
-    if (!interactive) {
-      locateGenRef.current += 1;
-    }
-  }, [interactive]);
-  useEffect(
-    () => () => {
-      locateGenRef.current += 1;
-      reverseGenRef.current += 1;
-      searchGenRef.current += 1;
-    },
-    [],
-  );
-
-  const applyAddress = useCallback((next: ResolvedAddress | null, intoQuery: boolean) => {
-    setAddress(next);
-    if (intoQuery) {
-      queryIsAddressRef.current = true;
-      setQuery(next?.label ?? '');
-    }
-  }, []);
-
-  const requestPosition = useCallback(() => {
-    if (!interactiveRef.current) {
-      return;
-    }
-    locateGenRef.current += 1;
-    const gen = locateGenRef.current;
-    if (navigator?.geolocation == null) {
-      setLocateError(t('Geolocation unavailable: not supported in this browser.'));
-      setLocatePhase('error');
-      return;
-    }
-    setLocatePhase('locating');
-    setLocateError(null);
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        if (gen !== locateGenRef.current || !interactiveRef.current) {
-          return;
-        }
-        selectedPlaceRef.current = null;
-        queryIsAddressRef.current = true;
-        const lat = clampLat(position.coords.latitude);
-        const lng = clampLng(position.coords.longitude);
-        const previous = currentValueRef.current;
-        onValueChangeRef.current(formatGeoValue({ lat, lng }, detectGeoFormat(previous), previous));
-        setLocatePhase('idle');
-        setLocateError(null);
-        closeSearch();
-        setCellOpen(false);
-      },
-      (err) => {
-        if (gen !== locateGenRef.current || !interactiveRef.current) {
-          return;
-        }
-        setLocateError(mapGeolocationError(err));
-        setLocatePhase('error');
-      },
-      { enableHighAccuracy: true, timeout: 10_000 },
-    );
-  }, [closeSearch]);
-
-  const startLocate = useCallback(async () => {
-    if (disabled || readOnly) {
-      return;
-    }
-    if (preflightingRef.current || locatePhase === 'locating') {
-      return;
-    }
-    preflightingRef.current = true;
-    locateGenRef.current += 1;
-    const gen = locateGenRef.current;
-    const result = await preflightOnce(preflightingRef);
-    if (gen !== locateGenRef.current || !interactiveRef.current) {
-      return;
-    }
-    if (result.ok) {
-      setPreflightError(undefined);
-      requestPosition();
-    } else {
-      setPreflightError(result.reason);
-      setLocatePhase('idle');
-      setLocateError(null);
-    }
-  }, [disabled, readOnly, locatePhase, requestPosition]);
-
-  const runReverse = useCallback(
-    async (lat?: number, lng?: number) => {
-      reverseGenRef.current += 1;
-      const gen = reverseGenRef.current;
-      if (lat === undefined || lng === undefined) {
-        selectedPlaceRef.current = null;
-        applyAddress(null, queryIsAddressRef.current);
-        return;
-      }
-      const key = coordinateKey({ lat, lng });
-      const selected = selectedPlaceRef.current;
-      if (selected?.key === key) {
-        applyAddress({ key, label: formatPlace(selected.place) }, queryIsAddressRef.current);
-        return;
-      }
-      // A new bound pair must not inherit the old address while it resolves.
-      // An independent typed query remains a draft across this transition.
-      applyAddress(null, queryIsAddressRef.current);
-      if (reverseGeocode === undefined) {
-        return;
-      }
-      try {
-        const result = await reverseGeocode({ lat, lng });
-        if (gen !== reverseGenRef.current) {
-          return;
-        }
-        applyAddress(result ? { key, label: formatPlace(result) } : null, queryIsAddressRef.current);
-      } catch {
-        if (gen !== reverseGenRef.current) {
-          return;
-        }
-        applyAddress(null, queryIsAddressRef.current);
-      }
-    },
-    [reverseGeocode, applyAddress],
-  );
-
-  const runSearch = useCallback(
-    async (text: string) => {
-      if (geocode === undefined) {
-        return;
-      }
-      searchGenRef.current += 1;
-      const gen = searchGenRef.current;
-      setSearchStatus('searching');
-      try {
-        const next = await geocode({ query: text });
-        if (gen !== searchGenRef.current) {
-          return;
-        }
-        setResults(next);
-        setSearchStatus(next.length > 0 ? 'results' : 'empty');
-      } catch {
-        if (gen !== searchGenRef.current) {
-          return;
-        }
-        setResults([]);
-        setSearchStatus('error');
-      }
-    },
-    [geocode],
-  );
-
-  useEffect(() => {
-    searchGenRef.current += 1;
-    if (!searchEnabled || !resultsOpen) {
-      return noCleanup;
-    }
-    const trimmed = query.trim();
-    if (queryIsAddressRef.current) {
-      return noCleanup;
-    }
-    if (!trimmed || parseLatLngPair(trimmed)) {
-      // oxlint-disable-next-line react/set-state-in-effect -- an empty query or a typed coordinate pair clears the results of the previous query (no search runs for it)
-      setSearchStatus('idle');
-      setResults([]);
-      return noCleanup;
-    }
-    const handle = setTimeout(() => {
-      void runSearch(trimmed);
-    }, SEARCH_DEBOUNCE_MS);
-    return () => {
-      clearTimeout(handle);
-      searchGenRef.current += 1;
-    };
-    // oxlint-disable-next-line react-doctor/prefer-use-effect-event -- a new geocoder identity must restart the debounced search, so runSearch has to stay a dependency
-  }, [query, resultsOpen, searchEnabled, runSearch]);
-
-  useEffect(() => {
-    if (!resultsOpen || shouldUseSheet) {
-      return noCleanup;
-    }
-    const onDoc = (event: MouseEvent) => {
-      const root = searchRootRef.current;
-      if (root instanceof HTMLElement && event.target instanceof Node && root.contains(event.target)) {
-        return;
-      }
-      closeSearch(false);
-    };
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        closeSearch();
-      }
-    };
-    document.addEventListener('mousedown', onDoc);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDoc);
-      document.removeEventListener('keydown', onKey);
-    };
-    // oxlint-disable-next-line react-doctor/prefer-use-effect-event -- closeSearch is stable (it only depends on the per-instance focus tracker), so the listeners never re-subscribe in practice; useEffectEvent needs React 19.2
-  }, [resultsOpen, shouldUseSheet, closeSearch]);
-
-  const makeHandlers = useCallback(
-    (currentValue: string, onValueChange: (value: string) => void) => {
-      onValueChangeRef.current = onValueChange;
-      currentValueRef.current = currentValue;
-      const coordinates = parseGeoValue(currentValue);
-      const format = detectGeoFormat(currentValue);
-      const write = (lat: number, lng: number) => {
-        cancelLocate();
-        onValueChange(formatGeoValue({ lat: clampLat(lat), lng: clampLng(lng) }, format, currentValue));
-      };
-      return {
-        coordinates,
-        handleCommitCoordinates: (lat: number, lng: number) => {
-          write(lat, lng);
-          selectedPlaceRef.current = null;
-          queryIsAddressRef.current = true;
-        },
-        handleMapChange: (lat: number, lng: number) => {
-          write(lat, lng);
-          selectedPlaceRef.current = null;
-          queryIsAddressRef.current = true;
-        },
-        handleUseMyLocation: () => {
-          void startLocate();
-        },
-        handleRetryLocate: () => {
-          requestPosition();
-        },
-        handleCloseLocate: cancelLocate,
-        handlePick: (result: GeocodeResult) => {
-          reverseGenRef.current += 1;
-          const place = { ...result, lat: clampLat(result.lat), lng: clampLng(result.lng) };
-          selectedPlaceRef.current = { key: coordinateKey(place), place };
-          write(result.lat, result.lng);
-          // A controlled parent may reject or defer the proposal. Keep its
-          // label as a query/candidate until the bound pair actually matches.
-          queryIsAddressRef.current = true;
-          setQuery(formatPlace(result));
-          closeSearch();
-          setCellOpen(false);
-          setSearchStatus('idle');
-        },
-        handlePickPair: (lat: number, lng: number) => {
-          write(lat, lng);
-          selectedPlaceRef.current = null;
-          queryIsAddressRef.current = true;
-          closeSearch();
-          setCellOpen(false);
-          setSearchStatus('idle');
-        },
-        handleClear: () => {
-          cancelLocate();
-          searchGenRef.current += 1;
-          reverseGenRef.current += 1;
-          selectedPlaceRef.current = null;
-          onValueChange('');
-          applyAddress(null, true);
-          setQuery('');
-          setResults([]);
-          setSearchStatus('idle');
-        },
-      };
-    },
-    [startLocate, requestPosition, cancelLocate, applyAddress, closeSearch],
-  );
-
-  // SAFETY: knobProps.sizeToken is always a Tamagui size token; the cast only narrows its string type.
-  const mapHeight = getFieldHeight((size ?? knobProps.sizeToken) as SizeTokens, compact ? 4 : 5, hydrationTouch);
-  const displayError = isErrorValue(error) ? error : preflightError;
-
-  const renderSearch = (
-    handlers: ReturnType<typeof makeHandlers>,
-    opts: { sheetHeader?: boolean; editingCell?: boolean } = {},
-  ) => {
-    const showClear = query !== '' && !disabled && !readOnly;
-    const inputRef = opts.sheetHeader ? sheetSearchInputRef : searchInputRef;
-    const activateNativeSearch = (focusInput = false) => {
-      nativeSearchFocus.activate();
-      if (!searchEnabled || opts.editingCell) {
-        return;
-      }
-      const nativeInput = inputRef.current;
-      // Let first focus open the keyboard before mounting the modal. A restored
-      // input is already focused, so a deliberate new press must open directly.
-      if (nativeInput?.isFocused?.()) {
-        setResultsOpen(true);
-      } else if (focusInput) {
-        nativeInput?.focus();
-      }
-    };
-    const clearSearch = () => {
-      handlers.handleClear();
-      closingSearchRef.current = true;
-      if (isWeb) {
-        inputRef.current?.focus({ preventScroll: true });
-      }
-      closingSearchRef.current = false;
-    };
-    return (
-      <InputParts size={size ?? knobProps.sizeToken}>
-        <InputParts.Box
-          disabled={disabled === true || !searchEnabled}
-          // Keep the square Clear target pressable across the frame's border.
-          style={{ overflow: 'visible' }}
-          {...(opts.sheetHeader
-            ? {
-                borderWidth: 0,
-                borderBottomWidth: 1,
-                borderRadius: 0,
-              }
-            : {})}>
-          <InputParts.Section>
-            <InputParts.Icon adornment="leading">
-              <MagnifyingGlassIcon size={16} />
-            </InputParts.Icon>
-          </InputParts.Section>
-          <InputParts.Section>
-            <InputParts.Area
-              ref={(node) => {
-                inputRef.current = node;
-              }}
-              value={query}
-              disabled={disabled === true || !searchEnabled}
-              placeholder={t('Search address or place')}
-              aria-label={t('Search for a location')}
-              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an <input> carrying role="combobox" is the ARIA 1.2 combobox pattern; the native input has no combobox semantics of its own
-              role="combobox"
-              aria-haspopup="listbox"
-              aria-expanded={resultsOpen}
-              aria-controls={listId}
-              aria-autocomplete="list"
-              data-testid="geolocation-search"
-              onChangeText={(text: string) => {
-                if (!isWeb) {
-                  nativeSearchFocus.activate();
-                }
-                searchGenRef.current += 1;
-                queryIsAddressRef.current = false;
-                setResults([]);
-                setSearchStatus('idle');
-                setQuery(text);
-                if (searchEnabled) {
-                  setResultsOpen(true);
-                }
-              }}
-              onKeyDown={(event: KeyboardEvent) => {
-                if (event.key === 'ArrowDown') {
-                  if (searchEnabled) {
-                    setResultsOpen(true);
-                  }
-                  event.preventDefault();
-                  document
-                    .querySelector<HTMLElement>(`[id="${listId}"] [role='option']:not([aria-disabled='true'])`)
-                    ?.focus();
-                }
-              }}
-              onClick={() => {
-                if (searchEnabled) {
-                  setResultsOpen(true);
-                }
-              }}
-              {...(isWeb
-                ? {}
-                : {
-                    onPressIn: () => {
-                      activateNativeSearch();
-                    },
-                    onAccessibilityTap: () => {
-                      activateNativeSearch(true);
-                    },
-                    onBlur: () => {
-                      releaseSearchFocus(!!opts.sheetHeader, resultsOpen);
-                    },
-                  })}
-              onFocus={() => {
-                // Web opens on a press, typing or ArrowDown only: a panel
-                // that moves focus in on open (a cell editor, a sheet) must
-                // not drop the idle results over the map.
-                const nativeCanOpen = !isWeb && searchEnabled && !opts.editingCell;
-                if (nativeCanOpen && !closingSearchRef.current && nativeSearchFocus.canOpen(!!opts.sheetHeader)) {
-                  setResultsOpen(true);
-                }
-              }}
-            />
-          </InputParts.Section>
-          {showClear ? (
-            <InputParts.Section>
-              <InputParts.Button
-                glyphRing
-                onPress={clearSearch}
-                onKeyDown={(event: KeyboardEvent) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    clearSearch();
-                  }
-                }}
-                aria-label={t('Clear location')}
-                testID="geolocation-search-clear">
-                <InputParts.Icon>
-                  <XIcon size={14} />
-                </InputParts.Icon>
-              </InputParts.Button>
-            </InputParts.Section>
-          ) : null}
-        </InputParts.Box>
-      </InputParts>
-    );
   };
+  const activateNativeSearch = (focusInput = false) => {
+    nativeSearchFocus.activate();
+    if (!searchEnabled || placement.editingCell) {
+      return;
+    }
+    // Let first focus open the keyboard before mounting the modal. A restored
+    // input is already focused, so a deliberate new press must open directly.
+    focusOrOpenResults(inputRef.current, focusInput, () => {
+      box.setResultsOpen(true);
+    });
+  };
+  const nativeOnly = isWeb
+    ? {}
+    : {
+        onPressIn: () => {
+          activateNativeSearch();
+        },
+        onAccessibilityTap: () => {
+          activateNativeSearch(true);
+        },
+        onBlur: () => {
+          releaseSearchFocus(sheetHeader, box.resultsOpen);
+        },
+      };
+  return {
+    ...nativeOnly,
+    onChangeText: (text: string) => {
+      if (!isWeb) {
+        nativeSearchFocus.activate();
+      }
+      controller.typeQuery(text);
+      openResults();
+    },
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key !== 'ArrowDown') {
+        return;
+      }
+      openResults();
+      event.preventDefault();
+      document.querySelector<HTMLElement>(`[id="${listId}"] [role='option']:not([aria-disabled='true'])`)?.focus();
+    },
+    onClick: openResults,
+    onFocus: () => {
+      // Web opens on a press, typing or ArrowDown only: a panel
+      // that moves focus in on open (a cell editor, a sheet) must
+      // not drop the idle results over the map.
+      const nativeCanOpen = !isWeb && searchEnabled && !placement.editingCell;
+      if (nativeCanOpen && !closingSearchRef.current && nativeSearchFocus.canOpen(sheetHeader)) {
+        box.setResultsOpen(true);
+      }
+    },
+  };
+};
 
-  const renderResults = (handlers: ReturnType<typeof makeHandlers>) => (
+const SearchClearButton = (props: { onClear: () => void }) => (
+  <InputParts.Section>
+    <InputParts.Button
+      glyphRing
+      onPress={props.onClear}
+      onKeyDown={(event: KeyboardEvent) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          event.stopPropagation();
+          props.onClear();
+        }
+      }}
+      aria-label={t('Clear location')}
+      testID="geolocation-search-clear">
+      <InputParts.Icon>
+        <XIcon size={14} />
+      </InputParts.Icon>
+    </InputParts.Button>
+  </InputParts.Section>
+);
+
+interface GeoSearchInputProps extends SearchPlacement {
+  view: GeoView;
+  handlers: GeoHandlers;
+}
+
+const GeoSearchInput = (props: GeoSearchInputProps) => {
+  const { view, handlers, sheetHeader } = props;
+  const { controller, knobProps, listId } = view;
+  const { disabled, readOnly, size } = view.props;
+  const { box, searchEnabled } = controller;
+  const inputDisabled = disabled === true || !searchEnabled;
+  const showClear = box.query !== '' && !disabled && !readOnly;
+  const clearSearch = () => {
+    handlers.handleClear();
+    box.refocusSearch(Boolean(sheetHeader));
+  };
+  return (
+    <InputParts size={size ?? knobProps.sizeToken}>
+      <InputParts.Box
+        disabled={inputDisabled}
+        // Keep the square Clear target pressable across the frame's border.
+        style={{ overflow: 'visible' }}
+        {...(sheetHeader
+          ? {
+              borderWidth: 0,
+              borderBottomWidth: 1,
+              borderRadius: 0,
+            }
+          : {})}>
+        <InputParts.Section>
+          <InputParts.Icon adornment="leading">
+            <MagnifyingGlassIcon size={16} />
+          </InputParts.Icon>
+        </InputParts.Section>
+        <InputParts.Section>
+          <InputParts.Area
+            ref={sheetHeader ? box.bindSheetSearchInput : box.bindSearchInput}
+            value={box.query}
+            disabled={inputDisabled}
+            placeholder={t('Search address or place')}
+            aria-label={t('Search for a location')}
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an <input> carrying role="combobox" is the ARIA 1.2 combobox pattern; the native input has no combobox semantics of its own
+            role="combobox"
+            aria-haspopup="listbox"
+            aria-expanded={box.resultsOpen}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            data-testid="geolocation-search"
+            {...searchInputEvents(view, props)}
+          />
+        </InputParts.Section>
+        {showClear ? <SearchClearButton onClear={clearSearch} /> : null}
+      </InputParts.Box>
+    </InputParts>
+  );
+};
+
+const GeoResultsList = (props: { view: GeoView; handlers: GeoHandlers }) => {
+  const { view, handlers } = props;
+  const { box, locate } = view.controller;
+  return (
     <SearchResultsList
-      listId={listId}
-      status={searchStatus}
-      query={query.trim()}
-      results={results}
-      pair={parseLatLngPair(query)}
+      listId={view.listId}
+      status={box.searchStatus}
+      query={box.query.trim()}
+      results={box.results}
+      pair={parseLatLngPair(box.query)}
       onLocate={handlers.handleUseMyLocation}
       onPick={handlers.handlePick}
       onPickPair={handlers.handlePickPair}
-      locateDisabled={disabled === true || locatePhase === 'locating'}
+      locateDisabled={view.props.disabled === true || locate.locatePhase === 'locating'}
     />
   );
+};
 
-  const renderResultsPanel = (handlers: ReturnType<typeof makeHandlers>): ReactNode => {
-    if (!resultsOpen || !searchEnabled) {
-      return null;
-    }
-    if (shouldUseSheet) {
-      return (
-        <FloatingPanel
-          open={resultsOpen}
-          onOpenChange={(open) => {
-            if (open) {
-              setResultsOpen(true);
-            } else {
-              closeSearch();
-            }
-          }}
-          onNativeShow={() => sheetSearchInputRef.current?.focus()}
-          skipReturnFocusRef={skipResultsReturnFocusRef}
-          sheet
-          sheetFill
-          scrollable
-          contentPadding="none"
-          header={renderSearch(handlers, { sheetHeader: true })}
-          trigger=<View
-            testID="geolocation-sheet-trigger"
-            height={1}
-            width="100%"
-          />>
-          <YStack testID="geolocation-results-sheet">{renderResults(handlers)}</YStack>
-        </FloatingPanel>
-      );
-    }
+const GeoResultsPanel = (props: { view: GeoView; handlers: GeoHandlers }) => {
+  const { view, handlers } = props;
+  const { box, searchEnabled } = view.controller;
+  if (!box.resultsOpen || !searchEnabled) {
+    return null;
+  }
+  if (view.shouldUseSheet) {
     return (
-      <YStack
-        position="absolute"
-        top="100%"
-        left={0}
-        right={0}
-        zIndex={zIndex.dropdown}
-        backgroundColor="$color1"
-        borderWidth={1}
-        borderColor={formInputColors.border.base}
-        borderRadius={knobProps.borderRadius.borderRadius}
-        overflow="hidden"
-        style={{ boxShadow: RESULTS_PANEL_SHADOW }}>
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          maxHeight={mapHeight * 1.5}>
-          {renderResults(handlers)}
-        </ScrollView>
-      </YStack>
-    );
-  };
-
-  const renderFormBody = (
-    currentValue: string,
-    onValueChange: (v: string) => void,
-    editingCell = false,
-    resolvedError: string | boolean | undefined = displayError,
-  ): ReactNode => {
-    const handlers = makeHandlers(currentValue, onValueChange);
-    const { coordinates } = handlers;
-    const key = coordinates ? coordinateKey(coordinates) : null;
-    const selected = selectedPlaceRef.current;
-    const selectedLabel = selected?.key === key ? formatPlace(selected.place) : null;
-    const resolvedLabel = address?.key === key ? address.label : null;
-    const pairLabel = coordinates ? formatCoordPair(coordinates.lat, coordinates.lng) : null;
-    const displayAddress = selectedLabel ?? resolvedLabel ?? pairLabel;
-
-    if (inTableCell && !editingCell) {
-      const face = (
-        <CellFace
-          address={displayAddress}
-          coordinates={coordinates}
-          onOpen={
-            !disabled && !readOnly
-              ? () => {
-                  setCellOpen(true);
-                }
-              : undefined
+      <FloatingPanel
+        open={box.resultsOpen}
+        onOpenChange={(open) => {
+          if (open) {
+            box.setResultsOpen(true);
+          } else {
+            box.closeSearch();
           }
-        />
-      );
-      if (readOnly || disabled) {
-        return face;
-      }
-      return (
-        <FloatingPanel
-          open={cellOpen}
-          onOpenChange={setCellOpen}
-          disabled={disabled}
-          widthMode="at-least-trigger"
-          contentPadding="none"
-          trigger={face}>
-          <YStack
-            minWidth={260}
-            maxWidth={420}>
-            {renderFormBody(currentValue, onValueChange, true, resolvedError)}
-          </YStack>
-        </FloatingPanel>
-      );
-    }
-
-    if (readOnly) {
-      return (
-        <YStack gap="$2">
-          <XStack
-            testID="geolocation-readonly-address"
-            alignItems="center"
-            gap="$2"
-            minHeight={25}>
-            <MapPinIcon
-              size={14}
-              color={glyphColor}
-            />
-            <Text
-              fontSize="$4"
-              lineHeight={25}
-              color="$color12">
-              {displayAddress ?? noLocationLabel()}
-            </Text>
-          </XStack>
-          <GeoMapSurface
-            id={id}
-            coordinates={coordinates}
-            onCommitCoordinates={handlers.handleCommitCoordinates}
-            onUseMyLocation={handlers.handleUseMyLocation}
-            onRetryLocate={handlers.handleRetryLocate}
-            onCloseLocate={handlers.handleCloseLocate}
-            onMapChange={handlers.handleMapChange}
-            disabled={disabled === true}
-            readOnly
-            locatePhase={locatePhase}
-            locateError={locateError}
-            knobProps={knobProps}
-            locationIcon={resolvedLocationIcon}
-            expandIcon={expandIcon}
-            renderMap={renderMap}
-            required={required}
-            hasError={isErrorValue(resolvedError)}
-            mapHeight={mapHeight}
+        }}
+        onNativeShow={() => box.sheetSearchInputRef.current?.focus()}
+        skipReturnFocusRef={box.skipResultsReturnFocusRef}
+        sheet
+        sheetFill
+        scrollable
+        contentPadding="none"
+        header={
+          <GeoSearchInput
+            view={view}
+            handlers={handlers}
+            sheetHeader
+          />
+        }
+        trigger=<View
+          testID="geolocation-sheet-trigger"
+          height={1}
+          width="100%"
+        />>
+        <YStack testID="geolocation-results-sheet">
+          <GeoResultsList
+            view={view}
+            handlers={handlers}
           />
         </YStack>
-      );
-    }
+      </FloatingPanel>
+    );
+  }
+  return (
+    <YStack
+      position="absolute"
+      top="100%"
+      left={0}
+      right={0}
+      zIndex={zIndex.dropdown}
+      backgroundColor="$color1"
+      borderWidth={1}
+      borderColor={formInputColors.border.base}
+      borderRadius={view.knobProps.borderRadius.borderRadius}
+      overflow="hidden"
+      style={{ boxShadow: RESULTS_PANEL_SHADOW }}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        maxHeight={view.mapHeight * 1.5}>
+        <GeoResultsList
+          view={view}
+          handlers={handlers}
+        />
+      </ScrollView>
+    </YStack>
+  );
+};
 
-    const resultsPanel = renderResultsPanel(handlers);
+interface GeoBodyProps {
+  view: GeoView;
+  currentValue: string;
+  onValueChange: (value: string) => void;
+  editingCell?: boolean;
+  resolvedError: ErrorProp;
+}
 
-    return (
-      <YStack gap="$2">
-        <YStack
-          ref={(node) => {
-            searchRootRef.current = node;
-          }}
-          position="relative"
-          testID="geolocation-search-anchor"
-          data-sheet={shouldUseSheet ? 'true' : 'false'}>
-          {renderSearch(handlers, { editingCell })}
-          {resultsPanel}
-        </YStack>
-        <GeoMapSurface
-          id={id}
-          coordinates={coordinates}
-          onCommitCoordinates={handlers.handleCommitCoordinates}
-          onUseMyLocation={handlers.handleUseMyLocation}
-          onRetryLocate={handlers.handleRetryLocate}
-          onCloseLocate={handlers.handleCloseLocate}
-          onMapChange={handlers.handleMapChange}
-          disabled={disabled === true}
-          readOnly={false}
-          locatePhase={locatePhase}
-          locateError={locateError}
-          knobProps={knobProps}
-          locationIcon={resolvedLocationIcon}
-          expandIcon={expandIcon}
-          renderMap={renderMap}
-          required={required}
-          hasError={isErrorValue(resolvedError)}
-          mapHeight={mapHeight}
+/** The address line: a picked place, else the reverse-geocoded label, else the bare pair. */
+const displayAddressFor = (controller: GeoController, coordinates: ReturnType<typeof parseGeoValue>) => {
+  const key = coordinates ? coordinateKey(coordinates) : null;
+  const selected = controller.refs.selectedPlaceRef.current;
+  const selectedLabel = selected?.key === key ? formatPlace(selected.place) : null;
+  const { address } = controller;
+  const resolvedLabel = address?.key === key ? address.label : null;
+  const pairLabel = coordinates ? formatCoordPair(coordinates.lat, coordinates.lng) : null;
+  return selectedLabel ?? resolvedLabel ?? pairLabel;
+};
+
+interface GeoMapProps {
+  view: GeoView;
+  handlers: GeoHandlers;
+  resolvedError: ErrorProp;
+  readOnly: boolean;
+  editingCell?: boolean;
+}
+
+const GeoMapForView = ({ view, handlers, resolvedError, readOnly }: GeoMapProps) => {
+  const { locate } = view.controller;
+  const { disabled, expandIcon, renderMap, required } = view.props;
+  return (
+    <GeoMapSurface
+      id={view.id}
+      coordinates={handlers.coordinates}
+      onCommitCoordinates={handlers.handleCommitCoordinates}
+      onUseMyLocation={handlers.handleUseMyLocation}
+      onRetryLocate={handlers.handleRetryLocate}
+      onCloseLocate={handlers.handleCloseLocate}
+      onMapChange={handlers.handleMapChange}
+      disabled={disabled === true}
+      readOnly={readOnly}
+      locatePhase={locate.locatePhase}
+      locateError={locate.locateError}
+      knobProps={view.knobProps}
+      locationIcon={view.locationIcon}
+      expandIcon={expandIcon}
+      renderMap={renderMap}
+      required={required}
+      hasError={isErrorValue(resolvedError)}
+      mapHeight={view.mapHeight}
+    />
+  );
+};
+
+const GeoReadOnlyBody = (props: GeoMapProps & { displayAddress: string | null }) => (
+  <YStack gap="$2">
+    <XStack
+      testID="geolocation-readonly-address"
+      alignItems="center"
+      gap="$2"
+      minHeight={25}>
+      <MapPinIcon
+        size={14}
+        color={props.view.glyphColor}
+      />
+      <Text
+        fontSize="$4"
+        lineHeight={25}
+        color="$color12">
+        {props.displayAddress ?? noLocationLabel()}
+      </Text>
+    </XStack>
+    <GeoMapForView {...props} />
+  </YStack>
+);
+
+const GeoEditableBody = (props: GeoMapProps) => {
+  const { view, handlers } = props;
+  const { bindSearchRoot } = view.controller.box;
+  return (
+    <YStack gap="$2">
+      <YStack
+        ref={bindSearchRoot}
+        position="relative"
+        testID="geolocation-search-anchor"
+        data-sheet={view.shouldUseSheet ? 'true' : 'false'}>
+        <GeoSearchInput
+          view={view}
+          handlers={handlers}
+          editingCell={props.editingCell}
+        />
+        <GeoResultsPanel
+          view={view}
+          handlers={handlers}
         />
       </YStack>
-    );
-  };
+      <GeoMapForView {...props} />
+    </YStack>
+  );
+};
 
-  if (skeleton) {
+const GeoFormBody = (props: GeoBodyProps) => {
+  const { view, currentValue, onValueChange, editingCell = false, resolvedError } = props;
+  const { controller } = view;
+  const { disabled, readOnly } = view.props;
+  const { cellOpen, setCellOpen } = controller;
+  const handlers = controller.makeHandlers(currentValue, onValueChange);
+  const displayAddress = displayAddressFor(controller, handlers.coordinates);
+  const canInteract = !disabled && !readOnly;
+
+  if (view.inTableCell && !editingCell) {
+    const face = (
+      <CellFace
+        address={displayAddress}
+        coordinates={handlers.coordinates}
+        onOpen={
+          canInteract
+            ? () => {
+                setCellOpen(true);
+              }
+            : undefined
+        }
+      />
+    );
+    if (!canInteract) {
+      return face;
+    }
     return (
-      <FieldLayout
-        id={id}
-        label={label}
-        size={size}
-        knobProps={knobProps}>
-        <YStack gap="$2">
-          <Skeleton
-            variant="rounded"
-            width="100%"
-            height={44}
-          />
-          <Skeleton
-            variant="rounded"
-            width="100%"
-            height={mapHeight}
+      <FloatingPanel
+        open={cellOpen}
+        onOpenChange={setCellOpen}
+        disabled={disabled}
+        widthMode="at-least-trigger"
+        contentPadding="none"
+        trigger={face}>
+        <YStack
+          minWidth={260}
+          maxWidth={420}>
+          <GeoFormBody
+            {...props}
+            editingCell
           />
         </YStack>
-      </FieldLayout>
+      </FloatingPanel>
     );
   }
 
-  const wrap = (
-    currentValue: string,
-    onValueChange: (v: string) => void,
-    resolvedError?: string | boolean,
-    fieldBlur?: AnyHandler,
-  ) => {
-    const coordinates = parseGeoValue(currentValue);
-    const taughtHelper =
-      helperText ?? (!coordinates && !readOnly ? t('Search, tap the map, or use your location.') : undefined);
+  const mapProps = { view, handlers, resolvedError, editingCell };
+  if (readOnly) {
     return (
-      <FieldLayout
-        id={id}
-        label={label}
-        labelProps={labelProps}
-        error={resolvedError ?? displayError}
-        helperText={inTableCell ? undefined : taughtHelper}
-        required={required}
-        size={size}
-        knobProps={knobProps}
-        onBlur={fieldBlur ?? onBlur}
-        disabled={disabled}>
-        <GeolocationValueSync
-          value={currentValue}
-          runReverse={runReverse}
-        />
-        {renderFormBody(currentValue, onValueChange, false, resolvedError)}
-      </FieldLayout>
+      <GeoReadOnlyBody
+        {...mapProps}
+        readOnly
+        displayAddress={displayAddress}
+      />
     );
+  }
+  return (
+    <GeoEditableBody
+      {...mapProps}
+      readOnly={false}
+    />
+  );
+};
+
+const GeoSkeleton = ({ view }: { view: GeoView }) => (
+  <FieldLayout
+    id={view.id}
+    label={view.props.label}
+    size={view.props.size}
+    knobProps={view.knobProps}>
+    <YStack gap="$2">
+      <Skeleton
+        variant="rounded"
+        width="100%"
+        height={44}
+      />
+      <Skeleton
+        variant="rounded"
+        width="100%"
+        height={view.mapHeight}
+      />
+    </YStack>
+  </FieldLayout>
+);
+
+interface GeoFrameProps extends GeoBodyProps {
+  fieldBlur?: AnyHandler;
+}
+
+const GeoFrame = (props: GeoFrameProps) => {
+  const { view, currentValue, resolvedError, fieldBlur } = props;
+  const { label, labelProps, helperText, required, size, onBlur, disabled, readOnly } = view.props;
+  const taughtHelper =
+    helperText ??
+    (!parseGeoValue(currentValue) && !readOnly ? t('Search, tap the map, or use your location.') : undefined);
+  return (
+    <FieldLayout
+      id={view.id}
+      label={label}
+      labelProps={labelProps}
+      error={resolvedError ?? view.displayError}
+      helperText={view.inTableCell ? undefined : taughtHelper}
+      required={required}
+      size={size}
+      knobProps={view.knobProps}
+      onBlur={fieldBlur ?? onBlur}
+      disabled={disabled}>
+      <GeolocationValueSync
+        value={currentValue}
+        runReverse={view.controller.runReverse}
+      />
+      <GeoFormBody {...props} />
+    </FieldLayout>
+  );
+};
+
+/** Bare use falls back to the package navigation-arrow glyph. */
+const DefaultLocationIcon = ({ color }: { color: string }) => (
+  <NavigationArrowIcon
+    size={16}
+    color={color}
+  />
+);
+
+/** Explicit `geocode`/`reverseGeocode` win over the `geocoder` bag, which wins over the nearest provider; `null` opts out. */
+const useResolvedGeocoder = ({ geocode, reverseGeocode, geocoder }: GeolocationProps) => {
+  const contextGeocoder = useGeocoder();
+  return resolveGeocoder({
+    geocode,
+    reverseGeocode,
+    geocoder: geocoder === undefined ? (contextGeocoder ?? undefined) : (geocoder ?? undefined),
+  });
+};
+
+/** Everything the field's parts read: form wiring, platform flags, geocoder, controller and derived chrome. */
+const useGeoView = (props: GeolocationProps) => {
+  const { form, id: idProp, compact, required, validators, label, name, locationIcon, size, error } = props;
+  const { disabled, readOnly } = props;
+  const hydrationTouch = useTouchSurface();
+  const { resolvedForm, knobProps, id } = useFormField({ form, id: idProp, compact });
+  const resolvedValidators = useResolvedValidators(required, validators, label, name);
+  const glyphColor = useGlyphColor();
+  const inTableCell = useIsInTableCell();
+  const viewportGtSm = useViewportGtSm();
+  const { geocode, reverseGeocode } = useResolvedGeocoder(props);
+  const listId = useId();
+  const shouldUseSheet = !isWeb || !viewportGtSm;
+  const controller = useGeoController({ geocode, reverseGeocode, disabled, readOnly, shouldUseSheet });
+  const view: GeoView = {
+    props,
+    controller,
+    id,
+    listId,
+    knobProps,
+    glyphColor,
+    locationIcon: locationIcon === undefined ? <DefaultLocationIcon color={glyphColor} /> : locationIcon,
+    inTableCell,
+    shouldUseSheet,
+    // SAFETY: knobProps.sizeToken is always a Tamagui size token; the cast only narrows its string type.
+    mapHeight: getFieldHeight((size ?? knobProps.sizeToken) as SizeTokens, props.compact ? 4 : 5, hydrationTouch),
+    displayError: isErrorValue(error) ? error : controller.locate.preflightError,
   };
+  return { view, resolvedForm, resolvedValidators };
+};
+
+export const Geolocation = (props: GeolocationProps) => {
+  const { name, value, defaultValue, onChange, onBlur, skeleton } = props;
+  const { view, resolvedForm, resolvedValidators } = useGeoView(props);
+
+  if (skeleton) {
+    return <GeoSkeleton view={view} />;
+  }
 
   if (!resolvedForm || name === undefined || name === '') {
-    // oxlint-disable-next-line react/refs -- the field's latest-value and handler refs are written while rendering so async locate/search callbacks always see the current props; they are only read from callbacks
-    return wrap(value ?? '', (v) => onChange?.(v));
+    return (
+      <GeoFrame
+        view={view}
+        currentValue={value ?? ''}
+        onValueChange={(v) => onChange?.(v)}
+        resolvedError={undefined}
+      />
+    );
   }
 
   return (
@@ -1886,20 +1602,20 @@ export const Geolocation = ({
       name={name}
       defaultValue={defaultValue}
       validators={resolvedValidators}>
-      {(field) => {
-        const resolvedError = getFieldError(field, displayError);
-        return wrap(
-          field.state.value || '',
-          (v) => {
+      {(field) => (
+        <GeoFrame
+          view={view}
+          currentValue={field.state.value || ''}
+          onValueChange={(v) => {
             // SAFETY: the field is bound to this component's string value, so handleChange accepts the string it is given.
             // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the field API's value type is erased to `never` for a form of unknown shape
             field.handleChange(v as never);
             onChange?.(v);
-          },
-          resolvedError,
-          mergeFieldHandler(field, 'handleBlur', onBlur),
-        );
-      }}
+          }}
+          resolvedError={getFieldError(field, view.displayError)}
+          fieldBlur={mergeFieldHandler(field, 'handleBlur', onBlur)}
+        />
+      )}
     </Field>
   );
 };

@@ -15,46 +15,41 @@ import { OTPInput, extractOtpCode, otpCellHeightPx } from './index';
 // oxlint-disable-next-line unicorn/prefer-number-coercion -- Number() yields NaN for '12px'; parseFloat strips the unit
 const parsePx = (value: string): number => Number.parseFloat(value);
 
+const RADIUS_TOKEN_PX = new Map([
+  ['0', 0],
+  ['2', 5],
+  ['4', 9],
+  ['6', 16],
+  ['12', 50],
+]);
+
+const isRadiusAtom = (c: string) => c.startsWith('_btlr-') || /^_br\d/u.test(c) || c.startsWith('_br-');
+
+/** Radius in px encoded in an atomic CSS class: a literal `Npx`, a `t-radius-N` token, or a zero atom. */
+const atomRadiusPx = (atom: string): number | undefined => {
+  // oxlint-disable-next-line sonarjs/super-linear-regex -- atom is a short CSS class name
+  const px = /(?<value>\d+(?:\.\d+)?)px$/u.exec(atom);
+  if (px) {
+    return Number(px.groups?.value);
+  }
+  const token = /t-radius-(?<step>\d+)$/u.exec(atom);
+  if (token) {
+    return RADIUS_TOKEN_PX.get(token.groups?.step ?? '');
+  }
+  return atom.endsWith('-0') ? 0 : undefined;
+};
+
 const paintedRadiusPx = (el: HTMLElement): number => {
   const inline = el.style.borderRadius;
   if (inline !== '') {
     return parsePx(inline) || 0;
   }
-  const atom = el.className
-    .split(/\s+/u)
-    .find((c) => c.startsWith('_btlr-') || /^_br\d/u.test(c) || c.startsWith('_br-'));
-  if (atom !== undefined) {
-    // oxlint-disable-next-line sonarjs/super-linear-regex -- atom is a short CSS class name
-    const px = /(?<value>\d+(?:\.\d+)?)px$/u.exec(atom);
-    if (px) {
-      return Number(px.groups?.value);
-    }
-    const token = /t-radius-(?<step>\d+)$/u.exec(atom);
-    if (token) {
-      const tokenPx = new Map([
-        ['0', 0],
-        ['2', 5],
-        ['4', 9],
-        ['6', 16],
-        ['12', 50],
-      ]);
-      const n = tokenPx.get(token.groups?.step ?? '');
-      if (n !== undefined) {
-        return n;
-      }
-    }
-    if (atom.endsWith('-0') || atom === '_btlr-0') {
-      return 0;
-    }
+  const atom = el.className.split(/\s+/u).find(isRadiusAtom);
+  const fromAtom = atom === undefined ? undefined : atomRadiusPx(atom);
+  if (fromAtom !== undefined) {
+    return fromAtom;
   }
-  const computed = getComputedStyle(el).borderTopLeftRadius;
-  if (computed !== '') {
-    const n = parsePx(computed);
-    if (!Number.isNaN(n)) {
-      return n;
-    }
-  }
-  return Number.NaN;
+  return parsePx(getComputedStyle(el).borderTopLeftRadius);
 };
 
 describe(OTPInput, () => {

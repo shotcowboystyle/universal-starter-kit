@@ -287,33 +287,34 @@ const CheckboxGroupItems = ({ id, options, orientation, card, ...itemProps }: Ch
   );
 };
 
-export const CheckboxGroup = ({
-  name,
-  form: formProp,
-  validators,
-  label,
-  labelProps,
-  helperText,
-  error,
-  required,
-  disabled,
-  readOnly,
-  size,
-  id: idProp,
-  value,
-  defaultValue,
-  onChange,
-  // oxlint-disable-next-line typescript/no-deprecated -- the documented alias for `onChange` stays wired until it is removed from the API
-  onValueChange,
-  onBlur,
-  options,
-  orientation = 'vertical',
-  checkboxProps,
-  children,
-  skeleton,
-  compact,
-  card,
-}: CheckboxGroupProps) => {
+export const CheckboxGroup = (componentProps: CheckboxGroupProps) => {
+  const {
+    name,
+    form: formProp,
+    validators,
+    label,
+    labelProps,
+    helperText,
+    error,
+    required,
+    disabled,
+    readOnly,
+    size,
+    id: idProp,
+    value,
+    defaultValue,
+    onChange,
+    // oxlint-disable-next-line typescript/no-deprecated -- the documented alias for `onChange` stays wired until it is removed from the API
+    onValueChange,
+    onBlur,
+    options,
+    orientation = 'vertical',
+    checkboxProps,
+    children,
+    skeleton,
+    compact,
+    card,
+  } = componentProps;
   // Canonical `onChange` and the alias `onValueChange` both fire from the
   // single emit site below (same reconciliation as Switch).
   const handleValueChange = (newValues: string[]) => {

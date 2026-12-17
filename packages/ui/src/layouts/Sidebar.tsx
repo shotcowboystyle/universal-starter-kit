@@ -76,78 +76,57 @@ interface SidebarRowProps {
   onAccent: ReturnType<typeof useReadableTextOn>;
 }
 
-const SidebarRow = ({ item, itemIdx, itemCount, knobProps, rowPad, onAccent }: SidebarRowProps) => {
-  // Tamagui maps `focusVisibleStyle` onto mouse :focus; track keyboard
-  // modality and paint the inset ring ourselves (ToggleGroup precedent).
-  const [kbFocused, setKbFocused] = useState(false);
+/** The row's pressable semantics: tab stop, keyboard activation, and the keyboard-only focus ring. */
+const pressableRowProps = (
+  handlePress: () => void,
+  kbRing: ReturnType<typeof ensureFocusVisibleRing> | null,
+  setKbFocused: (focused: boolean) => void,
+) => ({
+  role: 'button' as const,
+  tabIndex: 0,
+  outlineWidth: 0,
+  focusStyle: { outlineWidth: 0 },
+  // Rest and mouse-focus paint no ring.
+  // Keyboard-origin ring also rides focusVisibleStyle
+  // so Tamagui cannot zero outlineWidth on :focus-visible.
+  focusVisibleStyle: kbRing ?? { outlineWidth: 0 },
+  ...(kbRing ?? { outlineWidth: 0 }),
+  onFocus: () => {
+    if (wasKeyboardFocus()) {
+      setKbFocused(true);
+    }
+  },
+  onBlur: () => {
+    setKbFocused(false);
+  },
+  onKeyDown: (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handlePress();
+    }
+  },
+});
+
+const SidebarRowBody = ({
+  item,
+  knobProps,
+  ink,
+  metaInk,
+}: {
+  item: SidebarItem;
+  knobProps: KnobProps;
+  ink: string;
+  metaInk: string;
+}) => {
   const hasIcon = Boolean(item.icon);
-  const { onPress: handlePress } = item;
-  const position = getGroupPosition(itemIdx, itemCount);
-  const corners = stackRadiusProps(position, knobProps.borderRadius.borderRadius);
-  const activeInk = item.active === true && onAccent != null && onAccent !== '' ? onAccent : undefined;
-  const ink = activeInk ?? componentColors.text.primary;
-  const metaInk = activeInk ?? knobProps.textAccentColor;
-  const pressable = Boolean(handlePress);
-  const kbRing = kbFocused
-    ? ensureFocusVisibleRing({
-        outlineOffset: -2,
-        outlineColor: activeInk ?? '$outlineColor',
-      })
-    : null;
-  // `color` sets the icon's inherited color; Tamagui forwards it at runtime
-  // but the RN-flavored View prop type omits it, so it rides a spread.
-  const iconInk = { color: metaInk };
   return (
-    <XStack
-      data-group-position={position}
-      data-sidebar-row="true"
-      data-active={item.active ? true : undefined}
-      aria-current={item.active ? 'page' : undefined}
-      alignItems="center"
-      width="100%"
-      alignSelf="stretch"
-      // SAFETY: sizeToken is a size-knob token name, which is a valid size token key.
-      minHeight={knobProps.sizeToken as SizeTokens}
-      paddingHorizontal={rowPad}
-      overflow="hidden"
-      {...knobProps.gap}
-      {...corners}
-      {...rowFill(item.active === true, corners)}
-      cursor={pressable ? 'pointer' : 'default'}
-      userSelect="none"
-      onPress={handlePress}
-      {...transitionProps(knobProps.transition)}
-      {...(pressable
-        ? {
-            role: 'button' as const,
-            tabIndex: 0,
-            outlineWidth: 0,
-            focusStyle: { outlineWidth: 0 },
-            // Rest and mouse-focus paint no ring.
-            // Keyboard-origin ring also rides focusVisibleStyle
-            // so Tamagui cannot zero outlineWidth on :focus-visible.
-            focusVisibleStyle: kbRing ?? { outlineWidth: 0 },
-            ...(kbRing ?? { outlineWidth: 0 }),
-            onFocus: () => {
-              if (wasKeyboardFocus()) {
-                setKbFocused(true);
-              }
-            },
-            onBlur: () => {
-              setKbFocused(false);
-            },
-            onKeyDown: (e: React.KeyboardEvent) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                handlePress?.();
-              }
-            },
-          }
-        : undefined)}>
+    <>
       {hasIcon ? (
         <YStack
           flexShrink={0}
-          {...iconInk}>
+          // `color` sets the icon's inherited color; Tamagui forwards it at runtime
+          // but the RN-flavored View prop type omits it, so it rides a spread.
+          {...{ color: metaInk }}>
           {item.icon}
         </YStack>
       ) : null}
@@ -180,6 +159,54 @@ const SidebarRow = ({ item, itemIdx, itemCount, knobProps, rowPad, onAccent }: S
           ({item.count})
         </Text>
       )}
+    </>
+  );
+};
+
+const activeInkOf = ({ active, onAccent }: { active: boolean | undefined; onAccent: SidebarRowProps['onAccent'] }) =>
+  active === true && onAccent != null && onAccent !== '' ? onAccent : undefined;
+
+const SidebarRow = ({ item, itemIdx, itemCount, knobProps, rowPad, onAccent }: SidebarRowProps) => {
+  // Tamagui maps `focusVisibleStyle` onto mouse :focus; track keyboard
+  // modality and paint the inset ring ourselves (ToggleGroup precedent).
+  const [kbFocused, setKbFocused] = useState(false);
+  const { onPress: handlePress } = item;
+  const position = getGroupPosition(itemIdx, itemCount);
+  const corners = stackRadiusProps(position, knobProps.borderRadius.borderRadius);
+  const activeInk = activeInkOf({ active: item.active, onAccent });
+  const kbRing = kbFocused
+    ? ensureFocusVisibleRing({
+        outlineOffset: -2,
+        outlineColor: activeInk ?? '$outlineColor',
+      })
+    : null;
+  return (
+    <XStack
+      data-group-position={position}
+      data-sidebar-row="true"
+      data-active={item.active ? true : undefined}
+      aria-current={item.active ? 'page' : undefined}
+      alignItems="center"
+      width="100%"
+      alignSelf="stretch"
+      // SAFETY: sizeToken is a size-knob token name, which is a valid size token key.
+      minHeight={knobProps.sizeToken as SizeTokens}
+      paddingHorizontal={rowPad}
+      overflow="hidden"
+      {...knobProps.gap}
+      {...corners}
+      {...rowFill(item.active === true, corners)}
+      cursor={handlePress ? 'pointer' : 'default'}
+      userSelect="none"
+      onPress={handlePress}
+      {...transitionProps(knobProps.transition)}
+      {...(handlePress ? pressableRowProps(handlePress, kbRing, setKbFocused) : undefined)}>
+      <SidebarRowBody
+        item={item}
+        knobProps={knobProps}
+        ink={activeInk ?? componentColors.text.primary}
+        metaInk={activeInk ?? knobProps.textAccentColor}
+      />
     </XStack>
   );
 };

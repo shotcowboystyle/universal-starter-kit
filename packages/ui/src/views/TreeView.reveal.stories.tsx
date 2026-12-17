@@ -33,28 +33,58 @@ const meta: Meta<typeof TreeView> = {
 export default meta;
 type Story = StoryObj<typeof TreeView>;
 
+/** Odd rows render taller (NaN, from non-item ids, is not odd). */
+const isTallRow = (node: TreeNode): boolean => Number(node.id.replace('item-', '')) % 2 === 1;
+
 /** Odd rows render taller with a detail line, so the 500-item fixtures have variable heights. */
 const renderVariableHeightNode = (node: TreeNode) => {
-  const index = Number(node.id.replace('item-', ''));
+  const tall = isTallRow(node);
   return (
     <YStack
-      minHeight={Number.isFinite(index) && index % 2 ? 80 : 32}
+      minHeight={tall ? 80 : 32}
       justifyContent="center">
       <Text>{node.label}</Text>
-      {Number.isFinite(index) && index % 2 === 1 && <Text fontSize="$2">Additional detail</Text>}
+      {tall && <Text fontSize="$2">Additional detail</Text>}
     </YStack>
   );
 };
 
-const RevealFixture = (args: TreeViewProps) => {
+interface FixtureAction {
+  label: string;
+  run: () => void;
+}
+
+/** A wrapping row of fixture buttons. */
+const ActionRow = ({ actions }: { actions: FixtureAction[] }) => (
+  <XStack
+    gap="$2"
+    flexWrap="wrap">
+    {actions.map((action) => (
+      <Button
+        key={action.label}
+        onPress={() => {
+          action.run();
+        }}>
+        {action.label}
+      </Button>
+    ))}
+  </XStack>
+);
+
+type RevealRequest = TreeViewProps['revealRequest'];
+
+interface Completion {
+  request: NonNullable<RevealRequest>;
+  count: number;
+}
+
+/** State of the controlled-reveal fixture: data, expansion, selection, the reveal request and how it completed. */
+const useRevealFixture = () => {
   const [nodes, setNodes] = useState(folders);
   const [expandedIds, setExpandedIds] = useState<string[]>(['other']);
   const [selectedId, setSelectedId] = useState<string>();
-  const [revealRequest, setRevealRequest] = useState<TreeViewProps['revealRequest']>();
-  const [completion, setCompletion] = useState<{
-    request: NonNullable<TreeViewProps['revealRequest']>;
-    count: number;
-  }>();
+  const [revealRequest, setRevealRequest] = useState<RevealRequest>();
+  const [completion, setCompletion] = useState<Completion>();
   const [deferExpansion, setDeferExpansion] = useState(false);
   const [pendingExpansion, setPendingExpansion] = useState<string[]>();
   const [hidden, setHidden] = useState(false);
@@ -64,90 +94,137 @@ const RevealFixture = (args: TreeViewProps) => {
     sequence.current += 1;
     setRevealRequest({ id, requestId: sequence.current });
   };
+  return {
+    nodes,
+    setNodes,
+    expandedIds,
+    setExpandedIds,
+    selectedId,
+    setSelectedId,
+    revealRequest,
+    completion,
+    setCompletion,
+    deferExpansion,
+    setDeferExpansion,
+    pendingExpansion,
+    setPendingExpansion,
+    hidden,
+    setHidden,
+    reveal,
+  };
+};
+
+type RevealFixtureState = ReturnType<typeof useRevealFixture>;
+
+const RevealControls = ({ fixture }: { fixture: RevealFixtureState }) => {
+  const { reveal, setSelectedId, setExpandedIds, setNodes, setHidden, setDeferExpansion } = fixture;
+  const { deferExpansion, hidden, pendingExpansion, setPendingExpansion } = fixture;
+  const acceptPending = () => {
+    if (pendingExpansion) {
+      setExpandedIds(pendingExpansion);
+      setPendingExpansion(undefined);
+    }
+  };
+  const dataActions: FixtureAction[] = [
+    {
+      label: 'Remove data',
+      run: () => {
+        setNodes([]);
+      },
+    },
+    {
+      label: 'Deliver data',
+      run: () => {
+        setNodes(folders);
+      },
+    },
+    {
+      label: hidden ? 'Show tree' : 'Hide tree',
+      run: () => {
+        setHidden((value) => !value);
+      },
+    },
+    {
+      label: deferExpansion ? 'Accept expansion immediately' : 'Defer expansion',
+      run: () => {
+        setDeferExpansion((value) => !value);
+      },
+    },
+    ...(pendingExpansion ? [{ label: 'Accept pending expansion', run: acceptPending }] : []),
+  ];
+  return (
+    <>
+      <ActionRow
+        actions={[
+          {
+            label: 'Reveal last item',
+            run: () => {
+              reveal('item-499');
+            },
+          },
+          {
+            label: 'Reveal first item',
+            run: () => {
+              reveal('item-0');
+            },
+          },
+          {
+            label: 'Reveal other item',
+            run: () => {
+              reveal('other-item');
+            },
+          },
+          {
+            label: 'Select only',
+            run: () => {
+              setSelectedId('item-499');
+            },
+          },
+          {
+            label: 'Collapse archive',
+            run: () => {
+              setExpandedIds(['other']);
+            },
+          },
+        ]}
+      />
+      <ActionRow actions={dataActions} />
+    </>
+  );
+};
+
+const RevealStatus = ({
+  revealRequest,
+  expandedIds,
+  completion,
+}: Pick<RevealFixtureState, 'revealRequest' | 'expandedIds' | 'completion'>) => (
+  <>
+    <Text>500 variable-height items. Request: {revealRequest?.requestId ?? 'none'}</Text>
+    <Text>
+      Target: {revealRequest?.id ?? 'none'}. Expanded: {expandedIds.join(', ')}
+    </Text>
+    <Text>
+      Measured completion: {completion ? `${completion.request.id} (${completion.request.requestId})` : 'none'}.
+      Callback count: {completion?.count ?? 0}
+    </Text>
+  </>
+);
+
+const RevealFixture = (args: TreeViewProps) => {
+  const fixture = useRevealFixture();
+  const { nodes, expandedIds, selectedId, revealRequest, completion, deferExpansion, hidden } = fixture;
+  const { setExpandedIds, setPendingExpansion, setCompletion, setSelectedId } = fixture;
   return (
     <YStack
       gap="$3"
       width="100%"
       maxWidth={700}>
-      <XStack
-        gap="$2"
-        flexWrap="wrap">
-        <Button
-          onPress={() => {
-            reveal('item-499');
-          }}>
-          Reveal last item
-        </Button>
-        <Button
-          onPress={() => {
-            reveal('item-0');
-          }}>
-          Reveal first item
-        </Button>
-        <Button
-          onPress={() => {
-            reveal('other-item');
-          }}>
-          Reveal other item
-        </Button>
-        <Button
-          onPress={() => {
-            setSelectedId('item-499');
-          }}>
-          Select only
-        </Button>
-        <Button
-          onPress={() => {
-            setExpandedIds(['other']);
-          }}>
-          Collapse archive
-        </Button>
-      </XStack>
-      <XStack
-        gap="$2"
-        flexWrap="wrap">
-        <Button
-          onPress={() => {
-            setNodes([]);
-          }}>
-          Remove data
-        </Button>
-        <Button
-          onPress={() => {
-            setNodes(folders);
-          }}>
-          Deliver data
-        </Button>
-        <Button
-          onPress={() => {
-            setHidden((value) => !value);
-          }}>
-          {hidden ? 'Show tree' : 'Hide tree'}
-        </Button>
-        <Button
-          onPress={() => {
-            setDeferExpansion((value) => !value);
-          }}>
-          {deferExpansion ? 'Accept expansion immediately' : 'Defer expansion'}
-        </Button>
-        {pendingExpansion && (
-          <Button
-            onPress={() => {
-              setExpandedIds(pendingExpansion);
-              setPendingExpansion(undefined);
-            }}>
-            Accept pending expansion
-          </Button>
-        )}
-      </XStack>
-      <Text>500 variable-height items. Request: {revealRequest?.requestId ?? 'none'}</Text>
-      <Text>
-        Target: {revealRequest?.id ?? 'none'}. Expanded: {expandedIds.join(', ')}
-      </Text>
-      <Text>
-        Measured completion: {completion ? `${completion.request.id} (${completion.request.requestId})` : 'none'}.
-        Callback count: {completion?.count ?? 0}
-      </Text>
+      <RevealControls fixture={fixture} />
+      <RevealStatus
+        revealRequest={revealRequest}
+        expandedIds={expandedIds}
+        completion={completion}
+      />
       <YStack display={hidden ? 'none' : 'flex'}>
         <TreeView
           {...args}
@@ -176,12 +253,13 @@ const RevealFixture = (args: TreeViewProps) => {
   );
 };
 
-export const ControlledReveal: Story = {
+export const ControlledReveal = {
   name: 'Controlled reveal with 500 variable-height items',
-  render: (args) => <RevealFixture {...args} />,
-};
+  render: (args: TreeViewProps) => <RevealFixture {...args} />,
+} satisfies Story;
 
-const RetainedScrollFixture = (args: TreeViewProps) => {
+/** State of the retained-scroll fixture: mount lifecycle, data, the retained offset and the pending reveal. */
+const useRetainedScrollFixture = () => {
   const [mounted, setMounted] = useState(true);
   const [generation, setGeneration] = useState(0);
   const [nodes, setNodes] = useState(folders);
@@ -189,14 +267,132 @@ const RetainedScrollFixture = (args: TreeViewProps) => {
   const [taller, setTaller] = useState(false);
   const [savedOffset, setSavedOffset] = useState<number>();
   const [observations, setObservations] = useState(0);
-  const [expandedIds, setExpandedIds] = useState(['folders', 'archive', 'other']);
-  const [revealRequest, setRevealRequest] = useState<TreeViewProps['revealRequest']>();
+  const [revealRequest, setRevealRequest] = useState<RevealRequest>();
   const [completion, setCompletion] = useState<string>();
   const sequence = useRef(0);
   const revealLast = () => {
     sequence.current += 1;
     setRevealRequest({ id: 'item-499', requestId: sequence.current });
   };
+  const remount = () => {
+    setMounted(true);
+    setGeneration((value) => value + 1);
+  };
+  return {
+    mounted,
+    setMounted,
+    generation,
+    nodes,
+    setNodes,
+    hidden,
+    setHidden,
+    taller,
+    setTaller,
+    savedOffset,
+    setSavedOffset,
+    observations,
+    setObservations,
+    revealRequest,
+    setRevealRequest,
+    completion,
+    setCompletion,
+    revealLast,
+    remount,
+  };
+};
+
+type RetainedFixtureState = ReturnType<typeof useRetainedScrollFixture>;
+
+const RetainedControls = ({ fixture }: { fixture: RetainedFixtureState }) => {
+  const { mounted, hidden, taller, setMounted, setNodes, setHidden, setTaller, revealLast, remount } = fixture;
+  return (
+    <>
+      <ActionRow
+        actions={[
+          {
+            label: mounted ? 'Unmount tree' : 'Mount tree',
+            run: () => {
+              setMounted((value) => !value);
+            },
+          },
+          {
+            label: 'Remount without data',
+            run: () => {
+              setNodes([]);
+              remount();
+            },
+          },
+          {
+            label: 'Deliver data',
+            run: () => {
+              setNodes(folders);
+            },
+          },
+          {
+            label: 'Remount hidden',
+            run: () => {
+              setHidden(true);
+              remount();
+            },
+          },
+          {
+            label: hidden ? 'Show tree' : 'Hide tree',
+            run: () => {
+              setHidden((value) => !value);
+            },
+          },
+        ]}
+      />
+      <ActionRow
+        actions={[
+          { label: 'Reveal last item', run: revealLast },
+          {
+            label: 'Remount with reveal',
+            run: () => {
+              revealLast();
+              remount();
+            },
+          },
+          {
+            label: taller ? 'Use configured height' : 'Double viewport height',
+            run: () => {
+              setTaller((value) => !value);
+            },
+          },
+        ]}
+      />
+    </>
+  );
+};
+
+const RetainedStatus = ({
+  fixture,
+  initialScrollOffset,
+}: {
+  fixture: RetainedFixtureState;
+  initialScrollOffset: number | undefined;
+}) => {
+  const { mounted, savedOffset, observations, revealRequest, completion } = fixture;
+  return (
+    <>
+      <Text>
+        Retained observed offset: {savedOffset ?? 'none'}. Observations: {observations}.
+      </Text>
+      <Text>
+        Initial fallback: {initialScrollOffset ?? 'none'}. Mounted: {String(mounted)}.
+      </Text>
+      <Text>
+        Pending reveal: {revealRequest?.requestId ?? 'none'}. Measured completion: {completion ?? 'none'}.
+      </Text>
+    </>
+  );
+};
+
+const RetainedScrollFixture = (args: TreeViewProps) => {
+  const fixture = useRetainedScrollFixture();
+  const { mounted, generation, nodes, hidden, taller, savedOffset, revealRequest } = fixture;
+  const { setSavedOffset, setObservations, setRevealRequest, setCompletion } = fixture;
+  const [expandedIds, setExpandedIds] = useState(['folders', 'archive', 'other']);
   return (
     <YStack
       gap="$3"
@@ -206,72 +402,11 @@ const RetainedScrollFixture = (args: TreeViewProps) => {
         Scroll manually, unmount, then mount. The observed offset and expansion survive outside the tree. Remount with
         delayed data or a hidden host to check deferred restoration.
       </Text>
-      <XStack
-        gap="$2"
-        flexWrap="wrap">
-        <Button
-          onPress={() => {
-            setMounted((value) => !value);
-          }}>
-          {mounted ? 'Unmount tree' : 'Mount tree'}
-        </Button>
-        <Button
-          onPress={() => {
-            setNodes([]);
-            setMounted(true);
-            setGeneration((value) => value + 1);
-          }}>
-          Remount without data
-        </Button>
-        <Button
-          onPress={() => {
-            setNodes(folders);
-          }}>
-          Deliver data
-        </Button>
-        <Button
-          onPress={() => {
-            setHidden(true);
-            setMounted(true);
-            setGeneration((value) => value + 1);
-          }}>
-          Remount hidden
-        </Button>
-        <Button
-          onPress={() => {
-            setHidden((value) => !value);
-          }}>
-          {hidden ? 'Show tree' : 'Hide tree'}
-        </Button>
-      </XStack>
-      <XStack
-        gap="$2"
-        flexWrap="wrap">
-        <Button onPress={revealLast}>Reveal last item</Button>
-        <Button
-          onPress={() => {
-            revealLast();
-            setMounted(true);
-            setGeneration((value) => value + 1);
-          }}>
-          Remount with reveal
-        </Button>
-        <Button
-          onPress={() => {
-            setTaller((value) => !value);
-          }}>
-          {taller ? 'Use configured height' : 'Double viewport height'}
-        </Button>
-      </XStack>
-      <Text>
-        Retained observed offset: {savedOffset ?? 'none'}. Observations: {observations}.
-      </Text>
-      <Text>
-        Initial fallback: {args.initialScrollOffset ?? 'none'}. Mounted: {String(mounted)}.
-      </Text>
-      <Text>
-        Pending reveal: {revealRequest?.requestId ?? 'none'}. Measured completion: {completion ?? 'none'}.
-      </Text>
+      <RetainedControls fixture={fixture} />
+      <RetainedStatus
+        fixture={fixture}
+        initialScrollOffset={args.initialScrollOffset}
+      />
       <YStack display={hidden ? 'none' : 'flex'}>
         {mounted && (
           <TreeView
@@ -301,8 +436,8 @@ const RetainedScrollFixture = (args: TreeViewProps) => {
   );
 };
 
-export const RetainedScroll: Story = {
+export const RetainedScroll = {
   name: 'Retained scroll across unmount and delayed layout',
   args: { initialScrollOffset: 640.5, ariaLabel: 'Retained scroll fixture' },
-  render: (args) => <RetainedScrollFixture {...args} />,
-};
+  render: (args: TreeViewProps) => <RetainedScrollFixture {...args} />,
+} satisfies Story;

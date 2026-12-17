@@ -41,6 +41,7 @@
 
 import { Button } from '@repo/forms';
 import { pressTargetStyle, useResolvedKnobs } from '@repo/theme';
+import type { ComponentProps, ReactNode } from 'react';
 import { XStack, isWeb } from 'tamagui';
 
 import type { GraphInteractionMode } from '../interaction/use-lasso-select';
@@ -79,6 +80,28 @@ const modeLabels: Record<GraphInteractionMode, string> = {
 
 const modes: readonly GraphInteractionMode[] = ['pan', 'select'];
 
+interface ToolbarActionProps {
+  readonly ariaLabel: string;
+  readonly children: ReactNode;
+  readonly disabled: boolean | undefined;
+  /** No handler, no button: an action the host did not wire is not offered. */
+  readonly onPress: (() => void) | undefined;
+  readonly size: ComponentProps<typeof Button>['size'];
+}
+
+const ToolbarAction = ({ ariaLabel, children, disabled, onPress, size }: ToolbarActionProps) =>
+  onPress ? (
+    <Button
+      aria-label={ariaLabel}
+      chromeless
+      disabled={disabled}
+      onPress={onPress}
+      size={size}
+      {...pressTargetStyle()}>
+      {children}
+    </Button>
+  ) : null;
+
 export const GraphToolbar = ({
   busy = false,
   canRedo = true,
@@ -92,6 +115,7 @@ export const GraphToolbar = ({
   onUndo,
 }: GraphToolbarProps) => {
   const { knobProps } = useResolvedKnobs({ component: 'GraphToolbar' });
+  const size = knobProps.sizeToken;
 
   return (
     <XStack
@@ -117,56 +141,40 @@ export const GraphToolbar = ({
             onPress={() => {
               onModeChange(candidate);
             }}
-            size={knobProps.sizeToken}
+            size={size}
             {...pressTargetStyle()}>
             {modeLabels[candidate]}
           </Button>
         );
       })}
-      {onFitView ? (
-        <Button
-          aria-label="Fit the graph to the view"
-          chromeless
-          disabled={disabled}
-          onPress={onFitView}
-          size={knobProps.sizeToken}
-          {...pressTargetStyle()}>
-          Fit
-        </Button>
-      ) : null}
-      {onTidy ? (
-        <Button
-          aria-label="Tidy the graph"
-          chromeless
-          disabled={disabled ?? busy}
-          onPress={onTidy}
-          size={knobProps.sizeToken}
-          {...pressTargetStyle()}>
-          {busy ? 'Tidying…' : 'Tidy'}
-        </Button>
-      ) : null}
-      {onUndo ? (
-        <Button
-          aria-label="Undo"
-          chromeless
-          disabled={disabled ?? !canUndo}
-          onPress={onUndo}
-          size={knobProps.sizeToken}
-          {...pressTargetStyle()}>
-          Undo
-        </Button>
-      ) : null}
-      {onRedo ? (
-        <Button
-          aria-label="Redo"
-          chromeless
-          disabled={disabled ?? !canRedo}
-          onPress={onRedo}
-          size={knobProps.sizeToken}
-          {...pressTargetStyle()}>
-          Redo
-        </Button>
-      ) : null}
+      <ToolbarAction
+        ariaLabel="Fit the graph to the view"
+        disabled={disabled}
+        onPress={onFitView}
+        size={size}>
+        Fit
+      </ToolbarAction>
+      <ToolbarAction
+        ariaLabel="Tidy the graph"
+        disabled={disabled ?? busy}
+        onPress={onTidy}
+        size={size}>
+        {busy ? 'Tidying…' : 'Tidy'}
+      </ToolbarAction>
+      <ToolbarAction
+        ariaLabel="Undo"
+        disabled={disabled ?? !canUndo}
+        onPress={onUndo}
+        size={size}>
+        Undo
+      </ToolbarAction>
+      <ToolbarAction
+        ariaLabel="Redo"
+        disabled={disabled ?? !canRedo}
+        onPress={onRedo}
+        size={size}>
+        Redo
+      </ToolbarAction>
     </XStack>
   );
 };

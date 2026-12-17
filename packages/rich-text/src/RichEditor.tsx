@@ -15,7 +15,7 @@
 import { clampRadiusForLargeComponent } from '@repo/forms';
 import { useResolvedKnobs } from '@repo/theme';
 import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import type { Ref, RefObject } from 'react';
+import type { ComponentProps, Ref, RefObject } from 'react';
 import type { FontSizeTokens, SizeTokens } from 'tamagui';
 import { getConfig, withStaticProperties } from 'tamagui';
 
@@ -132,6 +132,11 @@ const useFullscreenScrollLock = (fullscreen: boolean, frameRef: RefObject<HTMLEl
   }, [fullscreen, frameRef]);
 };
 
+const hasPlainModifier = (event: KeyboardEvent): boolean =>
+  (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey;
+
+const isLinkShortcut = (event: KeyboardEvent): boolean => hasPlainModifier(event) && event.key.toLowerCase() === 'k';
+
 // Mod+K opens the link dialog (GitLab parity). Scoped to the editor
 // frame so multiple editors on a page do not fight over the shortcut.
 const useLinkShortcut = (
@@ -146,8 +151,7 @@ const useLinkShortcut = (
       return noCleanup;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
-      const plainMod = (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey;
-      if (!plainMod || event.key.toLowerCase() !== 'k') {
+      if (!isLinkShortcut(event)) {
         return;
       }
       event.preventDefault();
@@ -160,8 +164,12 @@ const useLinkShortcut = (
   }, [enabled, frameRef]);
 };
 
-const useEditorFontFamilies = (bodyToken: string | undefined, headingToken: string | undefined) =>
-  useMemo(() => {
+type KnobProps = ReturnType<typeof useResolvedKnobs>['knobProps'];
+
+const useEditorFontFamilies = ({ body, heading }: Pick<KnobProps, 'body' | 'heading'>) => {
+  const bodyToken = body?.fontFamily;
+  const headingToken = heading?.fontFamily;
+  return useMemo(() => {
     const fonts = getConfig()?.fonts;
     const resolve = (token: string | undefined): string | undefined => {
       if (token === undefined || token === '') {
@@ -174,13 +182,175 @@ const useEditorFontFamilies = (bodyToken: string | undefined, headingToken: stri
     };
     return { bodyFontFamily: resolve(bodyToken), headingFontFamily: resolve(headingToken) };
   }, [bodyToken, headingToken]);
+};
 
 // ===========================================================================
 // RichEditorImpl
 // ===========================================================================
 
-// oxlint-disable-next-line eslint/complexity -- flat render: the count is prop defaults and `??` fallbacks, the logic lives in the hooks above
-const RichEditorImpl = ({
+/** Host-facing methods delegate per call: see `useDelegatedRef`. */
+const useDelegatedRef = (ref: Ref<RichEditorRef> | undefined, internalRef: RefObject<RichEditorRef | null>): void => {
+  // Delegate per call — a frozen `internalRef.current` snapshot would bind
+  // the first render's methods, where the Tiptap editor is still null
+  // (immediatelyRender: false), leaving every host-facing method a no-op.
+  useImperativeHandle(
+    ref,
+    () => ({
+      ...delegatedEditorMethods(internalRef),
+      getHTML: () => internalRef.current?.getHTML() ?? '',
+      // oxlint-disable-next-line typescript/no-unsafe-return -- getJSON is `any` in the public RichEditorRef contract
+      getJSON: () => internalRef.current?.getJSON() ?? null,
+      getMarkdown: () => internalRef.current?.getMarkdown() ?? '',
+      setHTML: (html) => internalRef.current?.setHTML(html),
+      setJSON: (json) => internalRef.current?.setJSON(json),
+      setMarkdown: (markdown) => internalRef.current?.setMarkdown(markdown),
+      focus: () => internalRef.current?.focus(),
+    }),
+    [internalRef],
+  );
+};
+
+/** Frame chrome: the fullscreen overlay replaces radius, border and inset. */
+const frameChrome = (fullscreen: boolean, hasError: boolean, knobProps: KnobProps) => {
+  const radius = clampRadiusForLargeComponent(knobProps.borderRadius.borderRadius, 4);
+  return {
+    borderRadius: fullscreen ? 0 : radius,
+    borderWidth: fullscreen ? 0 : knobProps.borderRadius.borderWidth,
+    borderColor: hasError ? '$red10' : '$color6',
+    backgroundColor: fullscreen ? '$background' : (knobProps.inputBackground ?? '$color2'),
+  } as const;
+};
+
+interface ResizeGripProps {
+  resizable: boolean;
+  disabled: boolean;
+  fullscreen: boolean;
+  frameRef: RefObject<HTMLElement | null>;
+  minHeight: number | undefined;
+  maxHeight: number | undefined;
+}
+
+/** The drag handle: only while the frame is resizable, enabled and not fullscreen. */
+const ResizeGrip = ({ resizable, disabled, fullscreen, frameRef, minHeight = 150, maxHeight }: ResizeGripProps) => {
+  if (!resizable || disabled || fullscreen) {
+    return null;
+  }
+  return (
+    <ResizeHandle
+      // SAFETY: the handle only mounts after the frame, so the ref is populated when it reads it.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
+      containerRef={frameRef as RefObject<HTMLElement>}
+      minHeight={minHeight}
+      maxHeight={maxHeight}
+    />
+  );
+};
+
+const FULLSCREEN_INSET = { top: 0, left: 0, right: 0, bottom: 0, zIndex: 100_000 } as const;
+
+/** Fullscreen pins the frame to the viewport; otherwise it sits in the flow. */
+const framePosition = (fullscreen: boolean) =>
+  fullscreen
+    ? {
+        // SAFETY: web-only file; 'fixed' is valid CSS but absent from React Native's position type.
+        // oxlint-disable-next-line typescript/no-explicit-any, typescript/no-unsafe-assignment, typescript/no-unsafe-type-assertion -- see SAFETY above
+        position: 'fixed' as any,
+        ...FULLSCREEN_INSET,
+      }
+    : { position: 'relative' as const };
+
+type EditorToolbarProps = Pick<
+  ComponentProps<typeof FixedToolbar>,
+  'state' | 'sections' | 'capabilities' | 'hasError' | 'fullscreen' | 'linkDialogOpen' | 'onLinkDialogOpenChange'
+> & {
+  show: boolean;
+  editorRef: RefObject<RichEditorRef | null>;
+  onFullscreenChange: (fullscreen: boolean) => void;
+};
+
+/** The fixed toolbar, wired to the shell's fullscreen toggle; absent when the editor is read-only or in source mode. */
+const EditorToolbar = ({ show, onFullscreenChange, fullscreen, ...toolbarProps }: EditorToolbarProps) => {
+  if (!show) {
+    return null;
+  }
+  return (
+    <FixedToolbar
+      {...toolbarProps}
+      fullscreen={fullscreen}
+      onFullscreenToggle={() => {
+        onFullscreenChange(!fullscreen);
+      }}
+    />
+  );
+};
+
+/** The word/character status bar, when shown. */
+const StatusSlot = ({ show, ...statusProps }: { show: boolean } & ComponentProps<typeof StatusBar>) =>
+  show ? <StatusBar {...statusProps} /> : null;
+
+interface RichEditorFrameProps {
+  frameRef: RefObject<HTMLElement | null>;
+  internalRef: RefObject<RichEditorRef | null>;
+  hasError: boolean | undefined;
+  disabled: boolean;
+  fullscreen: boolean;
+  knobProps: KnobProps;
+  toolbar: EditorToolbarProps;
+  editor: ComponentProps<typeof TiptapEditor>;
+  status: ComponentProps<typeof StatusSlot>;
+  resize: ResizeGripProps;
+}
+
+/** The bordered frame: toolbar, editor, status bar and resize grip, in that order. */
+const RichEditorFrame = ({
+  frameRef,
+  internalRef,
+  hasError,
+  disabled,
+  fullscreen,
+  knobProps,
+  toolbar,
+  editor,
+  status,
+  resize,
+}: RichEditorFrameProps) => (
+  <EditorFrame
+    // SAFETY: web-only file; the frame renders a DOM element, so TamaguiElement is HTMLElement here.
+    // oxlint-disable-next-line typescript/no-explicit-any, typescript/no-unsafe-assignment, typescript/no-unsafe-type-assertion -- see SAFETY above
+    ref={frameRef as any}
+    hasError={hasError}
+    {...frameChrome(fullscreen, hasError === true, knobProps)}
+    disabled={disabled}
+    {...framePosition(fullscreen)}>
+    <EditorToolbar {...toolbar} />
+    <TiptapEditor
+      ref={internalRef}
+      {...editor}
+    />
+    <StatusSlot {...status} />
+    <ResizeGrip {...resize} />
+  </EditorFrame>
+);
+
+/** Escape exits fullscreen and the page stops scrolling behind it. */
+const useFullscreenBehavior = (
+  fullscreen: boolean,
+  frameRef: RefObject<HTMLElement | null>,
+  onFullscreenChange: (fullscreen: boolean) => void,
+): void => {
+  useEscapeExitsFullscreen(fullscreen, () => {
+    onFullscreenChange(false);
+  });
+  useFullscreenScrollLock(fullscreen, frameRef);
+};
+
+type RichEditorImplProps = RichEditorCombinedProps & { ref?: Ref<RichEditorRef> };
+
+/**
+ * Everything the frame needs, resolved once: the shell state (fullscreen,
+ * editor state, mode), the knobs, and the prop bags for each frame child.
+ */
+const useRichEditorShell = ({
   ref,
   size,
   compact = false,
@@ -198,7 +368,7 @@ const RichEditorImpl = ({
   onFullscreenChange,
   inlineEditing: _inlineEditing,
   ...editorProps
-}: RichEditorCombinedProps & { ref?: Ref<RichEditorRef> }) => {
+}: RichEditorImplProps) => {
   const internalRef = useRef<RichEditorRef>(null);
   const frameRef = useRef<HTMLElement>(null);
   const [editorMode, setEditorMode] = useState<EditorMode>('richtext');
@@ -210,116 +380,73 @@ const RichEditorImpl = ({
     onStateChange,
     onFullscreenChange,
   });
+  const { knobProps } = useResolvedKnobs({ component: 'RichEditor', size, compact });
+  const { bodyFontFamily, headingFontFamily } = useEditorFontFamilies(knobProps);
 
-  const { knobProps } = useResolvedKnobs({
-    component: 'RichEditor',
-    size,
-    compact,
-  });
-
-  useEscapeExitsFullscreen(fullscreen, () => {
-    handleFullscreenChange(false);
-  });
-  useFullscreenScrollLock(fullscreen, frameRef);
-
+  useFullscreenBehavior(fullscreen, frameRef, handleFullscreenChange);
   const showToolbarNow = showToolbar && editable && editorMode === 'richtext';
   useLinkShortcut(frameRef, showToolbarNow, () => {
     setLinkDialogOpen(true);
   });
-
-  // Delegate per call — a frozen `internalRef.current` snapshot would bind
-  // the first render's methods, where the Tiptap editor is still null
-  // (immediatelyRender: false), leaving every host-facing method a no-op.
-  useImperativeHandle(
-    ref,
-    () => ({
-      ...delegatedEditorMethods(internalRef),
-      getHTML: () => internalRef.current?.getHTML() ?? '',
-      // oxlint-disable-next-line typescript/no-unsafe-return -- getJSON is `any` in the public RichEditorRef contract
-      getJSON: () => internalRef.current?.getJSON() ?? null,
-      getMarkdown: () => internalRef.current?.getMarkdown() ?? '',
-      setHTML: (html) => internalRef.current?.setHTML(html),
-      setJSON: (json) => internalRef.current?.setJSON(json),
-      setMarkdown: (markdown) => internalRef.current?.setMarkdown(markdown),
-      focus: () => internalRef.current?.focus(),
-    }),
-    [],
-  );
-
-  const cappedRadius = clampRadiusForLargeComponent(knobProps.borderRadius.borderRadius, 4);
-
-  const { bodyFontFamily, headingFontFamily } = useEditorFontFamilies(
-    knobProps.body?.fontFamily,
-    knobProps.heading?.fontFamily,
-  );
+  useDelegatedRef(ref, internalRef);
 
   const disabled = !editable;
-
-  return (
-    <RichEditorContext.Provider
+  return {
+    context: {
       // SAFETY: knobs resolve sizeToken to a `$`-prefixed size key, which every font-size scale shares.
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
-      size={(knobProps.sizeToken ?? '$true') as FontSizeTokens}
-      compact={compact}
-      disabled={disabled}>
-      <EditorFrame
-        // SAFETY: web-only file; the frame renders a DOM element, so TamaguiElement is HTMLElement here.
-        // oxlint-disable-next-line typescript/no-explicit-any, typescript/no-unsafe-assignment, typescript/no-unsafe-type-assertion -- see SAFETY above
-        ref={frameRef as any}
-        hasError={hasError}
-        borderRadius={fullscreen ? 0 : cappedRadius}
-        borderWidth={fullscreen ? 0 : knobProps.borderRadius.borderWidth}
-        borderColor={hasError ? '$red10' : '$color6'}
-        backgroundColor={fullscreen ? '$background' : (knobProps.inputBackground ?? '$color2')}
-        disabled={disabled}
-        // SAFETY: web-only file; 'fixed' is valid CSS but absent from React Native's position type.
-        // oxlint-disable-next-line typescript/no-explicit-any, typescript/no-unsafe-assignment, typescript/no-unsafe-type-assertion -- see SAFETY above
-        position={fullscreen ? ('fixed' as any) : 'relative'}
-        {...(fullscreen && { top: 0, left: 0, right: 0, bottom: 0, zIndex: 100_000 })}>
-        {showToolbarNow && (
-          <FixedToolbar
-            editorRef={internalRef}
-            state={editorState}
-            sections={sections}
-            capabilities={capabilities}
-            hasError={hasError}
-            fullscreen={fullscreen}
-            onFullscreenToggle={() => {
-              handleFullscreenChange(!fullscreen);
-            }}
-            linkDialogOpen={linkDialogOpen}
-            onLinkDialogOpenChange={setLinkDialogOpen}
-          />
-        )}
-        <TiptapEditor
-          ref={internalRef}
-          {...editorProps}
-          capabilities={capabilities}
-          editable={editable}
-          onStateChange={handleStateChange}
-          showBubbleToolbar={showBubbleToolbar}
-          bodyFontFamily={bodyFontFamily}
-          headingFontFamily={headingFontFamily}
-          editorMode={editorMode}
-          fullscreen={fullscreen}
-        />
-        {showStatusBar && (
-          <StatusBar
-            state={editorState}
-            mode={editorMode}
-            onModeChange={setEditorMode}
-          />
-        )}
-        {resizable && !disabled && !fullscreen && (
-          <ResizeHandle
-            // SAFETY: the handle only mounts after the frame, so the ref is populated when it reads it.
-            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
-            containerRef={frameRef as RefObject<HTMLElement>}
-            minHeight={editorProps.minHeight ?? 150}
-            maxHeight={editorProps.maxHeight}
-          />
-        )}
-      </EditorFrame>
+      size: (knobProps.sizeToken ?? '$true') as FontSizeTokens,
+      compact,
+      disabled,
+    },
+    frame: {
+      frameRef,
+      internalRef,
+      hasError,
+      disabled,
+      fullscreen,
+      knobProps,
+      toolbar: {
+        show: showToolbarNow,
+        editorRef: internalRef,
+        state: editorState,
+        sections,
+        capabilities,
+        hasError,
+        fullscreen,
+        onFullscreenChange: handleFullscreenChange,
+        linkDialogOpen,
+        onLinkDialogOpenChange: setLinkDialogOpen,
+      },
+      editor: {
+        ...editorProps,
+        capabilities,
+        editable,
+        onStateChange: handleStateChange,
+        showBubbleToolbar,
+        bodyFontFamily,
+        headingFontFamily,
+        editorMode,
+        fullscreen,
+      },
+      status: { show: showStatusBar, state: editorState, mode: editorMode, onModeChange: setEditorMode },
+      resize: {
+        resizable,
+        disabled,
+        fullscreen,
+        frameRef,
+        minHeight: editorProps.minHeight,
+        maxHeight: editorProps.maxHeight,
+      },
+    } satisfies RichEditorFrameProps,
+  };
+};
+
+const RichEditorImpl = (props: RichEditorImplProps) => {
+  const { context, frame } = useRichEditorShell(props);
+  return (
+    <RichEditorContext.Provider {...context}>
+      <RichEditorFrame {...frame} />
     </RichEditorContext.Provider>
   );
 };

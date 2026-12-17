@@ -483,44 +483,112 @@ const getActionLayout = ({
   return { hasActions, stacked, dismissBeside, adjacent: hasSecondary || dismissBeside };
 };
 
-// ── Alert Component ───────────────────────────────────────────
-
-const AlertInner = ({
-  intent = 'info',
-  title,
-  children,
-  icon,
-  action,
-  actionLabel,
-  onAction,
-  secondaryAction,
-  secondaryActionLabel,
-  onSecondaryAction,
-  dismissible = false,
-  onDismiss,
-  visible,
-  defaultVisible = true,
-  compact,
-  ...props
-}: AlertProps) => {
-  const { t } = useTranslation();
-  const titleId = useId();
-  // Do not default `compact` to false — that forced comfortable and made
-  // the gallery density strip inert (h62 / pad 18 / gap 18 at both stops).
-  // Omitted compact lets the density knob / Surface restyle the banner
-  // A second resolve with compact:false holds padY so
-  // height stays put while padX and gap step.
+// Do not default `compact` to false — that forced comfortable and made
+// the gallery density strip inert (h62 / pad 18 / gap 18 at both stops).
+// Omitted compact lets the density knob / Surface restyle the banner
+// A second resolve with compact:false holds padY so
+// height stays put while padX and gap step.
+const useAlertKnobs = ({ compact }: { compact: boolean | undefined }) => {
   const { knobProps } = useResolvedKnobs({ component: 'Alert', compact });
   const { knobProps: comfortableKnobs } = useResolvedKnobs({
     component: 'Alert',
     compact: false,
   });
+  return { knobProps, comfortableKnobs };
+};
+
+const useAlertVisibility = ({
+  visible,
+  defaultVisible,
+  onDismiss,
+}: {
+  visible: boolean | undefined;
+  defaultVisible: boolean;
+  onDismiss: (() => void) | undefined;
+}) => {
+  const [uncontrolledVisible, setUncontrolledVisible] = useState(defaultVisible);
+  const handleDismiss = () => {
+    if (visible === undefined) {
+      setUncontrolledVisible(false);
+    }
+    onDismiss?.();
+  };
+  return { shown: visible ?? uncontrolledVisible, handleDismiss };
+};
+
+const warnAlertCopy = (title: ReactNode, textualChildren: string | null) => {
+  // oxlint-disable-next-line anti-slop/no-known-value-widening -- isString is the shared string guard for ReactNode and unknown inputs alike
+  if (isString(title)) {
+    warnBannedErrorWords(title, { component: 'Alert' });
+  }
+  if (textualChildren !== null) {
+    warnBannedErrorWords(textualChildren, { component: 'Alert' });
+  }
+};
+
+/** Interruptive intents announce assertively; the rest politely. */
+const alertA11yProps = (intent: AlertIntent, title: ReactNode, titleId: string) => {
+  const assertive = intent === 'error' || intent === 'warning';
+  return {
+    role: assertive ? ('alert' as const) : ('status' as const),
+    'aria-live': assertive ? ('assertive' as const) : ('polite' as const),
+    'aria-labelledby': title == null ? undefined : titleId,
+  };
+};
+
+type ActionSlot = [node: ReactNode, label: string | undefined, onPress: (() => void) | undefined];
+
+const AlertActionRow = ({
+  gap,
+  primary,
+  secondary,
+  shared,
+}: {
+  gap: KnobProps['gap'];
+  primary: ActionSlot;
+  secondary: ActionSlot;
+  shared: AlertActionShared;
+}) => (
+  <XStack
+    flexShrink={0}
+    flexWrap="wrap"
+    alignItems="center"
+    {...gap}
+    data-alert-actions="">
+    {renderActionSlot(...primary, shared)}
+    {renderActionSlot(...secondary, shared)}
+  </XStack>
+);
+
+// ── Alert Component ───────────────────────────────────────────
+
+const AlertInner = (allProps: AlertProps) => {
+  const {
+    intent = 'info',
+    title,
+    children,
+    icon,
+    action,
+    actionLabel,
+    onAction,
+    secondaryAction,
+    secondaryActionLabel,
+    onSecondaryAction,
+    dismissible = false,
+    onDismiss,
+    visible,
+    defaultVisible = true,
+    compact,
+    ...props
+  } = allProps;
+  const { t } = useTranslation();
+  const titleId = useId();
+  const { knobProps, comfortableKnobs } = useAlertKnobs({ compact });
   if (typeof document !== 'undefined') {
     ensureCompositeFocusRing();
   }
   const { iconColor, stripeColor } = useAlertColors();
-  const [uncontrolledVisible, setUncontrolledVisible] = useState(defaultVisible);
-  const shown = visible ?? uncontrolledVisible;
+  const { shown, handleDismiss } = useAlertVisibility({ visible, defaultVisible, onDismiss });
   if (!shown) {
     return null;
   }
@@ -530,19 +598,7 @@ const AlertInner = ({
   const dismiss = getDismissGeometry(compactDensity);
   const textualChildren = getTextualChildren(children);
 
-  if (isString(title)) {
-    warnBannedErrorWords(title, { component: 'Alert' });
-  }
-  if (textualChildren !== null) {
-    warnBannedErrorWords(textualChildren, { component: 'Alert' });
-  }
-
-  const handleDismiss = () => {
-    if (visible === undefined) {
-      setUncontrolledVisible(false);
-    }
-    onDismiss?.();
-  };
+  warnAlertCopy(title, textualChildren);
 
   const layout = getActionLayout({
     hasPrimary: hasActionContent(action, actionLabel),
@@ -560,26 +616,19 @@ const AlertInner = ({
   };
 
   const actionRow = layout.hasActions ? (
-    <XStack
-      flexShrink={0}
-      flexWrap="wrap"
-      alignItems="center"
-      {...knobProps.gap}
-      data-alert-actions="">
-      {renderActionSlot(action, actionLabel, onAction, actionShared)}
-      {renderActionSlot(secondaryAction, secondaryActionLabel, onSecondaryAction, actionShared)}
-    </XStack>
+    <AlertActionRow
+      gap={knobProps.gap}
+      primary={[action, actionLabel, onAction]}
+      secondary={[secondaryAction, secondaryActionLabel, onSecondaryAction]}
+      shared={actionShared}
+    />
   ) : null;
 
-  const assertive = intent === 'error' || intent === 'warning';
   const hairline = Math.max(knobProps.borderRadius.borderWidth, 1);
 
   return (
     <AlertFrame
-      // Interruptive intents announce assertively; the rest politely.
-      role={assertive ? 'alert' : 'status'}
-      aria-live={assertive ? 'assertive' : 'polite'}
-      aria-labelledby={title == null ? undefined : titleId}
+      {...alertA11yProps(intent, title, titleId)}
       // Polaris form-summary: parent may focus the banner on submit without
       // adding a tab stop (the frame is not a control).
       tabIndex={-1}

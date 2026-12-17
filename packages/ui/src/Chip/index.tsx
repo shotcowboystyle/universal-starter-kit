@@ -389,6 +389,44 @@ const interactionStyleProps = (
   };
 };
 
+const chipKeyDownHandler = (activate: () => void) =>
+  asKeyDownProp((e) => {
+    if (e.defaultPrevented || e.repeat) {
+      return;
+    }
+    if (e.key !== 'Enter' && e.key !== ' ') {
+      return;
+    }
+    e.preventDefault();
+    activate();
+  });
+
+const chipStateProps = ({
+  interactive,
+  disabled,
+  hasSelection,
+  isSelected,
+  borderWidth,
+  disabledState,
+  control,
+  hoverBackground,
+  activate,
+}: {
+  interactive: boolean;
+  disabled: boolean;
+  hasSelection: boolean;
+  isSelected: boolean;
+  borderWidth: number;
+  disabledState: ResolvedKnobs['disabledState'];
+  control: ResolvedKnobs['control'];
+  hoverBackground: string | null;
+  activate: () => void;
+}) => ({
+  ...(interactive ? interactiveAttrs(hasSelection, isSelected, borderWidth) : undefined),
+  ...(disabled ? disabledAttrs(isSelected, disabledState) : undefined),
+  ...interactionStyleProps(interactive, control, hoverBackground, activate, chipKeyDownHandler(activate)),
+});
+
 const DISMISS_RING_INSET = 2;
 
 interface ChipDismissProps {
@@ -425,18 +463,19 @@ const ChipDismiss = ({ label, iconSize, borderRadius, onDismiss }: ChipDismissPr
 
 // ── Chip Component ────────────────────────────────────────────
 
-export const Chip = ({
-  children,
-  size,
-  variant = 'ghost',
-  color = 'gray',
-  icon,
-  selected,
-  onPress,
-  onDismiss,
-  disabled = false,
-  maxWidth,
-}: ChipProps) => {
+export const Chip = (props: ChipProps) => {
+  const {
+    children,
+    size,
+    variant = 'ghost',
+    color = 'gray',
+    icon,
+    selected,
+    onPress,
+    onDismiss,
+    disabled = false,
+    maxWidth,
+  } = props;
   const { t } = useTranslation();
   const { knobProps, control, disabledState } = useResolvedKnobs({ component: 'Chip' });
   const colors = colorMap[color] ?? colorMap.gray;
@@ -467,23 +506,10 @@ export const Chip = ({
   // icon's inherited color at runtime.
   const iconSlotProps = { color: textColor };
 
+  // Only wired to handlers while `interactive` (see interactionStyleProps).
   const activate = () => {
-    if (!interactive) {
-      return;
-    }
     onPress?.();
   };
-
-  const handleKeyDown = asKeyDownProp((e) => {
-    if (e.defaultPrevented || e.repeat) {
-      return;
-    }
-    if (e.key !== 'Enter' && e.key !== ' ') {
-      return;
-    }
-    e.preventDefault();
-    activate();
-  });
 
   return (
     <ChipFrame
@@ -506,11 +532,17 @@ export const Chip = ({
       cursor={chipCursor(disabled, interactive)}
       data-chip=""
       data-selected={isSelected ? 'true' : undefined}
-      {...(interactive
-        ? interactiveAttrs(selected != null, isSelected, knobProps.borderRadius.borderWidth)
-        : undefined)}
-      {...(disabled ? disabledAttrs(isSelected, disabledState) : undefined)}
-      {...interactionStyleProps(interactive, control, hoverBackground, activate, handleKeyDown)}>
+      {...chipStateProps({
+        interactive,
+        disabled,
+        hasSelection: selected != null,
+        isSelected,
+        borderWidth: knobProps.borderRadius.borderWidth,
+        disabledState,
+        control,
+        hoverBackground,
+        activate,
+      })}>
       {hasLeading ? <IconSlot {...iconSlotProps}>{leading}</IconSlot> : null}
       <ChipText
         size={resolvedSize}

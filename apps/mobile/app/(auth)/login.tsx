@@ -1,10 +1,20 @@
 import { Text, View, useTheme } from '@tamagui/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KeyboardAvoidingView, Platform, Alert, Pressable, TextInput, ActivityIndicator } from 'react-native';
+import { KeyboardAvoidingView, Alert, Pressable, TextInput, ActivityIndicator } from 'react-native';
 
 import { DEFAULT_EMAIL } from '@/constants/app';
+import { KEYBOARD_AVOIDING_BEHAVIOR } from '@/constants/keyboard';
 import { useAuth } from '@/hooks/use-auth';
+
+const LoginError = ({ error }: { error: Error | null }) =>
+  error === null ? null : (
+    <Text
+      textAlign="center"
+      color="$destructive">
+      {error.message}
+    </Text>
+  );
 
 const LoginScreen = () => {
   const { t } = useTranslation();
@@ -22,7 +32,7 @@ const LoginScreen = () => {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={KEYBOARD_AVOIDING_BEHAVIOR}
       style={{ flex: 1 }}>
       <View
         flex={1}
@@ -43,13 +53,7 @@ const LoginScreen = () => {
           {t('login.formHint')}
         </Text>
 
-        {loginMutation.isError && (
-          <Text
-            textAlign="center"
-            color="$destructive">
-            {loginMutation.error?.message}
-          </Text>
-        )}
+        <LoginError error={loginMutation.error} />
 
         <TextInput
           style={{

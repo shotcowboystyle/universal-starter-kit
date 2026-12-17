@@ -2,17 +2,13 @@ import { Text, View, useTheme } from '@tamagui/core';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ActivityIndicator,
-  Pressable,
-  TextInput,
-  ScrollView,
-} from 'react-native';
+import type { TFunction } from 'i18next';
+import { Alert, KeyboardAvoidingView, ActivityIndicator, Pressable, TextInput, ScrollView } from 'react-native';
 
+import { KEYBOARD_AVOIDING_BEHAVIOR } from '@/constants/keyboard';
 import { useCreateBoard, useUpdateBoard, useBoard } from '@/hooks/use-boards';
+import { textInputStyle } from '@/lib/input-style';
+import { isNonEmpty } from '@/lib/text';
 import { useAuthStore } from '@/stores/auth';
 
 const renderHeaderLeft = (label: string, onCancel: () => void) => (
@@ -42,13 +38,69 @@ const renderHeaderRight = (label: string, isPending: boolean, canSubmit: boolean
   </Pressable>
 );
 
+const formLabels = (t: TFunction, isEdit: boolean) =>
+  isEdit
+    ? { title: t('kanban.actions.editBoardTitle'), submit: t('kanban.actions.save') }
+    : { title: t('kanban.actions.newBoardTitle'), submit: t('kanban.actions.create') };
+
+interface BoardFormFieldsProps {
+  title: string;
+  description: string;
+  onTitleChange: (title: string) => void;
+  onDescriptionChange: (description: string) => void;
+}
+
+const BoardFormFields = ({ title, description, onTitleChange, onDescriptionChange }: BoardFormFieldsProps) => {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const inputStyle = { ...textInputStyle(theme), borderColor: theme.input.val, borderCurve: 'continuous' } as const;
+
+  return (
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={{ padding: 16, gap: 16 }}
+      keyboardShouldPersistTaps="handled">
+      <View gap={8}>
+        <Text
+          fontWeight="600"
+          color="$color">
+          {t('kanban.actions.boardTitleLabel')}
+        </Text>
+        <TextInput
+          style={inputStyle}
+          placeholder={t('kanban.actions.boardTitlePlaceholder')}
+          placeholderTextColor={theme.mutedForeground.val}
+          value={title}
+          onChangeText={onTitleChange}
+        />
+      </View>
+
+      <View gap={8}>
+        <Text
+          fontWeight="600"
+          color="$color">
+          {t('kanban.actions.descriptionLabel')}
+        </Text>
+        <TextInput
+          style={{ ...inputStyle, height: 128, textAlignVertical: 'top' }}
+          placeholder={t('kanban.actions.descriptionPlaceholder')}
+          placeholderTextColor={theme.mutedForeground.val}
+          value={description}
+          onChangeText={onDescriptionChange}
+          multiline
+        />
+      </View>
+    </ScrollView>
+  );
+};
+
 const BoardFormScreen = () => {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ boardId?: string }>();
   const { boardId } = params;
-  const isEdit = boardId !== undefined && boardId !== '';
+  const isEdit = isNonEmpty(boardId);
 
   const { session } = useAuthStore();
   const { data: board, isLoading: isBoardLoading } = useBoard(boardId);
@@ -98,15 +150,16 @@ const BoardFormScreen = () => {
     }
   };
 
-  const isPending = createMutation.isPending || updateMutation.isPending;
+  const isPending = [createMutation, updateMutation].some((mutation) => mutation.isPending);
+  const labels = formLabels(t, isEdit);
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={KEYBOARD_AVOIDING_BEHAVIOR}
       style={{ flex: 1, backgroundColor: theme.background.val }}>
       <Stack.Screen
         options={{
-          title: isEdit ? t('kanban.actions.editBoardTitle') : t('kanban.actions.newBoardTitle'),
+          title: labels.title,
           presentation: 'formSheet',
           sheetGrabberVisible: true,
           headerLeft: () =>
@@ -114,73 +167,19 @@ const BoardFormScreen = () => {
               router.back();
             }),
           headerRight: () =>
-            renderHeaderRight(
-              isEdit ? t('kanban.actions.save') : t('kanban.actions.create'),
-              isPending,
-              title !== '',
-              handleSubmit,
-            ),
+            renderHeaderRight(labels.submit, isPending, title !== '', handleSubmit),
         }}
       />
 
-      {isEdit && isBoardLoading ? (
+      {isBoardLoading ? (
         <ActivityIndicator style={{ marginTop: 40 }} />
       ) : (
-        <ScrollView
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={{ padding: 16, gap: 16 }}
-          keyboardShouldPersistTaps="handled">
-          <View gap={8}>
-            <Text
-              fontWeight="600"
-              color="$color">
-              {t('kanban.actions.boardTitleLabel')}
-            </Text>
-            <TextInput
-              style={{
-                borderRadius: 8,
-                borderWidth: 1,
-                borderColor: theme.input.val,
-                backgroundColor: theme.input.val,
-                padding: 12,
-                fontSize: 16,
-                color: theme.color.val,
-                borderCurve: 'continuous',
-              }}
-              placeholder={t('kanban.actions.boardTitlePlaceholder')}
-              placeholderTextColor={theme.mutedForeground.val}
-              value={title}
-              onChangeText={setTitle}
-            />
-          </View>
-
-          <View gap={8}>
-            <Text
-              fontWeight="600"
-              color="$color">
-              {t('kanban.actions.descriptionLabel')}
-            </Text>
-            <TextInput
-              style={{
-                height: 128,
-                borderRadius: 8,
-                borderWidth: 1,
-                borderColor: theme.input.val,
-                backgroundColor: theme.input.val,
-                padding: 12,
-                fontSize: 16,
-                color: theme.color.val,
-                borderCurve: 'continuous',
-                textAlignVertical: 'top',
-              }}
-              placeholder={t('kanban.actions.descriptionPlaceholder')}
-              placeholderTextColor={theme.mutedForeground.val}
-              value={description}
-              onChangeText={setDescription}
-              multiline
-            />
-          </View>
-        </ScrollView>
+        <BoardFormFields
+          title={title}
+          description={description}
+          onTitleChange={setTitle}
+          onDescriptionChange={setDescription}
+        />
       )}
     </KeyboardAvoidingView>
   );

@@ -12,6 +12,19 @@ const MARKDOWN_PATTERN = /(?:^#{1,6}\s|^\*\s|^-\s|^\d+\.\s|```|^\[.+\]\(.+\)|^\*
 
 const looksLikeMarkdown = (text: string): boolean => MARKDOWN_PATTERN.test(text);
 
+/**
+ * The plain text of a paste worth converting, or null to leave the paste to
+ * the default handler: no clipboard, rich HTML already present, or text that
+ * does not look like markdown.
+ */
+const pastedMarkdown = (clipboardData: DataTransfer | null): string | null => {
+  if (!clipboardData || clipboardData.types.includes('text/html')) {
+    return null;
+  }
+  const text = clipboardData.getData('text/plain');
+  return text && looksLikeMarkdown(text) ? text : null;
+};
+
 export const MarkdownPaste = Extension.create({
   name: 'markdownPaste',
 
@@ -23,18 +36,8 @@ export const MarkdownPaste = Extension.create({
         key: new PluginKey('markdownPaste'),
         props: {
           handlePaste(_view, event) {
-            const { clipboardData } = event;
-            if (!clipboardData) {
-              return false;
-            }
-
-            const hasHTML = clipboardData.types.includes('text/html');
-            if (hasHTML) {
-              return false;
-            }
-
-            const text = clipboardData.getData('text/plain');
-            if (!text || !looksLikeMarkdown(text)) {
+            const text = pastedMarkdown(event.clipboardData);
+            if (text === null) {
               return false;
             }
 

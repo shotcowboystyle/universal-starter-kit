@@ -1,23 +1,8 @@
-import type { Announcements, Active, Over, DataRef } from '@dnd-kit/core';
+import type { Announcements } from '@dnd-kit/core';
 import { useRef } from 'react';
 
+import { draggedPair, hasDraggableData } from '@/lib/kanban-dnd';
 import type { Project, Task } from '@/types/db-interface';
-import type DraggableData from '@/types/drag-and-drop';
-
-const hasDraggableData = <T extends Active | Over>(
-  entry: T | null | undefined,
-): entry is T & {
-  data: DataRef<DraggableData>;
-} => {
-  if (!entry) {
-    return false;
-  }
-  const data = entry.data.current;
-  if (data?.type === 'Project' || data?.type === 'Task') {
-    return true;
-  }
-  return false;
-};
 
 const getDraggingTaskData = (
   { _id: taskId, project: projectId }: Pick<Task, '_id' | 'project'>,
@@ -73,43 +58,33 @@ export const useDndAnnouncements = (projects: Project[], projectsId: string[]): 
       return message;
     },
     onDragOver({ active, over }) {
-      if (!hasDraggableData(active) || !hasDraggableData(over)) {
+      const pair = draggedPair(active, over);
+      if (pair === null) {
         return undefined;
       }
-      if (active.data.current?.type === 'Project' && over.data.current?.type === 'Project') {
-        const overProjectIdx = projectsId.indexOf(String(over.id));
-        return `Project ${active.data.current.project.title} was moved over ${
-          over.data.current.project.title
-        } at position ${overProjectIdx + 1} of ${projectsId.length}`;
+      if (pair.type === 'Project') {
+        const overProjectIdx = projectsId.indexOf(String(pair.overId));
+        return `Project ${pair.active.title} was moved over ${pair.over.title} at position ${overProjectIdx + 1} of ${projectsId.length}`;
       }
-      if (active.data.current?.type === 'Task' && over.data.current?.type === 'Task') {
-        const slot = getOverTaskSlot(over.data.current.task);
-        return slot.inPickedUpProject
-          ? `Task was moved over position ${slot.position} of ${slot.count} in project ${slot.projectTitle}`
-          : `Task ${active.data.current.task.title} was moved over project ${slot.projectTitle} in position ${slot.position} of ${slot.count}`;
-      }
-      return undefined;
+      const slot = getOverTaskSlot(pair.over);
+      return slot.inPickedUpProject
+        ? `Task was moved over position ${slot.position} of ${slot.count} in project ${slot.projectTitle}`
+        : `Task ${pair.active.title} was moved over project ${slot.projectTitle} in position ${slot.position} of ${slot.count}`;
     },
     onDragEnd({ active, over }) {
-      if (!hasDraggableData(active) || !hasDraggableData(over)) {
+      const pair = draggedPair(active, over);
+      if (pair === null) {
         pickedUpTaskProject.current = null;
         return undefined;
       }
-      if (active.data.current?.type === 'Project' && over.data.current?.type === 'Project') {
-        const overProjectPosition = projectsId.indexOf(String(over.id));
-
-        return `Project ${active.data.current.project.title} was dropped into position ${overProjectPosition + 1} of ${
-          projectsId.length
-        }`;
+      if (pair.type === 'Project') {
+        const overProjectPosition = projectsId.indexOf(String(pair.overId));
+        return `Project ${pair.active.title} was dropped into position ${overProjectPosition + 1} of ${projectsId.length}`;
       }
-      if (active.data.current?.type === 'Task' && over.data.current?.type === 'Task') {
-        const slot = getOverTaskSlot(over.data.current.task);
-        return slot.inPickedUpProject
-          ? `Task was dropped into position ${slot.position} of ${slot.count} in project ${slot.projectTitle}`
-          : `Task was dropped into project ${slot.projectTitle} in position ${slot.position} of ${slot.count}`;
-      }
-      pickedUpTaskProject.current = null;
-      return undefined;
+      const slot = getOverTaskSlot(pair.over);
+      return slot.inPickedUpProject
+        ? `Task was dropped into position ${slot.position} of ${slot.count} in project ${slot.projectTitle}`
+        : `Task was dropped into project ${slot.projectTitle} in position ${slot.position} of ${slot.count}`;
     },
     onDragCancel({ active }) {
       return hasDraggableData(active) ? `Dragging ${active.data.current?.type} cancelled.` : undefined;

@@ -652,6 +652,56 @@ interface HandleShared {
 
 const ariaFlag = (flag = false): true | undefined => (flag ? true : undefined);
 
+type HandleEventDeps = Pick<
+  HandleShared,
+  'dragRoleRef' | 'onKey' | 'startPointer' | 'applyDrag' | 'clearHold' | 'setKbFocus'
+>;
+
+/** Focus ring tracking, keyboard, and pointer-drag wiring shared by the brush and grip handles. */
+const handleEventProps = (
+  role: DragRole,
+  { dragRoleRef, onKey, startPointer, applyDrag, clearHold, setKbFocus }: HandleEventDeps,
+) => ({
+  onFocus: () => {
+    if (isWeb && wasKeyboardFocus()) {
+      setKbFocus(role);
+    }
+  },
+  onBlur: () => {
+    setKbFocus((prev) => (prev === role ? null : prev));
+  },
+  onKeyDown: (event: KeyboardEvent) => {
+    onKey(role, event);
+  },
+  onPointerDown: (event: { clientX: number; pointerType?: string }) => {
+    if (isWeb) {
+      setKbFocus(null);
+    }
+    startPointer(role, event.clientX, event.pointerType);
+  },
+  onPointerMove: (event: { clientX: number }) => {
+    if (dragRoleRef.current === role) {
+      applyDrag(event.clientX);
+    }
+  },
+  onPointerUp: clearHold,
+  onPointerCancel: clearHold,
+});
+
+/** Slider semantics over the visible time window. */
+const handleAriaProps = ({
+  windowValue,
+  disabled,
+  readOnly,
+  hasError,
+}: Pick<HandleShared, 'windowValue' | 'disabled' | 'readOnly' | 'hasError'>) => ({
+  'aria-valuemin': windowValue.start.getTime(),
+  'aria-valuemax': windowValue.end.getTime(),
+  'aria-disabled': ariaFlag(disabled),
+  'aria-readonly': ariaFlag(readOnly),
+  'aria-invalid': ariaFlag(hasError),
+});
+
 interface BrushHandleProps extends HandleShared {
   part: 'brush-start' | 'brush-end';
   time: Date;
@@ -659,80 +709,56 @@ interface BrushHandleProps extends HandleShared {
   handleRadius: number;
 }
 
-const BrushHandle = ({
-  part,
-  time,
-  ring,
-  handleRadius,
-  windowValue,
-  locked,
-  disabled,
-  readOnly,
-  hasError,
-  session,
-  transition,
-  dragRoleRef,
-  onKey,
-  startPointer,
-  applyDrag,
-  clearHold,
-  setKbFocus,
-}: BrushHandleProps) => (
-  <View
-    position="absolute"
-    left={leftPct(time, windowValue)}
-    x="-50%"
-    top="50%"
-    y={-BRUSH_HANDLE.height / 2}
-    width={BRUSH_HANDLE.width}
-    height={BRUSH_HANDLE.height}
-    backgroundColor="$color11"
-    borderRadius={handleRadius}
-    cursor={locked ? CURSOR_LOCKED : 'ew-resize'}
-    zIndex={4}
-    tabIndex={locked ? -1 : brushTabIndex(part)}
-    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- no native element carries slider semantics on a Tamagui View
-    role="slider"
-    aria-label={part === BRUSH_START ? t('Range start') : t('Range end')}
-    aria-valuemin={windowValue.start.getTime()}
-    aria-valuemax={windowValue.end.getTime()}
-    aria-valuenow={time.getTime()}
-    aria-disabled={ariaFlag(disabled)}
-    aria-readonly={ariaFlag(readOnly)}
-    aria-invalid={ariaFlag(hasError)}
-    data-part={part}
-    data-radius-class="binary"
-    data-radius={String(handleRadius)}
-    data-session={session}
-    data-transition={transition}
-    hitSlop={rectHitSlop(BRUSH_HANDLE.width, BRUSH_HANDLE.height)}
-    {...ring}
-    onFocus={() => {
-      if (isWeb && wasKeyboardFocus()) {
-        setKbFocus(part);
-      }
-    }}
-    onBlur={() => {
-      setKbFocus((prev) => (prev === part ? null : prev));
-    }}
-    onKeyDown={(event) => {
-      onKey(part, event);
-    }}
-    onPointerDown={(event) => {
-      if (isWeb) {
-        setKbFocus(null);
-      }
-      startPointer(part, event.clientX, event.pointerType);
-    }}
-    onPointerMove={(event) => {
-      if (dragRoleRef.current === part) {
-        applyDrag(event.clientX);
-      }
-    }}
-    onPointerUp={clearHold}
-    onPointerCancel={clearHold}
-  />
-);
+const BrushHandle = (props: BrushHandleProps) => {
+  const {
+    part,
+    time,
+    ring,
+    handleRadius,
+    windowValue,
+    locked,
+    disabled,
+    readOnly,
+    hasError,
+    session,
+    transition,
+    dragRoleRef,
+    onKey,
+    startPointer,
+    applyDrag,
+    clearHold,
+    setKbFocus,
+  } = props;
+  return (
+    <View
+      position="absolute"
+      left={leftPct(time, windowValue)}
+      x="-50%"
+      top="50%"
+      y={-BRUSH_HANDLE.height / 2}
+      width={BRUSH_HANDLE.width}
+      height={BRUSH_HANDLE.height}
+      backgroundColor="$color11"
+      borderRadius={handleRadius}
+      cursor={locked ? CURSOR_LOCKED : 'ew-resize'}
+      zIndex={4}
+      tabIndex={locked ? -1 : brushTabIndex(part)}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- no native element carries slider semantics on a Tamagui View
+      role="slider"
+      aria-label={part === BRUSH_START ? t('Range start') : t('Range end')}
+      aria-valuenow={time.getTime()}
+      {...handleAriaProps({ windowValue, disabled, readOnly, hasError })}
+      data-part={part}
+      data-radius-class="binary"
+      data-radius={String(handleRadius)}
+      data-session={session}
+      data-transition={transition}
+      hitSlop={rectHitSlop(BRUSH_HANDLE.width, BRUSH_HANDLE.height)}
+      {...ring}
+      {...handleEventProps(part, { dragRoleRef, onKey, startPointer, applyDrag, clearHold, setKbFocus })}
+    />
+  );
+};
 
 interface GripHandleProps extends HandleShared {
   name: string;
@@ -742,86 +768,62 @@ interface GripHandleProps extends HandleShared {
   focus: ReturnType<typeof ensureFocusVisibleRing> | undefined;
 }
 
-const GripHandle = ({
-  name,
-  scrubTime,
-  gripSize,
-  gripRadius,
-  focus,
-  windowValue,
-  locked,
-  disabled,
-  readOnly,
-  hasError,
-  session,
-  transition,
-  dragRoleRef,
-  onKey,
-  startPointer,
-  applyDrag,
-  clearHold,
-  setKbFocus,
-}: GripHandleProps) => (
-  <View
-    position="absolute"
-    left={leftPct(scrubTime, windowValue)}
-    x="-50%"
-    top="50%"
-    y={-gripSize / 2}
-    width={gripSize}
-    height={gripSize}
-    borderRadius={gripRadius}
-    borderWidth={2}
-    borderColor="$color11"
-    backgroundColor="$color12"
-    shadowOpacity={0}
-    {...(isWeb ? { boxShadow: 'none' } : undefined)}
-    cursor={locked ? CURSOR_LOCKED : 'grab'}
-    zIndex={5}
-    tabIndex={locked ? -1 : 1}
-    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- no native element carries slider semantics on a Tamagui View
-    role="slider"
-    aria-label={t('{{name}} playhead', { name })}
-    aria-valuemin={windowValue.start.getTime()}
-    aria-valuemax={windowValue.end.getTime()}
-    aria-valuenow={scrubTime.getTime()}
-    aria-disabled={ariaFlag(disabled)}
-    aria-readonly={ariaFlag(readOnly)}
-    aria-invalid={ariaFlag(hasError)}
-    data-part="grip"
-    data-radius-class="binary"
-    data-radius={String(gripRadius)}
-    data-session={session}
-    data-transition={transition}
-    hitSlop={pressTargetHitSlop(gripSize)}
-    transition={transition}
-    {...focus}
-    onFocus={() => {
-      if (isWeb && wasKeyboardFocus()) {
-        setKbFocus('grip');
-      }
-    }}
-    onBlur={() => {
-      setKbFocus((prev) => (prev === 'grip' ? null : prev));
-    }}
-    onKeyDown={(event) => {
-      onKey('grip', event);
-    }}
-    onPointerDown={(event) => {
-      if (isWeb) {
-        setKbFocus(null);
-      }
-      startPointer('grip', event.clientX, event.pointerType);
-    }}
-    onPointerMove={(event) => {
-      if (dragRoleRef.current === 'grip') {
-        applyDrag(event.clientX);
-      }
-    }}
-    onPointerUp={clearHold}
-    onPointerCancel={clearHold}
-  />
-);
+const GripHandle = (props: GripHandleProps) => {
+  const {
+    name,
+    scrubTime,
+    gripSize,
+    gripRadius,
+    focus,
+    windowValue,
+    locked,
+    disabled,
+    readOnly,
+    hasError,
+    session,
+    transition,
+    dragRoleRef,
+    onKey,
+    startPointer,
+    applyDrag,
+    clearHold,
+    setKbFocus,
+  } = props;
+  return (
+    <View
+      position="absolute"
+      left={leftPct(scrubTime, windowValue)}
+      x="-50%"
+      top="50%"
+      y={-gripSize / 2}
+      width={gripSize}
+      height={gripSize}
+      borderRadius={gripRadius}
+      borderWidth={2}
+      borderColor="$color11"
+      backgroundColor="$color12"
+      shadowOpacity={0}
+      {...(isWeb ? { boxShadow: 'none' } : undefined)}
+      cursor={locked ? CURSOR_LOCKED : 'grab'}
+      zIndex={5}
+      tabIndex={locked ? -1 : 1}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- no native element carries slider semantics on a Tamagui View
+      role="slider"
+      aria-label={t('{{name}} playhead', { name })}
+      aria-valuenow={scrubTime.getTime()}
+      {...handleAriaProps({ windowValue, disabled, readOnly, hasError })}
+      data-part="grip"
+      data-radius-class="binary"
+      data-radius={String(gripRadius)}
+      data-session={session}
+      data-transition={transition}
+      hitSlop={pressTargetHitSlop(gripSize)}
+      transition={transition}
+      {...focus}
+      {...handleEventProps('grip', { dragRoleRef, onKey, startPointer, applyDrag, clearHold, setKbFocus })}
+    />
+  );
+};
 
 interface PointerDragInput extends ScrubberChannels {
   railRef: RefObject<TamaguiElement | null>;
@@ -969,15 +971,129 @@ interface TimeRangeScrubberControlProps {
   getNow: () => Date;
 }
 
-const TimeRangeScrubberControl = ({
-  id,
-  labelText,
-  ariaLabel,
-  disabled,
-  readOnly,
-  hasError,
+type ScrubberLookInput = Pick<
+  TimeRangeScrubberControlProps,
+  | 'size'
+  | 'sizeToken'
+  | 'value'
+  | 'windowValue'
+  | 'scrubTime'
+  | 'frames'
+  | 'activity'
+  | 'keys'
+  | 'trailingWindowMs'
+  | 'quickRanges'
+  | 'maxVisibleQuickRanges'
+>;
+
+/** Radii, focus halo, and the values derived for display from the current range/scrub position. */
+const useScrubberLook = ({
   size,
   sizeToken,
+  value,
+  windowValue,
+  scrubTime,
+  frames,
+  activity,
+  keys,
+  trailingWindowMs,
+  quickRanges,
+  maxVisibleQuickRanges,
+}: ScrubberLookInput) => {
+  const radiusStop = useRadiusStop();
+  const theme = useTheme();
+  const gripSize = getScrubberGripRenderSize(size == null ? sizeToken : String(size));
+  const outlineVal: unknown = theme.outlineColor?.val;
+  const fieldThemeOutline = isString(outlineVal) ? outlineVal : '$outlineColor';
+  return {
+    gripSize,
+    gripRadius: resolveScrubberRadius(radiusStop, gripSize),
+    handleRadius: resolveScrubberRadius(radiusStop, Math.min(BRUSH_HANDLE.width, BRUSH_HANDLE.height)),
+    bandRadius: resolveScrubberRadius(radiusStop, BRUSH_BAND_HEIGHT),
+    brush: value?.start && value.end ? value : { start: windowValue.start, end: windowValue.end },
+    selectedRange: matchingQuickRange(value, quickRanges),
+    visibleRanges: quickRanges.slice(0, maxVisibleQuickRanges),
+    overflowRanges: quickRanges.slice(maxVisibleQuickRanges),
+    trailingKeys: keysInTrailingWindow(keys, scrubTime, trailingWindowMs),
+    frameAt: latestFrameAtOrBefore(frames, scrubTime),
+    activityAt: activityUnder(activity, scrubTime),
+    // Halo: circular thumb. At offset 0 the band is concentric with
+    // the handle's own edge and reads as a thicker handle, not a ring around it.
+    focusRing: ensureFocusVisibleRing({
+      outlineColor: fieldThemeOutline,
+      outlineOffset: FOCUS_RING_HALO_OFFSET,
+    }),
+  };
+};
+
+interface QuickPickDeps {
+  locked: boolean;
+  getNow: () => Date;
+  emitRange: (next: DateRange, session: ScrubberSession) => DateRange;
+  emitScrub: (next: Date, session: ScrubberSession) => Date;
+  onWindowChange: TimeRangeScrubberControlProps['onWindowChange'];
+  closeMore: () => void;
+  speak: (message: string) => void;
+}
+
+/** Apply a quick range: commit it, re-window around it, jump the playhead to its end, announce. */
+const pickQuickRange = (
+  range: QuickRange,
+  { locked, getNow, emitRange, emitScrub, onWindowChange, closeMore, speak }: QuickPickDeps,
+): void => {
+  if (locked) {
+    return;
+  }
+  const now = getNow();
+  const next = applyQuickRange(range, now);
+  emitRange(next, 'jump');
+  onWindowChange?.(defaultWindow(now, next));
+  if (next.end) {
+    emitScrub(next.end, 'jump');
+  }
+  closeMore();
+  speak(t('Range {{label}}', { label: range.label }));
+};
+
+const ScrubberAnnouncement = ({ message }: { message: string }) =>
+  isWeb ? (
+    <span
+      aria-live="polite"
+      aria-atomic="true"
+      style={{
+        position: 'absolute',
+        width: 1,
+        height: 1,
+        overflow: 'hidden',
+        clip: 'rect(0 0 0 0)',
+      }}>
+      {message}
+    </span>
+  ) : (
+    <Text accessibilityLiveRegion="polite">{message}</Text>
+  );
+
+type ScrubberEngineInput = Pick<
+  TimeRangeScrubberControlProps,
+  | 'disabled'
+  | 'readOnly'
+  | 'transitionToken'
+  | 'value'
+  | 'onChange'
+  | 'windowValue'
+  | 'onWindowChange'
+  | 'scrubTime'
+  | 'onScrub'
+  | 'frames'
+  | 'snapTo'
+  | 'gridStepMs'
+  | 'getNow'
+>;
+
+/** Session state, the range/scrub emitters, pointer drag, keyboard and quick-range handlers. */
+const useScrubberEngine = ({
+  disabled,
+  readOnly,
   transitionToken,
   value,
   onChange,
@@ -986,31 +1102,15 @@ const TimeRangeScrubberControl = ({
   scrubTime,
   onScrub,
   frames,
-  activity,
-  keys,
-  trailingWindowMs,
   snapTo,
   gridStepMs,
-  quickRanges,
-  maxVisibleQuickRanges,
   getNow,
-}: TimeRangeScrubberControlProps) => {
-  if (isWeb) {
-    ensureKeyboardModalityTracking();
-  }
-  const radiusStop = useRadiusStop();
-  const theme = useTheme();
+}: ScrubberEngineInput) => {
   const reducedMotion = transitionToken === undefined || transitionToken === '';
-  const gripSize = getScrubberGripRenderSize(size == null ? sizeToken : String(size));
-  const gripRadius = resolveScrubberRadius(radiusStop, gripSize);
-  const handleRadius = resolveScrubberRadius(radiusStop, Math.min(BRUSH_HANDLE.width, BRUSH_HANDLE.height));
-  const bandRadius = resolveScrubberRadius(radiusStop, BRUSH_BAND_HEIGHT);
   const [session, setSession] = useState<ScrubberSession>('idle');
   const [kbFocus, setKbFocus] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [announce, setAnnounce] = useState('');
-  const [capTrackWidth, setCapTrackWidth] = useState(0);
-  const [capWidth, setCapWidth] = useState(0);
   const railRef = useRef<TamaguiElement>(null);
   const liftOriginRef = useRef<Date | null>(null);
   const rangeRef = useLatestRef(value);
@@ -1019,21 +1119,6 @@ const TimeRangeScrubberControl = ({
 
   const transition = resolveScrubberTransition(session, transitionToken, reducedMotion);
   const locked = disabled === true || readOnly === true;
-  const brush = value?.start && value.end ? value : { start: windowValue.start, end: windowValue.end };
-  const selectedRange = matchingQuickRange(value, quickRanges);
-  const visibleRanges = quickRanges.slice(0, maxVisibleQuickRanges);
-  const overflowRanges = quickRanges.slice(maxVisibleQuickRanges);
-  const trailingKeys = keysInTrailingWindow(keys, scrubTime, trailingWindowMs);
-  const frameAt = latestFrameAtOrBefore(frames, scrubTime);
-  const activityAt = activityUnder(activity, scrubTime);
-  const outlineVal: unknown = theme.outlineColor?.val;
-  const fieldThemeOutline = isString(outlineVal) ? outlineVal : '$outlineColor';
-  // Halo: circular thumb. At offset 0 the band is concentric with
-  // the handle's own edge and reads as a thicker handle, not a ring around it.
-  const focusRing = ensureFocusVisibleRing({
-    outlineColor: fieldThemeOutline,
-    outlineOffset: FOCUS_RING_HALO_OFFSET,
-  });
 
   const emitScrub = useCallback(
     (next: Date, nextSession: ScrubberSession) => {
@@ -1074,18 +1159,17 @@ const TimeRangeScrubberControl = ({
   });
 
   const applyQuick = (range: QuickRange) => {
-    if (locked) {
-      return;
-    }
-    const now = getNow();
-    const next = applyQuickRange(range, now);
-    emitRange(next, 'jump');
-    onWindowChange?.(defaultWindow(now, next));
-    if (next.end) {
-      emitScrub(next.end, 'jump');
-    }
-    setMoreOpen(false);
-    speak(t('Range {{label}}', { label: range.label }));
+    pickQuickRange(range, {
+      locked,
+      getNow,
+      emitRange,
+      emitScrub,
+      onWindowChange,
+      closeMore: () => {
+        setMoreOpen(false);
+      },
+      speak,
+    });
   };
 
   const onHandleKey = (role: DragRole, event: KeyboardEvent) => {
@@ -1107,15 +1191,12 @@ const TimeRangeScrubberControl = ({
     );
   };
 
-  const scrubFraction = timeToFraction(scrubTime, windowValue);
-  const capLeft = clampCapLeft(scrubFraction, capTrackWidth, capWidth);
-  const name = ariaLabel ?? labelText ?? t('Time range');
   const handleShared: HandleShared = {
     windowValue,
     locked,
     disabled,
     readOnly,
-    hasError,
+    hasError: false,
     session,
     transition,
     dragRoleRef,
@@ -1125,6 +1206,112 @@ const TimeRangeScrubberControl = ({
     clearHold,
     setKbFocus,
   };
+  return { railRef, handleShared, locked, kbFocus, moreOpen, setMoreOpen, announce, applyQuick };
+};
+
+type ScrubberEngine = ReturnType<typeof useScrubberEngine>;
+
+interface ScrubberRailProps {
+  control: TimeRangeScrubberControlProps;
+  engine: ScrubberEngine;
+  look: ReturnType<typeof useScrubberLook>;
+}
+
+const ScrubberRail = ({ control, engine, look }: ScrubberRailProps) => {
+  const { ariaLabel, labelText, scrubTime, windowValue, frames, activity, keys } = control;
+  const { gripSize, gripRadius, handleRadius, bandRadius, brush, trailingKeys, activityAt, focusRing } = look;
+  const { railRef, kbFocus } = engine;
+  const handleShared: HandleShared = { ...engine.handleShared, hasError: control.hasError };
+  const [capTrackWidth, setCapTrackWidth] = useState(0);
+  const [capWidth, setCapWidth] = useState(0);
+  const scrubFraction = timeToFraction(scrubTime, windowValue);
+  const capLeft = clampCapLeft(scrubFraction, capTrackWidth, capWidth);
+  const name = ariaLabel ?? labelText ?? t('Time range');
+
+  return (
+    <View
+      ref={railRef}
+      data-testid="trs-rail"
+      position="relative"
+      width="100%"
+      minHeight={AXIS_BAND}>
+      <YStack gap={4}>
+        <CapPill
+          scrubTime={scrubTime}
+          scrubFraction={scrubFraction}
+          capLeft={capLeft}
+          onTrackLayout={setCapTrackWidth}
+          onCapLayout={setCapWidth}
+        />
+        <View
+          position="relative"
+          height={AXIS_BAND}
+          data-part="frames-lane">
+          <AxisTrack
+            windowValue={windowValue}
+            frames={frames}
+            activity={activity}
+            brush={brush}
+            bandRadius={bandRadius}
+          />
+          <BrushHandle
+            {...handleShared}
+            part="brush-start"
+            time={brush.start ?? windowValue.start}
+            ring={kbFocus === 'brush-start' ? focusRing : undefined}
+            handleRadius={handleRadius}
+          />
+          <BrushHandle
+            {...handleShared}
+            part="brush-end"
+            time={brush.end ?? windowValue.end}
+            ring={kbFocus === 'brush-end' ? focusRing : undefined}
+            handleRadius={handleRadius}
+          />
+          <View
+            position="absolute"
+            left={leftPct(scrubTime, windowValue)}
+            x="-50%"
+            top={0}
+            bottom={0}
+            width={PLAYHEAD_WIDTH}
+            backgroundColor="$color12"
+            zIndex={3}
+            data-part="playhead"
+          />
+          <GripHandle
+            {...handleShared}
+            name={name}
+            scrubTime={scrubTime}
+            gripSize={gripSize}
+            gripRadius={gripRadius}
+            focus={kbFocus === 'grip' ? focusRing : undefined}
+          />
+        </View>
+      </YStack>
+      <ActivityLane
+        activity={activity}
+        activityAt={activityAt}
+        windowValue={windowValue}
+      />
+      <KeysLane
+        keys={keys}
+        trailingKeys={trailingKeys}
+        windowValue={windowValue}
+      />
+    </View>
+  );
+};
+
+const TimeRangeScrubberControl = (props: TimeRangeScrubberControlProps) => {
+  const { id, disabled, value, windowValue, onWindowChange, scrubTime } = props;
+  if (isWeb) {
+    ensureKeyboardModalityTracking();
+  }
+  const look = useScrubberLook(props);
+  const engine = useScrubberEngine(props);
+  const { locked, moreOpen, setMoreOpen, announce, applyQuick } = engine;
+  const { frameAt, selectedRange, visibleRanges, overflowRanges } = look;
 
   return (
     <YStack
@@ -1169,93 +1356,12 @@ const TimeRangeScrubberControl = ({
           />
         </WindowNudge>
       </XStack>
-      <View
-        ref={railRef}
-        data-testid="trs-rail"
-        position="relative"
-        width="100%"
-        minHeight={AXIS_BAND}>
-        <YStack gap={4}>
-          <CapPill
-            scrubTime={scrubTime}
-            scrubFraction={scrubFraction}
-            capLeft={capLeft}
-            onTrackLayout={setCapTrackWidth}
-            onCapLayout={setCapWidth}
-          />
-          <View
-            position="relative"
-            height={AXIS_BAND}
-            data-part="frames-lane">
-            <AxisTrack
-              windowValue={windowValue}
-              frames={frames}
-              activity={activity}
-              brush={brush}
-              bandRadius={bandRadius}
-            />
-            <BrushHandle
-              {...handleShared}
-              part="brush-start"
-              time={brush.start ?? windowValue.start}
-              ring={kbFocus === 'brush-start' ? focusRing : undefined}
-              handleRadius={handleRadius}
-            />
-            <BrushHandle
-              {...handleShared}
-              part="brush-end"
-              time={brush.end ?? windowValue.end}
-              ring={kbFocus === 'brush-end' ? focusRing : undefined}
-              handleRadius={handleRadius}
-            />
-            <View
-              position="absolute"
-              left={leftPct(scrubTime, windowValue)}
-              x="-50%"
-              top={0}
-              bottom={0}
-              width={PLAYHEAD_WIDTH}
-              backgroundColor="$color12"
-              zIndex={3}
-              data-part="playhead"
-            />
-            <GripHandle
-              {...handleShared}
-              name={name}
-              scrubTime={scrubTime}
-              gripSize={gripSize}
-              gripRadius={gripRadius}
-              focus={kbFocus === 'grip' ? focusRing : undefined}
-            />
-          </View>
-        </YStack>
-        <ActivityLane
-          activity={activity}
-          activityAt={activityAt}
-          windowValue={windowValue}
-        />
-        <KeysLane
-          keys={keys}
-          trailingKeys={trailingKeys}
-          windowValue={windowValue}
-        />
-      </View>
-      {isWeb ? (
-        <span
-          aria-live="polite"
-          aria-atomic="true"
-          style={{
-            position: 'absolute',
-            width: 1,
-            height: 1,
-            overflow: 'hidden',
-            clip: 'rect(0 0 0 0)',
-          }}>
-          {announce}
-        </span>
-      ) : (
-        <Text accessibilityLiveRegion="polite">{announce}</Text>
-      )}
+      <ScrubberRail
+        control={props}
+        engine={engine}
+        look={look}
+      />
+      <ScrubberAnnouncement message={announce} />
     </YStack>
   );
 };
@@ -1269,115 +1375,133 @@ const motionToken = (transition: TransitionProp | null | undefined): string | un
   return String(transition);
 };
 
-export const TimeRangeScrubber = ({
-  name,
-  form: formProp,
-  validators,
-  label,
-  labelProps,
-  helperText,
-  error,
-  required,
-  disabled,
-  readOnly,
-  size,
-  id: idProp,
-  skeleton,
-  compact,
+/** Internal state that follows a controlled prop whenever it is provided. */
+const useControllable = <T,>(prop: T | undefined, init: () => T): [T, (next: T) => void] => {
+  const [internal, setInternal] = useState<T>(init);
+  // oxlint-disable-next-line react-doctor/no-derived-state-effect -- mirrors the controlled prop so internal state keeps it when the consumer hands control back
+  useEffect(() => {
+    if (prop === undefined) {
+      return;
+    }
+    // oxlint-disable-next-line react/set-state-in-effect, react-doctor/no-derived-state -- mirrors the controlled prop so internal state keeps it when the consumer hands control back
+    setInternal(prop);
+  }, [prop]);
+  const commit = (next: T) => {
+    if (prop === undefined) {
+      setInternal(next);
+    }
+  };
+  if (prop === undefined) {
+    return [internal, commit];
+  }
+  return [prop, commit];
+};
+
+const isRangeEdge = ([key, edge]: [string, unknown]): boolean => (key === 'start' || key === 'end') && edge != null;
+
+/** A range value counts as empty (for `required`) when it has neither edge. */
+const isEmptyRange: NonNullable<Parameters<typeof useResolvedValidators>[4]> = (value) =>
+  !isObject(value) || !Object.entries(value).some(isRangeEdge);
+
+type ScrubberStateInput = Pick<
+  TimeRangeScrubberProps,
+  'value' | 'defaultValue' | 'window' | 'scrubTime' | 'defaultScrubTime' | 'onChange' | 'onWindowChange' | 'onScrub'
+> & { getNow: () => Date };
+
+/** Controlled-or-internal value, window, and playhead, plus the change handlers that report them. */
+const useScrubberState = ({
   value: valueProp,
   defaultValue,
-  onChange,
-  onBlur,
   window: windowProp,
-  onWindowChange,
   scrubTime: scrubProp,
   defaultScrubTime,
+  onChange,
+  onWindowChange,
   onScrub,
-  frames = NO_FRAMES,
-  activity = NO_ACTIVITY,
-  keys = NO_KEYS,
-  trailingWindow = DEFAULT_TRAILING_WINDOW_MS,
-  snapTo = 'none',
-  gridStepMs = 1000,
-  quickRanges = DEFAULT_QUICK_RANGES,
-  maxVisibleQuickRanges = Number.POSITIVE_INFINITY,
-  now: nowProp,
-  'aria-label': ariaLabel,
-}: TimeRangeScrubberProps) => {
-  const { resolvedForm, knobProps, id } = useFormField({
-    form: formProp,
-    id: idProp,
-    compact,
-  });
-  const resolvedValidators = useResolvedValidators(required, validators, label, name, (value) => {
-    if (!isObject(value)) {
-      return true;
-    }
-    const start: unknown = 'start' in value ? value.start : undefined;
-    const end: unknown = 'end' in value ? value.end : undefined;
-    return start == null && end == null;
-  });
-  const getNow = () => nowProp ?? new Date();
-  const [internalValue, setInternalValue] = useState<DateRange | null>(() => valueProp ?? defaultValue ?? null);
-  const [internalWindow, setInternalWindow] = useState<TimeWindow>(
+  getNow,
+}: ScrubberStateInput) => {
+  const [value, commitValue] = useControllable<DateRange | null>(valueProp, () => valueProp ?? defaultValue ?? null);
+  const [windowValue, commitWindow] = useControllable<TimeWindow>(
+    windowProp,
     () => windowProp ?? defaultWindow(getNow(), valueProp ?? defaultValue ?? null),
   );
-  const [internalScrub, setInternalScrub] = useState<Date>(() => {
+  const [scrubTime, commitScrub] = useControllable<Date>(scrubProp ?? undefined, () => {
     const initialValue = valueProp ?? defaultValue;
     const explicit = scrubProp ?? defaultScrubTime ?? initialValue?.end;
     return explicit ?? (windowProp ?? defaultWindow(getNow(), initialValue ?? null)).end;
   });
 
-  useEffect(() => {
-    if (valueProp === undefined) {
-      return;
-    }
-    // oxlint-disable-next-line react/set-state-in-effect -- mirrors the controlled prop so internal state keeps it when the consumer hands control back
-    setInternalValue(valueProp);
-  }, [valueProp]);
-
-  useEffect(() => {
-    if (windowProp === undefined) {
-      return;
-    }
-    // oxlint-disable-next-line react/set-state-in-effect -- mirrors the controlled prop so internal state keeps it when the consumer hands control back
-    setInternalWindow(windowProp);
-  }, [windowProp]);
-
-  useEffect(() => {
-    if (scrubProp == null) {
-      return;
-    }
-    // oxlint-disable-next-line react/set-state-in-effect -- mirrors the controlled prop so internal state keeps it when the consumer hands control back
-    setInternalScrub(scrubProp);
-  }, [scrubProp]);
-
-  const value = valueProp === undefined ? internalValue : valueProp;
-  const windowValue = windowProp ?? internalWindow;
-  const scrubTime = scrubProp ?? internalScrub;
-  const liveTransition = motionToken(knobProps.transition);
-
   const handleChange = (next: DateRange | null, fieldChange?: (value: DateRange | null) => void) => {
-    if (valueProp === undefined) {
-      setInternalValue(next);
-    }
+    commitValue(next);
     fieldChange?.(next);
     onChange?.(next);
   };
-
   const handleWindow = (next: TimeWindow) => {
-    if (windowProp === undefined) {
-      setInternalWindow(next);
-    }
+    commitWindow(next);
     onWindowChange?.(next);
   };
-
   const handleScrub = (next: Date) => {
-    if (scrubProp === undefined) {
-      setInternalScrub(next);
-    }
+    commitScrub(next);
     onScrub?.(next);
   };
+  return { value, windowValue, scrubTime, handleChange, handleWindow, handleScrub };
+};
+
+export const TimeRangeScrubber = (props: TimeRangeScrubberProps) => {
+  const {
+    name,
+    form: formProp,
+    validators,
+    label,
+    labelProps,
+    helperText,
+    error,
+    required,
+    disabled,
+    readOnly,
+    size,
+    id: idProp,
+    skeleton,
+    compact,
+    value: valueProp,
+    defaultValue,
+    onChange,
+    onBlur,
+    window: windowProp,
+    onWindowChange,
+    scrubTime: scrubProp,
+    defaultScrubTime,
+    onScrub,
+    frames = NO_FRAMES,
+    activity = NO_ACTIVITY,
+    keys = NO_KEYS,
+    trailingWindow = DEFAULT_TRAILING_WINDOW_MS,
+    snapTo = 'none',
+    gridStepMs = 1000,
+    quickRanges = DEFAULT_QUICK_RANGES,
+    maxVisibleQuickRanges = Number.POSITIVE_INFINITY,
+    now: nowProp,
+    'aria-label': ariaLabel,
+  } = props;
+  const { resolvedForm, knobProps, id } = useFormField({
+    form: formProp,
+    id: idProp,
+    compact,
+  });
+  const resolvedValidators = useResolvedValidators(required, validators, label, name, isEmptyRange);
+  const getNow = () => nowProp ?? new Date();
+  const { value, windowValue, scrubTime, handleChange, handleWindow, handleScrub } = useScrubberState({
+    value: valueProp,
+    defaultValue,
+    window: windowProp,
+    scrubTime: scrubProp,
+    defaultScrubTime,
+    onChange,
+    onWindowChange,
+    onScrub,
+    getNow,
+  });
+  const liveTransition = motionToken(knobProps.transition);
 
   if (skeleton) {
     return (

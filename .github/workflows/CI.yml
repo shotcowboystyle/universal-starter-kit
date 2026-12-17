@@ -40,9 +40,6 @@ jobs:
       - name: Lint GitHub Actions
         uses: raven-actions/actionlint@v2
 
-      - name: Fallow
-        run: pnpm fallow
-
   secrets-scan:
     runs-on: ubuntu-26.04
     steps:
@@ -88,6 +85,15 @@ jobs:
           NODE_ENV: ${{ vars.NODE_ENV }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
         run: pnpm test
+
+      # Fallow's CRAP scores read the merged vitest coverage, so it runs after the tests.
+      - name: Merge Coverage
+        if: ${{ !cancelled() }}
+        run: pnpm coverage:merge
+
+      - name: Fallow
+        if: ${{ !cancelled() }}
+        run: pnpm fallow
 
       - name: Upload coverage reports to Codecov
         uses: codecov/codecov-action@v5

@@ -2,18 +2,21 @@ import { TaskStatus } from '@repo/store';
 import type { User } from '@repo/store';
 import { Text, View, useTheme } from '@tamagui/core';
 import { selectionAsync } from 'expo-haptics';
-import { Image } from 'expo-image';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, TextInput } from 'react-native';
 import type { ScrollViewProps } from 'react-native';
 
 import { AssigneeModal } from '@/components/assignee-modal';
 import { DueDateField } from '@/components/due-date-field';
+import { FormField } from '@/components/form-field';
+import { SelectRow } from '@/components/select-row';
+import { KEYBOARD_AVOIDING_BEHAVIOR } from '@/constants/keyboard';
 import type { TaskFormState } from '@/hooks/use-task-form-state';
-
-const SPACE_BETWEEN = 'space-between';
+import { translateOr } from '@/lib/confirm-delete';
+import { textInputStyle } from '@/lib/input-style';
+import { assigneeDisplayName } from '@/lib/task-form-values';
 
 const STATUS_OPTIONS = [TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.DONE] as const;
 
@@ -33,6 +36,58 @@ interface TaskFormProps {
   scrollViewProps?: ScrollViewProps;
 }
 
+interface StatusOptionProps {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}
+
+const StatusOption = ({ label, selected, onPress }: StatusOptionProps) => {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        flex: 1,
+        alignItems: 'center',
+        borderRadius: 8,
+        borderWidth: 1,
+        padding: 12,
+        borderColor: selected ? theme.primary.val : theme.borderColor.val,
+        backgroundColor: selected ? theme.primary.val : theme.card.val,
+      }}>
+      <Text
+        fontWeight="500"
+        color={selected ? '$primaryForeground' : '$color'}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+};
+
+const StatusPicker = ({ status, onChange }: { status: TaskStatus; onChange: (status: TaskStatus) => void }) => {
+  const { t } = useTranslation();
+  return (
+    <FormField label={translateOr(t, 'kanban.task.statusLabel', 'Status')}>
+      <View
+        flexDirection="row"
+        gap={8}>
+        {STATUS_OPTIONS.map((s) => (
+          <StatusOption
+            key={s}
+            label={translateOr(t, `kanban.task.${STATUS_LABEL_KEYS[s]}`, s.replace('_', ' '))}
+            selected={status === s}
+            onPress={() => {
+              void selectionAsync();
+              onChange(s);
+            }}
+          />
+        ))}
+      </View>
+    </FormField>
+  );
+};
+
 /** Shared create/edit form for tasks: title, status, assignee, due date and description. */
 export const TaskForm = ({ form, users, children, footer, scrollViewProps }: TaskFormProps) => {
   const {
@@ -51,12 +106,9 @@ export const TaskForm = ({ form, users, children, footer, scrollViewProps }: Tas
   const theme = useTheme();
   const [showAssigneeModal, setShowAssigneeModal] = useState(false);
 
-  const assigneeUserName = users.find((u) => u._id === assigneeId)?.name;
-  const assigneeName = assigneeUserName !== undefined && assigneeUserName !== '' ? assigneeUserName : 'Unassigned';
-
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={KEYBOARD_AVOIDING_BEHAVIOR}
       style={{ flex: 1 }}>
       {children}
 
@@ -64,131 +116,47 @@ export const TaskForm = ({ form, users, children, footer, scrollViewProps }: Tas
         style={{ flex: 1, backgroundColor: theme.background.val }}
         contentContainerStyle={{ padding: 16, gap: 24 }}
         {...scrollViewProps}>
-        {/* Title */}
-        <View gap={8}>
-          <Text
-            fontSize={14}
-            fontWeight="500"
-            color="$mutedForeground">
-            {t('kanban.task.titleLabel') || 'Title'}
-          </Text>
+        <FormField label={translateOr(t, 'kanban.task.titleLabel', 'Title')}>
           <TextInput
-            style={{
-              borderRadius: 8,
-              borderWidth: 1,
-              borderColor: theme.borderColor.val,
-              backgroundColor: theme.input.val,
-              padding: 12,
-              color: theme.color.val,
-              fontSize: 16,
-            }}
+            style={textInputStyle(theme)}
             value={title}
             onChangeText={setTitle}
-            placeholder={t('kanban.task.titlePlaceholder') || 'Task title'}
+            placeholder={translateOr(t, 'kanban.task.titlePlaceholder', 'Task title')}
             placeholderTextColor={theme.mutedForeground.val}
           />
-        </View>
+        </FormField>
 
-        {/* Status */}
-        <View gap={8}>
-          <Text
-            fontSize={14}
-            fontWeight="500"
-            color="$mutedForeground">
-            {t('kanban.task.statusLabel') || 'Status'}
-          </Text>
-          <View
-            flexDirection="row"
-            gap={8}>
-            {STATUS_OPTIONS.map((s) => (
-              <Pressable
-                key={s}
-                onPress={() => {
-                  void selectionAsync();
-                  setStatus(s);
-                }}
-                style={{
-                  flex: 1,
-                  alignItems: 'center',
-                  borderRadius: 8,
-                  borderWidth: 1,
-                  padding: 12,
-                  borderColor: status === s ? theme.primary.val : theme.borderColor.val,
-                  backgroundColor: status === s ? theme.primary.val : theme.card.val,
-                }}>
-                <Text
-                  fontWeight="500"
-                  color={status === s ? '$primaryForeground' : '$color'}>
-                  {t(`kanban.task.${STATUS_LABEL_KEYS[s]}`) || s.replace('_', ' ')}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
+        <StatusPicker
+          status={status}
+          onChange={setStatus}
+        />
 
-        {/* Assignee */}
-        <View gap={8}>
-          <Text
-            fontSize={14}
-            fontWeight="500"
-            color="$mutedForeground">
-            {t('kanban.task.assignToLabel') || 'Assignee'}
-          </Text>
-          <Pressable
+        <FormField label={translateOr(t, 'kanban.task.assignToLabel', 'Assignee')}>
+          <SelectRow
+            value={assigneeDisplayName(users, assigneeId)}
+            icon="sf:chevron.down"
+            iconSize={12}
             onPress={() => {
               setShowAssigneeModal(true);
             }}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: SPACE_BETWEEN,
-              borderRadius: 8,
-              borderWidth: 1,
-              borderColor: theme.borderColor.val,
-              backgroundColor: theme.card.val,
-              padding: 12,
-            }}>
-            <Text color="$color">{assigneeName}</Text>
-            <Image
-              source="sf:chevron.down"
-              style={{ width: 12, height: 12 }}
-              tintColor="gray"
-            />
-          </Pressable>
-        </View>
+          />
+        </FormField>
 
         <DueDateField
           dueDate={dueDate}
           onChange={setDueDate}
         />
 
-        {/* Description */}
-        <View gap={8}>
-          <Text
-            fontSize={14}
-            fontWeight="500"
-            color="$mutedForeground">
-            {t('kanban.task.descriptionLabel') || 'Description'}
-          </Text>
+        <FormField label={translateOr(t, 'kanban.task.descriptionLabel', 'Description')}>
           <TextInput
-            style={{
-              minHeight: 100,
-              borderRadius: 8,
-              borderWidth: 1,
-              borderColor: theme.borderColor.val,
-              backgroundColor: theme.input.val,
-              padding: 12,
-              color: theme.color.val,
-              fontSize: 16,
-              textAlignVertical: 'top',
-            }}
+            style={{ ...textInputStyle(theme), minHeight: 100, textAlignVertical: 'top' }}
             value={description}
             onChangeText={setDescription}
-            placeholder={t('kanban.task.descriptionPlaceholder') || 'Add description...'}
+            placeholder={translateOr(t, 'kanban.task.descriptionPlaceholder', 'Add description...')}
             placeholderTextColor={theme.mutedForeground.val}
             multiline
           />
-        </View>
+        </FormField>
         {footer}
       </ScrollView>
 

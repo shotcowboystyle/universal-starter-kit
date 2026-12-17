@@ -233,10 +233,29 @@ export const refused = {
 const connectDoc = demoDocument();
 const connectSchema = demoGraphSchema();
 
-const everyTarget = (): { node: string; port: string }[] =>
+const everyTarget = (): PortRef[] =>
   connectDoc.nodes.flatMap((node) =>
     resolvePorts(connectSchema, node).map((spec) => ({ node: node.id, port: spec.id })),
   );
+
+interface PortRef {
+  node: string;
+  port: string;
+}
+
+const puckVerdict = (label: ReturnType<typeof connectionPuckLabel>): string =>
+  `${label?.legal ? 'MAGNETIC' : 'refused'} — ${label?.text}`;
+
+/** What the puck says over `target`, as one table row. */
+const PuckRow = ({ target, source, legal }: { target: PortRef; source: PortRef; legal: ReadonlySet<string> }) => {
+  const key = `${target.node}:${target.port}`;
+  const label = connectionPuckLabel({ document: connectDoc, schema: connectSchema, source, candidate: target });
+  return (
+    <SizableText opacity={legal.has(key) ? 1 : 0.55}>
+      {key} — {puckVerdict(label)}
+    </SizableText>
+  );
+};
 
 export const connecting = {
   name: 'Connecting',
@@ -259,22 +278,14 @@ export const connecting = {
         </View>
         <YStack gap="$2">
           <SizableText fontWeight="600">Dragging from a / rows — what the puck says over each port</SizableText>
-          {everyTarget().map((target) => {
-            const key = `${target.node}:${target.port}`;
-            const label = connectionPuckLabel({
-              document: connectDoc,
-              schema: connectSchema,
-              source,
-              candidate: target,
-            });
-            return (
-              <SizableText
-                key={key}
-                opacity={legal.has(key) ? 1 : 0.55}>
-                {key} — {label?.legal ? 'MAGNETIC' : 'refused'} — {label?.text}
-              </SizableText>
-            );
-          })}
+          {everyTarget().map((target) => (
+            <PuckRow
+              key={`${target.node}:${target.port}`}
+              target={target}
+              source={source}
+              legal={legal}
+            />
+          ))}
         </YStack>
       </YStack>
     );

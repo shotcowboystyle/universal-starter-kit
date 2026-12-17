@@ -12,7 +12,7 @@ import { clampRadiusForLargeComponent } from '@repo/forms';
 import type { MentionItem } from '@repo/forms';
 import { menuRowFrame, useResolvedKnobs } from '@repo/theme';
 import { isWeb } from '@tamagui/constants';
-import type { ChainedCommands, Editor, JSONContent } from '@tiptap/react';
+import type { ChainedCommands, Editor, Extensions, JSONContent } from '@tiptap/react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import type { CSSProperties, ForwardedRef } from 'react';
 import { forwardRef, memo, useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from 'react';
@@ -94,11 +94,14 @@ type CommandRunner = (chain: ChainedCommands, payload: CommandPayload, editor: E
 const isFilled = (value: string | null | undefined): value is string =>
   value !== undefined && value !== null && value !== '';
 
+/** Nothing selected and not inside a link: there is no text to link, so the URL itself becomes the text. */
+const needsLinkText = (editor: Editor): boolean => editor.state.selection.empty && !editor.isActive('link');
+
 const runLink: CommandRunner = (chain, { href, text }, editor) => {
   if (!isFilled(href)) {
     return chain.extendMarkRange('link').unsetLink().run();
   }
-  if (editor.state.selection.empty && !editor.isActive('link')) {
+  if (needsLinkText(editor)) {
     // GitLab parity: with nothing selected, insert the URL
     // itself as linked text instead of silently no-oping
     return chain
@@ -243,25 +246,30 @@ interface MarkdownSourceViewProps {
   maxHeight: number | undefined;
 }
 
-const MarkdownSourceView = ({ value, onChange, fullscreen, minHeight, maxHeight }: MarkdownSourceViewProps) => (
-  <EditorContainer
-    minHeight={fullscreen ? 0 : minHeight}
-    maxHeight={fullscreen ? undefined : maxHeight}
-    overflow="hidden">
-    <textarea
-      value={value}
-      onChange={onChange}
-      aria-label={t('Markdown source')}
-      style={{
-        ...MARKDOWN_TEXTAREA_STYLE,
-        minHeight: fullscreen ? 0 : minHeight,
-        maxHeight: fullscreen ? undefined : maxHeight,
-        flex: fullscreen ? '1 1 0%' : undefined,
-      }}
-      spellCheck={false}
-    />
-  </EditorContainer>
-);
+/** Fullscreen fills the flex parent; otherwise the editor is bounded by `minHeight` / `maxHeight`. */
+const frameBounds = (
+  fullscreen: boolean,
+  minHeight: number,
+  maxHeight: number | undefined,
+): { minHeight: number; maxHeight?: number } => (fullscreen ? { minHeight: 0 } : { minHeight, maxHeight });
+
+const MarkdownSourceView = ({ value, onChange, fullscreen, minHeight, maxHeight }: MarkdownSourceViewProps) => {
+  const bounds = frameBounds(fullscreen, minHeight, maxHeight);
+  return (
+    <EditorContainer
+      minHeight={bounds.minHeight}
+      maxHeight={bounds.maxHeight}
+      overflow="hidden">
+      <textarea
+        value={value}
+        onChange={onChange}
+        aria-label={t('Markdown source')}
+        style={{ ...MARKDOWN_TEXTAREA_STYLE, ...bounds, flex: fullscreen ? '1 1 0%' : undefined }}
+        spellCheck={false}
+      />
+    </EditorContainer>
+  );
+};
 
 // ===========================================================================
 // TiptapEditor
@@ -323,60 +331,52 @@ const useMentionExtension = (mentions: TiptapEditorProps['mentions']) => {
   return mentionExtension;
 };
 
-const TiptapEditorBase = (
-  {
-    capabilities = 'full',
-    initialContent = '',
-    initialJSON,
-    placeholder: placeholderProp,
-    editable = true,
-    autoFocus = false,
-    onChange,
-    onStateChange,
-    onFocus,
-    onBlur,
-    minHeight = 150,
-    maxHeight,
-    showBubbleToolbar = false,
-    bodyFontFamily,
-    headingFontFamily,
-    editorMode = 'richtext',
-    fullscreen = false,
-    onImageUpload,
-    onFileUpload,
-    mentions,
-  }: TiptapEditorProps,
-  ref: ForwardedRef<RichEditorRef>,
+/** Coalesces a burst of editor events into one callback per animation frame. */
+const scheduleFrame = (frameRef: { current: number }, work: () => void): void => {
+  cancelAnimationFrame(frameRef.current);
+  frameRef.current = requestAnimationFrame(work);
+};
+
+/** The latest `onChange` / `onStateChange`, readable from editor callbacks that are fixed at mount. */
+const useLatestCallbacks = (
+  onStateChange: TiptapEditorProps['onStateChange'],
+  onChange: TiptapEditorProps['onChange'],
 ) => {
-  RichEditorContext.useStyledContext();
-  const placeholder = placeholderProp ?? t('Start writing...');
-  const internalRef = useRef<RichEditorRef>(null);
-  const stateRafRef = useRef<number>(0);
-  const changeRafRef = useRef<number>(0);
   const onStateChangeRef = useRef(onStateChange);
   const onChangeRef = useRef(onChange);
-  const [markdownSource, setMarkdownSource] = useState('');
-  const prevModeRef = useRef(editorMode);
-  const theme = useTheme();
-  const themeName = useThemeName();
-  const { knobProps } = useResolvedKnobs();
-  const motionMs = knobProps.transition === undefined ? 0 : MOTION_MS;
-  const scopeClass = `rt-scope-${useId().replaceAll(/[^a-zA-Z0-9-]/gu, '')}`;
-
-  const mentionExtension = useMentionExtension(mentions);
-
   useEffect(() => {
     onStateChangeRef.current = onStateChange;
     onChangeRef.current = onChange;
   });
+  return useMemo(() => ({ onStateChangeRef, onChangeRef }), []);
+};
 
-  // Capability surface is fixed at mount (extension lists cannot swap
-  // live); the canonical list comes from the one factory the capability
-  // specs also verify (LC-52).
-  // oxlint-disable-next-line react/hook-use-state -- mount-time constant, never set
-  const [extensions] = useState(() => buildEditorExtensions({ capabilities, placeholder, mentionExtension }));
+type LatestCallbacks = ReturnType<typeof useLatestCallbacks>;
 
-  const editor = useEditor({
+type TiptapCoreProps = Pick<
+  TiptapEditorProps,
+  'capabilities' | 'initialContent' | 'initialJSON' | 'editable' | 'autoFocus' | 'onFocus' | 'onBlur'
+> & {
+  readonly extensions: Extensions;
+  readonly placeholder: string;
+  readonly latest: LatestCallbacks;
+};
+
+const useTiptapCore = ({
+  extensions,
+  capabilities,
+  placeholder,
+  initialContent = '',
+  initialJSON,
+  editable = true,
+  autoFocus = false,
+  onFocus,
+  onBlur,
+  latest,
+}: TiptapCoreProps) => {
+  const stateRafRef = useRef<number>(0);
+  const changeRafRef = useRef<number>(0);
+  return useEditor({
     extensions,
     // In markdown capabilities the incoming string IS markdown
     // oxlint-disable-next-line typescript/no-unsafe-assignment -- `initialJSON` is untyped ProseMirror JSON (public API)
@@ -398,24 +398,43 @@ const TiptapEditorBase = (
     immediatelyRender: false,
     shouldRerenderOnTransaction: false,
     onUpdate: ({ editor: instance }) => {
-      cancelAnimationFrame(changeRafRef.current);
-      changeRafRef.current = requestAnimationFrame(() => {
+      scheduleFrame(changeRafRef, () => {
         const html = instance.getHTML();
         const json = instance.getJSON();
         // Markdown capabilities serialize the content OUT as markdown —
         // the host's value stays a markdown string end to end.
-        onChangeRef.current?.(capabilities === 'markdown' ? htmlToMarkdown(html) : html, json);
+        latest.onChangeRef.current?.(capabilities === 'markdown' ? htmlToMarkdown(html) : html, json);
       });
     },
     onTransaction: ({ editor: instance }) => {
-      cancelAnimationFrame(stateRafRef.current);
-      stateRafRef.current = requestAnimationFrame(() => {
-        onStateChangeRef.current?.(getEditorStateFromTiptap(instance));
+      scheduleFrame(stateRafRef, () => {
+        latest.onStateChangeRef.current?.(getEditorStateFromTiptap(instance));
       });
     },
     onFocus: () => onFocus?.(),
     onBlur: () => onBlur?.(),
   });
+};
+
+interface EditorChromeSyncInput {
+  readonly onImageUpload: TiptapEditorProps['onImageUpload'];
+  readonly onFileUpload: TiptapEditorProps['onFileUpload'];
+  readonly bodyFontFamily: string | undefined;
+  readonly motionMs: number;
+}
+
+/**
+ * Pushes host state into editor storage, which node views and DOM-portaled
+ * popups read: the upload handlers, the resolved suggestion chrome, and the
+ * block-preview color scheme.
+ */
+const useEditorStorageSync = (
+  editor: Editor | null,
+  { onImageUpload, onFileUpload, bodyFontFamily, motionMs }: EditorChromeSyncInput,
+): void => {
+  const theme = useTheme();
+  const themeName = useThemeName();
+  const { knobProps } = useResolvedKnobs();
 
   // Keep upload handlers live in editor storage (paste/drop + slash image)
   useEffect(() => {
@@ -451,6 +470,20 @@ const TiptapEditorBase = (
       fontFamily: bodyFontFamily,
     });
   }, [editor, themeName, bodyFontFamily]);
+};
+
+/**
+ * Markdown source mode: snapshots the editor's markdown when the mode flips
+ * to `markdown`, and loads the edited source back when it flips away.
+ */
+const useMarkdownSource = (
+  editor: Editor | null,
+  editorMode: NonNullable<TiptapEditorProps['editorMode']>,
+  capabilities: NonNullable<TiptapEditorProps['capabilities']>,
+  latest: LatestCallbacks,
+) => {
+  const [markdownSource, setMarkdownSource] = useState('');
+  const prevModeRef = useRef(editorMode);
 
   useEffect(() => {
     if (!editor) {
@@ -462,7 +495,7 @@ const TiptapEditorBase = (
     prevModeRef.current = editorMode;
 
     if (editorMode === 'markdown') {
-      // oxlint-disable-next-line react/set-state-in-effect -- snapshots the external editor's HTML at the moment of the mode switch
+      // oxlint-disable-next-line react/set-state-in-effect, react-doctor/no-chain-state-updates -- snapshots the external editor's HTML at the moment of the mode switch
       setMarkdownSource(htmlToMarkdown(editor.getHTML()));
     } else {
       editor.commands.setContent(markdownToHtml(markdownSource));
@@ -475,11 +508,21 @@ const TiptapEditorBase = (
       setMarkdownSource(md);
       // Markdown capabilities emit the markdown source itself; the full
       // surface keeps its HTML onChange contract.
-      onChangeRef.current?.(capabilities === 'markdown' ? md : markdownToHtml(md), null);
+      latest.onChangeRef.current?.(capabilities === 'markdown' ? md : markdownToHtml(md), null);
     },
-    [capabilities],
+    [capabilities, latest],
   );
 
+  return { markdownSource, handleMarkdownChange };
+};
+
+/** The imperative `RichEditorRef`, published to the host's ref and to the bubble toolbar's. */
+const useEditorRefMethods = (
+  ref: ForwardedRef<RichEditorRef>,
+  internalRef: React.RefObject<RichEditorRef | null>,
+  editor: Editor | null,
+  capabilities: NonNullable<TiptapEditorProps['capabilities']>,
+): void => {
   const executeCommand = useCallback(
     (command: EditorCommand, payload?: CommandPayload) => {
       if (!editor) {
@@ -528,7 +571,45 @@ const TiptapEditorBase = (
   // The bubble toolbar drives commands through this ref (set before any
   // user interaction can reach the toolbar).
   useImperativeHandle(internalRef, () => refMethods, [refMethods]);
+};
 
+/** Animation off when the knobs say no transition; otherwise the shared bubble / popup fade. */
+const useMotionMs = (): number => {
+  const { knobProps } = useResolvedKnobs();
+  return knobProps.transition === undefined ? 0 : MOTION_MS;
+};
+
+/**
+ * Capability surface is fixed at mount (extension lists cannot swap live);
+ * the canonical list comes from the one factory the capability specs also
+ * verify (LC-52).
+ */
+const useEditorExtensions = (
+  capabilities: NonNullable<TiptapEditorProps['capabilities']>,
+  placeholder: string,
+  mentions: TiptapEditorProps['mentions'],
+): Extensions => {
+  const mentionExtension = useMentionExtension(mentions);
+  // oxlint-disable-next-line react/hook-use-state -- mount-time constant, never set
+  const [extensions] = useState(() => buildEditorExtensions({ capabilities, placeholder, mentionExtension }));
+  return extensions;
+};
+
+type EditorCssInput = Pick<
+  TiptapEditorProps,
+  'minHeight' | 'maxHeight' | 'bodyFontFamily' | 'headingFontFamily' | 'fullscreen'
+> & { readonly motionMs: number };
+
+/** The scope class and the stylesheet that targets it (one scope per editor instance). */
+const useScopedEditorCss = ({
+  minHeight,
+  maxHeight,
+  bodyFontFamily,
+  headingFontFamily,
+  fullscreen,
+  motionMs,
+}: EditorCssInput) => {
+  const scopeClass = `rt-scope-${useId().replaceAll(/[^a-zA-Z0-9-]/gu, '')}`;
   const editorCSS = useMemo(
     () =>
       getEditorCSS({
@@ -542,29 +623,46 @@ const TiptapEditorBase = (
       }),
     [minHeight, maxHeight, bodyFontFamily, headingFontFamily, fullscreen, motionMs, scopeClass],
   );
+  return { scopeClass, editorCSS };
+};
 
-  if (editorMode === 'markdown') {
-    return (
-      <MarkdownSourceView
-        value={markdownSource}
-        onChange={handleMarkdownChange}
-        fullscreen={fullscreen}
-        minHeight={minHeight}
-        maxHeight={maxHeight}
-      />
-    );
-  }
+interface RichSurfaceProps {
+  editor: Editor | null;
+  editorRef: React.RefObject<RichEditorRef | null>;
+  capabilities: NonNullable<TiptapEditorProps['capabilities']>;
+  showBubbleToolbar: boolean;
+  editable: boolean;
+  fullscreen: boolean;
+  minHeight: number;
+  maxHeight: number | undefined;
+  scopeClass: string;
+  editorCSS: string;
+}
 
+/** The rich-text view: scoped stylesheet, the selection bubbles, and the editable content. */
+const RichSurface = ({
+  editor,
+  editorRef,
+  capabilities,
+  showBubbleToolbar,
+  editable,
+  fullscreen,
+  minHeight,
+  maxHeight,
+  scopeClass,
+  editorCSS,
+}: RichSurfaceProps) => {
+  const bounds = frameBounds(fullscreen, minHeight, maxHeight);
   return (
     <EditorContainer
       className={scopeClass}
-      minHeight={fullscreen ? 0 : minHeight}
-      maxHeight={fullscreen ? undefined : maxHeight}
+      minHeight={bounds.minHeight}
+      maxHeight={bounds.maxHeight}
       overflow="hidden">
       {isWeb && <style>{editorCSS}</style>}
       <EditorOverlays
         editor={editor}
-        editorRef={internalRef}
+        editorRef={editorRef}
         capabilities={capabilities}
         showBubbleToolbar={showBubbleToolbar}
         editable={editable}
@@ -575,6 +673,87 @@ const TiptapEditorBase = (
       />
     </EditorContainer>
   );
+};
+
+/** Every hook the editor needs, then the props for whichever view the mode shows. */
+const useTiptapShell = (
+  {
+    capabilities = 'full',
+    initialContent,
+    initialJSON,
+    placeholder: placeholderProp,
+    editable = true,
+    autoFocus,
+    onChange,
+    onStateChange,
+    onFocus,
+    onBlur,
+    minHeight = 150,
+    maxHeight,
+    showBubbleToolbar = false,
+    bodyFontFamily,
+    headingFontFamily,
+    editorMode = 'richtext',
+    fullscreen = false,
+    onImageUpload,
+    onFileUpload,
+    mentions,
+  }: TiptapEditorProps,
+  ref: ForwardedRef<RichEditorRef>,
+) => {
+  RichEditorContext.useStyledContext();
+  const placeholder = placeholderProp ?? t('Start writing...');
+  const internalRef = useRef<RichEditorRef>(null);
+  const motionMs = useMotionMs();
+  const latest = useLatestCallbacks(onStateChange, onChange);
+  const extensions = useEditorExtensions(capabilities, placeholder, mentions);
+
+  const editor = useTiptapCore({
+    extensions,
+    capabilities,
+    placeholder,
+    initialContent,
+    initialJSON,
+    editable,
+    autoFocus,
+    onFocus,
+    onBlur,
+    latest,
+  });
+
+  useEditorStorageSync(editor, { onImageUpload, onFileUpload, bodyFontFamily, motionMs });
+  const { markdownSource, handleMarkdownChange } = useMarkdownSource(editor, editorMode, capabilities, latest);
+  useEditorRefMethods(ref, internalRef, editor, capabilities);
+  const { scopeClass, editorCSS } = useScopedEditorCss({
+    minHeight,
+    maxHeight,
+    bodyFontFamily,
+    headingFontFamily,
+    fullscreen,
+    motionMs,
+  });
+
+  return {
+    isMarkdown: editorMode === 'markdown',
+    source: { value: markdownSource, onChange: handleMarkdownChange, fullscreen, minHeight, maxHeight },
+    surface: {
+      editor,
+      editorRef: internalRef,
+      capabilities,
+      showBubbleToolbar,
+      editable,
+      fullscreen,
+      minHeight,
+      maxHeight,
+      scopeClass,
+      editorCSS,
+    },
+  };
+};
+
+const TiptapEditorBase = (props: TiptapEditorProps, ref: ForwardedRef<RichEditorRef>) => {
+  const { isMarkdown, source, surface } = useTiptapShell(props, ref);
+  return isMarkdown ? <MarkdownSourceView {...source} /> : <RichSurface {...surface} />;
 };
 
 export const TiptapEditor = memo(forwardRef<RichEditorRef, TiptapEditorProps>(TiptapEditorBase));

@@ -403,7 +403,8 @@ export const PageJumpDemo: Story = {
       const handlePageJump = (pageNumber: string) => {
         // oxlint-disable-next-line unicorn/prefer-number-coercion -- mirrors the component's lenient parseInt jump parse
         const page = Number.parseInt(pageNumber, 10) - 1;
-        if (!Number.isNaN(page) && page >= 0 && page < (pagination.totalPages ?? 1)) {
+        // NaN fails both comparisons, so no separate NaN guard is needed
+        if (page >= 0 && page < (pagination.totalPages ?? 1)) {
           handlePaginationChange({
             pageIndex: page,
             pageSize: pagination.pageSize,
@@ -668,6 +669,27 @@ const compareValues = (av: any, bv: any) => {
   return 0;
 };
 
+const describeLoad = (query: PageLoadQuery, elapsed: number) => {
+  const sortSuffix = query.sorting.length > 0 ? ` sort:${query.sorting.map(sortLabel).join(',')}` : '';
+  const searchSuffix = query.globalFilter !== undefined && query.globalFilter !== '' ? ` q:${query.globalFilter}` : '';
+  return `page-${query.pageIndex} @ ${elapsed}ms${sortSuffix}${searchSuffix}`;
+};
+
+const filterAndSort = (allRows: ReturnType<typeof makeDemoRows>, query: PageLoadQuery) => {
+  const search = query.globalFilter;
+  const rows =
+    search !== undefined && search !== ''
+      ? allRows.filter((row) => row.name.toLowerCase().includes(search.toLowerCase()))
+      : [...allRows];
+  for (const sort of query.sorting.toReversed()) {
+    rows.sort((a: any, b: any) => {
+      const cmp = compareValues(a[sort.id], b[sort.id]);
+      return sort.desc ? -cmp : cmp;
+    });
+  }
+  return rows;
+};
+
 /**
  * Infinite mode with an async page loader (200 rows, 20/page). The log below
  * the table records every loader call: page N+1 appears in the log while the
@@ -689,26 +711,13 @@ const InfiniteLoaderDemo = ({
 
   const loadPage = React.useCallback(
     async (query: PageLoadQuery) => {
-      const elapsed = Date.now() - startRef.current;
-      const sortSuffix = query.sorting.length ? ` sort:${query.sorting.map(sortLabel).join(',')}` : '';
-      const search = query.globalFilter;
-      const hasSearch = search !== undefined && search !== '';
-      const searchSuffix = hasSearch ? ` q:${search}` : '';
-      setLog((prev) => [...prev, `page-${query.pageIndex} @ ${elapsed}ms${sortSuffix}${searchSuffix}`]);
+      setLog((prev) => [...prev, describeLoad(query, Date.now() - startRef.current)]);
       if (holdFromPage !== undefined && query.pageIndex >= holdFromPage) {
         // oxlint-disable-next-line promise/avoid-new -- a deliberately never-settling request (held page)
         await new Promise(neverSettle);
       }
       await sleep(latencyMs);
-      const rows = hasSearch
-        ? allRows.filter((row) => row.name.toLowerCase().includes(search.toLowerCase()))
-        : [...allRows];
-      for (const sort of query.sorting.toReversed()) {
-        rows.sort((a: any, b: any) => {
-          const cmp = compareValues(a[sort.id], b[sort.id]);
-          return sort.desc ? -cmp : cmp;
-        });
-      }
+      const rows = filterAndSort(allRows, query);
       const start = query.pageIndex * query.pageSize;
       return {
         rows: rows.slice(start, start + query.pageSize),

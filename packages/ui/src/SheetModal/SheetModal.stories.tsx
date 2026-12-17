@@ -9,6 +9,7 @@ import {
 import type { TamaguiElement } from '@repo/ui';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { Platform, useWindowDimensions } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 import { Paragraph, SizableText, YStack } from 'tamagui';
@@ -178,21 +179,22 @@ const emptyReadings = (): FixtureReadings => ({
 const bounds = (x: number, y: number, width: number, height: number): Reading<Bounds> =>
   [x, y, width, height].every(Number.isFinite) && width >= 0 && height >= 0 ? { x, y, width, height } : 'invalid';
 
-const OwnedBodyFixture = ({ measured }: { measured: boolean }) => {
-  const window = useWindowDimensions();
+const finiteSize = (width: number, height: number): Reading<{ width: number; height: number }> =>
+  [width, height].every(Number.isFinite) && width >= 0 && height >= 0 ? { width, height } : 'invalid';
+
+const finiteOffset = (x: number, y: number): Reading<{ x: number; y: number }> =>
+  [x, y].every(Number.isFinite) ? { x, y } : 'invalid';
+
+/** Presentation state plus the generation-guarded recorder that every measurement goes through. */
+const useFixtureRecorder = () => {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<FixtureMode>('subject');
   const [fill, setFill] = useState(false);
   const [readings, setReadings] = useState(emptyReadings);
   const active = useRef(false);
   const generation = useRef(0);
-  const [presentation, setPresentation] = useState(0);
   const sample = useRef(0);
-  const frameRef = useRef<TamaguiElement>(null);
-  const viewportRef = useRef<TamaguiElement>(null);
-  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const tailRef = useRef<TamaguiElement>(null);
-  const kind = measured ? 'measured' : 'scroll';
+  const [presentation, setPresentation] = useState(0);
 
   const present = (nextMode: FixtureMode, nextFill = false) => {
     generation.current += 1;
@@ -226,9 +228,59 @@ const OwnedBodyFixture = ({ measured }: { measured: boolean }) => {
       record({ [key]: bounds(layout.x, layout.y, layout.width, layout.height) });
     };
 
-  const measureBounds = () => {
+  const beginSample = () => {
     sample.current += 1;
-    const currentSample = sample.current;
+    return sample.current;
+  };
+  const isCurrentSample = (id: number) => sample.current === id;
+
+  return { open, mode, fill, readings, presentation, beginSample, isCurrentSample, present, close, record, onLayout };
+};
+
+const FixtureRecords = ({
+  tailRef,
+  onTailPress,
+}: {
+  tailRef: RefObject<TamaguiElement | null>;
+  onTailPress: () => void;
+}) => (
+  <FixtureStack gap="$2">
+    <Input
+      label="Keyboard probe"
+      placeholder="Generic text only"
+    />
+    {Array.from({ length: 60 }, (_, index) => (
+      <FixtureStack
+        key={index}
+        gap="$1"
+        paddingVertical="$2">
+        <FixtureText>Record {index + 1}</FixtureText>
+        {Array.from({ length: 1 + (index % 4) }, (_item, line) => (
+          <FixtureText key={line}>Generic detail {line + 1} for this record.</FixtureText>
+        ))}
+      </FixtureStack>
+    ))}
+    <FixtureStack
+      ref={tailRef}
+      testID="owned-sheet-tail"
+      collapsable={false}>
+      <Button onPress={onTailPress}>Activate Record 60</Button>
+    </FixtureStack>
+  </FixtureStack>
+);
+
+const OwnedBodyFixture = ({ measured }: { measured: boolean }) => {
+  const window = useWindowDimensions();
+  const { open, mode, fill, readings, presentation, beginSample, isCurrentSample, present, close, record, onLayout } =
+    useFixtureRecorder();
+  const frameRef = useRef<TamaguiElement>(null);
+  const viewportRef = useRef<TamaguiElement>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const tailRef = useRef<TamaguiElement>(null);
+  const kind = measured ? 'measured' : 'scroll';
+
+  const measureBounds = () => {
+    const currentSample = beginSample();
     record({
       sample: currentSample,
       frameWindow: 'unmeasured',
@@ -248,7 +300,7 @@ const OwnedBodyFixture = ({ measured }: { measured: boolean }) => {
         continue;
       }
       node.measureInWindow((x, y, width, height) => {
-        if (sample.current === currentSample) {
+        if (isCurrentSample(currentSample)) {
           record({ [key]: bounds(x, y, width, height) });
         }
       });
@@ -374,48 +426,17 @@ const OwnedBodyFixture = ({ measured }: { measured: boolean }) => {
                 scrollEventThrottle={32}
                 onLayout={onLayout('scrollLayout')}
                 onContentSizeChange={(width, height) => {
-                  record({
-                    content:
-                      [width, height].every(Number.isFinite) && width >= 0 && height >= 0
-                        ? { width, height }
-                        : 'invalid',
-                  });
+                  record({ content: finiteSize(width, height) });
                 }}
                 onScroll={({ nativeEvent: { contentOffset } }) => {
-                  record({
-                    offset: [contentOffset.x, contentOffset.y].every(Number.isFinite)
-                      ? { x: contentOffset.x, y: contentOffset.y }
-                      : 'invalid',
-                  });
+                  record({ offset: finiteOffset(contentOffset.x, contentOffset.y) });
                 }}>
-                <FixtureStack gap="$2">
-                  <Input
-                    label="Keyboard probe"
-                    placeholder="Generic text only"
-                  />
-                  {Array.from({ length: 60 }, (_, index) => (
-                    <FixtureStack
-                      key={index}
-                      gap="$1"
-                      paddingVertical="$2">
-                      <FixtureText>Record {index + 1}</FixtureText>
-                      {Array.from({ length: 1 + (index % 4) }, (_item, line) => (
-                        <FixtureText key={line}>Generic detail {line + 1} for this record.</FixtureText>
-                      ))}
-                    </FixtureStack>
-                  ))}
-                  <FixtureStack
-                    ref={tailRef}
-                    testID="owned-sheet-tail"
-                    collapsable={false}>
-                    <Button
-                      onPress={() => {
-                        record({ tailPresses: readings.tailPresses + 1 });
-                      }}>
-                      Activate Record 60
-                    </Button>
-                  </FixtureStack>
-                </FixtureStack>
+                <FixtureRecords
+                  tailRef={tailRef}
+                  onTailPress={() => {
+                    record({ tailPresses: readings.tailPresses + 1 });
+                  }}
+                />
               </ScrollView>
             )}
           </FixtureStack>

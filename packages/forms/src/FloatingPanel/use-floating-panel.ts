@@ -6,12 +6,8 @@ import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { getTokenValue } from 'tamagui';
 
 import { clampDropdownRadius, scrollArrowThreshold } from '../shared/floating-list';
-import { containsAcrossPanels } from '../shared/panel-portal';
 
-// React Native defines a `window` global without DOM event methods, so a bare
-// `typeof window` check is not enough — the floating cores mount this hook on
-// native (unused there, but it must not crash).
-const canUseDom = typeof window !== 'undefined' && 'addEventListener' in window;
+import { canUseDom, noop, usePageScrollLock, usePanelViewportFollow } from './panel-listeners';
 
 /**
  * Snap a floating-ui coordinate to the device pixel grid. A fractional
@@ -23,10 +19,6 @@ const canUseDom = typeof window !== 'undefined' && 'addEventListener' in window;
 const roundToDevicePixel = (value: number): number => {
   const dpr = canUseDom ? window.devicePixelRatio || 1 : 1;
   return Math.round(value * dpr) / dpr;
-};
-
-const noop = () => {
-  // intentionally empty
 };
 
 export const panelAnimationDuration = 180;
@@ -226,108 +218,111 @@ export const measureDrawnRadius = (el: HTMLElement): number | null => {
   return Math.min(raw, rect.height / 2, rect.width / 2);
 };
 
-export const useFloatingPanel = ({
-  open,
-  onOpenChange,
-  disabled,
-  onBeforeOpen,
-  repositionRef,
-  scrollBoundaryRef,
-  middleware: middlewareProp,
-  useAutoUpdate: useAutoUpdateProp = true,
-  wheelGrowRef,
-  widthMode: widthModeProp,
-  // oxlint-disable-next-line typescript/no-deprecated -- the hook still honors the deprecated boolean for existing callers
-  fitContent,
-  compact,
-  freeOverlay = false,
-}: UseFloatingPanelOptions): UseFloatingPanelReturn => {
-  const widthMode = resolvePanelWidthMode(widthModeProp, fitContent);
-  const { knobProps } = useResolvedKnobs({ compact });
-  const hasBorder = knobProps.borderRadius.borderWidth > 0;
-  // Floating panels are filed under CONTAINER-CAP, so the class value is
-  // the ceiling. Below it the panel keeps the trigger's drawn arc (see
-  // measureDrawnRadius) once measured on open.
-  const [measuredRadius, setMeasuredRadius] = useState<number | null>(null);
+type KnobProps = ReturnType<typeof useResolvedKnobs>['knobProps'];
+
+/** Floating panels are filed under CONTAINER-CAP: the class value is the ceiling on the panel radius. */
+const containerCapRadius = (knobProps: KnobProps): number | undefined => {
   const radiusStop = radiusStopFromToken(knobProps.borderRadius.borderRadius);
   // SAFETY: panelPadding.padding is a space token or 'auto'/'unset'; getTokenValue returns the raw value for non-tokens.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- knob padding is typed wider than getTokenValue's token union
   const paddingToken = knobProps.panelPadding.padding as Parameters<typeof getTokenValue>[0];
   const panelPadPx: unknown = getTokenValue(paddingToken, 'space');
-  const radiusCap =
-    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- getTokenValue resolves to a number or a raw string; only numbers are px
-    radiusStop && typeof panelPadPx === 'number'
-      ? resolveRadiusClass('CONTAINER-CAP', radiusStop, { paddingPx: panelPadPx })
-      : undefined;
-  const dropdownRadius =
-    radiusCap === undefined
-      ? (measuredRadius ?? clampDropdownRadius(knobProps.borderRadius.borderRadius))
-      : Math.min(measuredRadius ?? radiusCap, radiusCap);
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- getTokenValue resolves to a number or a raw string; only numbers are px
+  if (!radiusStop || typeof panelPadPx !== 'number') {
+    return undefined;
+  }
+  return resolveRadiusClass('CONTAINER-CAP', radiusStop, { paddingPx: panelPadPx });
+};
 
-  // ── State ─────────────────────────────────────────────────
+/** Below the cap the panel keeps the trigger's drawn arc (see measureDrawnRadius) once measured on open. */
+const resolveDropdownRadius = (knobProps: KnobProps, measuredRadius: number | null): string | number => {
+  const radiusCap = containerCapRadius(knobProps);
+  if (radiusCap === undefined) {
+    return measuredRadius ?? clampDropdownRadius(knobProps.borderRadius.borderRadius);
+  }
+  return Math.min(measuredRadius ?? radiusCap, radiusCap);
+};
 
-  const [mounted, setMounted] = useState(false);
-  const [visible, setVisible] = useState(false);
-  const [arrowUp, setArrowUp] = useState(false);
-  const [arrowDown, setArrowDown] = useState(false);
-  const [placement, setPlacement] = useState<Placement>('bottom-start');
+/**
+ * Width modes. `at-least-trigger` writes only min-width, so content may still
+ * grow the panel wider; `match-trigger` pins all three so the panel is the
+ * trigger's width EXACTLY, for content narrower AND wider than it.
+ *
+ * Any oversize on an anchored listbox breaks the flush start-alignment (a
+ * wider panel near the viewport edge gets shift()ed off the trigger's x) and
+ * lets trigger decorations peek around the panel as ghosted edges.
+ */
+const applyTriggerWidth = (
+  widthMode: PanelWidthMode,
+  width: number,
+  floating: HTMLElement,
+  floatingStyleRef: RefObject<Record<string, number>>,
+) => {
+  const exact = widthMode === 'match-trigger';
+  Object.assign(floatingStyleRef.current, exact ? { minWidth: width, width, maxWidth: width } : { minWidth: width });
+  floating.style.minWidth = `${width}px`;
+  if (exact) {
+    floating.style.width = `${width}px`;
+    floating.style.maxWidth = `${width}px`;
+  }
+};
 
-  // ── Stable refs for callbacks (avoids cascading recreations) ──
+const buildDefaultMiddleware = (
+  widthMode: PanelWidthMode,
+  floatingStyleRef: RefObject<Record<string, number>>,
+): Middleware[] => [
+  // Cover ruling: the family ATTACHES to its trigger. Zero.
+  offset({ mainAxis: OVERLAY_ATTACH_GAP }),
+  // Horizontal collision handling: panels anchored near the right viewport
+  // edge (e.g. a ColorPicker in the last table column) shift back into view
+  // instead of clipping. Vertical placement is handled by computePlacement.
+  shift({ padding: panelViewportPadding }),
+  ...(widthMode === 'fit-content'
+    ? []
+    : [
+        size({
+          apply({
+            rects: {
+              reference: { width },
+            },
+            elements,
+          }) {
+            applyTriggerWidth(widthMode, width, elements.floating, floatingStyleRef);
+          },
+          padding: panelViewportPadding,
+        }),
+      ]),
+];
 
-  const onBeforeOpenRef = useRef(onBeforeOpen);
-  const onOpenChangeRef = useRef(onOpenChange);
-  useLayoutEffect(() => {
-    onBeforeOpenRef.current = onBeforeOpen;
-    onOpenChangeRef.current = onOpenChange;
-  });
+const scrollToTop = (element: HTMLElement | null) => {
+  if (element) {
+    element.scrollTop = 0;
+  }
+};
 
-  // ── Refs ──────────────────────────────────────────────────
+interface OpenLifecycleInput {
+  open: boolean;
+  setupForOpen: () => void;
+  needsSetupRef: RefObject<boolean>;
+  closingTimerRef: RefObject<ReturnType<typeof setTimeout> | null>;
+  setMounted: Dispatch<SetStateAction<boolean>>;
+  setVisible: Dispatch<SetStateAction<boolean>>;
+  setArrowUp: Dispatch<SetStateAction<boolean>>;
+  setArrowDown: Dispatch<SetStateAction<boolean>>;
+}
 
-  const closingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const triggerRef = useRef<HTMLElement | null>(null);
-  const arrowScrollDirRef = useRef<'up' | 'down' | null>(null);
-  const floatingStyleRef = useRef<Record<string, number>>({});
-  const initializingRef = useRef(false);
-  const needsSetupRef = useRef(true);
-
-  // ── Placement ─────────────────────────────────────────────
-
-  const computePlacement = useCallback(() => {
-    const el = triggerRef.current;
-    if (!el || typeof window === 'undefined') {
-      return;
-    }
-    const rect = el.getBoundingClientRect();
-    setPlacement(rect.top > window.innerHeight - rect.bottom ? 'top-start' : 'bottom-start');
-  }, []);
-
-  // ── Arrow state ───────────────────────────────────────────
-
-  const updateArrows = useCallback((element: HTMLElement) => {
-    const up = element.scrollTop > scrollArrowThreshold;
-    const down = element.scrollTop < element.scrollHeight - element.clientHeight - scrollArrowThreshold;
-    setArrowUp((prev) => (prev === up ? prev : up));
-    setArrowDown((prev) => (prev === down ? prev : down));
-  }, []);
-
-  // ── Open / close setup ────────────────────────────────────
-
-  const setupForOpen = useCallback(() => {
-    computePlacement();
-    if (canUseDom && triggerRef.current !== null) {
-      setMeasuredRadius(freeOverlay ? null : measureDrawnRadius(triggerRef.current));
-    }
-    onBeforeOpenRef.current?.();
-    if (closingTimerRef.current !== null) {
-      clearTimeout(closingTimerRef.current);
-    }
-    floatingStyleRef.current = {};
-    initializingRef.current = true;
-    setMounted(true);
-  }, [computePlacement, freeOverlay]);
-
-  // ── Lifecycle effect ──────────────────────────────────────
-
+/** Opening mounts then reveals over two frames; closing hides at once and unmounts after the exit animation. */
+const useOpenLifecycle = ({
+  open,
+  setupForOpen,
+  needsSetupRef,
+  closingTimerRef,
+  setMounted,
+  setVisible,
+  setArrowUp,
+  setArrowDown,
+}: OpenLifecycleInput) => {
+  // oxlint-disable-next-line react-doctor/effect-needs-cleanup -- the pending close timer lives in closingTimerRef: reopening clears it and usePanelRefs clears it on unmount
   useEffect(() => {
     if (open) {
       if (needsSetupRef.current) {
@@ -339,211 +334,46 @@ export const useFloatingPanel = ({
           setVisible(true);
         });
       });
-    } else {
-      // oxlint-disable-next-line react/set-state-in-effect -- closing resets the visual state in lock-step with `open`
-      setVisible(false);
-      // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- see setVisible above
-      setArrowUp(false);
-      // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- see setVisible above
-      setArrowDown(false);
-      if (closingTimerRef.current !== null) {
-        clearTimeout(closingTimerRef.current);
-      }
-      closingTimerRef.current = setTimeout(() => {
-        setMounted(false);
-      }, panelAnimationDuration);
+      return;
     }
-  }, [open, setupForOpen]);
-
-  useEffect(
-    () => () => {
-      if (closingTimerRef.current !== null) {
-        clearTimeout(closingTimerRef.current);
-      }
-    },
-    [],
-  );
-
-  // ── Floating UI setup ─────────────────────────────────────
-
-  const defaultMiddleware: Middleware[] = [
-    // Cover ruling: the family ATTACHES to its trigger. Zero.
-    offset({ mainAxis: OVERLAY_ATTACH_GAP }),
-    // Horizontal collision handling: panels anchored near the right viewport
-    // edge (e.g. a ColorPicker in the last table column) shift back into view
-    // instead of clipping. Vertical placement is handled by computePlacement.
-    shift({ padding: panelViewportPadding }),
-    ...(widthMode === 'fit-content'
-      ? []
-      : [
-          // oxlint-disable-next-line react/refs -- size() is floating-ui middleware that runs outside render; `reference` is a rect, not a ref
-          size({
-            apply({
-              rects: {
-                reference: { width },
-              },
-              elements,
-            }) {
-              // Width modes. `at-least-trigger` writes only min-width,
-              // so content may still grow the panel wider; `match-trigger`
-              // pins all three so the panel is the trigger's width EXACTLY,
-              // for content narrower AND wider than it.
-              //
-              // Any oversize on an anchored listbox breaks the flush
-              // start-alignment (a wider panel near the viewport edge gets
-              // shift()ed off the trigger's x) and lets trigger decorations
-              // peek around the panel as ghosted edges.
-              const style: Record<string, number> =
-                widthMode === 'match-trigger' ? { minWidth: width, width, maxWidth: width } : { minWidth: width };
-              Object.assign(floatingStyleRef.current, style);
-              elements.floating.style.minWidth = `${width}px`;
-              if (widthMode === 'match-trigger') {
-                elements.floating.style.width = `${width}px`;
-                elements.floating.style.maxWidth = `${width}px`;
-              }
-            },
-            padding: panelViewportPadding,
-          }),
-        ]),
-  ];
-
-  const { x, y, strategy, context, refs, update } = useFloating({
-    open,
-    onOpenChange: (nextOpen) => {
-      if (disabled && nextOpen) {
-        return;
-      }
-      if (nextOpen) {
-        needsSetupRef.current = false;
-        setupForOpen();
-        const el = refs.floating.current;
-        if (el) {
-          el.scrollTop = 0;
-        }
-      }
-      onOpenChangeRef.current(nextOpen);
-    },
-    strategy: 'fixed',
-    placement,
-    whileElementsMounted: useAutoUpdateProp ? autoUpdate : undefined,
-    middleware: middlewareProp ?? defaultMiddleware,
-  });
-
-  // ── Ref setup ─────────────────────────────────────────────
-
-  const setReferenceRef = useCallback(
-    (node: HTMLElement | null) => {
-      triggerRef.current = node;
-      refs.setReference(node);
-    },
-    [refs],
-  );
-
-  // ── Page scroll lock ──────────────────────────────────────
-
-  useLayoutEffect(() => {
-    if (!open || !mounted || !canUseDom) {
-      return noop;
+    setVisible(false);
+    setArrowUp(false);
+    setArrowDown(false);
+    if (closingTimerRef.current !== null) {
+      clearTimeout(closingTimerRef.current);
     }
-    const { scrollY } = window;
-    const floatingEl = refs.floating.current;
-    if (!floatingEl) {
-      return noop;
+    closingTimerRef.current = setTimeout(() => {
+      setMounted(false);
+    }, panelAnimationDuration);
+  }, [open, setupForOpen, needsSetupRef, closingTimerRef, setMounted, setVisible, setArrowUp, setArrowDown]);
+};
+
+const usePanelPlacement = (triggerRef: RefObject<HTMLElement | null>) => {
+  const [placement, setPlacement] = useState<Placement>('bottom-start');
+  const computePlacement = useCallback(() => {
+    const el = triggerRef.current;
+    if (!el || typeof window === 'undefined') {
+      return;
     }
+    const rect = el.getBoundingClientRect();
+    setPlacement(rect.top > window.innerHeight - rect.bottom ? 'top-start' : 'bottom-start');
+  }, [triggerRef]);
+  return { placement, computePlacement };
+};
 
-    const preventScroll = (e: WheelEvent) => {
-      if (e.target instanceof Node && floatingEl.contains(e.target)) {
-        if (wheelGrowRef && Math.abs(e.deltaY) > 0) {
-          wheelGrowRef.current = true;
-          repositionRef?.current?.();
-        }
-        // Use scrollBoundaryRef if provided (nested scroll), else use floating element.
-        // When content is short (no scroll), both boundaries are "hit" so we always prevent.
-        const scrollEl = scrollBoundaryRef?.current ?? floatingEl;
-        const atTop = scrollEl.scrollTop <= 0 && e.deltaY < 0;
-        const atBottom = scrollEl.scrollTop >= scrollEl.scrollHeight - scrollEl.clientHeight - 1 && e.deltaY > 0;
-        if (atTop || atBottom) {
-          e.preventDefault();
-        }
-        return;
-      }
-      // A nested panel is portaled outside this one; its own lock decides.
-      if (containsAcrossPanels(floatingEl, e.target)) {
-        return;
-      }
-      e.preventDefault();
-    };
-    const preventKeyScroll = (e: KeyboardEvent) => {
-      if (containsAcrossPanels(floatingEl, e.target)) {
-        return;
-      }
-      if (['ArrowDown', 'ArrowUp', 'Space', 'PageDown', 'PageUp', 'Home', 'End'].includes(e.code)) {
-        e.preventDefault();
-      }
-    };
-    const preventTouchScroll = (e: TouchEvent) => {
-      if (containsAcrossPanels(floatingEl, e.target)) {
-        return;
-      }
-      e.preventDefault();
-    };
+const useArrowState = () => {
+  const [arrowUp, setArrowUp] = useState(false);
+  const [arrowDown, setArrowDown] = useState(false);
+  const updateArrows = useCallback((element: HTMLElement) => {
+    const up = element.scrollTop > scrollArrowThreshold;
+    const down = element.scrollTop < element.scrollHeight - element.clientHeight - scrollArrowThreshold;
+    setArrowUp((prev) => (prev === up ? prev : up));
+    setArrowDown((prev) => (prev === down ? prev : down));
+  }, []);
+  return { arrowUp, arrowDown, setArrowUp, setArrowDown, updateArrows };
+};
 
-    window.scrollTo(0, scrollY);
-    requestAnimationFrame(() => {
-      window.scrollTo(0, scrollY);
-    });
-
-    // oxlint-disable-next-line github/require-passive-events -- the lock must preventDefault page scroll, which a passive listener cannot do
-    document.addEventListener('wheel', preventScroll, { passive: false, capture: true });
-    document.addEventListener('keydown', preventKeyScroll, { capture: true });
-    // oxlint-disable-next-line github/require-passive-events -- the lock must preventDefault page scroll, which a passive listener cannot do
-    document.addEventListener('touchmove', preventTouchScroll, { passive: false, capture: true });
-    return () => {
-      document.removeEventListener('wheel', preventScroll, { capture: true });
-      document.removeEventListener('keydown', preventKeyScroll, { capture: true });
-      document.removeEventListener('touchmove', preventTouchScroll, { capture: true });
-    };
-  }, [open, mounted, refs, scrollBoundaryRef, wheelGrowRef, repositionRef]);
-
-  // ── Close on offscreen + reposition on scroll / resize ────
-
-  useEffect(() => {
-    if (!open || !canUseDom) {
-      return noop;
-    }
-    let rafId = 0;
-    const throttled = () => {
-      if (rafId) {
-        return;
-      }
-      rafId = requestAnimationFrame(() => {
-        rafId = 0;
-        const trig = triggerRef.current;
-        if (trig) {
-          const rect = trig.getBoundingClientRect();
-          if (rect.bottom < 0 || rect.top > window.innerHeight) {
-            onOpenChangeRef.current(false);
-            return;
-          }
-        }
-        repositionRef?.current?.();
-      });
-    };
-    // oxlint-disable-next-line github/prefer-observers -- page scroll has no observer equivalent; fixed panel must follow the trigger
-    window.addEventListener('scroll', throttled);
-    // oxlint-disable-next-line github/prefer-observers -- viewport resize, not an element resize
-    window.addEventListener('resize', throttled);
-    return () => {
-      window.removeEventListener('scroll', throttled);
-      window.removeEventListener('resize', throttled);
-      if (rafId) {
-        cancelAnimationFrame(rafId);
-      }
-    };
-  }, [open, repositionRef]);
-
-  // ── Resize sync ───────────────────────────────────────────
-
+const useResizeSync = (update: () => void, open: boolean) => {
   // oxlint-disable-next-line react-doctor/advanced-event-handler-refs -- `update` is floating-ui's stable callback; the listener must follow it
   useLayoutEffect(() => {
     if (!canUseDom) {
@@ -558,10 +388,229 @@ export const useFloatingPanel = ({
       window.removeEventListener('resize', update);
     };
   }, [update, open]);
+};
+
+const clearClosingTimer = (timerRef: RefObject<ReturnType<typeof setTimeout> | null>) => {
+  if (timerRef.current !== null) {
+    clearTimeout(timerRef.current);
+  }
+};
+
+/** Refs the callbacks below read, so they stay stable and never close over a stale prop. */
+const usePanelRefs = (onBeforeOpen: (() => void) | undefined, onOpenChange: (open: boolean) => void) => {
+  const onBeforeOpenRef = useRef(onBeforeOpen);
+  const onOpenChangeRef = useRef(onOpenChange);
+  useLayoutEffect(() => {
+    onBeforeOpenRef.current = onBeforeOpen;
+    onOpenChangeRef.current = onOpenChange;
+  });
+  const closingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      clearClosingTimer(closingTimerRef);
+    },
+    [],
+  );
+  return {
+    onBeforeOpenRef,
+    onOpenChangeRef,
+    closingTimerRef,
+    triggerRef: useRef<HTMLElement | null>(null),
+    arrowScrollDirRef: useRef<'up' | 'down' | null>(null),
+    floatingStyleRef: useRef<Record<string, number>>({}),
+    initializingRef: useRef(false),
+    needsSetupRef: useRef(true),
+  };
+};
+
+type PanelRefs = ReturnType<typeof usePanelRefs>;
+
+interface SetupInput {
+  refs: PanelRefs;
+  computePlacement: () => void;
+  freeOverlay: boolean;
+  setMeasuredRadius: Dispatch<SetStateAction<number | null>>;
+  setMounted: Dispatch<SetStateAction<boolean>>;
+}
+
+/** Everything that must happen at the moment the panel opens: placement, radius measure, reset, mount. */
+const useSetupForOpen = ({ refs, computePlacement, freeOverlay, setMeasuredRadius, setMounted }: SetupInput) => {
+  const { triggerRef, onBeforeOpenRef, closingTimerRef, floatingStyleRef, initializingRef } = refs;
+  return useCallback(() => {
+    computePlacement();
+    if (canUseDom && triggerRef.current !== null) {
+      setMeasuredRadius(freeOverlay ? null : measureDrawnRadius(triggerRef.current));
+    }
+    onBeforeOpenRef.current?.();
+    clearClosingTimer(closingTimerRef);
+    floatingStyleRef.current = {};
+    initializingRef.current = true;
+    setMounted(true);
+  }, [
+    computePlacement,
+    freeOverlay,
+    setMeasuredRadius,
+    setMounted,
+    triggerRef,
+    onBeforeOpenRef,
+    closingTimerRef,
+    floatingStyleRef,
+    initializingRef,
+  ]);
+};
+
+interface OpenRequest {
+  disabled: boolean | undefined;
+  refs: PanelRefs;
+  setupForOpen: () => void;
+  floatingElement: HTMLElement | null;
+}
+
+/** floating-ui asked to open or close: a disabled panel refuses to open; an open request sets up and resets scroll first. */
+const requestOpenChange = (nextOpen: boolean, { disabled, refs, setupForOpen, floatingElement }: OpenRequest) => {
+  if (disabled && nextOpen) {
+    return;
+  }
+  if (nextOpen) {
+    refs.needsSetupRef.current = false;
+    setupForOpen();
+    scrollToTop(floatingElement);
+  }
+  refs.onOpenChangeRef.current(nextOpen);
+};
+
+interface PanelFloatingInput {
+  open: boolean;
+  disabled: boolean | undefined;
+  placement: Placement;
+  widthMode: PanelWidthMode;
+  middleware: Middleware[] | undefined;
+  useAutoUpdate: boolean | undefined;
+  refs: PanelRefs;
+  setupForOpen: () => void;
+}
+
+/** The floating-ui instance, with the open request routed through the panel's own setup, and the trigger ref setter. */
+const usePanelFloating = ({
+  open,
+  disabled,
+  placement,
+  widthMode,
+  middleware,
+  useAutoUpdate = true,
+  refs,
+  setupForOpen,
+}: PanelFloatingInput) => {
+  const {
+    x,
+    y,
+    strategy,
+    context,
+    refs: floatingRefs,
+    update,
+  } = useFloating({
+    open,
+    onOpenChange: (nextOpen) => {
+      requestOpenChange(nextOpen, {
+        disabled,
+        refs,
+        setupForOpen,
+        floatingElement: floatingRefs.floating.current,
+      });
+    },
+    strategy: 'fixed',
+    placement,
+    whileElementsMounted: useAutoUpdate ? autoUpdate : undefined,
+    middleware: middleware ?? buildDefaultMiddleware(widthMode, refs.floatingStyleRef),
+  });
+
+  const { triggerRef } = refs;
+  const setReferenceRef = useCallback(
+    (node: HTMLElement | null) => {
+      triggerRef.current = node;
+      floatingRefs.setReference(node);
+    },
+    [floatingRefs, triggerRef],
+  );
+
+  return { x, y, strategy, context, floatingRefs, update, setReferenceRef };
+};
+
+export const useFloatingPanel = (options: UseFloatingPanelOptions): UseFloatingPanelReturn => {
+  const {
+    open,
+    onOpenChange,
+    disabled,
+    onBeforeOpen,
+    repositionRef,
+    scrollBoundaryRef,
+    middleware: middlewareProp,
+    useAutoUpdate,
+    wheelGrowRef,
+    widthMode: widthModeProp,
+    // oxlint-disable-next-line typescript/no-deprecated -- the hook still honors the deprecated boolean for existing callers
+    fitContent,
+    compact,
+    freeOverlay = false,
+  } = options;
+  const widthMode = resolvePanelWidthMode(widthModeProp, fitContent);
+  const { knobProps } = useResolvedKnobs({ compact });
+  const hasBorder = knobProps.borderRadius.borderWidth > 0;
+  const [measuredRadius, setMeasuredRadius] = useState<number | null>(null);
+  const dropdownRadius = resolveDropdownRadius(knobProps, measuredRadius);
+
+  // ── State ─────────────────────────────────────────────────
+
+  const [mounted, setMounted] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const { arrowUp, arrowDown, setArrowUp, setArrowDown, updateArrows } = useArrowState();
+
+  const refs = usePanelRefs(onBeforeOpen, onOpenChange);
+  const { triggerRef, arrowScrollDirRef, floatingStyleRef, initializingRef, needsSetupRef } = refs;
+  const { placement, computePlacement } = usePanelPlacement(triggerRef);
+  const setupForOpen = useSetupForOpen({ refs, computePlacement, freeOverlay, setMeasuredRadius, setMounted });
+
+  useOpenLifecycle({
+    open,
+    setupForOpen,
+    needsSetupRef,
+    closingTimerRef: refs.closingTimerRef,
+    setMounted,
+    setVisible,
+    setArrowUp,
+    setArrowDown,
+  });
+
+  const { x, y, strategy, context, floatingRefs, update, setReferenceRef } = usePanelFloating({
+    open,
+    disabled,
+    placement,
+    widthMode,
+    middleware: middlewareProp,
+    useAutoUpdate,
+    refs,
+    setupForOpen,
+  });
+
+  // ── Page scroll lock ──────────────────────────────────────
+
+  usePageScrollLock({
+    active: open && mounted,
+    floatingRef: floatingRefs.floating,
+    scrollBoundaryRef,
+    wheelGrowRef,
+    repositionRef,
+  });
+
+  // ── Close on offscreen + reposition on scroll / resize ────
+
+  usePanelViewportFollow({ open, triggerRef, onOpenChangeRef: refs.onOpenChangeRef, repositionRef });
+
+  useResizeSync(update, open);
 
   return {
     context,
-    refs,
+    refs: floatingRefs,
     x: roundToDevicePixel(x),
     y: roundToDevicePixel(y),
     strategy,

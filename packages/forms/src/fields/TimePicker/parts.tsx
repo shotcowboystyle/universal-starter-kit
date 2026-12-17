@@ -142,82 +142,96 @@ interface TriggerKeyEvent {
   preventDefault?: () => void;
 }
 
+const ACTIVATION_KEYS = new Set(['Enter', ' ', 'Spacebar']);
+
+const eventKey = (e: TriggerKeyEvent): string | undefined => e.nativeEvent?.key ?? e.key;
+
 const openOnActivationKey = (e: TriggerKeyEvent, onOpen: () => void): void => {
-  const key = e?.nativeEvent?.key ?? e?.key;
-  if (key === 'Enter' || key === ' ' || key === 'Spacebar') {
-    e?.preventDefault?.();
+  const key = eventKey(e);
+  if (key !== undefined && ACTIVATION_KEYS.has(key)) {
+    e.preventDefault?.();
     onOpen();
   }
 };
 
-export const TimePickerInputTrigger = ({
-  value,
-  placeholder,
-  disabled,
-  error,
-  id,
-  clockIcon,
-  onOpen,
-  onClear,
-  'aria-label': ariaLabel,
-  'aria-required': ariaRequired,
-  'aria-invalid': ariaInvalid,
-  'aria-readonly': ariaReadonly,
-}: TimePickerInputTriggerProps) => (
-  <View
-    flexDirection="row"
-    alignItems="center"
-    width="100%"
-    cursor={disabled ? 'not-allowed' : 'pointer'}
-    data-testid="time-picker-trigger"
-    pointerEvents={isWeb ? undefined : 'none'}>
-    <InputParts.Box
-      theme={error ? 'error' : undefined}
-      // Yoga has no intrinsic TextInput width: without this the empty
-      // trigger collapses to its clock glyph on native.
-      {...(isWeb ? undefined : { flex: 1, minWidth: 0 })}
-      elevation={undefined}
-      onPress={isWeb && !disabled ? onOpen : undefined}
-      {...(disabled ? { opacity: 0.5, pointerEvents: 'none' as const } : undefined)}>
-      <InputParts.Section data-testid="time-picker-glyph">
-        <InputParts.Icon
-          adornment="leading"
-          color={formCommonColors.muted}>
-          {clockIcon ?? <ClockIcon />}
-        </InputParts.Icon>
-      </InputParts.Section>
-      <InputParts.Section>
-        <InputParts.Area
-          readOnly
-          pointerEvents="none"
-          id={id}
-          value={value}
-          placeholder={placeholder}
-          disabled={disabled}
-          color={formCommonColors.text}
-          placeholderTextColor={formCommonColors.muted}
-          aria-label={ariaLabel}
-          aria-required={ariaRequired}
-          aria-invalid={ariaInvalid}
-          aria-readonly={ariaReadonly}
-          // oxlint-disable-next-line typescript/no-deprecated -- RN TextInput only exposes onKeyPress; onKeyDown/onKeyUp do not exist on native
-          onKeyPress={
-            disabled
-              ? undefined
-              : (e: TriggerKeyEvent) => {
-                  openOnActivationKey(e, onOpen);
-                }
-          }
-        />
-      </InputParts.Section>
-      {value && isWeb ? (
+/** Native: open the panel on an activation key; nothing while disabled. */
+const activationKeyPress = (onOpen: () => void, disabled = false) =>
+  disabled
+    ? undefined
+    : (e: TriggerKeyEvent) => {
+        openOnActivationKey(e, onOpen);
+      };
+
+/** Row-level paint props: web keeps the pointer, native parents own the tap. */
+const triggerBoxProps = (disabled = false) => ({
+  // Yoga has no intrinsic TextInput width: without this the empty
+  // trigger collapses to its clock glyph on native.
+  ...(isWeb ? undefined : { flex: 1, minWidth: 0 }),
+  ...(disabled ? { opacity: 0.5, pointerEvents: 'none' as const } : undefined),
+});
+
+export const TimePickerInputTrigger = (props: TimePickerInputTriggerProps) => {
+  const {
+    value,
+    placeholder,
+    disabled,
+    error,
+    id,
+    clockIcon,
+    onOpen,
+    onClear,
+    'aria-label': ariaLabel,
+    'aria-required': ariaRequired,
+    'aria-invalid': ariaInvalid,
+    'aria-readonly': ariaReadonly,
+  } = props;
+  return (
+    <View
+      flexDirection="row"
+      alignItems="center"
+      width="100%"
+      cursor={disabled ? 'not-allowed' : 'pointer'}
+      data-testid="time-picker-trigger"
+      pointerEvents={isWeb ? undefined : 'none'}>
+      <InputParts.Box
+        theme={error ? 'error' : undefined}
+        {...triggerBoxProps(disabled)}
+        elevation={undefined}
+        onPress={isWeb && !disabled ? onOpen : undefined}>
+        <InputParts.Section data-testid="time-picker-glyph">
+          <InputParts.Icon
+            adornment="leading"
+            color={formCommonColors.muted}>
+            {clockIcon ?? <ClockIcon />}
+          </InputParts.Icon>
+        </InputParts.Section>
         <InputParts.Section>
-          <TimePickerClearButton
-            onClear={onClear}
+          <InputParts.Area
+            readOnly
+            pointerEvents="none"
+            id={id}
+            value={value}
+            placeholder={placeholder}
             disabled={disabled}
+            color={formCommonColors.text}
+            placeholderTextColor={formCommonColors.muted}
+            aria-label={ariaLabel}
+            aria-required={ariaRequired}
+            aria-invalid={ariaInvalid}
+            aria-readonly={ariaReadonly}
+            // oxlint-disable-next-line typescript/no-deprecated -- RN TextInput only exposes onKeyPress; onKeyDown/onKeyUp do not exist on native
+            onKeyPress={activationKeyPress(onOpen, disabled)}
           />
         </InputParts.Section>
-      ) : null}
-    </InputParts.Box>
-  </View>
-);
+        {value && isWeb ? (
+          <InputParts.Section>
+            <TimePickerClearButton
+              onClear={onClear}
+              disabled={disabled}
+            />
+          </InputParts.Section>
+        ) : null}
+      </InputParts.Box>
+    </View>
+  );
+};

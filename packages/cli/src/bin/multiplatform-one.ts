@@ -16,6 +16,9 @@ import { SINGLETON_APPS, init } from '../commands/init';
 import { INIT_APP_PIECES } from '../commands/pieces';
 import { updateApp } from '../commands/update-app';
 
+import { suitesToRun } from './test-suites';
+import type { TestSuite } from './test-suites';
+
 const PACKAGE_JSON = 'package.json';
 const SOURCE_OPTION = '--source <path|url>';
 const SKIP_INSTALL_OPTION = '--skip-install';
@@ -128,6 +131,22 @@ const makefileHasTestVisual = async (dirPath: string): Promise<boolean> => {
   }
 };
 
+type VisualRun = Pick<StorybookVisualWorkspace, 'runVisual' | 'pnpmScript' | 'runLostPixelAfterBuild'>;
+
+const hasLostPixel = (pkg: PackageJson | undefined): boolean =>
+  Boolean(pkg?.dependencies?.['lost-pixel'] ?? pkg?.devDependencies?.['lost-pixel']);
+
+const visualScriptOf = (pkg: PackageJson | undefined): string | undefined =>
+  VISUAL_SCRIPTS.find((script) => (pkg?.scripts?.[script] ?? '') !== '');
+
+const packageVisualRun = (pkg: PackageJson | undefined): VisualRun | undefined => {
+  const pnpmScript = visualScriptOf(pkg);
+  if (pnpmScript !== undefined) {
+    return { runVisual: 'pnpm', pnpmScript };
+  }
+  return hasLostPixel(pkg) ? { runVisual: 'pnpm', runLostPixelAfterBuild: true } : undefined;
+};
+
 const visualWorkspaceFor = async (
   dirName: string,
   absolutePath: string,
@@ -135,17 +154,10 @@ const visualWorkspaceFor = async (
   if (!(await isDirectory(path.join(absolutePath, '.storybook')))) {
     return undefined;
   }
-  if (await makefileHasTestVisual(absolutePath)) {
-    return { dirName, absolutePath, runVisual: 'make' };
-  }
-  const pkg = await readPackageJson(absolutePath);
-  const scripts = pkg?.scripts ?? {};
-  const pnpmScript = VISUAL_SCRIPTS.find((script) => (scripts[script] ?? '') !== '');
-  if (pnpmScript !== undefined) {
-    return { dirName, absolutePath, runVisual: 'pnpm', pnpmScript };
-  }
-  const hasLostPixel = Boolean(pkg?.dependencies?.['lost-pixel'] ?? pkg?.devDependencies?.['lost-pixel']);
-  return hasLostPixel ? { dirName, absolutePath, runVisual: 'pnpm', runLostPixelAfterBuild: true } : undefined;
+  const run: VisualRun | undefined = (await makefileHasTestVisual(absolutePath))
+    ? { runVisual: 'make' }
+    : packageVisualRun(await readPackageJson(absolutePath));
+  return run === undefined ? undefined : { dirName, absolutePath, ...run };
 };
 
 const getStorybookVisualWorkspaces = async (root: string): Promise<StorybookVisualWorkspace[]> => {
@@ -252,6 +264,13 @@ interface InitCliOptions {
   verbose?: boolean;
 }
 
+const selectedServices = (options: InitCliOptions): string[] =>
+  options.keycloak ? [...options.service, 'keycloak'] : [...options.service];
+
+/** Prompting for services is skipped once any were passed, with --yes, or without a TTY. */
+const isServiceChoiceMade = (services: string[], options: InitCliOptions): boolean =>
+  services.length > 0 || options.yes === true || !process.stdout.isTTY;
+
 program
   .command('init')
   .argument('[name]', 'the project (and product app) name; with --into, the directory')
@@ -273,14 +292,10 @@ program
     'scaffold a project: the universal-starter-kit monorepo at one commit, pruned (no public/, only the services asked for, apps/one renamed to the product app, @repo/* at semver ranges)',
   )
   .action(async (name: string | undefined, options: InitCliOptions) => {
-    const services = [...options.service];
-    if (options.keycloak) {
-      services.push('keycloak');
-    }
-    const servicesChosen = services.length > 0 || options.yes === true || !process.stdout.isTTY;
+    const services = selectedServices(options);
     await init(name, {
       apps: options.app,
-      services: servicesChosen ? services : undefined,
+      services: isServiceChoiceMade(services, options) ? services : undefined,
       source: options.source,
       checkout: options.checkout,
       mpoVersion: options.mpoVersion,
@@ -506,6 +521,13 @@ const runE2E = async (options: TestCliOptions): Promise<void> => {
   });
 };
 
+const suiteRunners: Record<TestSuite, (options: TestCliOptions) => Promise<void>> = {
+  unit: runTurboTests,
+  integration: runTurboTests,
+  e2e: runE2E,
+  visual: runVisualTests,
+};
+
 program
   .command('test')
   .argument('[args...]', 'test to run: unit, integration, e2e, visual (default: unit)')
@@ -517,30 +539,9 @@ program
   .option('--filter <pattern>', 'run specific Playwright test files')
   .description('run test command')
   .action(async (args: string[], options: TestCliOptions) => {
-    const parsed = args.flatMap((arg) => arg.split(','));
-    const only = parsed.length === 1;
-
-    if (parsed.includes('unit')) {
-      await runTurboTests();
-      if (only) {
-        return;
-      }
-    }
-
-    if (parsed.includes('integration')) {
-      await runTurboTests();
-      if (only) {
-        return;
-      }
-    }
-
-    if (parsed.includes('e2e')) {
-      await runE2E(options);
-      return;
-    }
-
-    if (parsed.includes('visual')) {
-      await runVisualTests();
+    for (const suite of suitesToRun(args.flatMap((arg) => arg.split(',')))) {
+      // oxlint-disable-next-line eslint/no-await-in-loop, react-doctor/async-await-in-loop -- suites run one after another
+      await suiteRunners[suite](options);
     }
   });
 

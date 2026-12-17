@@ -42,14 +42,10 @@
  *    with the persisted theme — no flash, no hydration mismatch.
  */
 
-import { writeToClipboard } from '@repo/platform';
-import { storage } from '@repo/store';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 
-import { isObject, isString } from '../../type-guards';
 import {
-  defaultKnobs,
   FillStyle,
   BorderRadius,
   CornerSmoothing,
@@ -73,13 +69,11 @@ import {
   interactionStates,
 } from '../knobs';
 import type { Knobs, InteractionState } from '../knobs';
-import { getPresetNames, getPreset } from '../shared';
 import { useTheme } from '../use-theme';
 
 import { extractAnimationNames } from './animation-options';
-import type { AnimationConfigSource } from './animation-options';
-import { buildSnapshot } from './build-snapshot';
 import { ColorLineVisualizer } from './ColorLineVisualizer';
+import { designProfiles } from './design-profiles';
 import {
   fillIcon as _fillIcon,
   spaceIcon as _spaceIcon,
@@ -103,19 +97,16 @@ import {
   disabledStyleIcon as _disabledStyleIcon,
   formAutofocusIcon as _formAutofocusIcon,
 } from './knob-icons';
+import { extractThemeTokenColors, initialOverrideKeys } from './panel-logic';
+import type { TamaguiConfigLike } from './panel-logic';
+import { useKnobEditing, usePanelActions } from './use-panel-actions';
+import type { CopyStatus } from './use-panel-actions';
+import { useDevtoolsSchemeSync, useKnobDisclosure, usePresetOptions } from './use-panel-state';
+import type { SchemeHook } from './use-panel-state';
 
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-
-/** Storage key used by TanStack Devtools for its own settings. */
-const tanstackDevtoolsSettings = 'tanstack_devtools_settings';
-
-/** Storage key for persisted pinned knobs. */
-const pinnedKnobsStorageKey = 'ts-theme-pinned';
-
-/** Storage key for persisted expanded knob groups (those showing state sub-rows). */
-const expandedKnobsStorageKey = 'ts-theme-expanded';
 
 /** Human-readable labels for interaction states in the state sub-rows. */
 const stateDisplayLabels: Record<InteractionState, string> = {
@@ -125,127 +116,11 @@ const stateDisplayLabels: Record<InteractionState, string> = {
   focusVisible: 'focusV',
 };
 
-/** All knob property keys for override tracking. */
-const knobKeys: (keyof Knobs)[] = [
-  'fillStyle',
-  'borderRadius',
-  'cornerSmoothing',
-  'borderWidth',
-  'elevation',
-  'space',
-  'size',
-  'density',
-  'textAccent',
-  'headingFont',
-  'bodyFont',
-  'fontWeight',
-  'animation',
-  'fieldLabelPlacement',
-  'requiredMarking',
-  'tableZebra',
-  'bulkBarPlacement',
-  'selectAllScope',
-  'timestampStyle',
-  'disabledStyle',
-  'formAutofocus',
-];
-
-/** Knob keys that support per-state overrides. */
-const stateKnobKeys: (keyof Knobs)[] = [
-  'fillStyle',
-  'borderRadius',
-  'borderWidth',
-  'elevation',
-  'space',
-  'textAccent',
-  'headingFont',
-  'bodyFont',
-  'fontWeight',
-];
-
-interface DesignProfile {
-  [key: string]: string | undefined;
-  color?: string;
-}
-
-const sansSerifFont = 'sans-serif';
-
-const designProfiles = new Map<string, DesignProfile>(
-  Object.entries({
-    Bootstrap: {
-      fillStyle: 'filled',
-      borderRadius: 'small',
-      borderWidth: 'medium',
-      elevation: 'none',
-      space: 'medium',
-      size: 'medium',
-      textAccent: 'high',
-      headingFont: sansSerifFont,
-      bodyFont: sansSerifFont,
-      fontWeight: 'regular',
-      animation: 'quick',
-      color: 'blue',
-    },
-    'Material UI': {
-      fillStyle: 'filled',
-      borderRadius: 'large',
-      borderWidth: 'none',
-      elevation: 'small',
-      space: 'medium',
-      size: 'medium',
-      textAccent: 'high',
-      headingFont: sansSerifFont,
-      bodyFont: sansSerifFont,
-      fontWeight: 'bold',
-      animation: 'medium',
-      color: 'purple',
-      'hover.elevation': 'medium',
-    },
-    'GTK4 / Adwaita': {
-      fillStyle: 'filled',
-      borderRadius: 'small',
-      borderWidth: 'small',
-      elevation: 'none',
-      space: 'medium',
-      size: 'medium',
-      textAccent: 'high',
-      headingFont: sansSerifFont,
-      bodyFont: sansSerifFont,
-      fontWeight: 'regular',
-      animation: 'quick',
-      color: 'gray',
-    },
-    'Fluent UI': {
-      fillStyle: 'filled',
-      borderRadius: 'small',
-      borderWidth: 'small',
-      elevation: 'small',
-      space: 'medium',
-      size: 'medium',
-      textAccent: 'high',
-      headingFont: sansSerifFont,
-      bodyFont: sansSerifFont,
-      fontWeight: 'regular',
-      animation: 'quick',
-      color: 'blue',
-      'hover.elevation': 'small',
-    },
-  } satisfies Record<string, DesignProfile>),
-);
-
 const profileNames = ['', ...designProfiles.keys()] as const;
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-type SchemeSetting = 'system' | 'light' | 'dark';
-
-interface SchemeHook {
-  setting: SchemeSetting;
-  value: 'light' | 'dark';
-  set: (s: SchemeSetting) => void;
-}
 
 /** Pick the dark or light variant of a color by scheme. */
 const byScheme = (isDark: boolean, dark: string, light: string): string => (isDark ? dark : light);
@@ -721,7 +596,8 @@ const StateSubRow = ({
 const ic = (active: boolean, dark: boolean): string =>
   active ? byScheme(dark, '#e8e8e8', '#1a1a1a') : byScheme(dark, '#555', '#bbb');
 
-const modeIcon = (v: SchemeSetting, active: boolean, dark: boolean): ReactNode => _modeIcon(v, ic(active, dark));
+const modeIcon = (v: SchemeHook['setting'], active: boolean, dark: boolean): ReactNode =>
+  _modeIcon(v, ic(active, dark));
 
 const fillIcon = (v: string, active: boolean, dark: boolean): ReactNode => _fillIcon(v, ic(active, dark));
 
@@ -777,16 +653,7 @@ const formAutofocusIcon = (v: string, active: boolean, dark: boolean): ReactNode
 // Main panel
 // ---------------------------------------------------------------------------
 
-interface TokenWrapper {
-  val: string | number;
-}
-
-type ThemeTokenTable = Partial<Record<string, string | TokenWrapper>>;
-
-/** The slice of a Tamagui config (from `createTamagui()`) the panel reads. */
-export interface TamaguiConfigLike extends AnimationConfigSource {
-  themes?: Partial<Record<string, ThemeTokenTable>>;
-}
+export type { TamaguiConfigLike } from './panel-logic';
 
 export interface ThemeDevtoolsPanelProps {
   /**
@@ -831,137 +698,6 @@ export interface ThemeDevtoolsPanelProps {
   tamaguiConfig?: TamaguiConfigLike;
 }
 
-const present = (value: string | null | undefined): value is string => value != null && value !== '';
-
-const tokenText = (token: string | TokenWrapper | undefined): string | undefined => {
-  if (isString(token)) {
-    return token;
-  }
-  return isObject(token) && 'val' in token ? String(token.val) : undefined;
-};
-
-/**
- * Extract 12 tokens from a Tamagui config for a given theme name.
- * @param prefix - Token prefix: `"color"` for `$color1`–`$color12`,
- *                 `"accent"` for `$accent1`–`$accent12`.
- * Tries the exact sub-theme name first, then falls back to the base scheme.
- */
-const extractThemeTokenColors = (
-  config: TamaguiConfigLike | undefined,
-  scheme: 'light' | 'dark',
-  colorTheme?: string,
-  prefix: 'color' | 'accent' = 'color',
-): string[] | undefined => {
-  const themes = config?.themes;
-  if (!themes) {
-    return undefined;
-  }
-
-  const candidates: string[] = [];
-  if (present(colorTheme)) {
-    candidates.push(`${scheme}_${colorTheme}`);
-  }
-  candidates.push(scheme);
-
-  for (const name of candidates) {
-    const theme = themes[name];
-    if (!theme) {
-      continue;
-    }
-    const colors: string[] = [];
-    let found = false;
-    for (let i = 1; i <= 12; i += 1) {
-      const val = tokenText(theme[`${prefix}${i}`]);
-      if (present(val)) {
-        colors.push(val);
-        found = true;
-      } else {
-        colors.push('');
-      }
-    }
-    if (found) {
-      return colors;
-    }
-  }
-  return undefined;
-};
-
-const readStoredSet = (storageKey: string): Set<string> => {
-  try {
-    const raw = storage.getItem(storageKey);
-    const stored = isString(raw) ? raw : null;
-    if (present(stored)) {
-      const parsed: unknown = JSON.parse(stored);
-      if (Array.isArray(parsed)) {
-        return new Set(parsed.filter(isString));
-      }
-    }
-  } catch {
-    // Safe to continue: unreadable or corrupt persisted panel state falls back to an empty set.
-  }
-  return new Set();
-};
-
-const persistSet = async (storageKey: string, value: ReadonlySet<string>): Promise<void> => {
-  try {
-    await storage.setItem(storageKey, JSON.stringify([...value]));
-  } catch {
-    // Safe to continue: persisting panel state is best-effort (storage may be unavailable).
-  }
-};
-
-const syncDevtoolsSettingsTheme = async (schemeValue: string): Promise<void> => {
-  try {
-    const raw = await storage.getItem(tanstackDevtoolsSettings);
-    const parsed: unknown = present(raw) ? JSON.parse(raw) : {};
-    const settings = isObject(parsed) ? parsed : {};
-    if (!('theme' in settings) || settings.theme !== schemeValue) {
-      await storage.setItem(tanstackDevtoolsSettings, JSON.stringify({ ...settings, theme: schemeValue }));
-    }
-  } catch {
-    // Safe to continue: storage may be unavailable (e.g. SSR, iframe sandbox).
-  }
-};
-
-const stateKnobKeySet = new Set<string>(stateKnobKeys);
-
-// oxlint-disable-next-line sonarjs/pseudo-random -- picks a random UI preset for the randomize button; nothing security-sensitive
-const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
-
-/** Options per knob for the randomize button; `animation` is added from the live config. */
-const knobEnumOptions = new Map<string, readonly string[]>([
-  ['fillStyle', Object.values(FillStyle)],
-  ['borderRadius', Object.values(BorderRadius)],
-  ['borderWidth', Object.values(BorderWidth)],
-  ['elevation', Object.values(Elevation)],
-  ['space', Object.values(Space)],
-  ['size', Object.values(Size)],
-  ['textAccent', Object.values(TextAccent)],
-  ['headingFont', Object.values(HeadingFont)],
-  ['bodyFont', Object.values(BodyFont)],
-  ['fontWeight', Object.values(FontWeight)],
-]);
-
-/** Randomized per-state knob values for every expanded knob (state rows have no size knob). */
-const randomStateKnobs = (expandedKnobs: ReadonlySet<string>): Partial<Knobs> => {
-  const partial: Partial<Knobs> = {};
-  for (const state of interactionStates) {
-    const statePartial: Record<string, string> = {};
-    for (const key of expandedKnobs) {
-      const values = key === 'size' ? undefined : knobEnumOptions.get(key);
-      if (values) {
-        statePartial[key] = pick(values);
-      }
-    }
-    if (Object.keys(statePartial).length > 0) {
-      Object.assign(partial, { [state]: statePartial });
-    }
-  }
-  return partial;
-};
-
-type CopyStatus = 'idle' | 'copied' | 'error';
-
 const copyButtonLabels = { idle: 'Copy Snapshot', copied: 'Copied!', error: 'Failed' } as const satisfies Record<
   CopyStatus,
   string
@@ -975,6 +711,314 @@ const copyButtonStatusStyle = (status: CopyStatus, isDark: boolean) => {
     return { background: byScheme(isDark, '#3a1a1a', '#f8d7da'), borderColor: byScheme(isDark, '#5a2d2d', '#f5c6cb') };
   }
   return {};
+};
+
+type PanelStyles = ReturnType<typeof createStyles>;
+
+const AnimationControl = ({
+  options,
+  value,
+  onChange,
+  onUnset,
+  styles,
+  pinned,
+  onTogglePin,
+  isDark,
+}: {
+  options: readonly string[];
+  value: Knobs['animation'] | undefined;
+  onChange: (animation: Knobs['animation']) => void;
+  onUnset: () => void;
+  styles: PanelStyles;
+  pinned: boolean;
+  onTogglePin: () => void;
+  isDark: boolean;
+}) => (
+  <Dropdown
+    label="Animation"
+    options={options}
+    value={value ?? ''}
+    onChange={(v) => {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: the options are the registered animation names, which are valid Animation values
+      onChange(v as Knobs['animation']);
+    }}
+    onUnset={onUnset}
+    styles={styles}
+    pinned={pinned}
+    onTogglePin={onTogglePin}
+    isDark={isDark}
+  />
+);
+
+const PresetControls = ({
+  presetOptions,
+  activePresetName,
+  onPresetChange,
+  onResetToPreset,
+  styles,
+}: {
+  presetOptions: readonly string[];
+  activePresetName: string | undefined;
+  onPresetChange: (presetName: string) => void;
+  onResetToPreset: () => void;
+  styles: PanelStyles;
+}) =>
+  presetOptions.length > 1 ? (
+    <>
+      <Dropdown
+        label="Preset"
+        options={presetOptions}
+        value={activePresetName ?? ''}
+        onChange={(v) => {
+          onPresetChange(v);
+        }}
+        format={(v) => (v === '' ? 'custom' : v)}
+        styles={styles}
+      />
+      <div style={styles.card}>
+        <button
+          type="button"
+          style={styles.resetBtn}
+          onClick={onResetToPreset}>
+          Reset to Preset
+        </button>
+      </div>
+    </>
+  ) : null;
+
+const ThemeColorControl = ({
+  themeColors,
+  currentThemeColor,
+  onThemeColorChange,
+  pinned,
+  onTogglePin,
+  styles,
+  isDark,
+}: {
+  themeColors: readonly string[] | undefined;
+  currentThemeColor: string | undefined;
+  onThemeColorChange: ((color: string) => void) | undefined;
+  pinned: boolean;
+  onTogglePin: () => void;
+  styles: PanelStyles;
+  isDark: boolean;
+}) =>
+  themeColors && themeColors.length > 1 && onThemeColorChange ? (
+    <Dropdown
+      label="Theme"
+      options={themeColors}
+      value={currentThemeColor ?? ''}
+      onChange={(v) => {
+        onThemeColorChange(v);
+      }}
+      format={(v) => (v === '' ? 'none' : v)}
+      styles={styles}
+      pinned={pinned}
+      onTogglePin={onTogglePin}
+      isDark={isDark}
+    />
+  ) : null;
+
+const SchemeControl = ({
+  scheme,
+  pinned,
+  onTogglePin,
+  styles,
+  isDark,
+}: {
+  scheme: SchemeHook | undefined;
+  pinned: boolean;
+  onTogglePin: () => void;
+  styles: PanelStyles;
+  isDark: boolean;
+}) =>
+  scheme ? (
+    <IconGroup
+      label="Scheme"
+      options={['system', 'light', 'dark'] as const}
+      value={scheme.setting}
+      onChange={(v) => {
+        scheme.set(v);
+      }}
+      icon={modeIcon}
+      styles={styles}
+      isDark={isDark}
+      pinned={pinned}
+      onTogglePin={onTogglePin}
+    />
+  ) : null;
+
+const PanelActions = ({
+  styles,
+  isDark,
+  activeProfile,
+  onProfileChange,
+  copyStatus,
+  onCopySnapshot,
+  onRandomize,
+  allStateKnobsExpanded,
+  onToggleAllStates,
+  onApplyDefaults,
+  onClearKnobs,
+}: {
+  styles: PanelStyles;
+  isDark: boolean;
+  activeProfile: string;
+  onProfileChange: (profileName: string) => void;
+  copyStatus: CopyStatus;
+  onCopySnapshot: () => Promise<void>;
+  onRandomize: () => void;
+  allStateKnobsExpanded: boolean;
+  onToggleAllStates: () => void;
+  onApplyDefaults: () => void;
+  onClearKnobs: () => void;
+}) => {
+  const statesToggleLabel = allStateKnobsExpanded ? 'Collapse States' : 'Expand States';
+  return (
+    <div
+      style={{
+        ...styles.card,
+        flexDirection: 'row' as const,
+        gap: 6,
+        flexWrap: 'wrap' as const,
+      }}>
+      {/* oxlint-disable-next-line github/a11y-no-title-attribute -- the hover title is this dev panel's tooltip for the select */}
+      <select
+        title="Design system profile"
+        value={activeProfile}
+        onChange={(e) => {
+          onProfileChange(e.target.value);
+        }}
+        style={{
+          ...styles.select,
+          width: 'auto',
+          fontSize: 11,
+          opacity: activeProfile ? 1 : 0.6,
+        }}>
+        {profileNames.map((name) => (
+          <option
+            key={name}
+            value={name}>
+            {name || 'profile'}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        style={{
+          ...styles.resetBtn,
+          ...copyButtonStatusStyle(copyStatus, isDark),
+        }}
+        onClick={() => {
+          void onCopySnapshot();
+        }}>
+        {copyButtonLabels[copyStatus]}
+      </button>
+      <button
+        type="button"
+        style={styles.resetBtn}
+        onClick={onRandomize}>
+        Random
+      </button>
+      {/* oxlint-disable-next-line github/a11y-no-title-attribute -- the hover title is this dev panel's tooltip for icon-only controls */}
+      <button
+        type="button"
+        style={styles.iconBtn(false)}
+        onClick={onToggleAllStates}
+        title={statesToggleLabel}
+        aria-label={statesToggleLabel}>
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an inline <svg> cannot be an <img>; role="img" with a label names the icon
+          role="img"
+          aria-label="States">
+          <title>{statesToggleLabel}</title>
+          <path
+            d="M2.5 4.5h7M2.5 8h7M2.5 11.5h7"
+            stroke="currentColor"
+            strokeWidth="1.3"
+            strokeLinecap="round"
+          />
+          <path
+            d={allStateKnobsExpanded ? 'M12 10.5l-2-2 2-2' : 'M10 6.5l2 2-2 2'}
+            stroke="currentColor"
+            strokeWidth="1.3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
+      {/* oxlint-disable-next-line github/a11y-no-title-attribute -- the hover title is this dev panel's tooltip for icon-only controls */}
+      <button
+        type="button"
+        style={styles.iconBtn(false)}
+        onClick={onApplyDefaults}
+        title="Apply Defaults"
+        aria-label="Apply Defaults">
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an inline <svg> cannot be an <img>; role="img" with a label names the icon
+          role="img"
+          aria-label="Defaults">
+          <title>Apply Defaults</title>
+          <path
+            d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"
+            stroke="currentColor"
+            strokeWidth="1.3"
+            strokeLinecap="round"
+          />
+          <circle
+            cx="5"
+            cy="4.5"
+            r="1.2"
+            fill="currentColor"
+          />
+          <circle
+            cx="8"
+            cy="8"
+            r="1.2"
+            fill="currentColor"
+          />
+          <circle
+            cx="11"
+            cy="11.5"
+            r="1.2"
+            fill="currentColor"
+          />
+        </svg>
+      </button>
+      {/* oxlint-disable-next-line github/a11y-no-title-attribute -- the hover title is this dev panel's tooltip for icon-only controls */}
+      <button
+        type="button"
+        style={styles.iconBtn(false)}
+        onClick={onClearKnobs}
+        title="Clear"
+        aria-label="Clear">
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an inline <svg> cannot be an <img>; role="img" with a label names the icon
+          role="img"
+          aria-label="Clear">
+          <title>Clear</title>
+          <path
+            d="M3.5 3.5l9 9M12.5 3.5l-9 9"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          />
+        </svg>
+      </button>
+    </div>
+  );
 };
 
 // oxlint-disable-next-line react-doctor/no-giant-component -- the panel is one stateful surface over every knob; its controls share the state declared here
@@ -999,382 +1043,62 @@ export const ThemeDevtoolsPanel = (props: ThemeDevtoolsPanelProps) => {
   // active preset supplies, which is what the mp.ov.* cookies hold: core's
   // TanstackDevtools keys the shell on the scheme, so a Scheme click remounts
   // this panel, and a reload does the same.
-  const [overrides, setOverrides] = useState<Set<string>>(() => {
-    const presetKnobs = present(activePresetName) ? getPreset(activePresetName)?.knobs : undefined;
-    return new Set(knobKeys.filter((key) => knobs[key] !== (presetKnobs?.[key] ?? defaultKnobs[key])));
-  });
-  const [pinnedKnobs, setPinnedKnobs] = useState<Set<string>>(() => readStoredSet(pinnedKnobsStorageKey));
+  const [overrides, setOverrides] = useState<Set<string>>(() => initialOverrideKeys(knobs, activePresetName));
   const [activeProfile, setActiveProfile] = useState('');
+  const {
+    knobsRef,
+    pinnedKnobs,
+    setPinnedKnobs,
+    expandedKnobs,
+    setExpandedKnobs,
+    toggleExpand,
+    togglePin,
+    allStateKnobsExpanded,
+    handleToggleAllStates,
+  } = useKnobDisclosure(knobs, setKnobs);
 
-  const [expandedKnobs, setExpandedKnobs] = useState<Set<string>>(
-    () => new Set([...readStoredSet(expandedKnobsStorageKey)].filter((key) => stateKnobKeySet.has(key))),
-  );
+  const presetOptions = usePresetOptions(extraPresets);
+  const {
+    copyStatus,
+    handleProfileChange,
+    handleClearKnobs,
+    handleApplyDefaults,
+    handleResetToPreset,
+    handlePresetChange,
+    handleRandomize,
+    handleCopySnapshot,
+  } = usePanelActions({
+    knobs,
+    setKnobs,
+    setPreset,
+    activePresetName,
+    activeProfile,
+    setActiveProfile,
+    setOverrides,
+    pinnedKnobs,
+    setPinnedKnobs,
+    expandedKnobs,
+    setExpandedKnobs,
+    animationOptions,
+    scheme,
+    themeColors,
+    currentThemeColor,
+    onThemeColorChange,
+    tamaguiConfig,
+  });
 
-  const knobsRef = useRef(knobs);
-  useEffect(() => {
-    knobsRef.current = knobs;
-  }, [knobs]);
+  useDevtoolsSchemeSync(devtoolsTheme, scheme);
 
-  useEffect(() => {
-    void persistSet(pinnedKnobsStorageKey, pinnedKnobs);
-  }, [pinnedKnobs]);
-
-  useEffect(() => {
-    void persistSet(expandedKnobsStorageKey, expandedKnobs);
-  }, [expandedKnobs]);
-
-  const clearStateOverridesForKeys = useCallback(
-    (keys: readonly string[]) => {
-      const { current } = knobsRef;
-      const keySet = new Set(keys);
-      const partial: Partial<Knobs> = {};
-      for (const state of interactionStates) {
-        const entries = Object.entries<string | undefined>({ ...current[state] });
-        if (entries.some(([name, value]) => value !== undefined && keySet.has(name))) {
-          // An explicit undefined is what clears the key in the merged state knobs.
-          const cleared = Object.fromEntries(
-            entries.map(([name, value]) => [name, keySet.has(name) ? undefined : value]),
-          );
-          Object.assign(partial, { [state]: cleared });
-        }
-      }
-      if (Object.keys(partial).length > 0) {
-        setKnobs(partial);
-      }
-    },
-    [setKnobs],
-  );
-
-  const toggleExpand = useCallback(
-    (key: string) => {
-      let collapsing = false;
-      setExpandedKnobs((prev) => {
-        const next = new Set(prev);
-        if (next.has(key)) {
-          collapsing = true;
-          next.delete(key);
-        } else {
-          next.add(key);
-        }
-        return next;
-      });
-      if (collapsing) {
-        clearStateOverridesForKeys([key]);
-      }
-    },
-    [clearStateOverridesForKeys],
-  );
-
-  const togglePin = useCallback((key: string) => {
-    setPinnedKnobs((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) {
-        next.delete(key);
-        for (const state of interactionStates) {
-          next.delete(`${state}.${key}`);
-        }
-      } else {
-        next.add(key);
-        for (const state of interactionStates) {
-          next.add(`${state}.${key}`);
-        }
-      }
-      return next;
-    });
-  }, []);
-
-  const allStateKnobsExpanded = useMemo(() => stateKnobKeys.every((key) => expandedKnobs.has(key)), [expandedKnobs]);
-
-  const handleToggleAllStates = useCallback(() => {
-    let collapsingAll = false;
-    setExpandedKnobs((prev) => {
-      const allExpanded = stateKnobKeys.every((key) => prev.has(key));
-      if (allExpanded) {
-        collapsingAll = true;
-        return new Set();
-      }
-      return new Set<string>(stateKnobKeys);
-    });
-    if (collapsingAll) {
-      clearStateOverridesForKeys(stateKnobKeys);
-    }
-  }, [clearStateOverridesForKeys]);
-
-  const set = useCallback(
-    <K extends keyof Knobs>(key: K, value: Knobs[K]) => {
-      setOverrides((prev) => new Set(prev).add(key));
-      const partial: Partial<Knobs> = {};
-      Object.assign(partial, { [key]: value });
-      setKnobs(partial);
-      if (activeProfile) {
-        setActiveProfile('');
-      }
-    },
-    [setKnobs, activeProfile],
-  );
-
-  const handleProfileChange = useCallback(
-    (profileName: string) => {
-      if (!profileName) {
-        setActiveProfile('');
-        return;
-      }
-      const profile = designProfiles.get(profileName);
-      if (!profile) {
-        return;
-      }
-      const partial: Partial<Knobs> = {};
-      for (const key of knobKeys) {
-        const value = profile[key];
-        if (present(value)) {
-          Object.assign(partial, { [key]: value });
-        }
-      }
-      const hover: Record<string, string> = {};
-      const press: Record<string, string> = {};
-      for (const [k, v] of Object.entries(profile)) {
-        if (present(v)) {
-          if (k.startsWith('hover.')) {
-            hover[k.slice(6)] = v;
-          } else if (k.startsWith('press.')) {
-            press[k.slice(6)] = v;
-          }
-        }
-      }
-      if (Object.keys(hover).length) {
-        partial.hover = hover;
-      }
-      if (Object.keys(press).length) {
-        partial.press = press;
-      }
-      setKnobs(partial);
-      setOverrides(new Set<string>(knobKeys));
-      setPinnedKnobs(new Set());
-      setActiveProfile(profileName);
-      if (present(profile.color) && onThemeColorChange) {
-        onThemeColorChange(profile.color);
-      }
-    },
-    [setKnobs, onThemeColorChange],
-  );
-
-  const handleClearKnobs = useCallback(() => {
-    if (designProfiles.has(activeProfile)) {
-      handleProfileChange(activeProfile);
-      setExpandedKnobs(new Set());
-      return;
-    }
-    setOverrides(new Set());
-    setPinnedKnobs(new Set());
-    setExpandedKnobs(new Set());
-    setActiveProfile('');
-    if (present(activePresetName)) {
-      setPreset(activePresetName);
-    } else {
-      setKnobs({ ...defaultKnobs });
-    }
-  }, [activeProfile, handleProfileChange, activePresetName, setPreset, setKnobs]);
-
-  const handleApplyDefaults = useCallback(() => {
-    setOverrides(new Set<string>(knobKeys));
-    setPinnedKnobs(new Set());
-    setExpandedKnobs(new Set());
-    setActiveProfile('');
-    setPreset('');
-    setKnobs({ ...defaultKnobs });
-  }, [setPreset, setKnobs]);
-
-  // ── Copy Snapshot ───────────────────────────────────────────
-  const [copyStatus, setCopyStatus] = useState<CopyStatus>('idle');
-
-  const handleCopySnapshot = useCallback(async () => {
-    const knobValues: Record<string, string> = {};
-    for (const [key, value] of Object.entries(knobs)) {
-      if (isObject(value)) {
-        for (const [sk, sv] of Object.entries(value)) {
-          if (isString(sv) && sv !== '') {
-            knobValues[`${key}.${sk}`] = sv;
-          }
-        }
-      } else {
-        knobValues[key] = String(value);
-      }
-    }
-    const lightColors = extractThemeTokenColors(tamaguiConfig, 'light', currentThemeColor) ?? [];
-    const darkColors = extractThemeTokenColors(tamaguiConfig, 'dark', currentThemeColor) ?? [];
-
-    const snapshot = buildSnapshot({
-      knobValues,
-      activePreset: activePresetName ?? undefined,
-      schemeSetting: scheme?.setting,
-      schemeValue: scheme?.value,
-      currentColor: currentThemeColor,
-      lightColors,
-      darkColors,
-    });
-    const success = await writeToClipboard(snapshot);
-    setCopyStatus(success ? 'copied' : 'error');
-    setTimeout(() => {
-      setCopyStatus('idle');
-    }, 2000);
-  }, [knobs, activePresetName, scheme, currentThemeColor, tamaguiConfig]);
-
-  const handleRandomize = useCallback(() => {
-    const partial: Partial<Knobs> = {};
-    const newOverrides = new Set<string>(knobKeys);
-    for (const key of knobKeys) {
-      if (pinnedKnobs.has(key)) {
-        continue;
-      }
-      const values = key === 'animation' ? animationOptions : knobEnumOptions.get(key);
-      if (values) {
-        Object.assign(partial, { [key]: pick(values) });
-      }
-    }
-    if (expandedKnobs.size > 0) {
-      Object.assign(partial, randomStateKnobs(expandedKnobs));
-    }
-    setOverrides(newOverrides);
-    setKnobs(partial);
-    if (!pinnedKnobs.has('color') && themeColors && onThemeColorChange) {
-      const nonEmpty = themeColors.filter((c) => c !== '');
-      if (nonEmpty.length > 0) {
-        onThemeColorChange(pick(nonEmpty));
-      }
-    }
-    if (!pinnedKnobs.has('scheme') && scheme) {
-      scheme.set(pick(['light', 'dark'] as const));
-    }
-    if (activeProfile) {
-      setActiveProfile('');
-    }
-  }, [setKnobs, themeColors, onThemeColorChange, scheme, pinnedKnobs, expandedKnobs, activeProfile, animationOptions]);
-
-  // -------------------------------------------------------------------------
-  // Preset picker
-  // -------------------------------------------------------------------------
-  const presetOptions = useMemo(() => {
-    const registered = getPresetNames();
-    const names = new Set<string>(registered);
-    if (extraPresets) {
-      for (const name of extraPresets) {
-        names.add(name);
-      }
-    }
-    return ['', ...[...names].filter(Boolean).toSorted()];
-  }, [extraPresets]);
-
-  const handlePresetChange = useCallback(
-    (presetName: string) => {
-      if (!presetName) {
-        return;
-      }
-      setPreset(presetName);
-      setOverrides(new Set());
-    },
-    [setPreset],
-  );
-
-  const handleResetToPreset = useCallback(() => {
-    if (present(activePresetName)) {
-      setPreset(activePresetName);
-    } else {
-      // Anonymous default preset (no `mp.preset` cookie): resetting must
-      // still clear the persisted overrides instead of silently no-opping.
-      setKnobs({ ...defaultKnobs });
-    }
-    setOverrides(new Set());
-  }, [activePresetName, setPreset, setKnobs]);
-
-  // -------------------------------------------------------------------------
-  // Bidirectional theme sync: devtools panel ↔ website color scheme
-  // -------------------------------------------------------------------------
-  //
-  // The scheme (light/dark/system) is orthogonal to knobs and managed entirely
-  // by `useUserScheme` (SchemeProvider / @vxrn/color-scheme). The devtools
-  // chrome theme and the website color scheme are kept in sync here.
-
-  const prevDevtoolsTheme = useRef(devtoolsTheme);
-
-  useEffect(() => {
-    if (!devtoolsTheme || !scheme) {
-      prevDevtoolsTheme.current = devtoolsTheme;
-      return;
-    }
-    if (prevDevtoolsTheme.current === undefined) {
-      prevDevtoolsTheme.current = devtoolsTheme;
-      return;
-    }
-    if (prevDevtoolsTheme.current !== devtoolsTheme) {
-      prevDevtoolsTheme.current = devtoolsTheme;
-      if (scheme.value !== devtoolsTheme) {
-        scheme.set(devtoolsTheme);
-      }
-    }
-  }, [devtoolsTheme, scheme]);
-
-  const schemeValue = scheme?.value;
-  useEffect(() => {
-    if (!schemeValue) {
-      return;
-    }
-    void syncDevtoolsSettingsTheme(schemeValue);
-  }, [schemeValue]);
-
-  /** Return the value only if the user has explicitly overridden it, else undefined. */
-  const getOverride = <K extends keyof Knobs>(key: K): Knobs[K] | undefined =>
-    overrides.has(key) ? knobs[key] : undefined;
-
-  const inheritedKnob = useCallback(
-    <K extends keyof Knobs>(key: K): Knobs[K] => {
-      const profileValue = designProfiles.get(activeProfile)?.[key];
-      if (present(profileValue)) {
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: design profile entries are authored as valid values of their own knob
-        return profileValue as Knobs[K];
-      }
-      if (present(activePresetName)) {
-        const presetKnobs = getPreset(activePresetName)?.knobs;
-        if (presetKnobs?.[key] !== undefined) {
-          return presetKnobs[key];
-        }
-      }
-      return defaultKnobs[key];
-    },
-    [activeProfile, activePresetName],
-  );
-
-  const unset = useCallback(
-    (key: keyof Knobs) => {
-      setOverrides((prev) => {
-        const next = new Set(prev);
-        next.delete(key);
-        return next;
-      });
-      const partial: Partial<Knobs> = {};
-      Object.assign(partial, { [key]: inheritedKnob(key) });
-      setKnobs(partial);
-    },
-    [setKnobs, inheritedKnob],
-  );
-
-  const setStateKnob = useCallback(
-    (state: InteractionState, key: string, value: string) => {
-      const { current } = knobsRef;
-      const partial: Partial<Knobs> = {};
-      Object.assign(partial, { [state]: { ...current[state], [key]: value === '' ? undefined : value } });
-      setKnobs(partial);
-      setOverrides((prev) => new Set(prev).add(state));
-      if (activeProfile) {
-        setActiveProfile('');
-      }
-    },
-    [setKnobs, activeProfile],
-  );
-
-  const getStateKnob = (state: InteractionState, key: string): string => {
-    const entry = Object.entries<string | undefined>({ ...knobs[state] }).find(([name]) => name === key);
-    return entry?.[1] ?? '';
-  };
+  const { set, unset, setStateKnob, getOverride, getStateKnob } = useKnobEditing({
+    knobs,
+    setKnobs,
+    knobsRef,
+    overrides,
+    setOverrides,
+    activePresetName,
+    activeProfile,
+    setActiveProfile,
+  });
 
   const stateRows = (
     knobKey: string,
@@ -1396,645 +1120,228 @@ export const ThemeDevtoolsPanel = (props: ThemeDevtoolsPanelProps) => {
       />
     ));
 
-  const colorTheme = present(currentThemeColor) ? currentThemeColor : undefined;
-  const statesToggleLabel = allStateKnobsExpanded ? 'Collapse States' : 'Expand States';
+  /** The props every knob group shares: its override value, change/unset handlers and pin state. */
+  const groupProps = <K extends keyof Knobs>(knob: K) => ({
+    value: getOverride(knob),
+    onChange: (v: Knobs[K]) => {
+      set(knob, v);
+    },
+    styles,
+    isDark,
+    pinned: pinnedKnobs.has(knob),
+    onTogglePin: () => {
+      togglePin(knob);
+    },
+    onUnset: () => {
+      unset(knob);
+    },
+  });
+
+  /** The props that make a knob group collapsible, showing a sub-row per interaction state. */
+  const expandProps = (
+    knob: string,
+    options: readonly string[],
+    icon: (v: string, active: boolean, dark: boolean) => ReactNode,
+  ) => ({
+    expanded: expandedKnobs.has(knob),
+    onToggleExpand: () => {
+      toggleExpand(knob);
+    },
+    children: stateRows(knob, options, icon),
+  });
 
   return (
     <div style={styles.panel}>
       {/* ── Knobs ── */}
       <div style={styles.knobsRow}>
-        {presetOptions.length > 1 && (
-          <Dropdown
-            label="Preset"
-            options={presetOptions}
-            value={activePresetName ?? ''}
-            onChange={(v) => {
-              handlePresetChange(v);
-            }}
-            format={(v) => (v === '' ? 'custom' : v)}
-            styles={styles}
-          />
-        )}
-        {presetOptions.length > 1 && (
-          <div style={styles.card}>
-            <button
-              type="button"
-              style={styles.resetBtn}
-              onClick={handleResetToPreset}>
-              Reset to Preset
-            </button>
-          </div>
-        )}
-        {themeColors && themeColors.length > 1 && onThemeColorChange && (
-          <Dropdown
-            label="Theme"
-            options={themeColors}
-            value={currentThemeColor ?? ''}
-            onChange={(v) => {
-              onThemeColorChange(v);
-            }}
-            format={(v) => (v === '' ? 'none' : v)}
-            styles={styles}
-            pinned={pinnedKnobs.has('color')}
-            onTogglePin={() => {
-              togglePin('color');
-            }}
-            isDark={isDark}
-          />
-        )}
-        {scheme && (
-          <IconGroup
-            label="Scheme"
-            options={['system', 'light', 'dark'] as const}
-            value={scheme.setting}
-            onChange={(v) => {
-              scheme.set(v);
-            }}
-            icon={modeIcon}
-            styles={styles}
-            isDark={isDark}
-            pinned={pinnedKnobs.has('scheme')}
-            onTogglePin={() => {
-              togglePin('scheme');
-            }}
-          />
-        )}
+        <PresetControls
+          presetOptions={presetOptions}
+          activePresetName={activePresetName}
+          onPresetChange={handlePresetChange}
+          onResetToPreset={handleResetToPreset}
+          styles={styles}
+        />
+        <ThemeColorControl
+          themeColors={themeColors}
+          currentThemeColor={currentThemeColor}
+          onThemeColorChange={onThemeColorChange}
+          pinned={pinnedKnobs.has('color')}
+          onTogglePin={() => {
+            togglePin('color');
+          }}
+          styles={styles}
+          isDark={isDark}
+        />
+        <SchemeControl
+          scheme={scheme}
+          pinned={pinnedKnobs.has('scheme')}
+          onTogglePin={() => {
+            togglePin('scheme');
+          }}
+          styles={styles}
+          isDark={isDark}
+        />
         <IconGroup
           label="Fill"
           options={Object.values(FillStyle)}
-          value={getOverride('fillStyle')}
-          onChange={(v) => {
-            set('fillStyle', v);
-          }}
           icon={fillIcon}
-          styles={styles}
-          isDark={isDark}
-          pinned={pinnedKnobs.has('fillStyle')}
-          onTogglePin={() => {
-            togglePin('fillStyle');
-          }}
-          expanded={expandedKnobs.has('fillStyle')}
-          onToggleExpand={() => {
-            toggleExpand('fillStyle');
-          }}
-          onUnset={() => {
-            unset('fillStyle');
-          }}>
-          {stateRows('fillStyle', Object.values(FillStyle), fillIcon)}
-        </IconGroup>
+          {...groupProps('fillStyle')}
+          {...expandProps('fillStyle', Object.values(FillStyle), fillIcon)}
+        />
         <IconGroup
           label="Size"
           options={Object.values(Size)}
-          value={getOverride('size')}
-          onChange={(v) => {
-            set('size', v);
-          }}
           icon={sizeIcon}
-          styles={styles}
-          isDark={isDark}
-          pinned={pinnedKnobs.has('size')}
-          onTogglePin={() => {
-            togglePin('size');
-          }}
-          onUnset={() => {
-            unset('size');
-          }}
+          {...groupProps('size')}
         />
         <IconGroup
           label="Space"
           options={Object.values(Space)}
-          value={getOverride('space')}
-          onChange={(v) => {
-            set('space', v);
-          }}
           icon={spaceIcon}
-          styles={styles}
-          isDark={isDark}
-          pinned={pinnedKnobs.has('space')}
-          onTogglePin={() => {
-            togglePin('space');
-          }}
-          expanded={expandedKnobs.has('space')}
-          onToggleExpand={() => {
-            toggleExpand('space');
-          }}
-          onUnset={() => {
-            unset('space');
-          }}>
-          {stateRows('space', Object.values(Space), spaceIcon)}
-        </IconGroup>
+          {...groupProps('space')}
+          {...expandProps('space', Object.values(Space), spaceIcon)}
+        />
         <IconGroup
           label="Density"
           options={Object.values(Density)}
-          value={getOverride('density')}
-          onChange={(v) => {
-            set('density', v);
-          }}
           icon={densityIcon}
-          styles={styles}
-          isDark={isDark}
-          pinned={pinnedKnobs.has('density')}
-          onTogglePin={() => {
-            togglePin('density');
-          }}
-          onUnset={() => {
-            unset('density');
-          }}
+          {...groupProps('density')}
         />
         <IconGroup
           label="Radius"
           options={Object.values(BorderRadius)}
-          value={getOverride('borderRadius')}
-          onChange={(v) => {
-            set('borderRadius', v);
-          }}
           icon={borderRadiusIcon}
-          styles={styles}
-          isDark={isDark}
-          pinned={pinnedKnobs.has('borderRadius')}
-          onTogglePin={() => {
-            togglePin('borderRadius');
-          }}
-          expanded={expandedKnobs.has('borderRadius')}
-          onToggleExpand={() => {
-            toggleExpand('borderRadius');
-          }}
-          onUnset={() => {
-            unset('borderRadius');
-          }}>
-          {stateRows('borderRadius', Object.values(BorderRadius), borderRadiusIcon)}
-        </IconGroup>
+          {...groupProps('borderRadius')}
+          {...expandProps('borderRadius', Object.values(BorderRadius), borderRadiusIcon)}
+        />
         <IconGroup
           label="Smoothing"
           options={Object.values(CornerSmoothing)}
-          value={getOverride('cornerSmoothing')}
-          onChange={(v) => {
-            set('cornerSmoothing', v);
-          }}
           icon={cornerSmoothingIcon}
-          styles={styles}
-          isDark={isDark}
-          pinned={pinnedKnobs.has('cornerSmoothing')}
-          onTogglePin={() => {
-            togglePin('cornerSmoothing');
-          }}
-          onUnset={() => {
-            unset('cornerSmoothing');
-          }}
+          {...groupProps('cornerSmoothing')}
         />
         <IconGroup
           label="Border"
           options={Object.values(BorderWidth)}
-          value={getOverride('borderWidth')}
-          onChange={(v) => {
-            set('borderWidth', v);
-          }}
           icon={borderWidthIcon}
-          styles={styles}
-          isDark={isDark}
-          pinned={pinnedKnobs.has('borderWidth')}
-          onTogglePin={() => {
-            togglePin('borderWidth');
-          }}
-          expanded={expandedKnobs.has('borderWidth')}
-          onToggleExpand={() => {
-            toggleExpand('borderWidth');
-          }}
-          onUnset={() => {
-            unset('borderWidth');
-          }}>
-          {stateRows('borderWidth', Object.values(BorderWidth), borderWidthIcon)}
-        </IconGroup>
+          {...groupProps('borderWidth')}
+          {...expandProps('borderWidth', Object.values(BorderWidth), borderWidthIcon)}
+        />
         <IconGroup
           label="Elevation"
           options={Object.values(Elevation)}
-          value={getOverride('elevation')}
-          onChange={(v) => {
-            set('elevation', v);
-          }}
           icon={elevationIconWrap}
-          styles={styles}
-          isDark={isDark}
-          pinned={pinnedKnobs.has('elevation')}
-          onTogglePin={() => {
-            togglePin('elevation');
-          }}
-          expanded={expandedKnobs.has('elevation')}
-          onToggleExpand={() => {
-            toggleExpand('elevation');
-          }}
-          onUnset={() => {
-            unset('elevation');
-          }}>
-          {stateRows('elevation', Object.values(Elevation), elevationIconWrap)}
-        </IconGroup>
+          {...groupProps('elevation')}
+          {...expandProps('elevation', Object.values(Elevation), elevationIconWrap)}
+        />
         <IconGroup
           label="Text Accent"
           options={Object.values(TextAccent)}
-          value={getOverride('textAccent')}
-          onChange={(v) => {
-            set('textAccent', v);
-          }}
           icon={textAccentIcon}
-          styles={styles}
-          isDark={isDark}
-          pinned={pinnedKnobs.has('textAccent')}
-          onTogglePin={() => {
-            togglePin('textAccent');
-          }}
-          expanded={expandedKnobs.has('textAccent')}
-          onToggleExpand={() => {
-            toggleExpand('textAccent');
-          }}
-          onUnset={() => {
-            unset('textAccent');
-          }}>
-          {stateRows('textAccent', Object.values(TextAccent), textAccentIcon)}
-        </IconGroup>
+          {...groupProps('textAccent')}
+          {...expandProps('textAccent', Object.values(TextAccent), textAccentIcon)}
+        />
         <IconGroup
           label="Heading"
           options={Object.values(HeadingFont)}
-          value={getOverride('headingFont')}
-          onChange={(v) => {
-            set('headingFont', v);
-          }}
           icon={headingFontIcon}
-          styles={styles}
-          isDark={isDark}
-          pinned={pinnedKnobs.has('headingFont')}
-          onTogglePin={() => {
-            togglePin('headingFont');
-          }}
-          expanded={expandedKnobs.has('headingFont')}
-          onToggleExpand={() => {
-            toggleExpand('headingFont');
-          }}
-          onUnset={() => {
-            unset('headingFont');
-          }}>
-          {stateRows('headingFont', Object.values(HeadingFont), headingFontIcon)}
-        </IconGroup>
+          {...groupProps('headingFont')}
+          {...expandProps('headingFont', Object.values(HeadingFont), headingFontIcon)}
+        />
         <IconGroup
           label="Body"
           options={Object.values(BodyFont)}
-          value={getOverride('bodyFont')}
-          onChange={(v) => {
-            set('bodyFont', v);
-          }}
           icon={bodyFontIcon}
-          styles={styles}
-          isDark={isDark}
-          pinned={pinnedKnobs.has('bodyFont')}
-          onTogglePin={() => {
-            togglePin('bodyFont');
-          }}
-          expanded={expandedKnobs.has('bodyFont')}
-          onToggleExpand={() => {
-            toggleExpand('bodyFont');
-          }}
-          onUnset={() => {
-            unset('bodyFont');
-          }}>
-          {stateRows('bodyFont', Object.values(BodyFont), bodyFontIcon)}
-        </IconGroup>
+          {...groupProps('bodyFont')}
+          {...expandProps('bodyFont', Object.values(BodyFont), bodyFontIcon)}
+        />
         <IconGroup
           label="Weight"
           options={Object.values(FontWeight)}
-          value={getOverride('fontWeight')}
-          onChange={(v) => {
-            set('fontWeight', v);
-          }}
           icon={fontWeightIcon}
-          styles={styles}
-          isDark={isDark}
-          pinned={pinnedKnobs.has('fontWeight')}
-          onTogglePin={() => {
-            togglePin('fontWeight');
-          }}
-          expanded={expandedKnobs.has('fontWeight')}
-          onToggleExpand={() => {
-            toggleExpand('fontWeight');
-          }}
-          onUnset={() => {
-            unset('fontWeight');
-          }}>
-          {stateRows('fontWeight', Object.values(FontWeight), fontWeightIcon)}
-        </IconGroup>
-        <Dropdown
-          label="Animation"
+          {...groupProps('fontWeight')}
+          {...expandProps('fontWeight', Object.values(FontWeight), fontWeightIcon)}
+        />
+        <AnimationControl
           options={animationOptions}
-          value={getOverride('animation') ?? ''}
-          onChange={(v) => {
-            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: the options are the registered animation names, which are valid Animation values
-            set('animation', v as Knobs['animation']);
-          }}
-          onUnset={() => {
-            unset('animation');
-          }}
-          styles={styles}
-          pinned={pinnedKnobs.has('animation')}
-          onTogglePin={() => {
-            togglePin('animation');
-          }}
-          isDark={isDark}
+          {...groupProps('animation')}
         />
         <IconGroup
           label="Label place"
           options={Object.values(FieldLabelPlacement)}
-          value={getOverride('fieldLabelPlacement')}
-          onChange={(v) => {
-            set('fieldLabelPlacement', v);
-          }}
           icon={fieldLabelPlacementIcon}
-          styles={styles}
-          isDark={isDark}
-          pinned={pinnedKnobs.has('fieldLabelPlacement')}
-          onTogglePin={() => {
-            togglePin('fieldLabelPlacement');
-          }}
-          onUnset={() => {
-            unset('fieldLabelPlacement');
-          }}
+          {...groupProps('fieldLabelPlacement')}
         />
         <IconGroup
           label="Required mark"
           options={Object.values(RequiredMarking)}
-          value={getOverride('requiredMarking')}
-          onChange={(v) => {
-            set('requiredMarking', v);
-          }}
           icon={requiredMarkingIcon}
-          styles={styles}
-          isDark={isDark}
-          pinned={pinnedKnobs.has('requiredMarking')}
-          onTogglePin={() => {
-            togglePin('requiredMarking');
-          }}
-          onUnset={() => {
-            unset('requiredMarking');
-          }}
+          {...groupProps('requiredMarking')}
         />
         <IconGroup
           label="Zebra"
           options={Object.values(TableZebra)}
-          value={getOverride('tableZebra')}
-          onChange={(v) => {
-            set('tableZebra', v);
-          }}
           icon={tableZebraIcon}
-          styles={styles}
-          isDark={isDark}
-          pinned={pinnedKnobs.has('tableZebra')}
-          onTogglePin={() => {
-            togglePin('tableZebra');
-          }}
-          onUnset={() => {
-            unset('tableZebra');
-          }}
+          {...groupProps('tableZebra')}
         />
         <IconGroup
           label="Bulk bar"
           options={Object.values(BulkBarPlacement)}
-          value={getOverride('bulkBarPlacement')}
-          onChange={(v) => {
-            set('bulkBarPlacement', v);
-          }}
           icon={bulkBarPlacementIcon}
-          styles={styles}
-          isDark={isDark}
-          pinned={pinnedKnobs.has('bulkBarPlacement')}
-          onTogglePin={() => {
-            togglePin('bulkBarPlacement');
-          }}
-          onUnset={() => {
-            unset('bulkBarPlacement');
-          }}
+          {...groupProps('bulkBarPlacement')}
         />
         <IconGroup
           label="Select all"
           options={Object.values(SelectAllScope)}
-          value={getOverride('selectAllScope')}
-          onChange={(v) => {
-            set('selectAllScope', v);
-          }}
           icon={selectAllScopeIcon}
-          styles={styles}
-          isDark={isDark}
-          pinned={pinnedKnobs.has('selectAllScope')}
-          onTogglePin={() => {
-            togglePin('selectAllScope');
-          }}
-          onUnset={() => {
-            unset('selectAllScope');
-          }}
+          {...groupProps('selectAllScope')}
         />
         <IconGroup
           label="Timestamp"
           options={Object.values(TimestampStyle)}
-          value={getOverride('timestampStyle')}
-          onChange={(v) => {
-            set('timestampStyle', v);
-          }}
           icon={timestampStyleIcon}
-          styles={styles}
-          isDark={isDark}
-          pinned={pinnedKnobs.has('timestampStyle')}
-          onTogglePin={() => {
-            togglePin('timestampStyle');
-          }}
-          onUnset={() => {
-            unset('timestampStyle');
-          }}
+          {...groupProps('timestampStyle')}
         />
         <IconGroup
           label="Disabled"
           options={Object.values(DisabledStyle)}
-          value={getOverride('disabledStyle')}
-          onChange={(v) => {
-            set('disabledStyle', v);
-          }}
           icon={disabledStyleIcon}
-          styles={styles}
-          isDark={isDark}
-          pinned={pinnedKnobs.has('disabledStyle')}
-          onTogglePin={() => {
-            togglePin('disabledStyle');
-          }}
-          onUnset={() => {
-            unset('disabledStyle');
-          }}
+          {...groupProps('disabledStyle')}
         />
         <IconGroup
           label="Autofocus"
           options={Object.values(FormAutofocus)}
-          value={getOverride('formAutofocus')}
-          onChange={(v) => {
-            set('formAutofocus', v);
-          }}
           icon={formAutofocusIcon}
+          {...groupProps('formAutofocus')}
+        />
+        <PanelActions
           styles={styles}
           isDark={isDark}
-          pinned={pinnedKnobs.has('formAutofocus')}
-          onTogglePin={() => {
-            togglePin('formAutofocus');
-          }}
-          onUnset={() => {
-            unset('formAutofocus');
-          }}
+          activeProfile={activeProfile}
+          onProfileChange={handleProfileChange}
+          copyStatus={copyStatus}
+          onCopySnapshot={handleCopySnapshot}
+          onRandomize={handleRandomize}
+          allStateKnobsExpanded={allStateKnobsExpanded}
+          onToggleAllStates={handleToggleAllStates}
+          onApplyDefaults={handleApplyDefaults}
+          onClearKnobs={handleClearKnobs}
         />
-        <div
-          style={{
-            ...styles.card,
-            flexDirection: 'row' as const,
-            gap: 6,
-            flexWrap: 'wrap' as const,
-          }}>
-          {/* oxlint-disable-next-line github/a11y-no-title-attribute -- the hover title is this dev panel's tooltip for the select */}
-          <select
-            title="Design system profile"
-            value={activeProfile}
-            onChange={(e) => {
-              handleProfileChange(e.target.value);
-            }}
-            style={{
-              ...styles.select,
-              width: 'auto',
-              fontSize: 11,
-              opacity: activeProfile ? 1 : 0.6,
-            }}>
-            {profileNames.map((name) => (
-              <option
-                key={name}
-                value={name}>
-                {name || 'profile'}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            style={{
-              ...styles.resetBtn,
-              ...copyButtonStatusStyle(copyStatus, isDark),
-            }}
-            onClick={() => {
-              void handleCopySnapshot();
-            }}>
-            {copyButtonLabels[copyStatus]}
-          </button>
-          <button
-            type="button"
-            style={styles.resetBtn}
-            onClick={handleRandomize}>
-            Random
-          </button>
-          {/* oxlint-disable-next-line github/a11y-no-title-attribute -- the hover title is this dev panel's tooltip for icon-only controls */}
-          <button
-            type="button"
-            style={styles.iconBtn(false)}
-            onClick={handleToggleAllStates}
-            title={statesToggleLabel}
-            aria-label={statesToggleLabel}>
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 16 16"
-              fill="none"
-              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an inline <svg> cannot be an <img>; role="img" with a label names the icon
-              role="img"
-              aria-label="States">
-              <title>{statesToggleLabel}</title>
-              <path
-                d="M2.5 4.5h7M2.5 8h7M2.5 11.5h7"
-                stroke="currentColor"
-                strokeWidth="1.3"
-                strokeLinecap="round"
-              />
-              <path
-                d={allStateKnobsExpanded ? 'M12 10.5l-2-2 2-2' : 'M10 6.5l2 2-2 2'}
-                stroke="currentColor"
-                strokeWidth="1.3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-          {/* oxlint-disable-next-line github/a11y-no-title-attribute -- the hover title is this dev panel's tooltip for icon-only controls */}
-          <button
-            type="button"
-            style={styles.iconBtn(false)}
-            onClick={handleApplyDefaults}
-            title="Apply Defaults"
-            aria-label="Apply Defaults">
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 16 16"
-              fill="none"
-              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an inline <svg> cannot be an <img>; role="img" with a label names the icon
-              role="img"
-              aria-label="Defaults">
-              <title>Apply Defaults</title>
-              <path
-                d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"
-                stroke="currentColor"
-                strokeWidth="1.3"
-                strokeLinecap="round"
-              />
-              <circle
-                cx="5"
-                cy="4.5"
-                r="1.2"
-                fill="currentColor"
-              />
-              <circle
-                cx="8"
-                cy="8"
-                r="1.2"
-                fill="currentColor"
-              />
-              <circle
-                cx="11"
-                cy="11.5"
-                r="1.2"
-                fill="currentColor"
-              />
-            </svg>
-          </button>
-          {/* oxlint-disable-next-line github/a11y-no-title-attribute -- the hover title is this dev panel's tooltip for icon-only controls */}
-          <button
-            type="button"
-            style={styles.iconBtn(false)}
-            onClick={handleClearKnobs}
-            title="Clear"
-            aria-label="Clear">
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 16 16"
-              fill="none"
-              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an inline <svg> cannot be an <img>; role="img" with a label names the icon
-              role="img"
-              aria-label="Clear">
-              <title>Clear</title>
-              <path
-                d="M3.5 3.5l9 9M12.5 3.5l-9 9"
-                stroke="currentColor"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-        </div>
       </div>
 
       {/* ── Color palette ── */}
       <ColorLineVisualizer
         knobs={knobs}
         isDark={isDark}
-        themeColors={extractThemeTokenColors(tamaguiConfig, isDark ? 'dark' : 'light', colorTheme)}
-        oppositeThemeColors={extractThemeTokenColors(tamaguiConfig, isDark ? 'light' : 'dark', colorTheme)}
-        accentColors={extractThemeTokenColors(tamaguiConfig, isDark ? 'dark' : 'light', colorTheme, 'accent')}
-        oppositeAccentColors={extractThemeTokenColors(tamaguiConfig, isDark ? 'light' : 'dark', colorTheme, 'accent')}
+        themeColors={extractThemeTokenColors(tamaguiConfig, isDark ? 'dark' : 'light', currentThemeColor)}
+        oppositeThemeColors={extractThemeTokenColors(tamaguiConfig, isDark ? 'light' : 'dark', currentThemeColor)}
+        accentColors={extractThemeTokenColors(tamaguiConfig, isDark ? 'dark' : 'light', currentThemeColor, 'accent')}
+        oppositeAccentColors={extractThemeTokenColors(
+          tamaguiConfig,
+          isDark ? 'light' : 'dark',
+          currentThemeColor,
+          'accent',
+        )}
       />
     </div>
   );

@@ -27,7 +27,7 @@ import {
   darkEditorCss,
   darkEditorTheme,
 } from '@10play/tentap-editor';
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import type { ForwardedRef } from 'react';
 import { StyleSheet, useColorScheme } from 'react-native';
 import { View, getConfig, getVariableValue, useTheme, useThemeName } from 'tamagui';
@@ -100,6 +100,10 @@ interface CommandPayload {
   color?: string | null;
 }
 
+/** A payload that names a color field (possibly null, which clears). */
+const hasColorField = (payload: CommandPayload | null | undefined): payload is CommandPayload =>
+  payload !== undefined && payload !== null && 'color' in payload;
+
 const setColorFromPayload = (
   payload: CommandPayload | null | undefined,
   set: (color: string) => void,
@@ -107,7 +111,7 @@ const setColorFromPayload = (
 ) => {
   // null clears (Default swatch); undefined/missing is a no-op so a bare
   // toolbar tap cannot call setColor(undefined) and wipe content (SB-N-ios-25).
-  if (payload === undefined || payload === null || !('color' in payload)) {
+  if (!hasColorField(payload)) {
     return;
   }
   const color = payload.color ?? '';
@@ -220,6 +224,138 @@ const styles = StyleSheet.create({
   },
 });
 
+interface ContentCache {
+  readonly html: { current: string };
+  readonly json: { current: object | null };
+}
+
+/** Pulls the current document out of the WebView and remembers it for the synchronous ref getters. */
+const snapshotContent = async (
+  editor: EditorBridge,
+  cache: ContentCache,
+  onChange: TentapEditorProps['onChange'],
+): Promise<void> => {
+  try {
+    const html = await editor.getHTML();
+    const json = await editor.getJSON();
+    cache.html.current = html;
+    cache.json.current = json;
+    onChange?.(html, json);
+  } catch {
+    // Ignore errors during content fetch
+  }
+};
+
+/** The imperative ref API, over a 10Tap bridge and the last snapshot of its content. */
+const createTentapHandle = (editor: EditorBridge, cache: ContentCache): RichEditorRef => ({
+  executeCommand: (command: EditorCommand, payload?: CommandPayload | null) => {
+    nativeCommands[command]?.(editor, payload);
+  },
+  getState: () => getEditorStateFromBridge(editor.getEditorState()),
+  getHTML: () => cache.html.current,
+  getJSON: () => cache.json.current,
+  // Best-effort on native: turndown needs a DOM, which Hermes lacks —
+  // hosts needing markdown values on native should keep markdown
+  // source editing instead (documented fallback).
+  getMarkdown: () => {
+    try {
+      return htmlToMarkdown(cache.html.current);
+    } catch (error) {
+      console.warn('[TentapEditor] getMarkdown unavailable on native:', error);
+      return '';
+    }
+  },
+  setHTML: (html: string) => {
+    editor.setContent(html);
+  },
+  setJSON: (json: Parameters<EditorBridge['setContent']>[0]) => {
+    editor.setContent(json);
+  },
+  setMarkdown: (markdown: string) => {
+    editor.setContent(markdownToHtml(markdown));
+  },
+  focus: () => {
+    editor.focus();
+  },
+  blur: () => {
+    // oxlint-disable-next-line github/no-blur -- `blur` is the public ref API; the host decides where focus goes next
+    editor.blur();
+  },
+});
+
+interface EditorCssInput {
+  readonly minHeight: number;
+  readonly maxHeight: number | undefined;
+  readonly bodyFontFamily: string | undefined;
+  readonly headingFontFamily: string | undefined;
+  readonly fill: boolean;
+}
+
+/**
+ * Injects the scheme sheets, the palette and the content rules into the
+ * WebView, and returns the `onLoad` that re-applies them.
+ *
+ * TenTap invokes `onLoad` after its internal onLoad handling, including its
+ * first-load iOS reload. Apply on every load so the replacement document
+ * receives the styles too; a mount-time timer can target the old one.
+ */
+const useNativeEditorCss = (editor: EditorBridge, css: EditorCssInput): (() => void) => {
+  const { themeName, scheme, followsAppearance } = useNativeEditorScheme();
+  const theme = useTheme();
+  const webviewLoaded = useRef(false);
+  const { minHeight, maxHeight, bodyFontFamily, headingFontFamily, fill } = css;
+  const applyEditorStyles = useCallback(() => {
+    const inject = (rules: string, tag: string) => {
+      editor.injectCSS(escapeNativeEditorCSS(rules), tag);
+    };
+    // The WebView has no Tamagui stylesheet. Resolve the same palette as
+    // web-authored color/highlight marks before applying content rules.
+    const sheets = schemeStyles(
+      themeName,
+      scheme,
+      followsAppearance,
+      // SAFETY: theme variables carry raw CSS values (string or number) in `val`.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
+      paletteDecls((token) => theme[token]?.val as PaletteValue),
+    );
+    inject(sheets.dark, 'multiplatform-tentap-dark');
+    inject(sheets.palette, 'multiplatform-tentap-palette');
+    inject(
+      getEditorCSS({
+        minHeight,
+        maxHeight,
+        bodyFontFamily,
+        headingFontFamily,
+        fullscreen: fill,
+        motionMs: 0,
+      }),
+      'multiplatform-tentap-content',
+    );
+  }, [
+    editor,
+    themeName,
+    scheme,
+    followsAppearance,
+    theme,
+    minHeight,
+    maxHeight,
+    bodyFontFamily,
+    headingFontFamily,
+    fill,
+  ]);
+
+  const handleEditorLoad = useCallback(() => {
+    webviewLoaded.current = true;
+    applyEditorStyles();
+  }, [applyEditorStyles]);
+  useEffect(() => {
+    if (webviewLoaded.current) {
+      applyEditorStyles();
+    }
+  }, [applyEditorStyles]);
+  return handleEditorLoad;
+};
+
 // ===========================================================================
 // TentapEditor
 // ===========================================================================
@@ -232,6 +368,101 @@ export interface TentapEditorProps extends Omit<RichEditorProps, 'hasError'> {
   /** CSS font-family string for headings (resolved from knobs by RichEditor) */
   headingFontFamily?: string;
 }
+
+interface TentapBridgeInput {
+  readonly placeholder: string;
+  readonly initialContent: string;
+  readonly initialJSON: TentapEditorProps['initialJSON'];
+  readonly autoFocus: boolean;
+  readonly editable: boolean;
+  readonly cache: ContentCache;
+  readonly onChange: TentapEditorProps['onChange'];
+}
+
+/** The 10Tap bridge with every extension this editor supports, themed to the current scheme. */
+const useTentapBridge = ({
+  placeholder,
+  initialContent,
+  initialJSON,
+  autoFocus,
+  editable,
+  cache,
+  onChange,
+}: TentapBridgeInput): EditorBridge => {
+  const { scheme } = useNativeEditorScheme();
+  const editor = useEditorBridge({
+    bridgeExtensions: [
+      ...TenTapStartKit,
+      UnderlineBridge,
+      LinkBridge,
+      ColorBridge,
+      HighlightBridge,
+      ImageBridge,
+      TaskListBridge,
+      PlaceholderBridge.configureExtension({
+        placeholder,
+      }),
+    ],
+    theme: scheme === 'dark' ? darkEditorTheme : undefined,
+    // Tentap accepts HTML string OR a ProseMirror JSON object. Never
+    // JSON.stringify the object — that loads as broken HTML and wipes the doc.
+    // oxlint-disable-next-line typescript/no-unsafe-assignment -- RichEditorProps.initialJSON is public `any` (ProseMirror JSON)
+    initialContent: initialJSON ?? initialContent,
+    autofocus: autoFocus,
+    editable,
+    // oxlint-disable-next-line typescript/no-misused-promises, typescript/strict-void-return -- the handler catches its own errors; 10Tap ignores the return value
+    onChange: async () => {
+      await snapshotContent(editor, cache, onChange);
+    },
+  });
+  return editor;
+};
+
+/** Forwards 10Tap's editor state, mapped to ours, to the host. */
+const useEditorStateSubscription = (editor: EditorBridge, onStateChange: TentapEditorProps['onStateChange']): void => {
+  useEffect(() => {
+    const unsubscribe = editor._subscribeToEditorStateUpdate((state) => {
+      const editorState = getEditorStateFromBridge(state);
+      onStateChange?.(editorState);
+    });
+    return unsubscribe;
+  }, [editor, onStateChange]);
+};
+
+const surfaceBackground = (fill: boolean, disabled: boolean): string => {
+  if (disabled) {
+    return '$color3';
+  }
+  return fill ? '$background' : '$color2';
+};
+
+interface TentapSurfaceProps {
+  readonly editor: EditorBridge;
+  readonly onLoad: () => void;
+  readonly fill: boolean;
+  readonly minHeight: number;
+  readonly maxHeight: number | undefined;
+}
+
+/** The WebView host: fills its parent in the fullscreen modal, otherwise is bounded by the min / max height. */
+const TentapSurface = ({ editor, onLoad, fill, minHeight, maxHeight }: TentapSurfaceProps) => {
+  const ctx = RichEditorContext.useStyledContext();
+  return (
+    <View
+      flex={fill ? 1 : undefined}
+      minHeight={fill ? undefined : minHeight}
+      maxHeight={fill ? undefined : maxHeight}
+      backgroundColor={surfaceBackground(fill, ctx.disabled)}
+      overflow="hidden"
+      opacity={ctx.disabled ? 0.5 : 1}>
+      <RichText
+        editor={editor}
+        style={fill ? styles.editorFill : styles.editor}
+        onLoad={onLoad}
+      />
+    </View>
+  );
+};
 
 // Avoid `forwardRef<A, B>(...)` — Metro/Babel TSX can parse the `>` as JSX and
 // throw "Missing initializer in const declaration". Cast instead.
@@ -254,176 +485,35 @@ export const TentapEditor = forwardRef(
     }: TentapEditorProps,
     ref: ForwardedRef<RichEditorRef>,
   ) => {
-    const ctx = RichEditorContext.useStyledContext();
-    const placeholder = placeholderProp ?? t('Start writing...');
-    const { themeName, scheme, followsAppearance } = useNativeEditorScheme();
-    const isDarkMode = scheme === 'dark';
-    const cachedHtml = useRef<string>('');
-    const cachedJson = useRef<object | null>(null);
-
-    const editor = useEditorBridge({
-      bridgeExtensions: [
-        ...TenTapStartKit,
-        UnderlineBridge,
-        LinkBridge,
-        ColorBridge,
-        HighlightBridge,
-        ImageBridge,
-        TaskListBridge,
-        PlaceholderBridge.configureExtension({
-          placeholder,
-        }),
-      ],
-      theme: isDarkMode ? darkEditorTheme : undefined,
-      // Tentap accepts HTML string OR a ProseMirror JSON object. Never
-      // JSON.stringify the object — that loads as broken HTML and wipes the doc.
+    const cache = useMemo<ContentCache>(() => ({ html: { current: '' }, json: { current: null } }), []);
+    const editor = useTentapBridge({
+      placeholder: placeholderProp ?? t('Start writing...'),
+      initialContent,
       // oxlint-disable-next-line typescript/no-unsafe-assignment -- RichEditorProps.initialJSON is public `any` (ProseMirror JSON)
-      initialContent: initialJSON ?? initialContent,
-      autofocus: autoFocus,
+      initialJSON,
+      autoFocus,
       editable,
-      // oxlint-disable-next-line typescript/no-misused-promises, typescript/strict-void-return -- the handler catches its own errors; 10Tap ignores the return value
-      onChange: async () => {
-        try {
-          const html = await editor.getHTML();
-          const json = await editor.getJSON();
-          cachedHtml.current = html;
-          cachedJson.current = json;
-          onChange?.(html, json);
-        } catch {
-          // Ignore errors during content fetch
-        }
-      },
+      cache,
+      onChange,
     });
-
-    const theme = useTheme();
-    const webviewLoaded = useRef(false);
-    const applyEditorStyles = useCallback(() => {
-      const inject = (css: string, tag: string) => {
-        editor.injectCSS(escapeNativeEditorCSS(css), tag);
-      };
-      // The WebView has no Tamagui stylesheet. Resolve the same palette as
-      // web-authored color/highlight marks before applying content rules.
-      const sheets = schemeStyles(
-        themeName,
-        scheme,
-        followsAppearance,
-        // SAFETY: theme variables carry raw CSS values (string or number) in `val`.
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
-        paletteDecls((token) => theme[token]?.val as PaletteValue),
-      );
-      inject(sheets.dark, 'multiplatform-tentap-dark');
-      inject(sheets.palette, 'multiplatform-tentap-palette');
-      inject(
-        getEditorCSS({
-          minHeight,
-          maxHeight,
-          bodyFontFamily,
-          headingFontFamily,
-          fullscreen: fill,
-          motionMs: 0,
-        }),
-        'multiplatform-tentap-content',
-      );
-    }, [
-      editor,
-      themeName,
-      scheme,
-      followsAppearance,
-      theme,
+    const handleEditorLoad = useNativeEditorCss(editor, {
       minHeight,
       maxHeight,
       bodyFontFamily,
       headingFontFamily,
       fill,
-    ]);
-
-    // TenTap invokes this after its internal onLoad handling, including its
-    // first-load iOS reload. Apply on every load so the replacement document
-    // receives the styles too; a mount-time timer can target the old one.
-    const handleEditorLoad = useCallback(() => {
-      webviewLoaded.current = true;
-      applyEditorStyles();
-    }, [applyEditorStyles]);
-    useEffect(() => {
-      if (webviewLoaded.current) {
-        // oxlint-disable-next-line react-doctor/no-pass-live-state-to-parent -- injects CSS into the WebView; no parent state involved
-        applyEditorStyles();
-      }
-    }, [applyEditorStyles]);
-
-    // Subscribe to editor state updates
-    useEffect(() => {
-      const unsubscribe = editor._subscribeToEditorStateUpdate((state) => {
-        const editorState = getEditorStateFromBridge(state);
-        onStateChange?.(editorState);
-      });
-      return unsubscribe;
-    }, [editor, onStateChange]);
-
-    const executeCommand = useCallback(
-      (command: EditorCommand, payload?: CommandPayload | null) => {
-        nativeCommands[command]?.(editor, payload);
-      },
-      [editor],
-    );
-
-    useImperativeHandle(
-      ref,
-      () => ({
-        executeCommand,
-        getState: () => getEditorStateFromBridge(editor.getEditorState()),
-        getHTML: () => cachedHtml.current,
-        getJSON: () => cachedJson.current,
-        // Best-effort on native: turndown needs a DOM, which Hermes lacks —
-        // hosts needing markdown values on native should keep markdown
-        // source editing instead (documented fallback).
-        getMarkdown: () => {
-          try {
-            return htmlToMarkdown(cachedHtml.current);
-          } catch (error) {
-            console.warn('[TentapEditor] getMarkdown unavailable on native:', error);
-            return '';
-          }
-        },
-        setHTML: (html: string) => {
-          editor.setContent(html);
-        },
-        setJSON: (json: Parameters<EditorBridge['setContent']>[0]) => {
-          editor.setContent(json);
-        },
-        setMarkdown: (markdown: string) => {
-          editor.setContent(markdownToHtml(markdown));
-        },
-        focus: () => {
-          editor.focus();
-        },
-        blur: () => {
-          // oxlint-disable-next-line github/no-blur -- `blur` is the public ref API; the host decides where focus goes next
-          editor.blur();
-        },
-      }),
-      [editor, executeCommand],
-    );
-
-    let backgroundColor = fill ? '$background' : '$color2';
-    if (ctx.disabled) {
-      backgroundColor = '$color3';
-    }
+    });
+    useEditorStateSubscription(editor, onStateChange);
+    useImperativeHandle(ref, () => createTentapHandle(editor, cache), [editor, cache]);
 
     return (
-      <View
-        flex={fill ? 1 : undefined}
-        minHeight={fill ? undefined : minHeight}
-        maxHeight={fill ? undefined : maxHeight}
-        backgroundColor={backgroundColor}
-        overflow="hidden"
-        opacity={ctx.disabled ? 0.5 : 1}>
-        <RichText
-          editor={editor}
-          style={fill ? styles.editorFill : styles.editor}
-          onLoad={handleEditorLoad}
-        />
-      </View>
+      <TentapSurface
+        editor={editor}
+        onLoad={handleEditorLoad}
+        fill={fill}
+        minHeight={minHeight}
+        maxHeight={maxHeight}
+      />
     );
   },
 );

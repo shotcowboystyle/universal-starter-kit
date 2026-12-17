@@ -16,14 +16,19 @@ const meta: Meta = {
 
 export default meta;
 
+const columnLabel = (columnType: ColumnFilterType) => (columnType === 'number' ? 'Amount' : 'Invoice');
+
+const describeFilter = (filter?: ColumnFilterValue) =>
+  filter ? `Applied: ${filter.operator} ${filter.value ?? ''}` : 'No filter applied';
+
 const ControlledColumn = ({
-  initiallyFiltered = false,
+  initiallyFiltered,
   columnType = 'text',
 }: {
   initiallyFiltered?: boolean;
   columnType?: ColumnFilterType;
 }) => {
-  const label = columnType === 'number' ? 'Amount' : 'Invoice';
+  const label = columnLabel(columnType);
   const { knobProps } = useResolvedKnobs();
   const [filter, setFilter] = useState<ColumnFilterValue | undefined>(
     initiallyFiltered ? { operator: 'contains', value: 'corp' } : undefined,
@@ -48,7 +53,7 @@ const ControlledColumn = ({
       <Text
         {...knobProps.body}
         aria-live="polite">
-        {filter ? `Applied: ${filter.operator} ${filter.value ?? ''}` : 'No filter applied'}
+        {describeFilter(filter)}
       </Text>
     </YStack>
   );

@@ -84,192 +84,199 @@ if (dbName === null || dbName === 'test') {
   console.warn('\u001B[33mProceeding with the specified database name...\u001B[0m\n');
 }
 
-const main = async () => {
-  // Non-interactive check for CI/Vercel or --force flag
-  const isForced = process.argv.includes('--force');
-  const isCI = process.env.CI === 'true' || process.env.VERCEL === 'true';
+// Non-interactive check for CI/Vercel or --force flag
+const isResetAllowed = () =>
+  process.argv.includes('--force') || process.env.CI === 'true' || process.env.VERCEL === 'true';
 
-  if (!isForced && !isCI) {
+const seedDatabase = async () => {
+  // Connect to MongoDB directly
+  console.log('Connecting to database...');
+  await mongoose.connect(databaseUrl, {
+    serverSelectionTimeoutMS: 10_000,
+  });
+  console.log('Database connected successfully.');
+
+  const { connection } = mongoose;
+
+  // Get models from the connection
+  const boardModel = connection.model(Board.name, BoardSchema);
+  const projectModel = connection.model(Project.name, ProjectSchema);
+  const taskModel = connection.model(Task.name, TaskSchema);
+  const userModel = connection.model(User.name, UserSchema);
+
+  console.log('\u001B[36mInitializing database...\u001B[0m');
+
+  // Clear existing data
+  console.log('\u001B[36mClearing existing data...\u001B[0m');
+  await Promise.all([
+    boardModel.deleteMany({}),
+    projectModel.deleteMany({}),
+    taskModel.deleteMany({}),
+    userModel.deleteMany({}),
+  ]);
+
+  // Insert demo users with explicit _id
+  const usersToInsert = demoUsers.map((user) => ({
+    _id: new Types.ObjectId(),
+    ...user,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  }));
+  const users = await userModel.insertMany(usersToInsert);
+  if (users.length === 0) {
+    throw new Error('No users were created. Cannot proceed without users.');
+  }
+  console.log(`Created ${users.length} users`);
+
+  const boards = await boardModel.insertMany([
+    {
+      // Mark's Kanban
+      ...demoBoards[0],
+      // Mark S
+      owner: users[2]._id,
+      members: [users[2]._id],
+      projects: [],
+    },
+    {
+      // John's Kanban
+      ...demoBoards[1],
+      // John
+      owner: users[0]._id,
+      members: [users[0]._id],
+      projects: [],
+    },
+    {
+      // Jane's Kanban
+      ...demoBoards[2],
+      // Jane
+      owner: users[1]._id,
+      members: [users[1]._id],
+      projects: [],
+    },
+    {
+      // Dev Team Board
+      ...demoBoards[3],
+      // John
+      owner: users[1]._id,
+      // All developers
+      members: [users[0]._id, users[1]._id, users[2]._id],
+      projects: [],
+    },
+  ]);
+  console.log(`Created ${boards.length} boards`);
+
+  const projects = await projectModel.insertMany([
+    {
+      // Mark's task list
+      ...demoProjects[0],
+      // Mark S
+      owner: users[2]._id,
+      members: [users[2]._id],
+      // Mark's Kanban
+      board: boards[0]._id,
+    },
+    {
+      // Demo Project 2
+      ...demoProjects[1],
+      // John
+      owner: users[0]._id,
+      members: [users[0]._id, users[2]._id],
+      // Dev Team Board
+      board: boards[3]._id,
+    },
+    {
+      // Demo Project 3
+      ...demoProjects[2],
+      // Jane
+      owner: users[1]._id,
+      members: [users[1]._id, users[2]._id],
+      // Dev Team Board
+      board: boards[3]._id,
+    },
+  ]);
+  console.log(`Created ${projects.length} projects`);
+
+  // Update boards with project references
+  await Promise.all([
+    boardModel.findByIdAndUpdate(boards[0]._id, {
+      $push: { projects: projects[0]._id },
+    }),
+    boardModel.findByIdAndUpdate(boards[3]._id, {
+      $push: { projects: { $each: [projects[1]._id, projects[2]._id] } },
+    }),
+  ]);
+  // Create tasks
+  const tasks = await taskModel.insertMany([
+    {
+      ...demoTasks[0],
+      board: boards[0]._id,
+      project: projects[0]._id,
+      // Mark S
+      assignee: users[2]._id,
+      creator: users[2]._id,
+      lastModifier: users[2]._id,
+      // 2 days from now
+      dueDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+    },
+    {
+      ...demoTasks[1],
+      board: boards[1]._id,
+      project: projects[1]._id,
+      // Mark
+      assignee: users[2]._id,
+      // Jane
+      creator: users[1]._id,
+      lastModifier: users[1]._id,
+      // 5 days from now
+      dueDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+    },
+    {
+      ...demoTasks[2],
+      board: boards[2]._id,
+      project: projects[2]._id,
+      // Jane
+      assignee: users[1]._id,
+      // John
+      creator: users[0]._id,
+      // Jane
+      lastModifier: users[1]._id,
+      // 3 days from now
+      dueDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
+    },
+  ]);
+  console.log(`Created ${tasks.length} tasks`);
+  console.log('\u001B[32mDatabase initialized successfully!\u001B[0m');
+  console.log('\u001B[33mYou can now log in with the following test accounts:\u001B[0m');
+  for (const user of users) {
+    console.log({
+      name: user.name,
+      email: user.email,
+    });
+  }
+};
+
+const reportAndExitOnFailure = async (error: unknown): Promise<never> => {
+  console.error('Error during database initialization:', error);
+  try {
+    await mongoose.connection.close();
+  } catch (closeError: unknown) {
+    console.error('Failed to close connection:', closeError);
+  }
+  process.exit(1);
+};
+
+const main = async () => {
+  if (!isResetAllowed()) {
     console.log('\u001B[33mThis script will reset the database. To run it, use the --force flag.\u001B[0m');
     process.exit(0);
   }
 
   try {
-    // Connect to MongoDB directly
-    console.log('Connecting to database...');
-    await mongoose.connect(databaseUrl, {
-      serverSelectionTimeoutMS: 10_000,
-    });
-    console.log('Database connected successfully.');
-
-    const { connection } = mongoose;
-
-    // Get models from the connection
-    const boardModel = connection.model(Board.name, BoardSchema);
-    const projectModel = connection.model(Project.name, ProjectSchema);
-    const taskModel = connection.model(Task.name, TaskSchema);
-    const userModel = connection.model(User.name, UserSchema);
-
-    console.log('\u001B[36mInitializing database...\u001B[0m');
-
-    // Clear existing data
-    console.log('\u001B[36mClearing existing data...\u001B[0m');
-    await Promise.all([
-      boardModel.deleteMany({}),
-      projectModel.deleteMany({}),
-      taskModel.deleteMany({}),
-      userModel.deleteMany({}),
-    ]);
-
-    // Insert demo users with explicit _id
-    const usersToInsert = demoUsers.map((user) => ({
-      _id: new Types.ObjectId(),
-      ...user,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    }));
-    const users = await userModel.insertMany(usersToInsert);
-    if (users.length === 0) {
-      throw new Error('No users were created. Cannot proceed without users.');
-    }
-    console.log(`Created ${users.length} users`);
-
-    const boards = await boardModel.insertMany([
-      {
-        // Mark's Kanban
-        ...demoBoards[0],
-        // Mark S
-        owner: users[2]._id,
-        members: [users[2]._id],
-        projects: [],
-      },
-      {
-        // John's Kanban
-        ...demoBoards[1],
-        // John
-        owner: users[0]._id,
-        members: [users[0]._id],
-        projects: [],
-      },
-      {
-        // Jane's Kanban
-        ...demoBoards[2],
-        // Jane
-        owner: users[1]._id,
-        members: [users[1]._id],
-        projects: [],
-      },
-      {
-        // Dev Team Board
-        ...demoBoards[3],
-        // John
-        owner: users[1]._id,
-        // All developers
-        members: [users[0]._id, users[1]._id, users[2]._id],
-        projects: [],
-      },
-    ]);
-    console.log(`Created ${boards.length} boards`);
-
-    const projects = await projectModel.insertMany([
-      {
-        // Mark's task list
-        ...demoProjects[0],
-        // Mark S
-        owner: users[2]._id,
-        members: [users[2]._id],
-        // Mark's Kanban
-        board: boards[0]._id,
-      },
-      {
-        // Demo Project 2
-        ...demoProjects[1],
-        // John
-        owner: users[0]._id,
-        members: [users[0]._id, users[2]._id],
-        // Dev Team Board
-        board: boards[3]._id,
-      },
-      {
-        // Demo Project 3
-        ...demoProjects[2],
-        // Jane
-        owner: users[1]._id,
-        members: [users[1]._id, users[2]._id],
-        // Dev Team Board
-        board: boards[3]._id,
-      },
-    ]);
-    console.log(`Created ${projects.length} projects`);
-
-    // Update boards with project references
-    await Promise.all([
-      boardModel.findByIdAndUpdate(boards[0]._id, {
-        $push: { projects: projects[0]._id },
-      }),
-      boardModel.findByIdAndUpdate(boards[3]._id, {
-        $push: { projects: { $each: [projects[1]._id, projects[2]._id] } },
-      }),
-    ]);
-    // Create tasks
-    const tasks = await taskModel.insertMany([
-      {
-        ...demoTasks[0],
-        board: boards[0]._id,
-        project: projects[0]._id,
-        // Mark S
-        assignee: users[2]._id,
-        creator: users[2]._id,
-        lastModifier: users[2]._id,
-        // 2 days from now
-        dueDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
-      },
-      {
-        ...demoTasks[1],
-        board: boards[1]._id,
-        project: projects[1]._id,
-        // Mark
-        assignee: users[2]._id,
-        // Jane
-        creator: users[1]._id,
-        lastModifier: users[1]._id,
-        // 5 days from now
-        dueDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
-      },
-      {
-        ...demoTasks[2],
-        board: boards[2]._id,
-        project: projects[2]._id,
-        // Jane
-        assignee: users[1]._id,
-        // John
-        creator: users[0]._id,
-        // Jane
-        lastModifier: users[1]._id,
-        // 3 days from now
-        dueDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
-      },
-    ]);
-    console.log(`Created ${tasks.length} tasks`);
-    console.log('\u001B[32mDatabase initialized successfully!\u001B[0m');
-    console.log('\u001B[33mYou can now log in with the following test accounts:\u001B[0m');
-    for (const user of users) {
-      console.log({
-        name: user.name,
-        email: user.email,
-      });
-    }
-
+    await seedDatabase();
     await mongoose.connection.close();
     process.exit(0);
   } catch (error) {
-    console.error('Error during database initialization:', error);
-    try {
-      await mongoose.connection.close();
-    } catch (closeError: unknown) {
-      console.error('Failed to close connection:', closeError);
-    }
-    process.exit(1);
+    await reportAndExitOnFailure(error);
   }
 };
 

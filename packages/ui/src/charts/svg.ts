@@ -149,31 +149,38 @@ export interface DatumTargetAttrs {
   onPressOut?: () => void;
 }
 
-export const datumTargetProps = (input: DatumTargetInput): DatumTargetAttrs => {
-  const { label, onPress, onHoverIn, onHoverOut } = input;
-  const hasLabel = label !== undefined && label !== '';
+const hasLabelText = (label: string | undefined): label is string => label !== undefined && label !== '';
+
+export const webDatumTargetProps = ({ label, onPress, onHoverIn, onHoverOut }: DatumTargetInput): DatumTargetAttrs => {
   const attrs: DatumTargetAttrs = {};
-  if (isWeb) {
-    if (hasLabel) {
-      attrs.role = 'img';
-      attrs['aria-label'] = label;
-    }
-    if (onPress) {
-      attrs.onClick = onPress;
-      attrs.cursor = 'pointer';
-    }
-    if (onHoverIn) {
-      attrs.onMouseEnter = onHoverIn;
-    }
-    if (onHoverOut) {
-      attrs.onMouseLeave = onHoverOut;
-    }
-    if (onPress || onHoverIn || onHoverOut) {
-      attrs.pointerEvents = 'auto';
-    }
-    return attrs;
+  if (hasLabelText(label)) {
+    attrs.role = 'img';
+    attrs['aria-label'] = label;
   }
-  if (hasLabel) {
+  if (onPress) {
+    attrs.onClick = onPress;
+    attrs.cursor = 'pointer';
+  }
+  if (onHoverIn) {
+    attrs.onMouseEnter = onHoverIn;
+  }
+  if (onHoverOut) {
+    attrs.onMouseLeave = onHoverOut;
+  }
+  if (onPress || onHoverIn || onHoverOut) {
+    attrs.pointerEvents = 'auto';
+  }
+  return attrs;
+};
+
+export const nativeDatumTargetProps = ({
+  label,
+  onPress,
+  onHoverIn,
+  onHoverOut,
+}: DatumTargetInput): DatumTargetAttrs => {
+  const attrs: DatumTargetAttrs = {};
+  if (hasLabelText(label)) {
     attrs.accessible = true;
     attrs.accessibilityLabel = label;
   }
@@ -188,3 +195,6 @@ export const datumTargetProps = (input: DatumTargetInput): DatumTargetAttrs => {
   }
   return attrs;
 };
+
+export const datumTargetProps = (input: DatumTargetInput): DatumTargetAttrs =>
+  isWeb ? webDatumTargetProps(input) : nativeDatumTargetProps(input);

@@ -2,33 +2,38 @@ import { isBareTextChild, wrapBareTextChildren } from '@repo/table-primitives';
 import { useResolvedKnobs } from '@repo/theme';
 import { Alert } from '@repo/ui';
 import type { AlertProps } from '@repo/ui';
-import { LinearGradient } from '@tamagui/linear-gradient';
 import { Children, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button, Paragraph, XStack, YStack } from 'tamagui';
+import { Paragraph, YStack } from 'tamagui';
 import type { GetProps } from 'tamagui';
 
 import { useCutoffGradientColors } from '../shared/cutoff-gradient';
+import { CutoffOverlay } from '../shared/CutoffOverlay';
 import { tokenPx } from '../shared/token-px';
-
-const zIndex = { localTop: 100 };
 
 export interface MDXAsideProps {
   children: ReactNode;
 }
+
+/**
+ * LC-82 TEXT-RIDES-TEXT: an ARRAY of bare strings is text too — treat it
+ * like the singleton string path (one coalesced Paragraph, no cutoff).
+ */
+const classifyAsideChildren = (children: ReactNode) => {
+  // oxlint-disable-next-line react/no-react-children -- toArray flattens nested arrays and drops null/boolean holes exactly as React renders them
+  const flattened = Array.isArray(children) ? Children.toArray(children) : null;
+  const textChildren = flattened?.filter(isBareTextChild) ?? [];
+  const areChildrenString =
+    isBareTextChild(children) || (textChildren.length > 0 && textChildren.length === flattened?.length);
+  return { flattened, textChildren, areChildrenString };
+};
 
 export const MDXAside = ({ children, ...props }: MDXAsideProps & Omit<GetProps<typeof YStack>, 'children'>) => {
   const { knobProps } = useResolvedKnobs();
   const gradientColors = useCutoffGradientColors();
   const cutoffMaxHeight = tokenPx(knobProps.sizeToken, 24) * 12;
   const gradientHeight = tokenPx(knobProps.sizeToken, 24) * 8;
-  // LC-82 TEXT-RIDES-TEXT: an ARRAY of bare strings is text too — treat it
-  // like the singleton string path (one coalesced Paragraph, no cutoff).
-  // oxlint-disable-next-line react/no-react-children -- toArray flattens nested arrays and drops null/boolean holes exactly as React renders them
-  const flattened = Array.isArray(children) ? Children.toArray(children) : null;
-  const textChildren = flattened?.filter(isBareTextChild) ?? [];
-  const areChildrenString =
-    isBareTextChild(children) || (textChildren.length > 0 && textChildren.length === flattened?.length);
+  const { flattened, textChildren, areChildrenString } = classifyAsideChildren(children);
   const [expanded, setExpanded] = useState(false);
   const [contentHeight, setContentHeight] = useState<number | undefined>();
   // only cut off element children whose content actually exceeds the max height
@@ -75,32 +80,13 @@ export const MDXAside = ({ children, ...props }: MDXAsideProps & Omit<GetProps<t
       )}
 
       {cutoff && (
-        <>
-          <LinearGradient
-            position="absolute"
-            bottom={0}
-            left={0}
-            right={0}
-            height={gradientHeight}
-            colors={gradientColors}
-            pointerEvents="none"
-            zIndex={zIndex.localTop}
-          />
-          <XStack
-            position="absolute"
-            bottom="$4"
-            left={0}
-            right={0}
-            justifyContent="center"
-            zIndex={zIndex.localTop + 1}>
-            <Button
-              onPress={() => {
-                setExpanded(true);
-              }}>
-              Show more
-            </Button>
-          </XStack>
-        </>
+        <CutoffOverlay
+          colors={gradientColors}
+          height={gradientHeight}
+          onShowMore={() => {
+            setExpanded(true);
+          }}
+        />
       )}
     </YStack>
   );

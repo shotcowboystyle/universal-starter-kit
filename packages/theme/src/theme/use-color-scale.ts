@@ -1,22 +1,17 @@
 import { useEffect, useState } from 'react';
 
+const readStop = (style: CSSStyleDeclaration, index: number): string => {
+  const stop = style.getPropertyValue(`--color${index}`).trim();
+  return stop === '' ? style.getPropertyValue(`--color-${index}`).trim() : stop;
+};
+
 const readScale = (): string[] | null => {
   if (typeof document === 'undefined') {
     return null;
   }
   const style = getComputedStyle(document.documentElement);
-  const out: string[] = [];
-  for (let i = 1; i <= 12; i += 1) {
-    let c = style.getPropertyValue(`--color${i}`).trim();
-    if (!c) {
-      c = style.getPropertyValue(`--color-${i}`).trim();
-    }
-    if (!c) {
-      return null;
-    }
-    out.push(c);
-  }
-  return out;
+  const stops = Array.from({ length: 12 }, (_, index) => readStop(style, index + 1));
+  return stops.includes('') ? null : stops;
 };
 
 /**

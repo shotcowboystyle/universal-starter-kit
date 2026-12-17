@@ -47,11 +47,11 @@ describe('DataTable custom cell values follow the text knobs (native, MPO-446)',
   });
 
   it('the native root renders body cells through CellContent with the value voice size', () => {
-    const native = readFileSync(path.join(import.meta.dirname, 'index.native.tsx'), 'utf-8');
+    const native = readFileSync(path.join(import.meta.dirname, 'native-model.tsx'), 'utf-8');
     const start = native.indexOf('<CellContent');
     expect(start).toBeGreaterThan(-1);
     const site = native.slice(start, native.indexOf('/>', start));
-    expect(site).toMatch(/cellDef=\{columnDef\.cell\}/u);
+    expect(site).toMatch(/cellDef=\{cellDef\}/u);
     expect(site).toMatch(/fontSize=\{knobProps\.label\.fontSize/u);
   });
 

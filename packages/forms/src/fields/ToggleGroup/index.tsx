@@ -10,7 +10,7 @@ import {
   useReadableTextOn,
   wasKeyboardFocus,
 } from '@repo/theme';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, Dispatch, ReactNode, SetStateAction } from 'react';
 import { useState } from 'react';
 import type { LabelProps, SizeTokens } from 'tamagui';
 import { SizableText, ToggleGroup as TamaguiToggleGroup, View, isWeb, styled } from 'tamagui';
@@ -237,53 +237,513 @@ export interface ToggleGroupProps {
   accessibilityHint?: string;
 }
 
-// oxlint-disable-next-line react-doctor/no-giant-component, eslint/complexity -- one field shell: the standalone and form branches share the segment renderers' closure over id, knobs and focus state
-export const ToggleGroup = ({
-  name,
-  form: formProp,
-  validators,
-  label,
-  labelProps,
-  helperText,
-  error,
-  required,
-  disabled,
-  disabledReason,
-  readOnly,
-  size,
-  id: idProp,
-  type = 'single',
-  value,
-  defaultValue,
-  onChange,
-  // oxlint-disable-next-line typescript/no-deprecated -- `onValueChange` is a supported alias that must keep firing alongside `onChange`
-  onValueChange,
-  onBlur,
-  options,
-  orientation = 'horizontal',
-  children,
-  skeleton,
-  compact,
-  accessibilityLabel,
-  accessibilityHint,
-  'aria-label': ariaLabel,
-  'aria-labelledby': ariaLabelledBy,
-}: ToggleGroupProps) => {
-  // Canonical `onChange` and the alias `onValueChange` both fire from the
-  // single emit site below (same reconciliation as Switch).
-  const handleValueChange = (val: string | string[]) => {
-    onChange?.(val);
-    onValueChange?.(val);
+/** Item reasons render once each under the group; items point at them via aria-describedby (visible without hover). */
+const uniqueItemReasonsOf = (options: ToggleGroupOption[] | undefined): string[] => {
+  const reasons = new Set<string>();
+  for (const o of options ?? []) {
+    const reason = o.disabledReason?.trim();
+    if (o.disabled === true && hasText(reason)) {
+      reasons.add(reason);
+    }
+  }
+  return [...reasons];
+};
+
+const itemReasonIdOf = (reasons: string[], id: string, reason: string | undefined): string | undefined => {
+  const trimmed = reason?.trim();
+  if (!hasText(trimmed)) {
+    return undefined;
+  }
+  const index = reasons.indexOf(trimmed);
+  return index === -1 ? undefined : `${id}-item-reason-${index}`;
+};
+
+/** Tween fill on the unstyled item via CSS (Tamagui's `transition` token does not emit a class here). animation=none → snap. */
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- Tamagui's transition prop is an open union (token, spring config, array); only a string token maps to a CSS tween
+const segmentMotionStyleFor = (transition: unknown) => {
+  const motionMs = isString(transition) ? SEGMENT_MOTION_MS.get(transition) : undefined;
+  if (!isWeb || motionMs == null) {
+    return null;
+  }
+  return {
+    className: 'mp-toggle-transition',
+    style: {
+      transitionProperty: 'background-color, color, border-color, outline-color',
+      transitionDuration: `${motionMs}ms`,
+      transitionTimingFunction: 'ease',
+    },
   };
-  // One name, two channels. tamagui drops `aria-label` on native, so
-  // the prop and the attribute are reconciled here and each platform is handed
-  // the spelling it actually reads.
-  const groupA11yName = accessibilityLabel ?? ariaLabel;
-  const { resolvedForm, knobProps, control, text, elevation, disabledState, id } = useFormField({
-    form: formProp,
-    id: idProp,
-    compact,
+};
+
+const isSelectedValue = (type: 'single' | 'multiple', resolvedValue: ToggleValue | undefined, val: string) =>
+  type === 'multiple' ? Array.isArray(resolvedValue) && resolvedValue.includes(val) : resolvedValue === val;
+
+/**
+ * Roving tabindex (single tab stop): tamagui's vendored roving-focus item
+ * hardcodes tabIndex=0 on every segment. Keep exactly one segment in the page
+ * tab order — the focused one while focus is inside the group, else the first
+ * enabled selected one, else the first enabled one; arrows move within the group.
+ */
+const tabStopIndexFor = ({
+  options,
+  groupDisabled,
+  focusValue,
+  selectedAt,
+}: {
+  options: ToggleGroupOption[];
+  groupDisabled: boolean | undefined;
+  focusValue: string | null;
+  selectedAt: (value: string) => boolean;
+}) => {
+  const enabled = (o: ToggleGroupOption) => !(groupDisabled ?? o.disabled);
+  const focusedIdx = hasText(focusValue) ? options.findIndex((o) => o.value === focusValue && enabled(o)) : -1;
+  const firstSelectedEnabled = options.findIndex((o) => selectedAt(o.value) && enabled(o));
+  return resolveTabStopIndex(focusedIdx, firstSelectedEnabled, () => options.findIndex(enabled));
+};
+
+/**
+ * Web reads the attribute, Android reads the RN prop off the container. iOS
+ * reads neither, which is why the name is also prefixed onto every segment.
+ */
+const groupA11yPropsFor = (groupA11yName: string | undefined, ariaLabelledBy: string | undefined) => ({
+  ...(hasText(groupA11yName) ? { 'aria-label': groupA11yName } : undefined),
+  ...(hasText(ariaLabelledBy) ? { 'aria-labelledby': ariaLabelledBy } : undefined),
+  ...(!isWeb && hasText(groupA11yName)
+    ? { accessibilityLabel: groupA11yName, accessibilityRole: 'radiogroup' as const }
+    : undefined),
+});
+
+interface ToggleShared {
+  id: string;
+  type: 'single' | 'multiple';
+  orientation: 'horizontal' | 'vertical';
+  disabled: boolean | undefined;
+  readOnly: boolean | undefined;
+  knobProps: ReturnType<typeof useFormField>['knobProps'];
+  control: ReturnType<typeof useFormField>['control'];
+  text: ReturnType<typeof useFormField>['text'];
+  disabledState: ReturnType<typeof useFormField>['disabledState'];
+  elevationWrapperProps: ReturnType<typeof getElevationWrapperProps>;
+  selectedFill: string;
+  onSelectedLabel: string | undefined;
+  segmentHitSlop: ReturnType<typeof pressTargetHitSlop>;
+  segmentMotionStyle: ReturnType<typeof segmentMotionStyleFor>;
+  kbFocusValue: string | null;
+  setFocusValue: Dispatch<SetStateAction<string | null>>;
+  setKbFocusValue: Dispatch<SetStateAction<string | null>>;
+  groupA11yName: string | undefined;
+  accessibilityHint: string | undefined;
+  itemReasons: string[];
+}
+
+interface ActiveColors {
+  backgroundColor: string;
+  borderColor: string;
+  borderWidth: number;
+}
+
+const disabledSurfaceFor = (shared: ToggleShared, selected: boolean) =>
+  selected ? shared.disabledState.selectedSurfaceKnobProps : shared.disabledState.surfaceKnobProps;
+
+/** Hover/press chrome: disabled wash, else the selected fill, else the recipe (or fallback) fill. */
+const segmentStateStyle = (
+  shared: ToggleShared,
+  state: { selected: boolean; itemDisabled: boolean; activeColors: ActiveColors },
+  recipeFill: { backgroundColor: string } | undefined,
+  fallbackBackground: string,
+) => {
+  if (state.itemDisabled) {
+    return { ...disabledSurfaceFor(shared, state.selected) };
+  }
+  if (state.selected) {
+    return { ...state.activeColors };
+  }
+  return { ...(recipeFill ?? { backgroundColor: fallbackBackground }) };
+};
+
+const webFocusHandlers = (shared: ToggleShared, optionValue: string) =>
+  isWeb
+    ? {
+        onFocus: () => {
+          shared.setFocusValue(optionValue);
+          if (wasKeyboardFocus()) {
+            shared.setKbFocusValue(optionValue);
+          }
+        },
+        onBlur: () => {
+          shared.setFocusValue((prev) => clearIfHeld(prev, optionValue));
+          shared.setKbFocusValue((prev) => clearIfHeld(prev, optionValue));
+        },
+      }
+    : undefined;
+
+/**
+ * On iOS a styled View is not an accessibility element, so without this block
+ * the whole segmented control is absent from the tree. The SEGMENTS carry the
+ * semantics, never the frame — an `accessible` frame would collapse them into
+ * one element and lose which one is chosen.
+ */
+const segmentA11yProps = (
+  shared: ToggleShared,
+  option: ToggleGroupOption,
+  selected: boolean,
+  itemDisabled: boolean,
+) => {
+  if (isWeb) {
+    return hasText(option.accessibilityLabel) ? { 'aria-label': option.accessibilityLabel } : undefined;
+  }
+  return choiceItemA11y({
+    kind: shared.type === 'multiple' ? 'checkbox' : 'radio',
+    name: composeA11yName(shared.groupA11yName, option.accessibilityLabel ?? option.label),
+    selected,
+    disabled: itemDisabled,
+    hint: option.accessibilityHint ?? shared.accessibilityHint,
   });
+};
+
+const ToggleSegmentLabel = ({
+  shared,
+  label,
+  selectedLive,
+  itemDisabled,
+}: {
+  shared: ToggleShared;
+  label: string;
+  selectedLive: boolean;
+  itemDisabled: boolean;
+}) => {
+  const { knobProps, text, disabledState, onSelectedLabel } = shared;
+  return (
+    <SizableText
+      userSelect="none"
+      {...knobProps.controlType}
+      {...knobProps.body}
+      {...(selectedLive && hasText(onSelectedLabel) ? { color: onSelectedLabel } : undefined)}
+      {...(itemDisabled ? disabledState.textKnobProps : undefined)}
+      hoverStyle={text.hoverKnobProps}
+      pressStyle={text.pressKnobProps}
+      focusStyle={text.focusKnobProps}>
+      {label}
+    </SizableText>
+  );
+};
+
+interface ToggleSegmentProps {
+  shared: ToggleShared;
+  option: ToggleGroupOption;
+  index: number;
+  count: number;
+  selected: boolean;
+  nextSelected: boolean;
+  isTabStop: boolean;
+}
+
+const ToggleSegment = (props: ToggleSegmentProps) => {
+  const { shared, option, index, count, selected, nextSelected, isTabStop } = props;
+  const { id, orientation, disabled, readOnly, knobProps, control, kbFocusValue } = shared;
+  const groupedRadius = stackRadiusProps(
+    getGroupPosition(index, count),
+    knobProps.borderRadius.borderRadius,
+    orientation,
+  );
+  const itemDisabled = Boolean(disabled ?? option.disabled);
+  const itemDescribedBy = option.disabled ? itemReasonIdOf(shared.itemReasons, id, option.disabledReason) : undefined;
+  const showSeam = index < count - 1 && !selected && !nextSelected;
+  // Selected = FILL. Border stays transparent — never a ring around the
+  // chosen segment, and never a border on siblings (Apple / Carbon).
+  const activeColors: ActiveColors = {
+    backgroundColor: shared.selectedFill,
+    borderColor: 'transparent',
+    borderWidth: 0,
+  };
+  const state = { selected, itemDisabled, activeColors };
+  const selectedLive = selected && !itemDisabled;
+  const focusRing = kbFocusValue === option.value ? keyboardFocusRingProps : { outlineWidth: 0 };
+
+  return (
+    <ToggleItemWithElevation
+      elevationWrapperProps={shared.elevationWrapperProps}
+      groupedRadius={groupedRadius}
+      value={option.value}
+      id={`${id}-${index}-${option.value}`}
+      unstyled
+      {...webTabIndex(isTabStop)}
+      width="auto"
+      height={knobProps.control.height}
+      hitSlop={shared.segmentHitSlop}
+      flexShrink={0}
+      flexGrow={1}
+      flexBasis={isWeb ? 0 : undefined}
+      paddingHorizontal={knobProps.control.paddingHorizontal}
+      gap={knobProps.control.gap}
+      {...shared.segmentMotionStyle}
+      borderWidth={0}
+      borderColor="transparent"
+      margin={0}
+      outlineWidth={0}
+      transition={knobProps.transition}
+      disabled={itemDisabled}
+      {...(itemDescribedBy === undefined ? undefined : { 'aria-describedby': itemDescribedBy })}
+      // A disabled segment drops the live selected
+      // fill so the wash owns the chrome; a SELECTED disabled segment takes
+      // the recipe's stronger selected tier (Axiom 6).
+      {...(selectedLive ? activeColors : undefined)}
+      {...(itemDisabled ? disabledSurfaceFor(shared, selected) : undefined)}
+      {...(readOnly === true ? { pointerEvents: 'none' as const } : undefined)}
+      hoverStyle={segmentStateStyle(
+        shared,
+        state,
+        segmentFillState(control.hoverKnobProps),
+        formButtonColors.background.hover,
+      )}
+      pressStyle={segmentStateStyle(
+        shared,
+        state,
+        segmentFillState(control.pressKnobProps),
+        formButtonColors.background.active,
+      )}
+      // Ring rides the keyboard-focused item (inset, clipped
+      // group). Never a selection border. ToggleFrame's focus fill is
+      // re-asserted so the accent chip does not gray out on choose.
+      focusStyle={{
+        ...(selectedLive ? activeColors : undefined),
+        ...focusRing,
+      }}
+      focusVisibleStyle={focusRing}
+      {...webFocusHandlers(shared, option.value)}
+      {...(kbFocusValue === option.value ? keyboardFocusRingProps : undefined)}
+      {...segmentA11yProps(shared, option, selected, itemDisabled)}>
+      {option.icon}
+      <ToggleSegmentLabel
+        shared={shared}
+        label={option.label}
+        selectedLive={selectedLive}
+        itemDisabled={itemDisabled}
+      />
+      {showSeam ? (
+        <View
+          pointerEvents="none"
+          position="absolute"
+          zIndex={1}
+          data-mp-toggle-seam
+          {...seamProps(orientation)}
+        />
+      ) : null}
+    </ToggleItemWithElevation>
+  );
+};
+
+interface ToggleOptionsProps {
+  shared: ToggleShared;
+  options: ToggleGroupOption[];
+  resolvedValue: ToggleValue | undefined;
+  focusValue: string | null;
+}
+
+const ToggleOptions = ({ shared, options, resolvedValue, focusValue }: ToggleOptionsProps) => {
+  const count = options.length;
+  const isSelected = (val: string) => isSelectedValue(shared.type, resolvedValue, val);
+  const tabStopIndex = tabStopIndexFor({ options, groupDisabled: shared.disabled, focusValue, selectedAt: isSelected });
+  return options.map((option, index) => (
+    <ToggleSegment
+      // oxlint-disable-next-line react-doctor/no-array-index-as-key -- option values may repeat; the index disambiguates the key
+      key={`${index}-${option.value}`}
+      shared={shared}
+      option={option}
+      index={index}
+      count={count}
+      selected={isSelected(option.value)}
+      nextSelected={index < count - 1 && isSelected(options[index + 1].value)}
+      isTabStop={index === tabStopIndex}
+    />
+  ));
+};
+
+/** Fused outer-radius row, square interiors. */
+const ToggleGroupSkeleton = ({
+  id,
+  label,
+  size,
+  knobProps,
+  orientation,
+  optionCount,
+}: {
+  id: string;
+  label: ReactNode;
+  size: SizeTokens | undefined;
+  knobProps: ToggleShared['knobProps'];
+  orientation: 'horizontal' | 'vertical';
+  optionCount: number;
+}) => {
+  const segmentW = knobProps.control.paddingHorizontal * 2 + 40;
+  return (
+    <FieldLayout
+      id={id}
+      label={label}
+      size={size}
+      knobProps={knobProps}>
+      <View
+        flexDirection={orientation === 'vertical' ? 'column' : 'row'}
+        alignSelf="flex-start"
+        overflow="hidden"
+        {...knobProps.borderRadius}
+        {...knobProps.inputSurface}>
+        {Array.from({ length: optionCount }, (_, i) => (
+          <Skeleton
+            key={i}
+            variant="rectangular"
+            width={segmentW}
+            height={knobProps.control.height}
+            data-mp-toggle-skeleton
+          />
+        ))}
+      </View>
+    </FieldLayout>
+  );
+};
+
+/** Presses on disabled items never change the value (items stay mounted + explained instead of hiding). */
+const isBlockedToggle = ({
+  val,
+  resolvedValue,
+  type,
+  disabled,
+  readOnly,
+  options,
+}: {
+  val: ToggleValue;
+  resolvedValue: ToggleValue | undefined;
+  type: 'single' | 'multiple';
+  disabled: boolean | undefined;
+  readOnly: boolean | undefined;
+  options: ToggleGroupOption[] | undefined;
+}): boolean => {
+  if (disabled === true || readOnly === true) {
+    return true;
+  }
+  if (!options) {
+    return false;
+  }
+  const optionDisabled = (v: string) => Boolean(options.find((o) => o.value === v)?.disabled);
+  if (type === 'single') {
+    return isString(val) && optionDisabled(val);
+  }
+  const toggled = toggledValues(Array.isArray(resolvedValue) ? resolvedValue : [], Array.isArray(val) ? val : []);
+  return toggled.length === 1 && optionDisabled(toggled[0]);
+};
+
+interface ToggleGroupViewProps {
+  shared: ToggleShared;
+  options: ToggleGroupOption[] | undefined;
+  children: ReactNode;
+  focusValue: string | null;
+  resolvedValue: ToggleValue | undefined;
+  isControlled: boolean;
+  hasError: boolean;
+  required: boolean | undefined;
+  groupA11yProps: ReturnType<typeof groupA11yPropsFor>;
+  onBlur: BlurHandler;
+  /** True when a change must be ignored (disabled/read-only/blocked item). */
+  isBlocked: (val: ToggleValue) => boolean;
+  /** Emits an accepted change to the field, then to the consumer callbacks. */
+  onAccept: (val: ToggleValue) => void;
+}
+
+const toggleGridProps = (orientation: 'horizontal' | 'vertical') =>
+  isWeb
+    ? {
+        display: 'grid',
+        style: {
+          gridAutoFlow: orientation === 'vertical' ? 'row' : 'column',
+          ...(orientation === 'horizontal' ? { gridAutoColumns: '1fr' } : { gridAutoRows: '1fr' }),
+        },
+      }
+    : undefined;
+
+/** The segmented frame and its per-item reasons. */
+const ToggleGroupView = (props: ToggleGroupViewProps) => {
+  const { shared, options, children, focusValue, resolvedValue, isControlled, hasError, required } = props;
+  const { id, type, orientation, disabled, readOnly, knobProps, elevationWrapperProps } = shared;
+  const emptyValue = type === 'multiple' ? [] : '';
+  const hasChildren = Boolean(children);
+  const optionsNode = options ? (
+    <ToggleOptions
+      shared={shared}
+      options={options}
+      resolvedValue={resolvedValue ?? emptyValue}
+      focusValue={focusValue}
+    />
+  ) : null;
+
+  // oxlint-disable-next-line typescript/no-explicit-any -- tamagui's ToggleGroup props are a single/multiple discriminated union keyed on the runtime `type`; one bag serves both arms
+  const toggleProps: any = {
+    // The ring rides the focused segment, never the group. A
+    // container ring is square over the rounded frame and paints on mouse
+    // via :focus-within. Segment rings are inset so they survive the clip.
+    outlineWidth: 0,
+    focusStyle: { outlineWidth: 0 },
+    focusVisibleStyle: { outlineWidth: 0 },
+    // Container clip: the group frame owns the
+    // radius; clip so square interior seams stay inside the rounded
+    // frame. Elevation is the one exception: per-segment shadow
+    // wrappers would be cut by the clip.
+    borderRadius: knobProps.borderRadius.borderRadius,
+    ...(hasElevationProp(elevationWrapperProps) ? undefined : { overflow: 'hidden' as const }),
+    type,
+    ...(type === 'single' ? { disableDeactivation: true } : undefined),
+    ...(isControlled ? { value: resolvedValue ?? emptyValue } : { defaultValue: resolvedValue ?? emptyValue }),
+    onValueChange: (val: ToggleValue) => {
+      if (!props.isBlocked(val)) {
+        props.onAccept(val);
+      }
+    },
+    id,
+    disabled,
+    orientation,
+    flexDirection: orientation === 'vertical' ? 'column' : 'row',
+    size: knobProps.sizeToken,
+    gap: 0,
+    alignSelf: 'flex-start',
+    ...(props.onBlur ? { onBlur: props.onBlur } : undefined),
+    'aria-required': required ?? undefined,
+    'aria-invalid': hasError,
+    'aria-readonly': readOnly ?? undefined,
+    ...props.groupA11yProps,
+  };
+
+  return (
+    <>
+      <TamaguiToggleGroup
+        {...toggleProps}
+        {...knobProps.borderRadius}
+        {...knobProps.inputSurface}
+        overflow="hidden"
+        backgroundColor={knobProps.outlined ? 'transparent' : formInputColors.background.base}
+        {...toggleGridProps(orientation)}>
+        {hasChildren ? children : optionsNode}
+      </TamaguiToggleGroup>
+      {shared.itemReasons.map((reason, index) => (
+        <SizableText
+          key={reason}
+          id={`${id}-item-reason-${index}`}
+          size="$1"
+          color={formCommonColors.muted}
+          data-mp-disabled-reason="true">
+          {reason}
+        </SizableText>
+      ))}
+    </>
+  );
+};
+
+/** Selection fill, the keyboard/roving focus slots and the shared segment context. */
+const useToggleShared = (
+  componentProps: ToggleGroupProps,
+  frame: ReturnType<typeof useFormField>,
+  elevationWrapperProps: ReturnType<typeof getElevationWrapperProps>,
+) => {
+  const { type = 'single', orientation = 'horizontal', disabled, readOnly, options } = componentProps;
+  const { knobProps, control, text, disabledState, id } = frame;
   // Selection is ONE accent language across every choice-control
   // family. Segmented-control STRENGTH is pinned at TINTED (not the
   // solid an accent CTA takes).
@@ -300,27 +760,39 @@ export const ToggleGroup = ({
   if (isWeb) {
     ensureKeyboardModalityTracking();
   }
-  const resolvedValidators = useResolvedValidators(required, validators, label, name);
-  const elevationWrapperProps = getElevationWrapperProps(knobProps, elevation);
-  // Height / pad / gap come from the coordinated size recipe; the
-  // 44px floor is hitSlop, never a painted minHeight.
-  const segmentHitSlop = pressTargetHitSlop(knobProps.control.height);
-  // Tween fill on the unstyled item via CSS (Tamagui's
-  // `transition` token does not emit a class here). animation=none → snap.
-  const motionMs = isString(knobProps.transition) ? SEGMENT_MOTION_MS.get(knobProps.transition) : undefined;
-  const segmentMotionStyle =
-    isWeb && motionMs != null
-      ? {
-          className: 'mp-toggle-transition',
-          style: {
-            transitionProperty: 'background-color, color, border-color, outline-color',
-            transitionDuration: `${motionMs}ms`,
-            transitionTimingFunction: 'ease',
-          },
-        }
-      : undefined;
+  const shared: ToggleShared = {
+    id,
+    type,
+    orientation,
+    disabled,
+    readOnly,
+    knobProps,
+    control,
+    text,
+    disabledState,
+    elevationWrapperProps,
+    selectedFill,
+    onSelectedLabel,
+    // Height / pad / gap come from the coordinated size recipe; the
+    // 44px floor is hitSlop, never a painted minHeight.
+    segmentHitSlop: pressTargetHitSlop(knobProps.control.height),
+    segmentMotionStyle: segmentMotionStyleFor(knobProps.transition),
+    kbFocusValue,
+    setFocusValue,
+    setKbFocusValue,
+    // One name, two channels. tamagui drops `aria-label` on native, so
+    // the prop and the attribute are reconciled here and each platform is handed
+    // the spelling it actually reads.
+    groupA11yName: componentProps.accessibilityLabel ?? componentProps['aria-label'],
+    accessibilityHint: componentProps.accessibilityHint,
+    itemReasons: uniqueItemReasonsOf(options),
+  };
+  return { shared, focusValue };
+};
 
-  // Disabled groups/items explain themselves or DEV-warn.
+/** Disabled groups/items explain themselves or DEV-warn. */
+const warnDisabledReasons = (componentProps: ToggleGroupProps, id: string) => {
+  const { disabled, disabledReason, skeleton, options } = componentProps;
   warnBareDisabled({
     component: 'ToggleGroup',
     id,
@@ -337,346 +809,90 @@ export const ToggleGroup = ({
       skip: Boolean(skeleton),
     });
   }
+};
+
+export const ToggleGroup = (componentProps: ToggleGroupProps) => {
+  const {
+    name,
+    form: formProp,
+    validators,
+    label,
+    labelProps,
+    helperText,
+    error,
+    required,
+    disabled,
+    disabledReason,
+    readOnly,
+    size,
+    id: idProp,
+    value,
+    defaultValue,
+    onChange,
+    // oxlint-disable-next-line typescript/no-deprecated -- `onValueChange` is a supported alias that must keep firing alongside `onChange`
+    onValueChange,
+    onBlur,
+    options,
+    children,
+    skeleton,
+    compact,
+    'aria-labelledby': ariaLabelledBy,
+  } = componentProps;
+  // Canonical `onChange` and the alias `onValueChange` both fire from the
+  // single emit site below (same reconciliation as Switch).
+  const handleValueChange = (val: ToggleValue) => {
+    onChange?.(val);
+    onValueChange?.(val);
+  };
+  const frame = useFormField({ form: formProp, id: idProp, compact });
+  const { resolvedForm, knobProps, elevation, id } = frame;
+  const resolvedValidators = useResolvedValidators(required, validators, label, name);
+  const elevationWrapperProps = getElevationWrapperProps(knobProps, elevation);
+  const { shared, focusValue } = useToggleShared(componentProps, frame, elevationWrapperProps);
+  warnDisabledReasons(componentProps, id);
   // Group reason takes the helper slot while disabled (same one-slot rule as
   // error-replaces-helper), riding FieldLayout's aria-describedby wiring.
   const resolvedHelperText = disabled === true && hasText(disabledReason?.trim()) ? disabledReason : helperText;
-  // Item reasons render once each under the group; items point at them via
-  // aria-describedby (visible without hover).
-  const itemReasonSet = new Set<string>();
-  for (const o of options ?? []) {
-    const reason = o.disabledReason?.trim();
-    if (o.disabled === true && hasText(reason)) {
-      itemReasonSet.add(reason);
-    }
-  }
-  const uniqueItemReasons = [...itemReasonSet];
-  const itemReasonIdFor = (reason: string | undefined): string | undefined => {
-    const trimmed = reason?.trim();
-    if (!hasText(trimmed)) {
-      return undefined;
-    }
-    const index = uniqueItemReasons.indexOf(trimmed);
-    return index === -1 ? undefined : `${id}-item-reason-${index}`;
-  };
-  const optionDisabledByValue = (val: string) => Boolean(options?.find((o) => o.value === val)?.disabled);
 
-  // Render skeleton placeholder — fused outer-radius row, square interiors.
   if (skeleton) {
-    const optionCount = options?.length ?? 3;
-    const segmentH = knobProps.control.height;
-    const segmentW = knobProps.control.paddingHorizontal * 2 + 40;
     return (
-      <FieldLayout
+      <ToggleGroupSkeleton
         id={id}
         label={label}
         size={size}
-        knobProps={knobProps}>
-        <View
-          flexDirection={orientation === 'vertical' ? 'column' : 'row'}
-          alignSelf="flex-start"
-          overflow="hidden"
-          {...knobProps.borderRadius}
-          {...knobProps.inputSurface}>
-          {Array.from({ length: optionCount }, (_, i) => (
-            <Skeleton
-              key={i}
-              variant="rectangular"
-              width={segmentW}
-              height={segmentH}
-              data-mp-toggle-skeleton
-            />
-          ))}
-        </View>
-      </FieldLayout>
+        knobProps={knobProps}
+        orientation={shared.orientation}
+        optionCount={options?.length ?? 3}
+      />
     );
   }
 
-  const hasChildren = Boolean(children);
-  const disabledSurfaceFor = (selected: boolean) =>
-    selected ? disabledState.selectedSurfaceKnobProps : disabledState.surfaceKnobProps;
-  /** Hover/press chrome: disabled wash, else the selected fill, else the recipe (or fallback) fill. */
-  const segmentStateStyle = (
-    selected: boolean,
-    itemDisabled: boolean,
-    activeColors: { backgroundColor: string; borderColor: string; borderWidth: number },
-    recipeFill: { backgroundColor: string } | undefined,
-    fallbackBackground: string,
-  ) => {
-    if (itemDisabled) {
-      return { ...disabledSurfaceFor(selected) };
-    }
-    if (selected) {
-      return { ...activeColors };
-    }
-    return { ...(recipeFill ?? { backgroundColor: fallbackBackground }) };
-  };
-  const webFocusHandlers = (optionValue: string) =>
-    isWeb
-      ? {
-          onFocus: () => {
-            setFocusValue(optionValue);
-            if (wasKeyboardFocus()) {
-              setKbFocusValue(optionValue);
-            }
-          },
-          onBlur: () => {
-            setFocusValue((prev) => clearIfHeld(prev, optionValue));
-            setKbFocusValue((prev) => clearIfHeld(prev, optionValue));
-          },
-        }
-      : undefined;
-  const segmentA11yProps = (option: ToggleGroupOption, selected: boolean, itemDisabled: boolean) => {
-    if (isWeb) {
-      return hasText(option.accessibilityLabel) ? { 'aria-label': option.accessibilityLabel } : undefined;
-    }
-    return choiceItemA11y({
-      kind: type === 'multiple' ? 'checkbox' : 'radio',
-      name: composeA11yName(groupA11yName, option.accessibilityLabel ?? option.label),
-      selected,
-      disabled: itemDisabled,
-      hint: option.accessibilityHint ?? accessibilityHint,
-    });
-  };
-
-  // oxlint-disable-next-line typescript/promise-function-async -- ReactNode includes Promise in React 19 types; this renders synchronously
-  const renderContent = (resolvedValue: ToggleValue | undefined) => {
-    if (hasChildren) {
-      return children;
-    }
-    if (!options) {
-      return null;
-    }
-    const radius = knobProps.borderRadius.borderRadius;
-    const count = options.length;
-    const isSelected = (val: string) =>
-      type === 'multiple' ? Array.isArray(resolvedValue) && resolvedValue.includes(val) : resolvedValue === val;
-
-    // Roving tabindex (single tab stop): tamagui's vendored roving-focus item
-    // hardcodes tabIndex=0 on every segment. Keep exactly one segment in the
-    // page tab order — the focused one while focus is inside the group, else
-    // the first enabled selected one, else the first enabled one; arrows move
-    // within the group.
-    const focusedIdx = hasText(focusValue)
-      ? options.findIndex((o) => o.value === focusValue && !(disabled ?? o.disabled))
-      : -1;
-    const firstSelectedEnabled = options.findIndex((o) => isSelected(o.value) && !(disabled ?? o.disabled));
-    const tabStopIndex = resolveTabStopIndex(focusedIdx, firstSelectedEnabled, () =>
-      options.findIndex((o) => !(disabled ?? o.disabled)),
-    );
-    return options.map((option, index) => {
-      const groupedRadius = stackRadiusProps(getGroupPosition(index, count), radius, orientation);
-      const selected = isSelected(option.value);
-      const nextSelected = index < count - 1 && isSelected(options[index + 1].value);
-      const itemDisabled = Boolean(disabled ?? option.disabled);
-      const itemDescribedBy = option.disabled ? itemReasonIdFor(option.disabledReason) : undefined;
-      const isTabStop = index === tabStopIndex;
-      const showSeam = index < count - 1 && !selected && !nextSelected;
-      // Selected = FILL. Border stays transparent — never a ring around the
-      // chosen segment, and never a border on siblings (Apple / Carbon).
-      const activeColors = {
-        backgroundColor: selectedFill,
-        borderColor: 'transparent',
-        borderWidth: 0,
-      };
-      const hoverFill = segmentFillState(control.hoverKnobProps);
-      const pressFill = segmentFillState(control.pressKnobProps);
-      const selectedLive = selected && !itemDisabled;
-      const focusRing = kbFocusValue === option.value ? keyboardFocusRingProps : { outlineWidth: 0 };
-
-      return (
-        <ToggleItemWithElevation
-          // oxlint-disable-next-line react-doctor/no-array-index-as-key -- option values may repeat; the index disambiguates the key
-          key={`${index}-${option.value}`}
-          elevationWrapperProps={elevationWrapperProps}
-          groupedRadius={groupedRadius}
-          value={option.value}
-          id={`${id}-${index}-${option.value}`}
-          unstyled
-          {...webTabIndex(isTabStop)}
-          width="auto"
-          height={knobProps.control.height}
-          hitSlop={segmentHitSlop}
-          flexShrink={0}
-          flexGrow={1}
-          flexBasis={isWeb ? 0 : undefined}
-          paddingHorizontal={knobProps.control.paddingHorizontal}
-          gap={knobProps.control.gap}
-          {...segmentMotionStyle}
-          borderWidth={0}
-          borderColor="transparent"
-          margin={0}
-          outlineWidth={0}
-          transition={knobProps.transition}
-          disabled={itemDisabled}
-          {...(itemDescribedBy === undefined ? undefined : { 'aria-describedby': itemDescribedBy })}
-          // A disabled segment drops the live selected
-          // fill so the wash owns the chrome; a SELECTED disabled segment takes
-          // the recipe's stronger selected tier (Axiom 6).
-          {...(selectedLive ? activeColors : undefined)}
-          {...(itemDisabled ? disabledSurfaceFor(selected) : undefined)}
-          {...(readOnly === true ? { pointerEvents: 'none' as const } : undefined)}
-          hoverStyle={segmentStateStyle(
-            selected,
-            itemDisabled,
-            activeColors,
-            hoverFill,
-            formButtonColors.background.hover,
-          )}
-          pressStyle={segmentStateStyle(
-            selected,
-            itemDisabled,
-            activeColors,
-            pressFill,
-            formButtonColors.background.active,
-          )}
-          // Ring rides the keyboard-focused item (inset, clipped
-          // group). Never a selection border. ToggleFrame's focus fill is
-          // re-asserted so the accent chip does not gray out on choose.
-          focusStyle={{
-            ...(selectedLive ? activeColors : undefined),
-            ...focusRing,
-          }}
-          focusVisibleStyle={focusRing}
-          {...webFocusHandlers(option.value)}
-          {...(kbFocusValue === option.value ? keyboardFocusRingProps : undefined)}
-          // On iOS a styled View is not an accessibility element, so
-          // without this block the whole segmented control is absent from the
-          // tree: correct on screen, invisible to anything reading elements.
-          // The SEGMENTS carry the semantics, never the frame — an
-          // `accessible` frame would collapse them into one element and lose
-          // which one is chosen, which is the only thing worth announcing.
-          {...segmentA11yProps(option, selected, itemDisabled)}>
-          {option.icon}
-          <SizableText
-            userSelect="none"
-            {...knobProps.controlType}
-            {...knobProps.body}
-            {...(selectedLive && hasText(onSelectedLabel) ? { color: onSelectedLabel } : undefined)}
-            {...(itemDisabled ? disabledState.textKnobProps : undefined)}
-            hoverStyle={text.hoverKnobProps}
-            pressStyle={text.pressKnobProps}
-            focusStyle={text.focusKnobProps}>
-            {option.label}
-          </SizableText>
-          {showSeam ? (
-            <View
-              pointerEvents="none"
-              position="absolute"
-              zIndex={1}
-              data-mp-toggle-seam
-              {...seamProps(orientation)}
-            />
-          ) : null}
-        </ToggleItemWithElevation>
-      );
-    });
-  };
-
-  // Web reads the attribute, Android reads the RN prop off the
-  // container. iOS reads neither, which is why the name is also prefixed
-  // onto every segment above.
-  const groupA11yProps = {
-    ...(hasText(groupA11yName) ? { 'aria-label': groupA11yName } : undefined),
-    ...(hasText(ariaLabelledBy) ? { 'aria-labelledby': ariaLabelledBy } : undefined),
-    ...(!isWeb && hasText(groupA11yName)
-      ? { accessibilityLabel: groupA11yName, accessibilityRole: 'radiogroup' as const }
-      : undefined),
-  };
-
-  /** Presses on disabled items never change the value (items stay mounted + explained instead of hiding). */
-  const isBlockedChange = (val: ToggleValue, resolvedValue: ToggleValue | undefined): boolean => {
-    if (disabled === true || readOnly === true) {
-      return true;
-    }
-    if (!options) {
-      return false;
-    }
-    if (type === 'single') {
-      return isString(val) && optionDisabledByValue(val);
-    }
-    const toggled = toggledValues(Array.isArray(resolvedValue) ? resolvedValue : [], Array.isArray(val) ? val : []);
-    return toggled.length === 1 && optionDisabledByValue(toggled[0]);
-  };
-
-  const renderToggleGroup = (
+  const groupA11yProps = groupA11yPropsFor(shared.groupA11yName, ariaLabelledBy);
+  const renderView = (
     resolvedValue: ToggleValue | undefined,
     isControlled: boolean,
-    handleChange?: (val: ToggleValue) => void,
-    handleBlur?: BlurHandler,
-    hasError = false,
-  ) => {
-    const emptyValue = type === 'multiple' ? [] : '';
-
-    // oxlint-disable-next-line typescript/no-explicit-any -- tamagui's ToggleGroup props are a single/multiple discriminated union keyed on the runtime `type`; one bag serves both arms
-    const toggleProps: any = {
-      // The ring rides the focused segment, never the group. A
-      // container ring is square over the rounded frame and paints on mouse
-      // via :focus-within. Segment rings are inset so they survive the clip.
-      outlineWidth: 0,
-      focusStyle: { outlineWidth: 0 },
-      focusVisibleStyle: { outlineWidth: 0 },
-      // Container clip: the group frame owns the
-      // radius; clip so square interior seams stay inside the rounded
-      // frame. Elevation is the one exception: per-segment shadow
-      // wrappers would be cut by the clip.
-      borderRadius: knobProps.borderRadius.borderRadius,
-      ...(hasElevationProp(elevationWrapperProps) ? undefined : { overflow: 'hidden' as const }),
-      type,
-      ...(type === 'single' ? { disableDeactivation: true } : undefined),
-      ...(isControlled ? { value: resolvedValue ?? emptyValue } : { defaultValue: resolvedValue ?? emptyValue }),
-      onValueChange: (val: ToggleValue) => {
-        if (isBlockedChange(val, resolvedValue)) {
-          return;
-        }
+    handleChange: ((val: ToggleValue) => void) | undefined,
+    handleBlur: BlurHandler,
+    hasError: boolean,
+  ) => (
+    <ToggleGroupView
+      shared={shared}
+      options={options}
+      focusValue={focusValue}
+      resolvedValue={resolvedValue}
+      isControlled={isControlled}
+      hasError={hasError}
+      required={required}
+      groupA11yProps={groupA11yProps}
+      onBlur={handleBlur}
+      isBlocked={(val) => isBlockedToggle({ val, resolvedValue, type: shared.type, disabled, readOnly, options })}
+      onAccept={(val) => {
         handleChange?.(val);
         handleValueChange(val);
-      },
-      id,
-      disabled,
-      orientation,
-      flexDirection: orientation === 'vertical' ? 'column' : 'row',
-      size: knobProps.sizeToken,
-      gap: 0,
-      alignSelf: 'flex-start',
-      ...(handleBlur ? { onBlur: handleBlur } : undefined),
-      'aria-required': required ?? undefined,
-      'aria-invalid': hasError,
-      'aria-readonly': readOnly ?? undefined,
-      ...groupA11yProps,
-    };
-
-    return (
-      <>
-        <TamaguiToggleGroup
-          {...toggleProps}
-          {...knobProps.borderRadius}
-          {...knobProps.inputSurface}
-          overflow="hidden"
-          backgroundColor={knobProps.outlined ? 'transparent' : formInputColors.background.base}
-          {...(isWeb
-            ? {
-                display: 'grid',
-                style: {
-                  gridAutoFlow: orientation === 'vertical' ? 'row' : 'column',
-                  ...(orientation === 'horizontal' ? { gridAutoColumns: '1fr' } : { gridAutoRows: '1fr' }),
-                },
-              }
-            : undefined)}>
-          {renderContent(resolvedValue ?? emptyValue)}
-        </TamaguiToggleGroup>
-        {uniqueItemReasons.map((reason, index) => (
-          <SizableText
-            key={reason}
-            id={`${id}-item-reason-${index}`}
-            size="$1"
-            color={formCommonColors.muted}
-            data-mp-disabled-reason="true">
-            {reason}
-          </SizableText>
-        ))}
-      </>
-    );
-  };
+      }}>
+      {children}
+    </ToggleGroupView>
+  );
 
   if (!resolvedForm || !hasText(name)) {
     return (
@@ -692,7 +908,7 @@ export const ToggleGroup = ({
         // FieldLayout owns the dimWhole assembly dim (keepLabel pins
         // the sibling label/helper readable) — it needs the disabled state.
         disabled={disabled}>
-        {renderToggleGroup(value ?? defaultValue, value !== undefined, undefined, onBlur, Boolean(error))}
+        {renderView(value ?? defaultValue, value !== undefined, undefined, onBlur, Boolean(error))}
       </FieldLayout>
     );
   }
@@ -717,7 +933,7 @@ export const ToggleGroup = ({
             knobProps={knobProps}
             // See standalone branch — FieldLayout carries dimWhole.
             disabled={disabled}>
-            {renderToggleGroup(
+            {renderView(
               value ?? field.state.value,
               true,
               (val) => {

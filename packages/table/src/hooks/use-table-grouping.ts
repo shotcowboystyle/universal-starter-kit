@@ -26,38 +26,37 @@ const sumOf = (values: unknown[]): number => {
   return total;
 };
 
+interface AggregateInput {
+  agg: AggregationConfig;
+  items: unknown[];
+  /** The column's non-null values. */
+  values: unknown[];
+}
+
+const averageOf = (values: unknown[]) =>
+  values.length > 0 ? Math.round((sumOf(values) / values.length) * 100) / 100 : 0;
+
+const extremeOf = (values: unknown[], pick: (...nums: number[]) => number) =>
+  values.length > 0 ? pick(...values.map(Number)) : 0;
+
+// Each function's result lands under the key of the same name on AggregationResult.
+// oxlint-disable-next-line anti-slop/no-unknown-returns -- the custom aggregate is caller-defined and stored opaquely
+const AGGREGATE_VALUES: Record<AggregationFunction, (input: AggregateInput) => unknown> = {
+  count: ({ items }) => items.length,
+  sum: ({ values }) => sumOf(values),
+  avg: ({ values }) => averageOf(values),
+  min: ({ values }) => extremeOf(values, Math.min),
+  max: ({ values }) => extremeOf(values, Math.max),
+  custom: ({ agg, values }) => (agg.customFunction ? agg.customFunction(values) : null),
+};
+
 const aggregate = (agg: AggregationConfig, items: unknown[], result: AggregationResult): void => {
   const values = items.map((item) => readField(item, agg.column)).filter((val) => val != null);
-
-  switch (agg.function) {
-    case 'count': {
-      result.count = items.length;
-      break;
-    }
-    case 'sum': {
-      result.sum = sumOf(values);
-      break;
-    }
-    case 'avg': {
-      const total = sumOf(values);
-      result.avg = values.length > 0 ? Math.round((total / values.length) * 100) / 100 : 0;
-      break;
-    }
-    case 'min': {
-      result.min = values.length > 0 ? Math.min(...values.map(Number)) : 0;
-      break;
-    }
-    case 'max': {
-      result.max = values.length > 0 ? Math.max(...values.map(Number)) : 0;
-      break;
-    }
-    case 'custom': {
-      result.custom = agg.customFunction ? agg.customFunction(values) : null;
-      break;
-    }
-    default: {
-      break;
-    }
+  // An unknown runtime function leaves the column's result empty.
+  // oxlint-disable-next-line anti-slop/no-unknown-returns -- the custom aggregate is caller-defined and stored opaquely
+  const compute: ((input: AggregateInput) => unknown) | undefined = AGGREGATE_VALUES[agg.function];
+  if (compute !== undefined) {
+    Object.assign(result, { [agg.function]: compute({ agg, items, values }) });
   }
 };
 
