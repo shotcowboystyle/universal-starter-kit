@@ -40,7 +40,7 @@ describe(resolveSource, () => {
 
   it("a CLI running inside the monorepo scaffolds from that checkout's HEAD", () => {
     expect(monorepoCheckout()).toBe(monorepo);
-    expect(existsSync(path.join(monorepo, 'apps/one/package.json'))).toBe(true);
+    expect(existsSync(path.join(monorepo, 'apps/web/package.json'))).toBe(true);
     const spec = resolveSource();
     expect(spec).toStrictEqual({ source: monorepo, ref: 'HEAD', origin: 'monorepo' });
     expect(resolveSource({ checkout: 'main' }).ref).toBe('main');

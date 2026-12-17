@@ -274,7 +274,7 @@ const isServiceChoiceMade = (services: string[], options: InitCliOptions): boole
 program
   .command('init')
   .argument('[name]', 'the project (and product app) name; with --into, the directory')
-  .option('--app <name>', 'one more product app derived from apps/one (repeatable)', collect, [])
+  .option('--app <name>', 'one more product app derived from apps/web (repeatable)', collect, [])
   .option('--service <name>', `singleton app to keep (repeatable): ${SINGLETON_APPS.join(', ')}`, collect, [])
   .option('--keycloak', 'same as --service keycloak')
   .option(
@@ -289,7 +289,7 @@ program
   .option('-y, --yes', 'non-interactive: no prompts, no services unless passed')
   .option('--verbose', 'show what the scaffold removes and skips')
   .description(
-    'scaffold a project: the universal-starter-kit monorepo at one commit, pruned (no public/, only the services asked for, apps/one renamed to the product app, @repo/* at semver ranges)',
+    'scaffold a project: the universal-starter-kit monorepo at one commit, pruned (no public/, only the services asked for, apps/web renamed to the product app, @repo/* at semver ranges)',
   )
   .action(async (name: string | undefined, options: InitCliOptions) => {
     const services = selectedServices(options);
@@ -320,7 +320,7 @@ program
   .option(SKIP_INSTALL_OPTION, 'skip pnpm install after the merge')
   .option('--verbose', "show the scaffold's progress")
   .description(
-    "add another product app from apps/one at the project's recorded source commit; the result is left uncommitted like mpo update",
+    "add another product app from apps/web at the project's recorded source commit; the result is left uncommitted like mpo update",
   )
   .action(async (name: string, options: AddAppCliOptions) => {
     await addApp(name, {

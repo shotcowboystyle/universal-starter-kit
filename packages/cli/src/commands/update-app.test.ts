@@ -97,11 +97,11 @@ describe('clone-derived project: init → update → add-app', () => {
   it(
     'merges a One-app change into every product app, commits nothing, then goes quiet',
     async () => {
-      // The monorepo moves: apps/one gains a file and a README line.
-      writeFileSync(path.join(source, 'apps/one/hello.txt'), 'hello from one\n');
+      // The monorepo moves: apps/web gains a file and an AGENT.md line.
+      writeFileSync(path.join(source, 'apps/web/hello.txt'), 'hello from one\n');
       writeFileSync(
-        path.join(source, 'apps/one/README.md'),
-        `${readFileSync(path.join(source, 'apps/one/README.md'), 'utf-8')}\nAdded upstream.\n`,
+        path.join(source, 'apps/web/AGENT.md'),
+        `${readFileSync(path.join(source, 'apps/web/AGENT.md'), 'utf-8')}\nAdded upstream.\n`,
       );
       const upstream = await commitAll(source, 'feat: hello');
 
@@ -117,7 +117,7 @@ describe('clone-derived project: init → update → add-app', () => {
       expect(staged).toContain('apps/admin/hello.txt');
       for (const app of ['shop', 'admin']) {
         expect(readFileSync(path.join(project, `apps/${app}/hello.txt`), 'utf-8')).toBe('hello from one\n');
-        expect(readFileSync(path.join(project, `apps/${app}/README.md`), 'utf-8')).toContain('Added upstream.');
+        expect(readFileSync(path.join(project, `apps/${app}/AGENT.md`), 'utf-8')).toContain('Added upstream.');
       }
       expect(existsSync(path.join(project, 'public'))).toBe(false);
       const provenance = readProvenance(project);
@@ -133,54 +133,58 @@ describe('clone-derived project: init → update → add-app', () => {
     heavy,
   );
 
-  it('refuses a dirty tree before touching anything', async () => {
-    process.chdir(project);
-    const readme = path.join(project, 'README.md');
-    const original = readFileSync(readme, 'utf-8');
-    writeFileSync(readme, `${original}dirty\n`);
-    await expect(updateApp({ source, skipInstall: true })).rejects.toThrow(
-      /clean working tree \(unstaged changes present\)/u,
-    );
-    writeFileSync(readme, original);
-    await spawn('git', ['add', '-A'], { cwd: project });
-    writeFileSync(readme, `${original}staged\n`);
-    await spawn('git', ['add', '--', 'README.md'], { cwd: project });
-    await expect(updateApp({ source, skipInstall: true })).rejects.toThrow(/staged changes present/u);
-    writeFileSync(readme, original);
-    await spawn('git', ['add', '--', 'README.md'], { cwd: project });
-    await expect(gitOut(project, ['status', '--porcelain'])).resolves.toBe('');
-  });
+  it(
+    'refuses a dirty tree before touching anything',
+    async () => {
+      process.chdir(project);
+      const readme = path.join(project, 'README.md');
+      const original = readFileSync(readme, 'utf-8');
+      writeFileSync(readme, `${original}dirty\n`);
+      await expect(updateApp({ source, skipInstall: true })).rejects.toThrow(
+        /clean working tree \(unstaged changes present\)/u,
+      );
+      writeFileSync(readme, original);
+      await spawn('git', ['add', '-A'], { cwd: project });
+      writeFileSync(readme, `${original}staged\n`);
+      await spawn('git', ['add', '--', 'README.md'], { cwd: project });
+      await expect(updateApp({ source, skipInstall: true })).rejects.toThrow(/staged changes present/u);
+      writeFileSync(readme, original);
+      await spawn('git', ['add', '--', 'README.md'], { cwd: project });
+      await expect(gitOut(project, ['status', '--porcelain'])).resolves.toBe('');
+    },
+    heavy,
+  );
 
   it(
     'a two-sided change shows conflict markers; .updateignore pins hold',
     async () => {
       process.chdir(project);
-      // The project rewrites the first README line of one app and pins the other.
-      replaceFirstLine(path.join(project, 'apps/shop/README.md'), '# shop, customized');
-      writeFileSync(path.join(project, '.updateignore'), 'apps/admin/README.md\n');
+      // The project rewrites the first AGENT.md line of one app and pins the other.
+      replaceFirstLine(path.join(project, 'apps/shop/AGENT.md'), '# shop, customized');
+      writeFileSync(path.join(project, '.updateignore'), 'apps/admin/AGENT.md\n');
       await commitAll(project, 'feat: customize shop');
-      const pinned = readFileSync(path.join(project, 'apps/admin/README.md'), 'utf-8');
+      const pinned = readFileSync(path.join(project, 'apps/admin/AGENT.md'), 'utf-8');
       // The monorepo rewrites the same line.
-      replaceFirstLine(path.join(source, 'apps/one/README.md'), '# one, changed upstream');
+      replaceFirstLine(path.join(source, 'apps/web/AGENT.md'), '# one, changed upstream');
       const upstream = await commitAll(source, 'docs: retitle');
 
       const headBefore = await gitOut(project, ['rev-parse', 'HEAD']);
       await updateApp({ source, skipInstall: true });
       await expect(gitOut(project, ['rev-parse', 'HEAD'])).resolves.toBe(headBefore);
-      const conflicted = readFileSync(path.join(project, 'apps/shop/README.md'), 'utf-8');
+      const conflicted = readFileSync(path.join(project, 'apps/shop/AGENT.md'), 'utf-8');
       expect(conflicted).toContain('<<<<<<<');
       expect(conflicted).toContain('# shop, customized');
       expect(conflicted).toContain('# one, changed upstream');
       expect(conflicted).toContain('>>>>>>>');
       // The pinned app took nothing: HEAD's bytes, no markers.
-      expect(readFileSync(path.join(project, 'apps/admin/README.md'), 'utf-8')).toBe(pinned);
+      expect(readFileSync(path.join(project, 'apps/admin/AGENT.md'), 'utf-8')).toBe(pinned);
       expect(readProvenance(project)?.source?.sha).toBe(upstream);
 
       // Resolve, commit, and the next run is a no-op.
-      replaceFirstLine(path.join(project, 'apps/shop/README.md'), '# shop, resolved');
+      replaceFirstLine(path.join(project, 'apps/shop/AGENT.md'), '# shop, resolved');
       writeFileSync(
-        path.join(project, 'apps/shop/README.md'),
-        readFileSync(path.join(project, 'apps/shop/README.md'), 'utf-8').replace(/^<{7}.*\n(?:.*\n)*?>{7}.*\n/mu, ''),
+        path.join(project, 'apps/shop/AGENT.md'),
+        readFileSync(path.join(project, 'apps/shop/AGENT.md'), 'utf-8').replace(/^<{7}.*\n(?:.*\n)*?>{7}.*\n/mu, ''),
       );
       const committed = await commitAll(project, 'chore: mpo update (resolved)');
       await updateApp({ source, skipInstall: true });
@@ -195,17 +199,15 @@ describe('clone-derived project: init → update → add-app', () => {
     async () => {
       process.chdir(project);
       const headBefore = await gitOut(project, ['rev-parse', 'HEAD']);
-      const shopReadme = readFileSync(path.join(project, 'apps/shop/README.md'), 'utf-8');
+      const shopReadme = readFileSync(path.join(project, 'apps/shop/AGENT.md'), 'utf-8');
       await addApp('kiosk', { skipInstall: true });
 
       await expect(gitOut(project, ['rev-parse', 'HEAD'])).resolves.toBe(headBefore);
       await expect(gitOut(project, ['status', '--porcelain'])).resolves.not.toBe('');
       expect(readJson(path.join(project, 'apps/kiosk/package.json')).name).toBe('@app/kiosk');
-      expect(existsSync(path.join(project, 'features/kiosk/screen.tsx'))).toBe(true);
-      expect(readFileSync(path.join(project, 'Makefile'), 'utf-8')).toContain('kiosk/%: configure FORCE');
-      expect(readJson(path.join(project, 'package.json')).scripts['dev:kiosk']).toBe('pnpm --filter @app/kiosk dev');
+      expect(existsSync(path.join(project, 'apps/kiosk/next.config.ts'))).toBe(true);
       // The project's own edits are not part of the diff.
-      expect(readFileSync(path.join(project, 'apps/shop/README.md'), 'utf-8')).toBe(shopReadme);
+      expect(readFileSync(path.join(project, 'apps/shop/AGENT.md'), 'utf-8')).toBe(shopReadme);
       expect(readProvenance(project)?.apps).toStrictEqual(['shop', 'admin', 'kiosk']);
 
       await commitAll(project, 'feat: add app kiosk');
@@ -253,15 +255,14 @@ describe('template-era project', () => {
 
       await updateApp({ skipInstall: true });
       await expect(gitOut(dir, ['rev-parse', 'HEAD'])).resolves.toBe(head);
-      // The One app landed under the project's name…
-      expect(existsSync(path.join(dir, 'apps/legacy/app.config.js'))).toBe(true);
-      expect(existsSync(path.join(dir, 'features/legacy/screen.tsx'))).toBe(true);
+      // The template app landed under the project's name…
+      expect(existsSync(path.join(dir, 'apps/legacy/next.config.ts'))).toBe(true);
       // …shared files that both sides wrote carry markers…
       expect(readFileSync(path.join(dir, 'README.md'), 'utf-8')).toContain('<<<<<<<');
       // …package.json resolved structurally (custom script kept, scaffold scripts added).
       const pkg = readJson(path.join(dir, 'package.json'));
       expect(pkg.scripts.custom).toBe('echo custom');
-      expect(pkg.scripts.dev).toBe('pnpm --filter @app/legacy dev');
+      expect(pkg.scripts.dev).toBe('turbo run dev');
       const provenance = readProvenance(dir);
       expect(provenance?.template).toBeUndefined();
       expect(provenance?.source?.sha).toBe(await gitOut(monorepo, ['rev-parse', 'HEAD']));

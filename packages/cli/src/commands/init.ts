@@ -2,7 +2,7 @@
  * `mpo init`: a consumer project is the universal-starter-kit monorepo at one
  * commit, pruned. scripts/scaffold.sh does the work (clone or archive at
  * the ref, drop public/ and the singleton apps not asked for, rename
- * apps/one to each product app, rewrite workspace: ranges to semver); this
+ * apps/web to each product app, rewrite workspace: ranges to semver); this
  * command picks the commit, asks what to keep, and finishes the repo.
  */
 
@@ -44,7 +44,7 @@ const SINGLETON_DESCRIPTIONS: Record<SingletonApp, string> = {
 };
 
 export interface InitOptions {
-  /** Product apps besides the project name (each is a renamed apps/one). */
+  /** Product apps besides the project name (each is a renamed apps/web). */
   apps?: string[];
   /** Singleton apps to keep. */
   services?: string[];

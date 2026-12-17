@@ -24,7 +24,7 @@ describe('mpo init --into', () => {
       const existing = {
         'pyproject.toml': '[project]\nname = "wealthflow"\n',
         'uv.lock': 'version = 1\n',
-        Makefile: '.POSIX:\nbuild:\n\tuv build\n',
+        'mise.toml': '[tools]\npython = "3.13"\n',
         'README.md': '# WealthFlow\n',
         'src/wealthflow/__init__.py': 'print("hi")\n',
         'tests/test_x.py': 'def test_x():\n    assert True\n',
@@ -58,7 +58,7 @@ describe('mpo init --into', () => {
       expect(existsSync(path.join(target, 'apps/wealthflow/package.json'))).toBe(true);
       expect(output).toMatch(/Kept \d+ path\(s\) already here, pinned in \.updateignore:/u);
       const updateignore = readFileSync(path.join(target, '.updateignore'), 'utf-8');
-      for (const kept of ['Makefile', 'README.md']) {
+      for (const kept of ['mise.toml', 'README.md']) {
         expect(output).toContain(`  ${kept}`);
         expect(updateignore).toContain(`${kept}\n`);
       }

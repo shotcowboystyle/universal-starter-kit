@@ -9,7 +9,7 @@
  *   theirs = the same scaffold at the commit the running CLI was built from
  *            (or --source/--checkout)
  *
- * Every product app is a renamed apps/one on both sides, so a change to
+ * Every product app is a renamed apps/web on both sides, so a change to
  * the One app lands in each of them. The merged tree goes into the index
  * and worktree; the commit line is printed; a dirty tree is refused up
  * front. Adopted projects (`mpo adopt`) merge their piece fragments the

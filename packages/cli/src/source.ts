@@ -41,7 +41,7 @@ export const monorepoCheckout = (): string | undefined => {
   const root = path.resolve(cliRoot(), '../..');
 
   if (
-    existsSync(path.join(root, 'apps/one/package.json')) &&
+    existsSync(path.join(root, 'apps/web/package.json')) &&
     existsSync(path.join(root, 'packages/cli/package.json'))
   ) {
     return root;

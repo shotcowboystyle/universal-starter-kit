@@ -18,7 +18,7 @@ export interface ScaffoldRequest {
   /** Commit, tag or branch. */
   ref: string;
   target: string;
-  /** Product apps derived from apps/one. */
+  /** Product apps derived from apps/web. */
   apps: string[];
   /** Singleton apps kept under apps/. */
   services: string[];

@@ -1,5 +1,5 @@
 /**
- * `mpo add-app <name>`: one more product app from apps/one, merged in at the
+ * `mpo add-app <name>`: one more product app from apps/web, merged in at the
  * commit the project was scaffolded from.
  *
  *   base   = scaffold(recorded sha, recorded apps)
