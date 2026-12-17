@@ -355,27 +355,113 @@ const AvatarFallbackContent = ({
   );
 };
 
-const AvatarRoot = ({
-  src,
-  name,
-  alt,
-  initials,
-  fallbackBackgroundColor,
-  fallbackColor,
-  fallback,
-  size: sizeProp,
-  circular: circularProp,
-  nested: nestedProp = false,
-  compact,
-  status,
-  children,
-  backgroundColor,
+const avatarEdgeProps = ({
+  circular,
+  stackCorners,
+  squareRadiusPx,
+  borderRadius,
+  edge,
+}: {
+  circular: boolean;
+  stackCorners: ReturnType<typeof resolveGroupGeometry>['stackCorners'];
+  squareRadiusPx: number | undefined;
+  borderRadius: ReturnType<typeof useResolvedKnobs>['knobProps']['borderRadius'];
+  edge: ReturnType<typeof edgeBorderProps>;
+}) => ({
+  ...(!circular && !stackCorners ? { ...borderRadius, borderRadius: squareRadiusPx } : undefined),
+  ...stackCorners,
+  ...edge,
+  ...(circular ? identityRadiusProps : null),
+});
+
+const avatarInteractionProps = ({
+  interactive,
+  decorative,
+  label,
+  role,
   onPress,
   focusStyle,
   focusVisibleStyle,
-  hitSlop: hitSlopProp,
-  ...props
-}: AvatarProps) => {
+}: {
+  interactive: boolean;
+  decorative: boolean;
+  label: string | undefined;
+  role: AvatarProps['role'];
+  onPress: AvatarProps['onPress'];
+  focusStyle: AvatarProps['focusStyle'];
+  focusVisibleStyle: AvatarProps['focusVisibleStyle'];
+}) => ({
+  'aria-hidden': decorative || undefined,
+  'aria-label': decorative ? undefined : label,
+  role: interactive ? ('button' as const) : role,
+  tabIndex: interactive ? 0 : undefined,
+  cursor: interactive ? ('pointer' as const) : undefined,
+  ...activateOnEnterSpace(onPress),
+  focusStyle: { outlineWidth: 0, ...focusStyle },
+  focusVisibleStyle: interactive
+    ? ensureFocusVisibleRing({
+        outlineOffset: -2,
+        ...asControlState(focusVisibleStyle),
+      })
+    : focusVisibleStyle,
+});
+
+const AvatarStatusPip = ({
+  visualPx,
+  status,
+  children,
+}: {
+  visualPx: number;
+  status: NonNullable<AvatarProps['status']>;
+  children: ReactNode;
+}) => {
+  const pipPx = Math.max(8, Math.round(visualPx * 0.28));
+  return (
+    <View
+      position="relative"
+      width={visualPx}
+      height={visualPx}
+      flexShrink={0}>
+      {children}
+      <View
+        {...pipRadiusProps}
+        position="absolute"
+        bottom={-1}
+        right={-1}
+        width={pipPx}
+        height={pipPx}
+        borderRadius={1000}
+        backgroundColor={STATUS_COLOR[status]}
+        borderWidth={2}
+        borderColor="$background"
+        pointerEvents="none"
+      />
+    </View>
+  );
+};
+
+const AvatarRoot = (allProps: AvatarProps) => {
+  const {
+    src,
+    name,
+    alt,
+    initials,
+    fallbackBackgroundColor,
+    fallbackColor,
+    fallback,
+    size: sizeProp,
+    circular: circularProp,
+    nested: nestedProp = false,
+    compact,
+    status,
+    children,
+    backgroundColor,
+    onPress,
+    focusStyle,
+    focusVisibleStyle,
+    hitSlop: hitSlopProp,
+    ...props
+  } = allProps;
   const group = useContext(GroupCtx);
   const merged = mergeGroupDefaults(group, { circular: circularProp, nested: nestedProp, compact, size: sizeProp });
   const { circular, nested } = merged;
@@ -391,13 +477,11 @@ const AvatarRoot = ({
     name,
     onAccentInitials,
   });
-  const identityProps = circular ? identityRadiusProps : null;
   const squareRadiusPx = circular ? undefined : squareFaceRadiusPx(knobProps.borderRadius.borderRadius, visualPx);
   const { position, squareFlush, stackCorners } = resolveGroupGeometry(group, circular, squareRadiusPx);
   const cutout = Boolean(group?.overlap);
   const { decorative, label } = resolveAccessibleName(alt, name, interactive);
   const initialsText = initials ?? (hasText(name) ? getInitials(name) : '?');
-  const pipPx = Math.max(8, Math.round(visualPx * 0.28));
 
   const frame = (
     <TamaguiAvatar
@@ -414,30 +498,27 @@ const AvatarRoot = ({
       flexShrink={0}
       outlineWidth={0}
       onPress={onPress}
-      {...(!circular && !stackCorners ? { ...knobProps.borderRadius, borderRadius: squareRadiusPx } : undefined)}
-      {...stackCorners}
-      {...edgeBorderProps(cutout, squareFlush, position, knobProps.borderRadius.borderColor)}
-      {...identityProps}
+      {...avatarEdgeProps({
+        circular,
+        stackCorners,
+        squareRadiusPx,
+        borderRadius: knobProps.borderRadius,
+        edge: edgeBorderProps(cutout, squareFlush, position, knobProps.borderRadius.borderColor),
+      })}
       {...props}
-      aria-hidden={decorative || undefined}
-      aria-label={decorative ? undefined : label}
-      role={interactive ? 'button' : props.role}
-      tabIndex={interactive ? 0 : undefined}
-      cursor={interactive ? 'pointer' : undefined}
-      {...activateOnEnterSpace(onPress)}
+      {...avatarInteractionProps({
+        interactive,
+        decorative,
+        label,
+        role: props.role,
+        onPress,
+        focusStyle,
+        focusVisibleStyle,
+      })}
       data-avatar-px={visualPx}
       data-avatar-nested={trueAttr(nested)}
       data-avatar-interactive={trueAttr(interactive)}
       data-avatar-hitslop={pressSlop ? String(pressSlop.top) : undefined}
-      focusStyle={{ outlineWidth: 0, ...focusStyle }}
-      focusVisibleStyle={
-        interactive
-          ? ensureFocusVisibleRing({
-              outlineOffset: -2,
-              ...asControlState(focusVisibleStyle),
-            })
-          : focusVisibleStyle
-      }
       hitSlop={pressSlop ?? hitSlopProp}>
       {children ?? (
         <AvatarFallbackContent
@@ -459,26 +540,11 @@ const AvatarRoot = ({
   }
 
   return (
-    <View
-      position="relative"
-      width={visualPx}
-      height={visualPx}
-      flexShrink={0}>
+    <AvatarStatusPip
+      visualPx={visualPx}
+      status={status}>
       {frame}
-      <View
-        {...pipRadiusProps}
-        position="absolute"
-        bottom={-1}
-        right={-1}
-        width={pipPx}
-        height={pipPx}
-        borderRadius={1000}
-        backgroundColor={STATUS_COLOR[status]}
-        borderWidth={2}
-        borderColor="$background"
-        pointerEvents="none"
-      />
-    </View>
+    </AvatarStatusPip>
   );
 };
 
@@ -594,5 +660,3 @@ export const Avatar = withStaticProperties(AvatarRoot, {
   Fallback: TamaguiAvatar.Fallback,
   Group: AvatarGroup,
 });
-
-export type { AvatarProps as AvatarFrameProps };

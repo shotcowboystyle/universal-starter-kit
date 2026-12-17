@@ -1,31 +1,18 @@
 import { ToastProvider } from '@tamagui/toast';
-import { useContext, useMemo } from 'react';
+import { useMemo } from 'react';
 import type { PropsWithChildren } from 'react';
 import { TamaguiProvider } from 'tamagui';
-import type { CreateTamaguiProps, TamaguiProviderProps, createTamagui } from 'tamagui';
+import type { CreateTamaguiProps } from 'tamagui';
 
-import { CornerSmoothingStyles } from './corner-smoothing';
-import { FontKnobStyles } from './FontKnobStyles';
-import { PresetContext } from './preset-context';
 import type { PresetContextValue } from './preset-context';
 import { defaultPreset } from './presets';
+import { KnobContextBoundary } from './theme-provider-shared';
+import type { ThemeProviderProps } from './theme-provider-shared';
 import { useTheme } from './use-theme';
 
-// ---------------------------------------------------------------------------
-// ThemeProviderProps (simplified — knob-based theming)
-// ---------------------------------------------------------------------------
-
-export interface ThemeProviderProps<T extends CreateTamaguiProps = CreateTamaguiProps> extends PropsWithChildren<
-  Omit<TamaguiProviderProps, 'config' | 'defaultTheme'>
-> {
-  config?: {
-    tamagui: ReturnType<typeof createTamagui<T>>;
-  };
-  systemTheme?: 'light' | 'dark';
-}
+export type { ThemeProviderProps } from './theme-provider-shared';
 
 const KnobBridge = ({ children }: PropsWithChildren) => {
-  const existingCtx = useContext(PresetContext);
   const [knobs] = useTheme();
 
   const presetCtxValue = useMemo<PresetContextValue>(
@@ -35,19 +22,7 @@ const KnobBridge = ({ children }: PropsWithChildren) => {
     [knobs],
   );
 
-  const tree = (
-    <>
-      <FontKnobStyles />
-      <CornerSmoothingStyles />
-      {children}
-    </>
-  );
-
-  if (existingCtx) {
-    return tree;
-  }
-
-  return <PresetContext.Provider value={presetCtxValue}>{tree}</PresetContext.Provider>;
+  return <KnobContextBoundary value={presetCtxValue}>{children}</KnobContextBoundary>;
 };
 
 // ---------------------------------------------------------------------------

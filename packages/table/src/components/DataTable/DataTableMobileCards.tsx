@@ -33,6 +33,7 @@ import type { DataTableData, DataTableField } from '../../types';
 import { withInterp } from '../../utils/with-interp';
 
 import { rowIntentProps } from './data-table-chrome';
+import { RowSelectCheckbox } from './RowSelectCheckbox';
 
 /** The slice of a TanStack column definition the card body reads. */
 export interface CardColumnDef {
@@ -77,7 +78,7 @@ export const rowZebraAttr = (zebraOn: boolean, index: number): 'even' | 'odd' | 
  * header is a render function or a bare glyph (the liked heart) — without
  * it a card field row would print the raw column id (`_liked_by`).
  */
-export const getColumnLabel = (cell: CardCell): string => {
+const getColumnLabel = (cell: CardCell): string => {
   const { columnDef } = cell.column;
   const metaLabel = columnDef.meta?.label;
   if (metaLabel !== undefined && metaLabel !== '') {
@@ -107,7 +108,7 @@ const indicatorIds = new Set(['status', 'priority', 'workflow_state', 'state']);
 const dateLike = /^\d{4}-\d{2}-\d{2}(?:[T ]|$)|^\d{1,2}\/\d{1,2}\/\d{2,4}$/u;
 const numberLike = /^[+\-−]?[\d,\s]*\d(?:\.\d+)?%?$/u;
 
-export type CardFieldKind = 'skip' | 'control' | 'bare' | 'figure';
+type CardFieldKind = 'skip' | 'control' | 'bare' | 'figure';
 
 /**
  * Whether a card field prints the column's name, and where it goes.
@@ -130,7 +131,7 @@ export type CardFieldKind = 'skip' | 'control' | 'bare' | 'figure';
  *            these DO keep their label — inline beside the figure, not in a
  *            40%-wide column of its own.
  */
-export const classifyCardField = (cell: CardCell): CardFieldKind => {
+const classifyCardField = (cell: CardCell): CardFieldKind => {
   const def = cell.column.columnDef;
   const { id } = cell.column;
   const role = def.meta?.role;
@@ -191,27 +192,442 @@ export interface DataTableMobileCardsProps<TData, TRow extends CardRow<TData> = 
   queryInFlight?: boolean;
 }
 
-export const DataTableMobileCards = <TData extends DataTableData, TRow extends CardRow<TData> = CardRow<TData>>({
-  tableRows,
-  enableRowSelection = false,
-  showRowNumbers,
-  showDeleteRow,
-  readOnly,
-  disabled = false,
-  dataLength,
-  minRows,
-  hasActiveFilters,
-  renderCellContent,
+type KnobProps = ReturnType<typeof useResolvedKnobs>['knobProps'];
+
+/** Splits a card's detail cells into the three sections by how each field prints. */
+const partitionCardCells = <TCell extends CardCell>(detailCells: readonly TCell[]) => {
+  const bare: TCell[] = [];
+  const figures: TCell[] = [];
+  const controls: TCell[] = [];
+  const sections: Partial<Record<CardFieldKind, TCell[]>> = { bare, figure: figures, control: controls };
+  for (const cell of detailCells) {
+    sections[classifyCardField(cell)]?.push(cell);
+  }
+  return { bare, figures, controls };
+};
+
+interface CardSectionProps<TCell extends CardCell, TData> {
+  index: number;
+  rowData: TData;
+  renderCell: (cell: TCell, index: number, rowData: TData) => React.ReactNode;
+  knobProps: KnobProps;
+}
+
+interface CardHeaderProps<TCell extends CardCell, TData, TRow extends CardRow<TData>> extends CardSectionProps<
+  TCell,
+  TData
+> {
+  row: TRow;
+  titleCell: TCell | undefined;
+  hasBody: boolean;
+  enableRowSelection: boolean;
+  showRowNumbers: boolean;
+  showDelete: boolean;
+  disabled: boolean;
+  compact: boolean;
+  deleteDisabled: boolean;
+  selectRowLabel?: (row: TRow, rowIndex: number) => string;
+  onDeleteRow: (rowIndex: number) => void;
+}
+
+const CardTitle = <TCell extends CardCell, TData>({
+  titleCell,
+  index,
+  rowData,
+  renderCell,
+}: Pick<CardSectionProps<TCell, TData>, 'index' | 'rowData' | 'renderCell'> & { titleCell: TCell | undefined }) =>
+  titleCell === undefined ? (
+    <View flex={1} />
+  ) : (
+    <View
+      flex={1}
+      minWidth={0}
+      aria-label={getColumnLabel(titleCell)}
+      accessibilityLabel={getColumnLabel(titleCell)}
+      data-card-slot="title">
+      {renderCell(titleCell, index, rowData)}
+    </View>
+  );
+
+const CardDeleteButton = ({
+  index,
+  disabled,
   onDeleteRow,
-  selectAllChecked = false,
-  selectAllIndeterminate = false,
-  onToggleSelectAll,
-  compact = false,
-  selectRowLabel,
-  getRowPressProps,
-  queryInFlight = false,
-}: DataTableMobileCardsProps<TData, TRow>) => {
+}: {
+  index: number;
+  disabled: boolean;
+  onDeleteRow: (rowIndex: number) => void;
+}) => {
   const { t } = useTranslation();
+  return (
+    <Button
+      chromeless
+      circular
+      size="$2"
+      icon={TrashIcon}
+      disabled={disabled}
+      onPress={() => {
+        onDeleteRow(index);
+      }}
+      aria-label={withInterp(t('Delete row {{row}}', { row: index + 1 }), {
+        row: index + 1,
+      })}
+    />
+  );
+};
+
+/** Card header: selection + primary-column title + row number + delete */
+const CardHeader = <TCell extends CardCell, TData, TRow extends CardRow<TData>>(
+  props: CardHeaderProps<TCell, TData, TRow>,
+) => {
+  const {
+    row,
+    index,
+    rowData,
+    titleCell,
+    hasBody,
+    enableRowSelection,
+    showRowNumbers,
+    showDelete,
+    disabled,
+    compact,
+    deleteDisabled,
+    selectRowLabel,
+    onDeleteRow,
+    renderCell,
+    knobProps,
+  } = props;
+  return (
+    <XStack
+      alignItems="center"
+      gap="$2"
+      {...(hasBody
+        ? {
+            paddingBottom: '$2',
+            marginBottom: '$2',
+            ...hairline.bottom,
+            borderBottomColor: '$color6',
+          }
+        : {})}>
+      {enableRowSelection && (
+        <RowSelectCheckbox
+          row={row}
+          index={index}
+          disabled={disabled}
+          compact={compact}
+          selectRowLabel={selectRowLabel}
+        />
+      )}
+      <CardTitle
+        titleCell={titleCell}
+        index={index}
+        rowData={rowData}
+        renderCell={renderCell}
+      />
+      {showRowNumbers && (
+        <Text
+          fontSize={knobProps.sizeToken}
+          color="$color10"
+          fontWeight="600">
+          #{index + 1}
+        </Text>
+      )}
+      {showDelete && (
+        <CardDeleteButton
+          index={index}
+          disabled={deleteDisabled}
+          onDeleteRow={onDeleteRow}
+        />
+      )}
+    </XStack>
+  );
+};
+
+interface CardCellsProps<TCell extends CardCell, TData> extends CardSectionProps<TCell, TData> {
+  cells: readonly TCell[];
+}
+
+/**
+ * Self-naming values, wrapped into one flow. No printed labels: the name goes
+ * to assistive tech only, at no layout cost.
+ */
+const CardMetaSection = <TCell extends CardCell, TData>({
+  cells,
+  index,
+  rowData,
+  renderCell,
+  knobProps,
+}: CardCellsProps<TCell, TData>) =>
+  cells.length > 0 ? (
+    <XStack
+      flexWrap="wrap"
+      alignItems="center"
+      gap="$2"
+      data-card-slot="meta">
+      {cells.map((cell, i) => (
+        <XStack
+          key={cell.id}
+          alignItems="center"
+          gap="$2"
+          flexShrink={1}
+          minWidth={0}>
+          <VisuallyHidden>{`${getColumnLabel(cell)}: `}</VisuallyHidden>
+          <View
+            flexShrink={1}
+            minWidth={0}>
+            {renderCell(cell, index, rowData)}
+          </View>
+          {/* The separator TRAILS its value, so a line that wraps
+              starts with content instead of a stray dot. */}
+          {i < cells.length - 1 ? (
+            <Text
+              fontSize={knobProps.sizeToken}
+              color="$color8"
+              aria-hidden
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants">
+              ·
+            </Text>
+          ) : null}
+        </XStack>
+      ))}
+    </XStack>
+  ) : null;
+
+/** Figures keep their name, inline beside the value. */
+const CardFiguresSection = <TCell extends CardCell, TData>({
+  cells,
+  hasMeta,
+  index,
+  rowData,
+  renderCell,
+  knobProps,
+}: CardCellsProps<TCell, TData> & { hasMeta: boolean }) =>
+  cells.length > 0 ? (
+    <XStack
+      flexWrap="wrap"
+      alignItems="center"
+      gap="$3"
+      paddingTop={hasMeta ? '$1.5' : 0}
+      data-card-slot="figure">
+      {cells.map((cell) => (
+        <XStack
+          key={cell.id}
+          alignItems="center"
+          gap="$1.5"
+          flexShrink={1}
+          minWidth={0}>
+          <Text
+            fontSize={knobProps.sizeToken}
+            color="$color10"
+            fontWeight="500">
+            {getColumnLabel(cell)}
+          </Text>
+          <View
+            flexShrink={1}
+            minWidth={0}>
+            {renderCell(cell, index, rowData)}
+          </View>
+        </XStack>
+      ))}
+    </XStack>
+  ) : null;
+
+/** Controls keep a row of their own — they are tap targets. */
+const CardControlsSection = <TCell extends CardCell, TData>({
+  cells,
+  index,
+  rowData,
+  renderCell,
+}: CardCellsProps<TCell, TData>) =>
+  cells.map((cell) => (
+    <View
+      key={cell.id}
+      paddingTop="$2"
+      minWidth={0}
+      data-card-slot="control">
+      <VisuallyHidden>{`${getColumnLabel(cell)}: `}</VisuallyHidden>
+      {renderCell(cell, index, rowData)}
+    </View>
+  ));
+
+const CardsSelectAll = ({
+  checked,
+  indeterminate,
+  disabled,
+  compact,
+  knobProps,
+  onToggleSelectAll,
+}: {
+  checked: boolean;
+  indeterminate: boolean;
+  disabled: boolean;
+  compact: boolean;
+  knobProps: KnobProps;
+  onToggleSelectAll?: () => void;
+}) => {
+  const { t } = useTranslation();
+  return (
+    <XStack
+      alignItems="center"
+      gap="$2"
+      paddingBottom="$2">
+      <Checkbox
+        checked={indeterminate ? 'indeterminate' : checked}
+        onChange={(next) => {
+          if (disabled || next === 'indeterminate') {
+            return;
+          }
+          if (next !== checked) {
+            onToggleSelectAll?.();
+          }
+        }}
+        disabled={disabled}
+        checkboxProps={{ 'aria-label': t('Select all rows') }}
+        compact={compact}
+      />
+      <Text
+        fontSize={knobProps.sizeToken}
+        color="$color10">
+        {t('Select all')}
+      </Text>
+    </XStack>
+  );
+};
+
+interface MobileCardConfig<TData, TRow extends CardRow<TData>> {
+  enableRowSelection: boolean;
+  showRowNumbers: boolean;
+  showDelete: boolean;
+  disabled: boolean;
+  deleteDisabled: boolean;
+  compact: boolean;
+  knobProps: KnobProps;
+  tableZebraOn: boolean;
+  renderCell: (cell: CardCellOf<TRow>, index: number, rowData: TData) => React.ReactNode;
+  onDeleteRow: (rowIndex: number) => void;
+  selectRowLabel?: (row: TRow, rowIndex: number) => string;
+  getRowPressProps?: DataTableMobileCardsProps<TData, TRow>['getRowPressProps'];
+}
+
+// A plain element builder (not a component): the keyed card View is the list item.
+const renderMobileCard = <TData extends DataTableData, TRow extends CardRow<TData>>(
+  row: TRow,
+  index: number,
+  cfg: MobileCardConfig<TData, TRow>,
+) => {
+  const { knobProps, tableZebraOn, renderCell } = cfg;
+  const rowData = row.original;
+  // SAFETY: TRow's getVisibleCells returns CardCellOf<TRow>[]; the method type widens it back to CardCell
+  const visibleCells = row.getVisibleCells() as readonly CardCellOf<TRow>[];
+  const [titleCell, ...detailCells] = visibleCells;
+  const { bare, figures, controls } = partitionCardCells(detailCells);
+  const hasBody = bare.length > 0 || figures.length > 0 || controls.length > 0;
+  const cardFill = knobProps.cardSurface.backgroundColor;
+  const restFill = tableZebraOn && index % 2 === 1 ? tableZebraFill(cardFill) : cardFill;
+  const pressProps = cfg.getRowPressProps?.(row, index, 'card') ?? {};
+  const sectionProps = { index, rowData, renderCell, knobProps };
+  const handleDeleteRow = cfg.onDeleteRow;
+
+  return (
+    <View
+      // oxlint-disable-next-line react-doctor/no-array-index-as-key -- row.id leads the key; index kept so lint-only pass does not change remount behavior
+      key={`${row.id}-${index}`}
+      testID="data-table-card"
+      {...knobProps.cardSurface}
+      backgroundColor={restFill}
+      data-table-zebra={rowZebraAttr(tableZebraOn, index)}
+      {...pressProps}
+      {...(pressProps.onPress === undefined ? {} : { pressStyle: { backgroundColor: tablePressFill(restFill) } })}
+      {...rowIntentProps(rowData)}>
+      <CardHeader
+        {...sectionProps}
+        row={row}
+        titleCell={titleCell}
+        hasBody={hasBody}
+        enableRowSelection={cfg.enableRowSelection}
+        showRowNumbers={cfg.showRowNumbers}
+        showDelete={cfg.showDelete}
+        disabled={cfg.disabled}
+        compact={cfg.compact}
+        deleteDisabled={cfg.deleteDisabled}
+        selectRowLabel={cfg.selectRowLabel}
+        onDeleteRow={handleDeleteRow}
+      />
+      <CardMetaSection
+        {...sectionProps}
+        cells={bare}
+      />
+      <CardFiguresSection
+        {...sectionProps}
+        cells={figures}
+        hasMeta={bare.length > 0}
+      />
+      <CardControlsSection
+        {...sectionProps}
+        cells={controls}
+      />
+    </View>
+  );
+};
+
+/** Roving-focus DOM scope for onRowPress arrow keys (LC-49) — keeps ArrowUp/Down/Home/End inside THIS card list. */
+const rowPressScope = (pressable: boolean) => (pressable ? { 'data-row-press-scope': 'true' } : {});
+
+const CardsBody = <TData extends DataTableData, TRow extends CardRow<TData>>({
+  tableRows,
+  cardConfig,
+  queryInFlight,
+  hasActiveFilters,
+  knobProps,
+}: {
+  tableRows: readonly TRow[];
+  cardConfig: MobileCardConfig<TData, TRow>;
+  queryInFlight: boolean;
+  hasActiveFilters: boolean;
+  knobProps: KnobProps;
+}) => {
+  const { t } = useTranslation();
+  if (tableRows.length > 0) {
+    return <>{tableRows.map((row, index) => renderMobileCard(row, index, cardConfig))}</>;
+  }
+  if (queryInFlight) {
+    return null;
+  }
+  return (
+    <EmptyState
+      compact
+      backgroundColor="$color1"
+      {...knobProps.borderRadius}
+      aria-live="polite"
+      title={hasActiveFilters ? t('No results found') : t('No data available')}
+    />
+  );
+};
+
+export const DataTableMobileCards = <TData extends DataTableData, TRow extends CardRow<TData> = CardRow<TData>>(
+  props: DataTableMobileCardsProps<TData, TRow>,
+) => {
+  const {
+    tableRows,
+    enableRowSelection = false,
+    showRowNumbers,
+    showDeleteRow,
+    readOnly,
+    disabled = false,
+    dataLength,
+    minRows,
+    hasActiveFilters,
+    renderCellContent,
+    onDeleteRow,
+    selectAllChecked = false,
+    selectAllIndeterminate = false,
+    onToggleSelectAll,
+    compact = false,
+    selectRowLabel,
+    getRowPressProps,
+    queryInFlight = false,
+  } = props;
   const { knobProps } = useResolvedKnobs({ component: 'DataTable', compact });
   const tableZebraOn = knobProps.tableZebra === 'on';
 
@@ -224,261 +640,44 @@ export const DataTableMobileCards = <TData extends DataTableData, TRow extends C
     [renderCellContent],
   );
 
-  const renderMobileCard = useCallback(
-    // oxlint-disable-next-line eslint/complexity -- one card's anatomy: header slots plus three optional field sections
-    (row: TRow, index: number) => {
-      const rowData = row.original;
-      // SAFETY: TRow's getVisibleCells returns CardCellOf<TRow>[]; the method type widens it back to CardCell
-      const visibleCells = row.getVisibleCells() as readonly CardCellOf<TRow>[];
-      const [titleCell, ...detailCells] = visibleCells;
-      const showDelete = showDeleteRow && !readOnly;
-
-      const bare: CardCellOf<TRow>[] = [];
-      const figures: CardCellOf<TRow>[] = [];
-      const controls: CardCellOf<TRow>[] = [];
-      for (const cell of detailCells) {
-        const kind = classifyCardField(cell);
-        if (kind === 'bare') {
-          bare.push(cell);
-        } else if (kind === 'figure') {
-          figures.push(cell);
-        } else if (kind === 'control') {
-          controls.push(cell);
-        }
-      }
-      const hasBody = bare.length > 0 || figures.length > 0 || controls.length > 0;
-      const cardFill = knobProps.cardSurface.backgroundColor;
-      const restFill = tableZebraOn && index % 2 === 1 ? tableZebraFill(cardFill) : cardFill;
-      const pressProps = getRowPressProps?.(row, index, 'card') ?? {};
-
-      return (
-        <View
-          // oxlint-disable-next-line react-doctor/no-array-index-as-key -- row.id leads the key; index kept so lint-only pass does not change remount behavior
-          key={`${row.id}-${index}`}
-          testID="data-table-card"
-          {...knobProps.cardSurface}
-          backgroundColor={restFill}
-          data-table-zebra={rowZebraAttr(tableZebraOn, index)}
-          {...pressProps}
-          {...(pressProps.onPress === undefined ? {} : { pressStyle: { backgroundColor: tablePressFill(restFill) } })}
-          {...rowIntentProps(rowData)}>
-          {/* Card header: selection + primary-column title + row number + delete */}
-          <XStack
-            alignItems="center"
-            gap="$2"
-            {...(hasBody
-              ? {
-                  paddingBottom: '$2',
-                  marginBottom: '$2',
-                  ...hairline.bottom,
-                  borderBottomColor: '$color6',
-                }
-              : {})}>
-            {enableRowSelection && (
-              <Checkbox
-                checked={row.getIsSelected()}
-                onChange={(checked) => {
-                  if (disabled) {
-                    return;
-                  }
-                  row.toggleSelected?.(checked !== false);
-                }}
-                disabled={disabled}
-                checkboxProps={{
-                  'aria-label':
-                    selectRowLabel?.(row, index) ??
-                    withInterp(t('Select row {{row}}', { row: index + 1 }), {
-                      row: index + 1,
-                    }),
-                }}
-                compact={compact}
-              />
-            )}
-            {titleCell === undefined ? (
-              <View flex={1} />
-            ) : (
-              <View
-                flex={1}
-                minWidth={0}
-                aria-label={getColumnLabel(titleCell)}
-                accessibilityLabel={getColumnLabel(titleCell)}
-                data-card-slot="title">
-                {renderCell(titleCell, index, rowData)}
-              </View>
-            )}
-            {showRowNumbers && (
-              <Text
-                fontSize={knobProps.sizeToken}
-                color="$color10"
-                fontWeight="600">
-                #{index + 1}
-              </Text>
-            )}
-            {showDelete && (
-              <Button
-                chromeless
-                circular
-                size="$2"
-                icon={TrashIcon}
-                disabled={disabled || dataLength <= minRows}
-                onPress={() => {
-                  onDeleteRow(index);
-                }}
-                aria-label={withInterp(t('Delete row {{row}}', { row: index + 1 }), {
-                  row: index + 1,
-                })}
-              />
-            )}
-          </XStack>
-
-          {/* Self-naming values, wrapped into one flow. No printed labels:
-              the name goes to assistive tech only, at no layout cost. */}
-          {bare.length > 0 ? (
-            <XStack
-              flexWrap="wrap"
-              alignItems="center"
-              gap="$2"
-              data-card-slot="meta">
-              {bare.map((cell, i) => (
-                <XStack
-                  key={cell.id}
-                  alignItems="center"
-                  gap="$2"
-                  flexShrink={1}
-                  minWidth={0}>
-                  <VisuallyHidden>{`${getColumnLabel(cell)}: `}</VisuallyHidden>
-                  <View
-                    flexShrink={1}
-                    minWidth={0}>
-                    {renderCell(cell, index, rowData)}
-                  </View>
-                  {/* The separator TRAILS its value, so a line that wraps
-                      starts with content instead of a stray dot. */}
-                  {i < bare.length - 1 ? (
-                    <Text
-                      fontSize={knobProps.sizeToken}
-                      color="$color8"
-                      aria-hidden
-                      accessibilityElementsHidden
-                      importantForAccessibility="no-hide-descendants">
-                      ·
-                    </Text>
-                  ) : null}
-                </XStack>
-              ))}
-            </XStack>
-          ) : null}
-
-          {/* Figures keep their name, inline beside the value. */}
-          {figures.length > 0 ? (
-            <XStack
-              flexWrap="wrap"
-              alignItems="center"
-              gap="$3"
-              paddingTop={bare.length > 0 ? '$1.5' : 0}
-              data-card-slot="figure">
-              {figures.map((cell) => (
-                <XStack
-                  key={cell.id}
-                  alignItems="center"
-                  gap="$1.5"
-                  flexShrink={1}
-                  minWidth={0}>
-                  <Text
-                    fontSize={knobProps.sizeToken}
-                    color="$color10"
-                    fontWeight="500">
-                    {getColumnLabel(cell)}
-                  </Text>
-                  <View
-                    flexShrink={1}
-                    minWidth={0}>
-                    {renderCell(cell, index, rowData)}
-                  </View>
-                </XStack>
-              ))}
-            </XStack>
-          ) : null}
-
-          {/* Controls keep a row of their own — they are tap targets. */}
-          {controls.map((cell) => (
-            <View
-              key={cell.id}
-              paddingTop="$2"
-              minWidth={0}
-              data-card-slot="control">
-              <VisuallyHidden>{`${getColumnLabel(cell)}: `}</VisuallyHidden>
-              {renderCell(cell, index, rowData)}
-            </View>
-          ))}
-        </View>
-      );
-    },
-    [
-      enableRowSelection,
-      showRowNumbers,
-      showDeleteRow,
-      readOnly,
-      disabled,
-      dataLength,
-      minRows,
-      renderCell,
-      onDeleteRow,
-      compact,
-      knobProps,
-      tableZebraOn,
-      t,
-      selectRowLabel,
-      getRowPressProps,
-    ],
-  );
-
-  const emptyState = queryInFlight ? null : (
-    <EmptyState
-      compact
-      backgroundColor="$color1"
-      {...knobProps.borderRadius}
-      aria-live="polite"
-      title={hasActiveFilters ? t('No results found') : t('No data available')}
-    />
-  );
+  const cardConfig: MobileCardConfig<TData, TRow> = {
+    enableRowSelection,
+    showRowNumbers,
+    showDelete: showDeleteRow && !readOnly,
+    disabled,
+    deleteDisabled: disabled || dataLength <= minRows,
+    compact,
+    knobProps,
+    tableZebraOn,
+    renderCell,
+    onDeleteRow,
+    selectRowLabel,
+    getRowPressProps,
+  };
 
   return (
     <View
       flexDirection="column"
       {...knobProps.gap}
       testID="data-table-cards"
-      // Roving-focus DOM scope for onRowPress arrow keys (LC-49) — keeps
-      // ArrowUp/Down/Home/End inside THIS table's card list.
-      {...(getRowPressProps ? { 'data-row-press-scope': 'true' } : {})}>
+      {...rowPressScope(getRowPressProps !== undefined)}>
       {enableRowSelection && tableRows.length > 0 && (
-        <XStack
-          alignItems="center"
-          gap="$2"
-          paddingBottom="$2">
-          <Checkbox
-            checked={selectAllIndeterminate ? 'indeterminate' : selectAllChecked}
-            onChange={(checked) => {
-              if (disabled || checked === 'indeterminate') {
-                return;
-              }
-              const shouldSelect = checked;
-              if (shouldSelect !== selectAllChecked) {
-                onToggleSelectAll?.();
-              }
-            }}
-            disabled={disabled}
-            checkboxProps={{ 'aria-label': t('Select all rows') }}
-            compact={compact}
-          />
-          <Text
-            fontSize={knobProps.sizeToken}
-            color="$color10">
-            {t('Select all')}
-          </Text>
-        </XStack>
+        <CardsSelectAll
+          checked={selectAllChecked}
+          indeterminate={selectAllIndeterminate}
+          disabled={disabled}
+          compact={compact}
+          knobProps={knobProps}
+          onToggleSelectAll={onToggleSelectAll}
+        />
       )}
-      {tableRows.length === 0 ? emptyState : tableRows.map((row, index) => renderMobileCard(row, index))}
+      <CardsBody
+        tableRows={tableRows}
+        cardConfig={cardConfig}
+        queryInFlight={queryInFlight}
+        hasActiveFilters={hasActiveFilters}
+        knobProps={knobProps}
+      />
     </View>
   );
 };

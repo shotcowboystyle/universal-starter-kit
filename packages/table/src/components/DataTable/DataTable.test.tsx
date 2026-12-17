@@ -229,7 +229,7 @@ describe(DataTable, () => {
 
       // This test might need to be adjusted based on actual sorting implementation
       await waitFor(() => {
-        expect(onStateChange).toHaveBeenCalledWith();
+        expect(onStateChange).toHaveBeenCalledWith(expect.objectContaining({ sorting: expect.any(Array) }));
       });
     });
   });
@@ -523,7 +523,7 @@ describe(DataTable, () => {
       );
 
       // onStateChange should be called during initial setup
-      expect(onStateChange).toHaveBeenCalledWith();
+      expect(onStateChange).toHaveBeenCalledWith(expect.objectContaining({ sorting: expect.any(Array) }));
     });
 
     it('should accept initialState', () => {

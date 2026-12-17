@@ -74,13 +74,48 @@ const cellSpan = (rect: Rect, cellSize: number): CellSpan | null => {
 /** A string key, so a negative column is not a second bug on top of the first. */
 const cellKey = (col: number, row: number): string => `${col}:${row}`;
 
-export const buildSpatialHash = (items: Iterable<SpatialItem>, options: SpatialHashOptions = {}): SpatialHash => {
-  const cellSize = options.cellSize ?? defaultCellSize;
+/** Every bucket key a span touches, row-major. */
+const spanKeys = (span: CellSpan): string[] => {
+  const keys: string[] = [];
+  for (let row = span.minRow; row <= span.maxRow; row += 1) {
+    for (let col = span.minCol; col <= span.maxCol; col += 1) {
+      keys.push(cellKey(col, row));
+    }
+  }
+  return keys;
+};
+
+const addToBucket = (cells: Map<string, number[]>, key: string, index: number): void => {
+  const bucket = cells.get(key);
+  if (bucket) {
+    bucket.push(index);
+  } else {
+    cells.set(key, [index]);
+  }
+};
+
+/** Indices of every item sharing a bucket with `span`, each once. */
+const bucketIndices = (cells: ReadonlyMap<string, readonly number[]>, span: CellSpan): Set<number> => {
+  const seen = new Set<number>();
+  for (const key of spanKeys(span)) {
+    for (const index of cells.get(key) ?? []) {
+      seen.add(index);
+    }
+  }
+  return seen;
+};
+
+const assertCellSize = (cellSize: number): void => {
   if (!Number.isFinite(cellSize) || cellSize <= 0) {
     throw new RangeError(
       `[@repo/node-graph] spatial hash cellSize must be a positive finite number, got ${String(cellSize)}`,
     );
   }
+};
+
+export const buildSpatialHash = (items: Iterable<SpatialItem>, options: SpatialHashOptions = {}): SpatialHash => {
+  const cellSize = options.cellSize ?? defaultCellSize;
+  assertCellSize(cellSize);
 
   const list: SpatialItem[] = [];
   const cells = new Map<string, number[]>();
@@ -89,18 +124,9 @@ export const buildSpatialHash = (items: Iterable<SpatialItem>, options: SpatialH
     const index = list.length;
     list.push(item);
     const span = cellSpan(item.rect, cellSize);
-    if (!span) {
-      continue;
-    }
-    for (let row = span.minRow; row <= span.maxRow; row += 1) {
-      for (let col = span.minCol; col <= span.maxCol; col += 1) {
-        const key = cellKey(col, row);
-        const bucket = cells.get(key);
-        if (bucket) {
-          bucket.push(index);
-        } else {
-          cells.set(key, [index]);
-        }
+    if (span) {
+      for (const key of spanKeys(span)) {
+        addToBucket(cells, key, index);
       }
     }
   }
@@ -110,27 +136,7 @@ export const buildSpatialHash = (items: Iterable<SpatialItem>, options: SpatialH
     if (!span || list.length === 0) {
       return empty;
     }
-    const seen = new Set<number>();
-    for (let row = span.minRow; row <= span.maxRow; row += 1) {
-      for (let col = span.minCol; col <= span.maxCol; col += 1) {
-        const bucket = cells.get(cellKey(col, row));
-        if (!bucket) {
-          continue;
-        }
-        for (const index of bucket) {
-          seen.add(index);
-        }
-      }
-    }
-    if (seen.size === 0) {
-      return empty;
-    }
-    const hits: number[] = [];
-    for (const index of seen) {
-      if (rectsOverlap(rect, list[index].rect)) {
-        hits.push(index);
-      }
-    }
+    const hits = [...bucketIndices(cells, span)].filter((index) => rectsOverlap(rect, list[index].rect));
     if (hits.length === 0) {
       return empty;
     }

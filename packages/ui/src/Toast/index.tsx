@@ -609,36 +609,10 @@ interface ToastInnerProps extends ToastProps {
   intent: ToastIntent;
 }
 
-const ToastInner = ({
-  title,
-  description,
-  intent,
-  action,
-  onDismiss,
-  dismissible,
-  compact,
-  ...props
-}: ToastInnerProps) => {
-  const { t } = useTranslation();
-  const {
-    knobProps,
-    iconColor,
-    accentTextColor,
-    iconPx,
-    closePx,
-    nestedPx,
-    closeVisual,
-    closeRadius,
-    descFontSize,
-    frameProps,
-    dataAttrs,
-    intentEdgeStyle,
-    edgeColor,
-  } = useToastVisuals(intent, compact);
-  const showClose = dismissible ?? onDismiss != null;
-  const hasDescription = Boolean(description);
-  const spoken = spokenToastText(title, description);
-  useAnnounceToast(spoken);
+type ToastVisuals = ReturnType<typeof useToastVisuals>;
+
+/** Frame ref plus the layout effect that paints size / density / edge chrome onto it. */
+const usePaintedToastFrame = ({ knobProps, nestedPx, edgeColor }: ToastVisuals) => {
   const frameRef = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     paintToastFrame(frameRef.current, {
@@ -648,17 +622,81 @@ const ToastInner = ({
       edgeColor,
     });
   });
+  return frameRef;
+};
+
+const ToastActionContent = ({ label, visuals }: { label: string; visuals: ToastVisuals }) => (
+  <ToastActionPill
+    className="mp-chip-dismiss-ring"
+    {...visuals.knobProps.borderRadiusNested}
+    height={visuals.nestedPx}
+    minHeight={visuals.nestedPx}>
+    <ToastActionLabel
+      label={label}
+      color={visuals.accentTextColor}
+      labelFontProps={visuals.knobProps.label}
+    />
+  </ToastActionPill>
+);
+
+const ToastCloseContent = ({ visuals }: { visuals: ToastVisuals }) => (
+  <ToastCloseRing
+    className="mp-chip-dismiss-ring"
+    borderRadius={visuals.closeRadius}>
+    <XIcon
+      size={visuals.closePx}
+      color={visuals.iconColor}
+    />
+  </ToastCloseRing>
+);
+
+const ToastBodyFor = ({
+  title,
+  description,
+  intent,
+  visuals,
+}: {
+  title: ReactNode;
+  description: ReactNode;
+  intent: ToastIntent;
+  visuals: ToastVisuals;
+}) => (
+  <ToastBody
+    title={title}
+    description={description}
+    intent={intent}
+    iconColor={visuals.iconColor}
+    iconPx={visuals.iconPx}
+    descFontSize={visuals.descFontSize}
+    labelFontProps={visuals.knobProps.label}
+    bodyFontProps={visuals.knobProps.body}
+  />
+);
+
+const webToastAria = (spoken: string | undefined) =>
+  isWeb
+    ? {
+        role: 'status' as const,
+        'aria-live': 'polite' as const,
+        'aria-atomic': true,
+        'aria-label': spoken,
+      }
+    : {};
+
+const ToastInner = (allProps: ToastInnerProps) => {
+  const { title, description, intent, action, onDismiss, dismissible, compact, ...props } = allProps;
+  const { t } = useTranslation();
+  const visuals = useToastVisuals(intent, compact);
+  const { knobProps, nestedPx, closeVisual, frameProps, dataAttrs, intentEdgeStyle } = visuals;
+  const showClose = dismissible ?? onDismiss != null;
+  const hasDescription = Boolean(description);
+  const spoken = spokenToastText(title, description);
+  useAnnounceToast(spoken);
+  const frameRef = usePaintedToastFrame(visuals);
   const consumerStyle = consumerStyleOf(props.style);
   return (
     <XStack
-      {...(isWeb
-        ? {
-            role: 'status' as const,
-            'aria-live': 'polite' as const,
-            'aria-atomic': true,
-            'aria-label': spoken,
-          }
-        : {})}
+      {...webToastAria(spoken)}
       {...nativeToastA11y(spoken, action != null || showClose)}
       className="mp-toast"
       transition={knobProps.transition}
@@ -670,15 +708,11 @@ const ToastInner = ({
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- RefObject<HTMLElement> isn't assignable to Ref<TamaguiElement>
       ref={frameRef as never}
       style={{ ...consumerStyle, ...intentEdgeStyle }}>
-      <ToastBody
+      <ToastBodyFor
         title={title}
         description={description}
         intent={intent}
-        iconColor={iconColor}
-        iconPx={iconPx}
-        descFontSize={descFontSize}
-        labelFontProps={knobProps.label}
-        bodyFontProps={knobProps.body}
+        visuals={visuals}
       />
       {action && (
         <ToastActionTarget
@@ -689,17 +723,10 @@ const ToastInner = ({
           onPress={() => {
             action.onPress();
           }}>
-          <ToastActionPill
-            className="mp-chip-dismiss-ring"
-            {...knobProps.borderRadiusNested}
-            height={nestedPx}
-            minHeight={nestedPx}>
-            <ToastActionLabel
-              label={action.label}
-              color={accentTextColor}
-              labelFontProps={knobProps.label}
-            />
-          </ToastActionPill>
+          <ToastActionContent
+            label={action.label}
+            visuals={visuals}
+          />
         </ToastActionTarget>
       )}
       {showClose && (
@@ -710,14 +737,7 @@ const ToastInner = ({
           alignSelf={hasDescription ? ALIGN_START : 'center'}
           {...toastClosePressProps(action != null, closeVisual)}
           onPress={() => onDismiss?.()}>
-          <ToastCloseRing
-            className="mp-chip-dismiss-ring"
-            borderRadius={closeRadius}>
-            <XIcon
-              size={closePx}
-              color={iconColor}
-            />
-          </ToastCloseRing>
+          <ToastCloseContent visuals={visuals} />
         </ToastCloseTarget>
       )}
     </XStack>
@@ -746,39 +766,67 @@ interface ToastItemProps {
   compact?: boolean;
 }
 
-const ToastItemInner = ({ entry, isTop, compact }: ToastItemProps) => {
+/** Viewport-item policy: enter/exit offset, expiry (0 = sticky, never auto-expires) and announcement urgency. */
+const toastItemPolicy = (entry: ToastEntry, isTop: boolean) => ({
+  enterExit: { opacity: 0, y: isTop ? -16 : 16, scale: 0.97 },
+  duration: entry.duration === 0 ? Number.POSITIVE_INFINITY : entry.duration,
+  assertive: entry.intent === 'error' || entry.intent === 'warning',
+});
+
+const ToastItemAction = ({ action, visuals }: { action: NonNullable<ToastEntry['action']>; visuals: ToastVisuals }) => (
+  <TamaguiToast.Action
+    altText={action.altText ?? action.label}
+    asChild>
+    <ToastActionTarget
+      {...nativeToastControlA11y()}
+      className="mp-chip-dismiss"
+      {...toastActionPressProps(visuals.nestedPx)}
+      // Toast.Action defaults to aria-label "Close"; announce the action.
+      aria-label={action.altText ?? action.label}
+      onPress={() => {
+        action.onPress();
+      }}>
+      <ToastActionContent
+        label={action.label}
+        visuals={visuals}
+      />
+    </ToastActionTarget>
+  </TamaguiToast.Action>
+);
+
+const ToastItemClose = ({
+  hasAction,
+  alignSelf,
+  visuals,
+}: {
+  hasAction: boolean;
+  alignSelf: typeof ALIGN_START | 'center';
+  visuals: ToastVisuals;
+}) => {
   const { t } = useTranslation();
-  const {
-    knobProps,
-    iconColor,
-    accentTextColor,
-    iconPx,
-    closePx,
-    nestedPx,
-    closeVisual,
-    closeRadius,
-    descFontSize,
-    frameProps,
-    dataAttrs,
-    intentEdgeStyle,
-    edgeColor,
-  } = useToastVisuals(entry.intent, compact);
-  const enterExit = { opacity: 0, y: isTop ? -16 : 16, scale: 0.97 };
-  // Store-resolved policy: 0 = sticky/persistent (never auto-expires).
-  const duration = entry.duration === 0 ? Number.POSITIVE_INFINITY : entry.duration;
-  const assertive = entry.intent === 'error' || entry.intent === 'warning';
+  return (
+    <TamaguiToast.Close asChild>
+      <ToastCloseTarget
+        {...nativeToastControlA11y()}
+        className="mp-chip-dismiss"
+        aria-label={t('Dismiss notification')}
+        {...toastClosePressProps(hasAction, visuals.closeVisual)}
+        alignSelf={alignSelf}>
+        <ToastCloseContent visuals={visuals} />
+      </ToastCloseTarget>
+    </TamaguiToast.Close>
+  );
+};
+
+const ToastItemInner = ({ entry, isTop, compact }: ToastItemProps) => {
+  const visuals = useToastVisuals(entry.intent, compact);
+  const { knobProps, frameProps, dataAttrs, intentEdgeStyle } = visuals;
+  const { enterExit, duration, assertive } = toastItemPolicy(entry, isTop);
   const hasDescription = Boolean(entry.description);
+  const crossAlign = hasDescription ? ALIGN_START : 'center';
   const spoken = spokenToastText(entry.title, entry.description);
   useAnnounceToast(entry.open ? spoken : undefined);
-  const frameRef = useRef<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    paintToastFrame(frameRef.current, {
-      size: knobProps.size,
-      density: knobProps.density,
-      nestedPx,
-      edgeColor,
-    });
-  });
+  const frameRef = usePaintedToastFrame(visuals);
   return (
     <TamaguiToast
       open={entry.open}
@@ -796,65 +844,30 @@ const ToastItemInner = ({ entry, isTop, compact }: ToastItemProps) => {
       enterStyle={enterExit}
       exitStyle={enterExit}
       {...frameProps}
-      alignItems={hasDescription ? ALIGN_START : 'center'}
+      alignItems={crossAlign}
       {...dataAttrs}
       // SAFETY: web host ref is an HTMLElement; Tamagui's ref type is the cross-platform TamaguiElement
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- RefObject<HTMLElement> isn't assignable to Ref<TamaguiElement>
       ref={frameRef as never}
       style={intentEdgeStyle}>
-      <ToastBody
+      <ToastBodyFor
         title={entry.title}
         description={entry.description}
         intent={entry.intent}
-        iconColor={iconColor}
-        iconPx={iconPx}
-        descFontSize={descFontSize}
-        labelFontProps={knobProps.label}
-        bodyFontProps={knobProps.body}
+        visuals={visuals}
       />
       {entry.action && (
-        <TamaguiToast.Action
-          altText={entry.action.altText ?? entry.action.label}
-          asChild>
-          <ToastActionTarget
-            {...nativeToastControlA11y()}
-            className="mp-chip-dismiss"
-            {...toastActionPressProps(nestedPx)}
-            // Toast.Action defaults to aria-label "Close"; announce the action.
-            aria-label={entry.action.altText ?? entry.action.label}
-            onPress={() => entry.action?.onPress()}>
-            <ToastActionPill
-              className="mp-chip-dismiss-ring"
-              {...knobProps.borderRadiusNested}
-              height={nestedPx}
-              minHeight={nestedPx}>
-              <ToastActionLabel
-                label={entry.action.label}
-                color={accentTextColor}
-                labelFontProps={knobProps.label}
-              />
-            </ToastActionPill>
-          </ToastActionTarget>
-        </TamaguiToast.Action>
+        <ToastItemAction
+          action={entry.action}
+          visuals={visuals}
+        />
       )}
       {entry.dismissible && (
-        <TamaguiToast.Close asChild>
-          <ToastCloseTarget
-            {...nativeToastControlA11y()}
-            className="mp-chip-dismiss"
-            aria-label={t('Dismiss notification')}
-            {...toastClosePressProps(entry.action != null, closeVisual)}
-            alignSelf={hasDescription ? ALIGN_START : 'center'}>
-            <ToastCloseRing
-              className="mp-chip-dismiss-ring"
-              borderRadius={closeRadius}>
-              <XIcon
-                size={closePx}
-                color={iconColor}
-              />
-            </ToastCloseRing>
-          </ToastCloseTarget>
-        </TamaguiToast.Close>
+        <ToastItemClose
+          hasAction={entry.action != null}
+          alignSelf={crossAlign}
+          visuals={visuals}
+        />
       )}
     </TamaguiToast>
   );

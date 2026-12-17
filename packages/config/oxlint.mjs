@@ -584,7 +584,7 @@ const isRawGeometry = (attr) => {
  */
 
 /** @type {RulePlugin} */
-export const plugin = {
+const plugin = {
   meta: {
     name: 'mpo-conventions',
   },

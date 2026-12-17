@@ -20,7 +20,8 @@ import type { FontSizeTokens, ViewProps } from 'tamagui';
 import { Text, View, isWeb, useMedia } from 'tamagui';
 
 import type { DataTableLayout } from '../../types';
-import { isInteractiveInnerTarget } from '../../utils/row-press';
+import { ROW_PRESS_SELECTOR, handleRowPressKeyDown, shouldIgnoreRowPress } from '../../utils/row-press';
+import type { RowPressEvent } from '../../utils/row-press';
 import { withInterp } from '../../utils/with-interp';
 
 // ===========================================================================
@@ -97,8 +98,6 @@ const FRAME_OVERFLOW: HostPassthroughProps = { overflow: 'auto' };
 
 type TextLikeCell = string | number | null | undefined;
 
-const ROW_PRESS_SELECTOR = '[data-row-press="true"]';
-
 const FLEX_BY_ALIGN = { left: 'flex-start', center: 'center', right: 'flex-end' } as const;
 
 const alignToFlex = (align?: ColumnAlign): 'flex-start' | 'center' | 'flex-end' => FLEX_BY_ALIGN[align ?? 'left'];
@@ -130,16 +129,6 @@ const zebraParity = (on: boolean, rowIndex: number): 'even' | 'odd' | 'off' => {
 /** Strings, numbers and nullish values render through AlignedCellText. */
 const isTextLike = (value: unknown): value is TextLikeCell =>
   value === null || value === undefined || typeof value === 'string' || typeof value === 'number';
-
-const nextRowIndex = (key: string, currentIdx: number, count: number): number => {
-  if (key === 'Home') {
-    return 0;
-  }
-  if (key === 'End') {
-    return count - 1;
-  }
-  return Math.min(Math.max(currentIdx + (key === 'ArrowDown' ? 1 : -1), 0), count - 1);
-};
 
 interface KnobBody {
   fontFamily: string;
@@ -226,13 +215,6 @@ const renderCellContent = (
 // Row press (LC-49 / LC-50 / LC-71)
 // ===========================================================================
 
-/** The subset of a press event (RN GestureResponderEvent or web mouse event) the row handler reads. */
-interface RowPressEvent {
-  defaultPrevented?: boolean;
-  target?: unknown;
-  nativeEvent?: { target?: unknown };
-}
-
 const useSimpleTableRowPress = ({
   data,
   columns,
@@ -274,15 +256,8 @@ const useSimpleTableRowPress = ({
         return {};
       }
       const handlePress = (event?: RowPressEvent) => {
-        if (event?.defaultPrevented === true) {
+        if (shouldIgnoreRowPress(event)) {
           return;
-        }
-        const targetEl = event?.target ?? event?.nativeEvent?.target;
-        if (isWeb && typeof Element !== 'undefined' && targetEl instanceof Element) {
-          const boundary = targetEl.closest(ROW_PRESS_SELECTOR);
-          if (isInteractiveInnerTarget(targetEl, boundary)) {
-            return;
-          }
         }
         onRowPress?.(row, rowIndex);
       };
@@ -316,34 +291,9 @@ const useSimpleTableRowPress = ({
           }
         },
         onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
-          if (e.defaultPrevented) {
-            return;
-          }
-          if (e.target !== e.currentTarget) {
-            return;
-          }
-          const { key } = e;
-          if (key === 'Enter' || key === ' ' || key === 'Spacebar') {
-            e.preventDefault();
-            e.stopPropagation();
-            if (e.repeat) {
-              return;
-            }
+          handleRowPressKeyDown(e, () => {
             onRowPress?.(row, rowIndex);
-            return;
-          }
-          if (key === 'ArrowDown' || key === 'ArrowUp' || key === 'Home' || key === 'End') {
-            e.preventDefault();
-            e.stopPropagation();
-            const rowEl = e.currentTarget;
-            const scope = rowEl.closest('[data-row-press-scope="true"]') ?? rowEl.ownerDocument;
-            const pressRows = [...scope.querySelectorAll<HTMLElement>(ROW_PRESS_SELECTOR)];
-            const currentIdx = pressRows.indexOf(rowEl);
-            if (currentIdx === -1) {
-              return;
-            }
-            pressRows[nextRowIndex(key, currentIdx, pressRows.length)]?.focus();
-          }
+          });
         },
       };
     },

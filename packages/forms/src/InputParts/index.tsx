@@ -22,7 +22,7 @@ import {
 import type { SizeRecipeFamilyName } from '@repo/theme';
 import { getFontSized } from '@tamagui/get-font-sized';
 import { useCallback, useEffect, useState } from 'react';
-import type { ChangeEvent, ComponentProps, FocusEvent, ReactElement, RefObject } from 'react';
+import type { ChangeEvent, ComponentProps, FocusEvent, ForwardedRef, ReactElement, ReactNode, RefObject } from 'react';
 import { Pressable as RNPressable } from 'react-native';
 import type {
   ColorTokens,
@@ -541,7 +541,7 @@ const resolveFocusRingProps = (ringed: boolean, control: ResolvedControl, ringMo
         ...inputOutlineRest,
       };
 
-const InputGroupImpl = InputGroupFrame.styleable<{
+interface InputGroupExtraProps {
   /**
    * OVERLAY_ANCHOR_GAP rule (theme/layoutTokens) — one surface owner per
    * overlay: while a floating panel intentionally covers this box (Select's
@@ -564,42 +564,15 @@ const InputGroupImpl = InputGroupFrame.styleable<{
   onPress?: PressHandler;
   disabled?: boolean;
   'data-mp-press-slop'?: string;
-}>((groupProps, forwardedRef) => {
-  const {
-    // oxlint-disable-next-line typescript/no-unsafe-assignment -- tamagui types styled-component `children` as any
-    children,
-    onPress,
-    disabled,
-    suppressFocusRing,
-    recipeFamily = 'control',
-    sizeRecipeEscape,
-    height: heightProp,
-    paddingHorizontal: paddingHorizontalProp,
-    ...props
-  } = groupProps;
-  const [focused, setFocused] = useState(false);
-  const hydrationTouch = useTouchSurface();
-  const { knobProps, control, disabledState } = useResolvedKnobs();
-  const grouped = useControlGrouped();
-  const inTableCell = useIsInTableCell();
-  // Native Pressable owns onPress; do not also pass it to XGroup (double-fire).
-  const framePressProps = isWeb ? { onPress, disabled } : { disabled };
-  // Standalone Box clips children to radius → inset ring. Grouped / in-cell
-  // frames leave overflow visible and do not paint their own ring.
-  // On native, an elevation token must not share a clipsToBounds layer
-  // with the shadow (iOS masks the layer's own drop shadow). Web box-shadow
-  // paints outside overflow:hidden, so the ring clip can stay.
-  const paintsRing = !grouped && !inTableCell;
-  const hasWebPressSlop = isWeb && props['data-mp-press-slop'] != null;
-  const boxOverflow = resolveBoxOverflow(paintsRing, knobProps.elevation != null, hasWebPressSlop);
-  const ringMode = boxRingMode(boxOverflow, paintsRing);
-  if (isWeb) {
-    ensureCompositeFocusRing();
-    ensureInputPartsFocusRing();
-  }
-  const boxRingAttrs = webBoxRingAttrs(boxOverflow, paintsRing, props.className);
+}
 
-  // DEV guardrails (tree-shaken in production).
+type InputGroupAllProps = ComponentProps<typeof InputGroupFrame> & InputGroupExtraProps;
+
+/** DEV guardrails (tree-shaken in production). */
+const warnGroupProps = (
+  props: ComponentProps<typeof InputGroupFrame>,
+  sizing: { height: unknown; paddingHorizontal: unknown; sizeRecipeEscape: string | undefined },
+) => {
   warnPositiveTabIndex({
     value: props.tabIndex,
     component: 'Input.Box',
@@ -609,12 +582,62 @@ const InputGroupImpl = InputGroupFrame.styleable<{
     component: 'Input.Box',
   });
   warnSizeRecipeEscape({
-    height: heightProp,
-    paddingHorizontal: paddingHorizontalProp,
-    sizeRecipeEscape,
+    height: sizing.height,
+    paddingHorizontal: sizing.paddingHorizontal,
+    sizeRecipeEscape: sizing.sizeRecipeEscape,
     component: 'Input.Box',
     id: isString(props.id) ? props.id : undefined,
   });
+};
+
+type ResolvedKnobProps = ReturnType<typeof useResolvedKnobs>['knobProps'];
+
+/**
+ * Standalone Box clips children to radius → inset ring. Grouped / in-cell
+ * frames leave overflow visible and do not paint their own ring.
+ * On native, an elevation token must not share a clipsToBounds layer
+ * with the shadow (iOS masks the layer's own drop shadow). Web box-shadow
+ * paints outside overflow:hidden, so the ring clip can stay.
+ */
+const useBoxRing = (props: ComponentProps<typeof InputGroupFrame>, knobProps: ResolvedKnobProps) => {
+  const grouped = useControlGrouped();
+  const inTableCell = useIsInTableCell();
+  const paintsRing = !grouped && !inTableCell;
+  const hasWebPressSlop = isWeb && props['data-mp-press-slop'] != null;
+  const boxOverflow = resolveBoxOverflow(paintsRing, knobProps.elevation != null, hasWebPressSlop);
+  if (isWeb) {
+    ensureCompositeFocusRing();
+    ensureInputPartsFocusRing();
+  }
+  return {
+    grouped,
+    inTableCell,
+    boxOverflow,
+    ringMode: boxRingMode(boxOverflow, paintsRing),
+    boxRingAttrs: webBoxRingAttrs(boxOverflow, paintsRing, props.className),
+  };
+};
+
+interface BoxSizingInput {
+  props: ComponentProps<typeof InputGroupFrame>;
+  knobProps: ResolvedKnobProps;
+  recipeFamily: SizeRecipeFamilyName;
+  hydrationTouch: boolean;
+  height: ComponentProps<typeof InputGroupFrame>['height'];
+  paddingHorizontal: ComponentProps<typeof InputGroupFrame>['paddingHorizontal'];
+  sizeRecipeEscape: string | undefined;
+}
+
+/** Recipe height / padding / radius for the box, plus the escape-hatch overrides. */
+const resolveBoxSizing = ({
+  props,
+  knobProps,
+  recipeFamily,
+  hydrationTouch,
+  height,
+  paddingHorizontal,
+  sizeRecipeEscape,
+}: BoxSizingInput) => {
   const sizeToken = String(props.size ?? knobProps.sizeToken);
   const familyRecipe = sizeRecipeForToken(sizeToken, {
     touch: hydrationTouch,
@@ -628,150 +651,222 @@ const InputGroupImpl = InputGroupFrame.styleable<{
           paddingHorizontal: familyRecipe.paddingHorizontal,
           gap: familyRecipe.gap,
         };
-  const sizeTableRadius = resolveTableRadius(knobProps.borderRadius.borderRadius, sizeToken, recipeFamily);
   // Text-field inset, not the button ladder padX. Multiline Box
   // (height="auto") leaves padX to ThemedTextArea so padX === padY.
-  const fieldInset = heightProp === 'auto' ? 0 : textFieldInset(familyRecipe);
-  const {
-    escapeOverride: sizeRecipeEscapeOverride,
-    passthrough: passthroughSizeProps,
-    insetPad: insetPadProps,
-  } = resolveSizeOverrides(
-    { height: heightProp, paddingHorizontal: paddingHorizontalProp },
+  const fieldInset = height === 'auto' ? 0 : textFieldInset(familyRecipe);
+  const { escapeOverride, passthrough, insetPad } = resolveSizeOverrides(
+    { height, paddingHorizontal },
     sizeRecipeEscape,
     fieldInset,
   );
+  return {
+    controlFragment,
+    sizeTableRadius: resolveTableRadius(knobProps.borderRadius.borderRadius, sizeToken, recipeFamily),
+    sizeRecipeEscapeOverride: escapeOverride,
+    passthroughSizeProps: passthrough,
+    insetPadProps: insetPad,
+  };
+};
 
-  // Chromeless rendering inside table cells
-  if (inTableCell) {
-    return (
-      <FocusContext.Provider
-        focused={focused}
-        setFocused={setFocused}>
-        {wrapNativePressable(
-          <InputGroupFrame
-            touch={hydrationTouch}
-            ref={forwardedRef}
-            borderWidth={0}
-            borderRadius={0}
-            backgroundColor="transparent"
-            // Expanded (not the `flex` shorthand): the shorthand's basis-0
-            // beats consumer width/flex overrides in the merge, collapsing
-            // fixed-size boxes (OTP digit cells) to 0pt inside row layouts.
-            // Basis auto keeps explicit widths as the base; lone inputs in
-            // column cells still grow to fill exactly as before.
-            flexGrow={1}
-            flexShrink={1}
-            flexBasis="auto"
-            // The chromeless frame must never lay out
-            // wider than its cell — cap at the cell width and allow shrink
-            // below the inner input's intrinsic width.
-            maxWidth="100%"
-            minWidth={0}
-            elevation={undefined}
-            {...props}
-            {...controlFragment}
-            {...passthroughSizeProps}
-            {...insetPadProps}
-            {...sizeRecipeEscapeOverride}
-            {...framePressProps}
-            {...boxRingAttrs}
-            overflow={boxOverflow}>
-            {children}
-          </InputGroupFrame>,
-          onPress,
-          disabled,
-        )}
-      </FocusContext.Provider>
-    );
-  }
+/** Hooks and resolved geometry for an Input.Box; the three frame variants only differ in how they paint it. */
+const useGroupModel = (groupProps: InputGroupAllProps) => {
+  const {
+    // oxlint-disable-next-line typescript/no-unsafe-assignment -- tamagui types styled-component `children` as any
+    children,
+    onPress,
+    disabled,
+    suppressFocusRing,
+    recipeFamily,
+    sizeRecipeEscape,
+    height,
+    paddingHorizontal,
+    ...props
+  } = groupProps;
+  const [focused, setFocused] = useState(false);
+  const hydrationTouch = useTouchSurface();
+  const { knobProps, control, disabledState } = useResolvedKnobs();
+  const ring = useBoxRing(props, knobProps);
+  warnGroupProps(props, { height, paddingHorizontal, sizeRecipeEscape });
+  const sizing = resolveBoxSizing({
+    props,
+    knobProps,
+    recipeFamily: recipeFamily ?? 'control',
+    hydrationTouch,
+    height,
+    paddingHorizontal,
+    sizeRecipeEscape,
+  });
 
-  if (grouped) {
-    return wrapNativePressable(
+  return {
+    ...ring,
+    ...sizing,
+    // oxlint-disable-next-line typescript/no-unsafe-assignment -- tamagui types styled-component `children` as any
+    children,
+    onPress,
+    disabled,
+    props,
+    focused,
+    setFocused,
+    hydrationTouch,
+    knobProps,
+    control,
+    disabledState,
+    // Native Pressable owns onPress; do not also pass it to XGroup (double-fire).
+    framePressProps: isWeb ? { onPress, disabled } : { disabled },
+    suppressedRingProps: suppressFocusRing ? SUPPRESSED_RING_PROPS : undefined,
+    ringActive: focused && !suppressFocusRing,
+  };
+};
+
+type GroupModel = ReturnType<typeof useGroupModel>;
+type GroupFrameRef = ComponentProps<typeof InputGroupFrame>['ref'];
+
+/** Chromeless rendering inside table cells. */
+const renderCellFrame = (m: GroupModel, forwardedRef: GroupFrameRef) => (
+  <FocusContext.Provider
+    focused={m.focused}
+    setFocused={m.setFocused}>
+    {wrapNativePressable(
       <InputGroupFrame
-        touch={hydrationTouch}
+        touch={m.hydrationTouch}
         ref={forwardedRef}
         borderWidth={0}
         borderRadius={0}
         backgroundColor="transparent"
-        flex={1}
+        // Expanded (not the `flex` shorthand): the shorthand's basis-0
+        // beats consumer width/flex overrides in the merge, collapsing
+        // fixed-size boxes (OTP digit cells) to 0pt inside row layouts.
+        // Basis auto keeps explicit widths as the base; lone inputs in
+        // column cells still grow to fill exactly as before.
+        flexGrow={1}
+        flexShrink={1}
+        flexBasis="auto"
+        // The chromeless frame must never lay out
+        // wider than its cell — cap at the cell width and allow shrink
+        // below the inner input's intrinsic width.
+        maxWidth="100%"
+        minWidth={0}
         elevation={undefined}
-        {...props}
-        {...passthroughSizeProps}
-        {...insetPadProps}
-        {...sizeRecipeEscapeOverride}
-        {...framePressProps}
-        {...boxRingAttrs}
-        overflow={boxOverflow}>
-        {children}
+        {...m.props}
+        {...m.controlFragment}
+        {...m.passthroughSizeProps}
+        {...m.insetPadProps}
+        {...m.sizeRecipeEscapeOverride}
+        {...m.framePressProps}
+        {...m.boxRingAttrs}
+        overflow={m.boxOverflow}>
+        {m.children}
       </InputGroupFrame>,
-      onPress,
-      disabled,
-    );
-  }
+      m.onPress,
+      m.disabled,
+    )}
+  </FocusContext.Provider>
+);
 
-  const suppressedRingProps = suppressFocusRing ? SUPPRESSED_RING_PROPS : undefined;
-
-  return (
-    <FocusContext.Provider
-      focused={focused}
-      setFocused={setFocused}>
-      {wrapNativePressable(
-        <InputGroupFrame
-          touch={hydrationTouch}
-          ref={forwardedRef}
-          {...knobProps.body}
-          size={knobProps.sizeToken}
-          {...controlFragment}
-          backgroundColor={knobProps.inputBackground}
-          // oxlint-disable-next-line sonarjs/no-undefined-assignment -- explicit undefined clears a prop-level elevation; null would not
-          {...(knobProps.elevation == null ? { elevation: undefined } : knobProps.elevationChrome)}
-          {...knobProps.borderRadius}
-          {...sizeTableRadius}
-          {...getInputFrameTransitionProps(isString(knobProps.transition) ? knobProps.transition : undefined)}
-          hoverStyle={{
-            borderColor: formInputColors.border.hover,
-            ...control.hoverKnobProps,
-          }}
-          pressStyle={{
-            ...control.pressKnobProps,
-          }}
-          focusStyle={{
-            borderColor: formInputColors.border.focus,
-            ...control.focusKnobProps,
-          }}
-          focusVisibleStyle={ensureFocusVisibleRing({
-            borderColor: formInputColors.border.focus,
-            ...inputOutlineFocus,
-            ...control.focusVisibleKnobProps,
-            outlineOffset: boxRingOffset(ringMode),
-          })}
-          {...props}
-          {...passthroughSizeProps}
-          {...insetPadProps}
-          {...sizeRecipeEscapeOverride}
-          {...framePressProps}
-          {...boxRingAttrs}
-          {...resolveFocusRingProps(focused && !suppressFocusRing, control, ringMode)}
-          {...suppressedRingProps}
-          // DISABLED-VISIBLE: the input frame is text-bearing chrome —
-          // keepLabel washes fill/border (value text keeps >= AA) and
-          // dimWhole leaves the dim to the FieldLayout assembly. Read-only
-          // never reaches this branch (a different state, never dimmed).
-          {...(disabled
-            ? {
-                ...disabledState.surfaceKnobProps,
-                hoverStyle: { ...disabledState.surfaceKnobProps },
-              }
-            : undefined)}
-          overflow={boxOverflow}>
-          {children}
-        </InputGroupFrame>,
-        onPress,
-        disabled,
-      )}
-    </FocusContext.Provider>
+const renderGroupedFrame = (m: GroupModel, forwardedRef: GroupFrameRef) =>
+  wrapNativePressable(
+    <InputGroupFrame
+      touch={m.hydrationTouch}
+      ref={forwardedRef}
+      borderWidth={0}
+      borderRadius={0}
+      backgroundColor="transparent"
+      flex={1}
+      elevation={undefined}
+      {...m.props}
+      {...m.passthroughSizeProps}
+      {...m.insetPadProps}
+      {...m.sizeRecipeEscapeOverride}
+      {...m.framePressProps}
+      {...m.boxRingAttrs}
+      overflow={m.boxOverflow}>
+      {m.children}
+    </InputGroupFrame>,
+    m.onPress,
+    m.disabled,
   );
+
+/** Standalone Box chrome: fill, border, elevation, hover/press/focus states and the ring. */
+const standaloneChrome = (m: GroupModel) => {
+  const { knobProps, control } = m;
+  return {
+    ...knobProps.body,
+    size: knobProps.sizeToken,
+    ...m.controlFragment,
+    backgroundColor: knobProps.inputBackground,
+    // oxlint-disable-next-line sonarjs/no-undefined-assignment -- explicit undefined clears a prop-level elevation; null would not
+    ...(knobProps.elevation == null ? { elevation: undefined } : knobProps.elevationChrome),
+    ...knobProps.borderRadius,
+    ...m.sizeTableRadius,
+    ...getInputFrameTransitionProps(isString(knobProps.transition) ? knobProps.transition : undefined),
+    hoverStyle: {
+      borderColor: formInputColors.border.hover,
+      ...control.hoverKnobProps,
+    },
+    pressStyle: {
+      ...control.pressKnobProps,
+    },
+    focusStyle: {
+      borderColor: formInputColors.border.focus,
+      ...control.focusKnobProps,
+    },
+    focusVisibleStyle: ensureFocusVisibleRing({
+      borderColor: formInputColors.border.focus,
+      ...inputOutlineFocus,
+      ...control.focusVisibleKnobProps,
+      outlineOffset: boxRingOffset(m.ringMode),
+    }),
+  };
+};
+
+// DISABLED-VISIBLE: the input frame is text-bearing chrome —
+// keepLabel washes fill/border (value text keeps >= AA) and
+// dimWhole leaves the dim to the FieldLayout assembly. Read-only
+// never reaches this branch (a different state, never dimmed).
+const disabledChrome = (m: GroupModel) =>
+  m.disabled
+    ? {
+        ...m.disabledState.surfaceKnobProps,
+        hoverStyle: { ...m.disabledState.surfaceKnobProps },
+      }
+    : undefined;
+
+const renderStandaloneFrame = (m: GroupModel, forwardedRef: GroupFrameRef) => (
+  <FocusContext.Provider
+    focused={m.focused}
+    setFocused={m.setFocused}>
+    {wrapNativePressable(
+      <InputGroupFrame
+        touch={m.hydrationTouch}
+        ref={forwardedRef}
+        {...standaloneChrome(m)}
+        {...m.props}
+        {...m.passthroughSizeProps}
+        {...m.insetPadProps}
+        {...m.sizeRecipeEscapeOverride}
+        {...m.framePressProps}
+        {...m.boxRingAttrs}
+        {...resolveFocusRingProps(m.ringActive, m.control, m.ringMode)}
+        {...m.suppressedRingProps}
+        {...disabledChrome(m)}
+        overflow={m.boxOverflow}>
+        {m.children}
+      </InputGroupFrame>,
+      m.onPress,
+      m.disabled,
+    )}
+  </FocusContext.Provider>
+);
+
+const InputGroupImpl = InputGroupFrame.styleable<InputGroupExtraProps>((groupProps, forwardedRef) => {
+  const model = useGroupModel(groupProps);
+  if (model.inTableCell) {
+    return renderCellFrame(model, forwardedRef);
+  }
+  if (model.grouped) {
+    return renderGroupedFrame(model, forwardedRef);
+  }
+  return renderStandaloneFrame(model, forwardedRef);
 });
 
 // ---------------------------------------------------------------------------
@@ -834,10 +929,14 @@ export const mapInputModeToKeyboardType = (inputMode?: string): MappedKeyboardTy
   return INPUT_MODE_TO_KEYBOARD[inputMode];
 };
 
+const sizeTokenOrTrue = (val: SizeTokens | undefined) => (val === undefined || val === '' ? '$true' : String(val));
+
+const defaultTouchSurface = () => !isWeb && isTouchSurface();
+
 // oxlint-disable-next-line react-doctor/only-export-components -- InputParts is a shared parts module: field components import these contexts, frames and helpers alongside the components
 export const inputSizeVariant = (val: SizeTokens | undefined, extras?: { props: { touch?: boolean } }) => {
-  const recipe = sizeRecipeForToken(val === undefined || val === '' ? '$true' : String(val), {
-    touch: extras?.props.touch ?? (!isWeb && isTouchSurface()),
+  const recipe = sizeRecipeForToken(sizeTokenOrTrue(val), {
+    touch: extras?.props.touch ?? defaultTouchSurface(),
   });
   return {
     fontSize: recipe.fontSize,
@@ -921,22 +1020,19 @@ type AreaDims = Pick<
   'flex' | 'width' | 'minWidth' | 'maxWidth' | 'height' | 'minHeight' | 'maxHeight'
 >;
 
+const hugWidthProps = ({ width, minWidth, maxWidth }: AreaDims) =>
+  isNumber(width) ? { width, minWidth: minWidth ?? width, maxWidth: maxWidth ?? width } : undefined;
+
+const wrapperHeightProps = ({ height, minHeight, maxHeight }: AreaDims) =>
+  height == null ? undefined : { height, minHeight: minHeight ?? 0, maxHeight };
+
 /** Duration (and any Area with a numeric width / flex 0) must not sit inside a flex:1 wrapper. */
-const areaWrapperProps = (
-  { flex, width, minWidth, maxWidth, height, minHeight, maxHeight }: AreaDims,
-  inTableCell: boolean,
-) => {
-  const hugWidth = flex === 0 || isNumber(width);
+const areaWrapperProps = (dims: AreaDims, inTableCell: boolean) => {
+  const hugWidth = dims.flex === 0 || isNumber(dims.width);
   return {
     flex: hugWidth ? 0 : 1,
-    ...(hugWidth && isNumber(width)
-      ? {
-          width,
-          minWidth: minWidth ?? width,
-          maxWidth: maxWidth ?? width,
-        }
-      : undefined),
-    ...(height == null ? undefined : { height, minHeight: minHeight ?? 0, maxHeight }),
+    ...(hugWidth ? hugWidthProps(dims) : undefined),
+    ...wrapperHeightProps(dims),
     ...(inTableCell ? { minWidth: 0 } : undefined),
   };
 };
@@ -956,6 +1052,33 @@ const areaHeightStyle = ({ height, minHeight, maxHeight }: AreaDims) =>
           minHeight: isNumber(minHeight) ? minHeight : 0,
           maxHeight: isNumber(maxHeight) ? maxHeight : height,
         },
+      }
+    : undefined;
+
+// Do not strip native keyboard hints. Map phone-pad↔tel,
+// number-pad↔numeric, decimal-pad↔decimal, email-address↔email.
+const resolveKeyboardHints = (inputMode: InputModeValue | undefined, keyboardType: InputKeyboardType | undefined) => {
+  const resolvedInputMode = inputMode ?? mapKeyboardTypeToInputMode(keyboardType);
+  return {
+    inputMode: resolvedInputMode,
+    keyboardType: keyboardType ?? mapInputModeToKeyboardType(resolvedInputMode),
+  };
+};
+
+const resolvePlaceholderColor = (theme: ReturnType<typeof useTheme>) =>
+  // SAFETY: theme values are resolved color strings; the prop type lists only color tokens but RN/RN-web accept any color string
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
+  (isString(theme.placeholderColor?.val) ? theme.placeholderColor.val : '$placeholderColor') as ColorTokens;
+
+/** Both text callbacks fire from one change event; no handler at all when neither is given. */
+const combineChangeHandlers = (
+  onChangeText: ((text: string) => void) | undefined,
+  onChange: ((e: ChangeEvent<HTMLDivElement>) => void) | undefined,
+) =>
+  onChangeText || onChange
+    ? (e: ChangeEvent<HTMLDivElement>) => {
+        onChangeText?.(readChangeText(e));
+        onChange?.(e);
       }
     : undefined;
 
@@ -994,18 +1117,14 @@ const InputAreaImpl = InputFrame.styleable<{
   const fieldDescribedBy = useFieldDescribedBy();
   const nativeA11yProps = useNativeFieldA11yProps();
   const inTableCell = useIsInTableCell();
-  // SAFETY: theme values are resolved color strings; the prop type lists only color tokens but RN/RN-web accept any color string
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
-  const placeholderTextColor = (
-    isString(theme.placeholderColor?.val) ? theme.placeholderColor.val : '$placeholderColor'
-  ) as ColorTokens;
+  const placeholderTextColor = resolvePlaceholderColor(theme);
   if (isWeb) {
     ensureInputPartsFocusRing();
   }
-  // Do not strip native keyboard hints. Map phone-pad↔tel,
-  // number-pad↔numeric, decimal-pad↔decimal, email-address↔email.
-  const resolvedInputMode = inputModeProp ?? mapKeyboardTypeToInputMode(keyboardType);
-  const resolvedKeyboardType = keyboardType ?? mapInputModeToKeyboardType(resolvedInputMode);
+  const { inputMode: resolvedInputMode, keyboardType: resolvedKeyboardType } = resolveKeyboardHints(
+    inputModeProp,
+    keyboardType,
+  );
   // A hugging Area (numeric width / flex 0) skips the flex:1 wrapper — that
   // wrapper grows with the Box, then Section's justifyContent:center floats
   // the cluster in the leftover space. OTP still pins width on Box, not Area,
@@ -1062,14 +1181,7 @@ const InputAreaImpl = InputFrame.styleable<{
           setFocused(false);
           onBlurProp?.(e);
         }}
-        onChange={
-          onChangeText || onChangeProp
-            ? (e: ChangeEvent<HTMLDivElement>) => {
-                onChangeText?.(readChangeText(e));
-                onChangeProp?.(e);
-              }
-            : undefined
-        }
+        onChange={combineChangeHandlers(onChangeText, onChangeProp)}
       />
     </View>
   );
@@ -1167,6 +1279,99 @@ const InputGlyphButton = styled(View, {
   } as const,
 });
 
+type ButtonRef = ForwardedRef<TamaguiElement>;
+
+const assignRef = (ref: ButtonRef, node: TamaguiElement | null) => {
+  if (ref == null) {
+    return;
+  }
+  if ('current' in ref) {
+    ref.current = node;
+  } else {
+    ref(node);
+  }
+};
+
+// A string/number child is a LABEL, not an icon. `getThemedIcon` treats an
+// un-elemented child as a component TYPE and `createElement`s it, so "Scan"
+// becomes an invented `<scan>` element that paints nothing; a bare
+// string under the glyphRing View is the same category error on native.
+const renderGlyphLabel = (
+  children: ReactNode,
+  paint: string,
+  knobProps: ReturnType<typeof useResolvedKnobs>['knobProps'],
+) =>
+  // oxlint-disable-next-line anti-slop/no-known-value-widening -- ReactNode has no discriminant; only string/number children are labels
+  isString(children) || isNumber(children) ? (
+    <Text
+      {...knobProps.controlType}
+      fontFamily={knobProps.body.fontFamily}
+      fontWeight={knobProps.body.fontWeight}
+      color={paint}
+      numberOfLines={1}
+      userSelect="none">
+      {children}
+    </Text>
+  ) : null;
+
+const glyphRingClassName = (className: string | undefined) =>
+  isWeb ? ['mp-chip-dismiss', className].filter(Boolean).join(' ') : (className ?? undefined);
+
+type GlyphRingProps = Omit<ComponentProps<typeof InputGlyphButton>, 'size' | 'className'> & {
+  size: SizeTokens | undefined;
+  className: string | undefined;
+  tabIndexProp: string | number | undefined;
+  hydrationTouch: boolean;
+  label: ReactNode;
+};
+
+/** A real tab stop: square end-cap that rings the glyph on focus. */
+const GlyphRingButton = ({
+  ref,
+  size,
+  className,
+  tabIndexProp,
+  hydrationTouch,
+  label,
+  children,
+  ...props
+}: GlyphRingProps & { ref: ButtonRef }) => {
+  // A real tab stop must square off the token it was HANDED, not the
+  // knob's: a $2 field inside a $4 knob would otherwise ship a 44px stop
+  // on a 32px frame. The picker trigger contract keeps the sub-floor case pressable via the
+  // caller's hitSlop, never by inflating the cap.
+  const square = sizeRecipeForToken(String(size), { touch: hydrationTouch }).height;
+  const disabled = props.disabled === true;
+  if (isWeb) {
+    ensureCompositeFocusRing();
+  }
+  return (
+    <InputGlyphButton
+      touch={hydrationTouch}
+      ref={ref}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View, not a DOM element: `role` maps to the native accessibilityRole too
+      role="button"
+      size={size}
+      height={square}
+      width={square}
+      // size-recipe-escape: square end-cap; pad lives on Input.Box
+      paddingHorizontal={0}
+      opacity={disabled ? 0.5 : 1}
+      {...props}
+      aria-disabled={disabled || undefined}
+      tabIndex={Number(tabIndexProp ?? (disabled ? -1 : 0))}
+      className={glyphRingClassName(className)}
+      data-end-cap={square}>
+      <View
+        className={isWeb ? 'mp-chip-dismiss-ring' : undefined}
+        alignItems="center"
+        justifyContent="center">
+        {label ?? children}
+      </View>
+    </InputGlyphButton>
+  );
+};
+
 const InputButtonImpl = InputButton.styleable<{ glyphRing?: boolean }>((buttonProps, ref) => {
   const {
     // oxlint-disable-next-line typescript/no-unsafe-assignment -- tamagui types styled-component `children` as any
@@ -1188,22 +1393,8 @@ const InputButtonImpl = InputButton.styleable<{ glyphRing?: boolean }>((buttonPr
     size: knobProps.controlIcon.width,
     color: paint,
   });
-  // A string/number child is a LABEL, not an icon. `getThemedIcon` treats an
-  // un-elemented child as a component TYPE and `createElement`s it, so "Scan"
-  // becomes an invented `<scan>` element that paints nothing; a bare
-  // string under the glyphRing View is the same category error on native.
-  const textChild =
-    isString(children) || isNumber(children) ? (
-      <Text
-        {...knobProps.controlType}
-        fontFamily={knobProps.body.fontFamily}
-        fontWeight={knobProps.body.fontWeight}
-        color={paint}
-        numberOfLines={1}
-        userSelect="none">
-        {children}
-      </Text>
-    ) : null;
+  // oxlint-disable-next-line typescript/no-unsafe-argument -- tamagui types styled-component `children` as any
+  const textChild = renderGlyphLabel(children, paint, knobProps);
   const decorativeRef = useCallback(
     (node: TamaguiElement | null) => {
       // Tamagui 2.7.6 Button stamps tabIndex=0 after consumer props.
@@ -1211,51 +1402,23 @@ const InputButtonImpl = InputButton.styleable<{ glyphRing?: boolean }>((buttonPr
       if (isWeb && node && 'tabIndex' in node) {
         node.tabIndex = Number(tabIndexProp ?? -1);
       }
-      if (ref != null) {
-        if ('current' in ref) {
-          ref.current = node;
-        } else {
-          ref(node);
-        }
-      }
+      assignRef(ref, node);
     },
     [ref, tabIndexProp],
   );
 
   if (glyphRing) {
-    // A real tab stop must square off the token it was HANDED, not the
-    // knob's: a $2 field inside a $4 knob would otherwise ship a 44px stop
-    // on a 32px frame. The picker trigger contract keeps the sub-floor case pressable via the
-    // caller's hitSlop, never by inflating the cap.
-    const square = sizeRecipeForToken(String(size), { touch: hydrationTouch }).height;
-    const disabled = props.disabled === true;
-    if (isWeb) {
-      ensureCompositeFocusRing();
-    }
     return (
-      <InputGlyphButton
-        touch={hydrationTouch}
+      <GlyphRingButton
         ref={ref}
-        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View, not a DOM element: `role` maps to the native accessibilityRole too
-        role="button"
         size={size}
-        height={square}
-        width={square}
-        // size-recipe-escape: square end-cap; pad lives on Input.Box
-        paddingHorizontal={0}
-        opacity={disabled ? 0.5 : 1}
-        {...props}
-        aria-disabled={disabled || undefined}
-        tabIndex={Number(tabIndexProp ?? (disabled ? -1 : 0))}
-        className={isWeb ? ['mp-chip-dismiss', className].filter(Boolean).join(' ') : (className ?? undefined)}
-        data-end-cap={square}>
-        <View
-          className={isWeb ? 'mp-chip-dismiss-ring' : undefined}
-          alignItems="center"
-          justifyContent="center">
-          {textChild ?? children}
-        </View>
-      </InputGlyphButton>
+        className={className}
+        tabIndexProp={tabIndexProp}
+        hydrationTouch={hydrationTouch}
+        label={textChild}
+        {...props}>
+        {children}
+      </GlyphRingButton>
     );
   }
 

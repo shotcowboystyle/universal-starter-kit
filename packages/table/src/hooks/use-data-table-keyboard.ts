@@ -12,6 +12,8 @@ export interface UseDataTableKeyboardOptions<TData> {
   onScrollToRow?: (rowIndex: number) => void;
   /** Callback when Enter/Space activates a row (e.g. expand) */
   onRowActivate?: (row: Row<TData>) => void;
+  /** Swallow ArrowLeft/ArrowRight (default true); `useTableKeyboard` lets them through. */
+  swallowHorizontalArrows?: boolean;
 }
 
 export interface UseDataTableKeyboardReturn {
@@ -30,6 +32,7 @@ export const useDataTableKeyboard = <TData>({
   viewportHeight = 400,
   onScrollToRow,
   onRowActivate,
+  swallowHorizontalArrows = true,
 }: UseDataTableKeyboardOptions<TData>): UseDataTableKeyboardReturn => {
   const [focusedRowIndex, setFocusedRowIndex] = useState(-1);
   const [isNavigating, setIsNavigating] = useState(false);
@@ -58,13 +61,12 @@ export const useDataTableKeyboard = <TData>({
           setFocusedRowIndex((prev) => (prev < 0 ? rowCount - 1 : Math.max(prev - 1, 0)));
           break;
         }
-        case 'ArrowLeft': {
-          // Cell-level nav could be added later; for now we focus row
-          event.preventDefault();
-          break;
-        }
+        case 'ArrowLeft':
         case 'ArrowRight': {
-          event.preventDefault();
+          // Cell-level nav could be added later; for now we focus row
+          if (swallowHorizontalArrows) {
+            event.preventDefault();
+          }
           break;
         }
         case 'Home': {
@@ -111,7 +113,7 @@ export const useDataTableKeyboard = <TData>({
         }
       }
     },
-    [enabled, rowCount, pageSize, focusedRowIndex, rows, onRowActivate],
+    [enabled, rowCount, pageSize, focusedRowIndex, rows, onRowActivate, swallowHorizontalArrows],
   );
 
   const handleContainerClick = useCallback(() => {

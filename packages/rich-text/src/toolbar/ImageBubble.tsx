@@ -4,15 +4,15 @@
  */
 
 import { PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react';
-import { Button } from '@repo/forms';
 import { useResolvedKnobs } from '@repo/theme';
 import type { Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import { useCallback, useState } from 'react';
-import { Input, Text, XStack, YStack } from 'tamagui';
+import { Text, XStack } from 'tamagui';
 
 import { t } from '../shared/t';
 
+import { BubbleEditForm } from './BubbleEditForm';
 import { ToolbarButton } from './ToolbarButton';
 
 export interface ImageBubbleProps {
@@ -42,6 +42,10 @@ export const ImageBubble = ({ editor }: ImageBubbleProps) => {
     setEditing(false);
   }, [editor, altText]);
 
+  const cancelEditing = useCallback(() => {
+    setEditing(false);
+  }, []);
+
   const handleDelete = useCallback(() => {
     if (!editor) {
       return;
@@ -68,41 +72,21 @@ export const ImageBubble = ({ editor }: ImageBubbleProps) => {
         alignItems="center"
         elevation={knobProps.elevation}>
         {editing ? (
-          <YStack gap="$1.5">
-            <Text
-              fontSize={12}
-              fontWeight="600">
-              {t('Alt text')}
-            </Text>
-            <Input
-              size="$2"
-              placeholder={t('Describe this image...')}
-              value={altText}
-              onChangeText={setAltText}
-              onSubmitEditing={handleSave}
-              autoFocus
-              minWidth={220}
-            />
-            <XStack
-              gap="$1"
-              justifyContent="flex-end">
-              <Button
-                size="$2"
-                onPress={() => {
-                  setEditing(false);
-                }}
-                aria-label={t('Cancel')}>
-                {t('Cancel')}
-              </Button>
-              <Button
-                size="$2"
-                theme="active"
-                onPress={handleSave}
-                aria-label={t('Save alt text')}>
-                {t('Save')}
-              </Button>
-            </XStack>
-          </YStack>
+          <BubbleEditForm
+            heading={
+              <Text
+                fontSize={12}
+                fontWeight="600">
+                {t('Alt text')}
+              </Text>
+            }
+            placeholder={t('Describe this image...')}
+            value={altText}
+            onChangeText={setAltText}
+            onSave={handleSave}
+            onCancel={cancelEditing}
+            saveLabel={t('Save alt text')}
+          />
         ) : (
           <>
             <Text

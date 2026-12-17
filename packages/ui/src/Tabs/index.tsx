@@ -420,6 +420,19 @@ const useTabInteractionState = () => {
   };
 };
 
+const isMeasured = (el: HTMLElement) => el.offsetWidth > 0 && el.offsetHeight > 0;
+
+/** Layout of the selected tab relative to the list, when it is measurable (web only). */
+const selectedTabLayout = (
+  tabRefs: React.RefObject<Map<string, HTMLElement>>,
+  value: string,
+): TabLayout | undefined => {
+  const selected = isWeb ? tabRefs.current.get(value) : undefined;
+  return selected && isMeasured(selected)
+    ? { x: selected.offsetLeft, y: selected.offsetTop, width: selected.offsetWidth, height: selected.offsetHeight }
+    : undefined;
+};
+
 const useTabStripScroll = (
   currentValue: string,
   direction: TabsDirection,
@@ -448,16 +461,9 @@ const useTabStripScroll = (
   const updateScrollSize = (dimension: 'viewport' | 'content', extent: number) => {
     if (!Object.is(scrollMetrics.current[dimension], extent)) {
       scrollMetrics.current[dimension] = extent;
-      if (isWeb) {
-        const selected = tabRefs.current.get(currentValue);
-        if (selected && selected.offsetWidth > 0 && selected.offsetHeight > 0) {
-          handleInteraction(currentValue, 'select', {
-            x: selected.offsetLeft,
-            y: selected.offsetTop,
-            width: selected.offsetWidth,
-            height: selected.offsetHeight,
-          });
-        }
+      const layout = selectedTabLayout(tabRefs, currentValue);
+      if (layout) {
+        handleInteraction(currentValue, 'select', layout);
       }
       setSizeRevision((current) => current + 1);
     }
@@ -649,19 +655,20 @@ interface TabItemChromeProps {
   disabledState: ResolvedKnobs['disabledState'];
 }
 
-const TabItemChrome = ({
-  item,
-  variant,
-  equalDistribution,
-  isActive,
-  isDisabled,
-  kbRing,
-  feedbackBackground,
-  cornerProps,
-  onSelectedTint,
-  knobProps,
-  disabledState,
-}: TabItemChromeProps) => {
+const TabItemChrome = (allProps: TabItemChromeProps) => {
+  const {
+    item,
+    variant,
+    equalDistribution,
+    isActive,
+    isDisabled,
+    kbRing,
+    feedbackBackground,
+    cornerProps,
+    onSelectedTint,
+    knobProps,
+    disabledState,
+  } = allProps;
   const isBand = variant === 'band';
   const innerBackground = isBand || isActive || isDisabled ? 'transparent' : feedbackBackground;
   return (
@@ -730,53 +737,89 @@ interface TabItemTriggerProps {
   onReleaseTab: (tabValue: string) => void;
 }
 
-const TabItemTrigger = ({
+/** Web registers the DOM node for roving focus; native has no node to track. */
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- ref callbacks receive an untyped host node; instanceof HTMLElement is the parse
+const tabRefCallback = (tabRefs: TabNavigation['tabRefs'], tabValue: string) => (node: unknown) => {
+  if (!isWeb) {
+    return;
+  }
+  if (node instanceof HTMLElement) {
+    tabRefs.current.set(tabValue, node);
+  } else {
+    tabRefs.current.delete(tabValue);
+  }
+};
+
+const nativeTabLabel = (item: TabsItem) => (isBareTextChild(item.label) ? String(item.label) : undefined);
+
+/** Platform a11y + keyboard wiring: tab stop and key capture on web, button semantics on native. */
+const tabPlatformProps = ({ item, isActive, isDisabled, isTabStop, onKeyDown }: TabItemTriggerProps) =>
+  isWeb
+    ? {
+        tabIndex: isDisabled || !isTabStop ? -1 : 0,
+        'aria-label': item.accessibilityLabel,
+        onKeyDownCapture: (event: React.KeyboardEvent) => {
+          onKeyDown(event, item.value);
+        },
+      }
+    : {
+        accessible: true,
+        role: 'button' as const,
+        accessibilityRole: 'button' as const,
+        accessibilityLabel: item.accessibilityLabel ?? nativeTabLabel(item),
+        accessibilityState: { selected: isActive, disabled: isDisabled },
+      };
+
+/** Web-only hover / press / focus tracking that feeds the feedback fill and keyboard ring. */
+const tabPointerProps = ({
   item,
-  itemIndex,
-  itemCount,
-  variant,
-  equalDistribution,
-  isActive,
-  isDisabled,
-  isTabStop,
-  kbRing,
-  feedbackBackground,
-  radiusToken,
-  outerRadiusToken,
-  tabHitSlop,
-  onSelectedTint,
-  knobProps,
-  disabledState,
-  tabRefs,
-  onKeyDown,
-  onInteraction,
   onFocusTab,
   onBlurTab,
   onHoverTab,
   onUnhoverTab,
   onPressTab,
   onReleaseTab,
-}: TabItemTriggerProps) => {
-  const isUnderline = variant === 'underline';
-  const isBand = variant === 'band';
+}: TabItemTriggerProps) =>
+  isWeb
+    ? {
+        onFocusCapture: () => {
+          onFocusTab(item.value);
+        },
+        onBlurCapture: () => {
+          onBlurTab(item.value);
+        },
+        onPointerEnter: () => {
+          onHoverTab(item.value);
+        },
+        onPointerLeave: () => {
+          onUnhoverTab(item.value);
+        },
+        onPointerDown: () => {
+          onPressTab(item.value);
+        },
+        onPointerUp: () => {
+          onReleaseTab(item.value);
+        },
+      }
+    : undefined;
+
+const tabCornerProps = (props: TabItemTriggerProps) => {
+  const { variant, itemIndex, itemCount, radiusToken, outerRadiusToken } = props;
   const position = getGroupPosition(itemIndex, itemCount);
-  const cornerProps = isUnderline
+  return variant === 'underline'
     ? underlineStackRadius(position, radiusToken)
     : stackRadiusProps(position, outerRadiusToken, 'horizontal');
-  const nativeLabel = isBareTextChild(item.label) ? String(item.label) : undefined;
+};
+
+const TabItemTrigger = (props: TabItemTriggerProps) => {
+  const { item, itemIndex, itemCount, variant, equalDistribution, isActive, isDisabled, kbRing, feedbackBackground } =
+    props;
+  const { tabHitSlop, onSelectedTint, knobProps, disabledState, tabRefs, onInteraction } = props;
+  const isBand = variant === 'band';
   return (
     <Trigger
       value={item.value}
-      ref={(node) => {
-        if (!isWeb) {
-          return;
-        }
-        if (node instanceof HTMLElement) {
-          tabRefs.current.set(item.value, node);
-        } else {
-          tabRefs.current.delete(item.value);
-        }
-      }}
+      ref={tabRefCallback(tabRefs, item.value)}
       flex={equalDistribution ? 1 : undefined}
       minWidth={0}
       minHeight={equalDistribution ? MIN_PRESS_TARGET : undefined}
@@ -785,23 +828,9 @@ const TabItemTrigger = ({
       disabled={isDisabled}
       // oxlint-disable-next-line sonarjs/no-undefined-assignment -- an explicit undefined must override the aria-controls tamagui computes for a tab with no panel
       {...(item.content === undefined ? { 'aria-controls': undefined } : undefined)}
-      data-tab-position={position}
+      data-tab-position={getGroupPosition(itemIndex, itemCount)}
       data-kb-ring={kbRing ? 'true' : undefined}
-      {...(isWeb
-        ? {
-            tabIndex: isDisabled || !isTabStop ? -1 : 0,
-            'aria-label': item.accessibilityLabel,
-            onKeyDownCapture: (event: React.KeyboardEvent) => {
-              onKeyDown(event, item.value);
-            },
-          }
-        : {
-            accessible: true,
-            role: 'button' as const,
-            accessibilityRole: 'button' as const,
-            accessibilityLabel: item.accessibilityLabel ?? nativeLabel,
-            accessibilityState: { selected: isActive, disabled: isDisabled },
-          })}
+      {...tabPlatformProps(props)}
       hitSlop={tabHitSlop}
       onInteraction={(type, layout) => {
         onInteraction(item.value, type, layout);
@@ -810,28 +839,7 @@ const TabItemTrigger = ({
       backgroundColor={pickTriggerBackground(isBand, isActive, isDisabled, feedbackBackground)}
       borderRadius={0}
       {...pickDisabledChrome(isDisabled, isActive, disabledState)}
-      {...(isWeb
-        ? {
-            onFocusCapture: () => {
-              onFocusTab(item.value);
-            },
-            onBlurCapture: () => {
-              onBlurTab(item.value);
-            },
-            onPointerEnter: () => {
-              onHoverTab(item.value);
-            },
-            onPointerLeave: () => {
-              onUnhoverTab(item.value);
-            },
-            onPointerDown: () => {
-              onPressTab(item.value);
-            },
-            onPointerUp: () => {
-              onReleaseTab(item.value);
-            },
-          }
-        : undefined)}>
+      {...tabPointerProps(props)}>
       <TabItemChrome
         item={item}
         variant={variant}
@@ -840,7 +848,7 @@ const TabItemTrigger = ({
         isDisabled={isDisabled}
         kbRing={kbRing}
         feedbackBackground={feedbackBackground}
-        cornerProps={cornerProps}
+        cornerProps={tabCornerProps(props)}
         onSelectedTint={onSelectedTint}
         knobProps={knobProps}
         disabledState={disabledState}
@@ -966,28 +974,10 @@ const TabListFrame = ({
   );
 };
 
-const TabsRoot = ({
-  items,
-  value,
-  defaultValue,
-  onChange,
-  variant = 'underline',
-  distribution = 'content',
-  accent,
-  error,
-  warning,
-  success,
-  size,
-  compact,
-  lazyMount,
-  fill,
-  activationMode = 'automatic',
-  loop = true,
-  disabled,
-  ariaLabel,
-}: TabsProps) => {
-  const { t } = useTranslation();
-  const direction = useDirection();
+type TabsSkinFlags = Pick<TabsProps, 'accent' | 'error' | 'warning' | 'success' | 'size' | 'compact'>;
+
+/** Knobs and the accent-tinted selected fill, resolved for the active intent. */
+const useTabsSkin = ({ accent, error, warning, success, size, compact }: TabsSkinFlags) => {
   const intent = resolveIntent({ accent, error, warning, success });
   // Size and density are independent axes: `size` pins height/type;
   // `compact` still steps spacing (and the default size when `size` is omitted).
@@ -999,12 +989,16 @@ const TabsRoot = ({
   });
   const selectedTint = useAccentTintedSurface();
   const onSelectedTint = useReadableTextOn(selectedTint);
+  return { intent, knobProps, disabledState, selectedTint, onSelectedTint };
+};
 
-  if (isWeb) {
-    ensureKeyboardModalityTracking();
-  }
-  const interaction = useTabInteractionState();
-
+/** Controlled / uncontrolled active value, plus the set of panels visited so far. */
+const useTabsValue = (
+  items: TabsItem[],
+  value: string | undefined,
+  defaultValue: string | undefined,
+  onChange: TabsProps['onChange'],
+) => {
   const [internalValue, setInternalValue] = React.useState(() => initialTabValue(defaultValue, items));
   const currentValue = value ?? internalValue;
 
@@ -1031,52 +1025,70 @@ const TabsRoot = ({
     onChange?.(next);
   };
 
-  const tabRefs = React.useRef(new Map<string, HTMLElement>());
-  const strip = useTabStripScroll(currentValue, direction, tabRefs);
-  const { scrollRef } = strip;
+  return { currentValue, visited, handleChange };
+};
 
-  const isUnderline = variant === 'underline';
-  const isBand = variant === 'band';
-  const equalDistribution = isBand || distribution === 'equal';
-  const onTabKeyDown = (event: React.KeyboardEvent, tabValue: string) => {
-    focusAdjacentTab(event, tabValue, { items, disabled: disabled === true, direction, loop, tabRefs });
-  };
-  // SAFETY: intent is one of 'accent' | 'error' | 'warning' | 'success', each a registered theme name
-  const indicatorTheme = (intent ?? 'accent') as ThemeName;
-  // Size recipe owns chrome. Explicit `size` already flowed into
-  // knobProps via useResolvedKnobs. Compact tightens gaps only.
-  // Press floor is hitSlop, never painted minHeight.
-  const visualSizeToken = size ?? knobProps.sizeToken;
+// Size recipe owns chrome. Explicit `size` already flowed into
+// knobProps via useResolvedKnobs. Compact tightens gaps only.
+// Press floor is hitSlop, never painted minHeight.
+const tabsGeometry = (knobProps: ResolvedKnobs['knobProps'], size: TabsSize | undefined) => {
   const sizePx = knobProps.control.height;
-  const slop = Math.max(0, Math.ceil((MIN_PRESS_TARGET - sizePx) / 2));
-  const tabHitSlop = pressTargetHitSlop(sizePx);
-  const radiusToken = knobProps.borderRadius.borderRadius;
-  const outerRadiusToken = knobProps.borderRadiusNested.borderRadius;
-  const enabledCount = items.length;
+  return {
+    visualSizeToken: size ?? knobProps.sizeToken,
+    sizePx,
+    slop: Math.max(0, Math.ceil((MIN_PRESS_TARGET - sizePx) / 2)),
+    tabHitSlop: pressTargetHitSlop(sizePx),
+    radiusToken: knobProps.borderRadius.borderRadius,
+    outerRadiusToken: knobProps.borderRadiusNested.borderRadius,
+  };
+};
+
+interface TabsTabListProps {
+  items: TabsItem[];
+  currentValue: string;
+  variant: TabsVariant;
+  equalDistribution: boolean;
+  disabled: boolean;
+  loop: boolean;
+  ariaLabel: string | undefined;
+  direction: TabsDirection;
+  tabRefs: React.RefObject<Map<string, HTMLElement>>;
+  strip: ReturnType<typeof useTabStripScroll>;
+  interaction: ReturnType<typeof useTabInteractionState>;
+  skin: ReturnType<typeof useTabsSkin>;
+  geometry: ReturnType<typeof tabsGeometry>;
+}
+
+const TabsTabList = (props: TabsTabListProps) => {
+  const { items, currentValue, variant, equalDistribution, disabled, loop, ariaLabel, direction, tabRefs } = props;
+  const { strip, interaction, skin, geometry } = props;
+  const { t } = useTranslation();
+  const { knobProps, disabledState, selectedTint, onSelectedTint, intent } = skin;
+  const isUnderline = variant === 'underline';
   const activeIndex = items.findIndex((i) => i.value === currentValue);
-  const activePosition = getGroupPosition(Math.max(0, activeIndex), enabledCount);
-  const thumbRadius = isUnderline ? undefined : stackRadiusProps(activePosition, outerRadiusToken, 'horizontal');
-  const { fades } = strip;
-
-  if (items.length === 0) {
-    return null;
-  }
-
-  const tabStopIndex = resolveTabStopIndex(items, disabled === true, interaction.focusValue, currentValue);
-  const tabList = (
+  const activePosition = getGroupPosition(Math.max(0, activeIndex), items.length);
+  const thumbRadius = isUnderline
+    ? undefined
+    : stackRadiusProps(activePosition, geometry.outerRadiusToken, 'horizontal');
+  const tabStopIndex = resolveTabStopIndex(items, disabled, interaction.focusValue, currentValue);
+  const onTabKeyDown = (event: React.KeyboardEvent, tabValue: string) => {
+    focusAdjacentTab(event, tabValue, { items, disabled, direction, loop, tabRefs });
+  };
+  return (
     <TabListFrame
       loop={loop}
       ariaLabel={ariaLabel ?? t('Tabs')}
       variant={variant}
       equalDistribution={equalDistribution}
-      visualSizeToken={visualSizeToken}
-      sizePx={sizePx}
+      visualSizeToken={geometry.visualSizeToken}
+      sizePx={geometry.sizePx}
       knobProps={knobProps}>
       <TabIndicator
         activeLayout={strip.activeLayout}
-        isBand={isBand}
+        isBand={variant === 'band'}
         isUnderline={isUnderline}
-        indicatorTheme={indicatorTheme}
+        // SAFETY: intent is one of 'accent' | 'error' | 'warning' | 'success', each a registered theme name
+        indicatorTheme={(intent ?? 'accent') as ThemeName}
         knobProps={knobProps}
         selectedTint={selectedTint}
         thumbRadius={thumbRadius}
@@ -1086,17 +1098,17 @@ const TabsRoot = ({
           key={item.value}
           item={item}
           itemIndex={itemIndex}
-          itemCount={enabledCount}
+          itemCount={items.length}
           variant={variant}
           equalDistribution={equalDistribution}
           isActive={item.value === currentValue}
-          isDisabled={disabled === true || item.disabled === true}
+          isDisabled={disabled || item.disabled === true}
           isTabStop={itemIndex === tabStopIndex}
           kbRing={interaction.kbFocusValue === item.value}
           feedbackBackground={pickFeedbackBackground(item.value, interaction.pressValue, interaction.hoverValue)}
-          radiusToken={radiusToken}
-          outerRadiusToken={outerRadiusToken}
-          tabHitSlop={tabHitSlop}
+          radiusToken={geometry.radiusToken}
+          outerRadiusToken={geometry.outerRadiusToken}
+          tabHitSlop={geometry.tabHitSlop}
           onSelectedTint={onSelectedTint}
           knobProps={knobProps}
           disabledState={disabledState}
@@ -1113,6 +1125,43 @@ const TabsRoot = ({
       ))}
     </TabListFrame>
   );
+};
+
+const TabsRoot = (allProps: TabsProps) => {
+  const {
+    items,
+    value,
+    defaultValue,
+    onChange,
+    variant = 'underline',
+    distribution = 'content',
+    size,
+    lazyMount,
+    fill,
+    activationMode = 'automatic',
+    loop = true,
+    disabled,
+    ariaLabel,
+  } = allProps;
+  const direction = useDirection();
+  const skin = useTabsSkin(allProps);
+  const { knobProps } = skin;
+
+  if (isWeb) {
+    ensureKeyboardModalityTracking();
+  }
+  const interaction = useTabInteractionState();
+  const { currentValue, visited, handleChange } = useTabsValue(items, value, defaultValue, onChange);
+  const tabRefs = React.useRef(new Map<string, HTMLElement>());
+  const strip = useTabStripScroll(currentValue, direction, tabRefs);
+
+  const equalDistribution = variant === 'band' || distribution === 'equal';
+  const geometry = tabsGeometry(knobProps, size);
+  const fillSpread = fill ? fillProps : undefined;
+
+  if (items.length === 0) {
+    return null;
+  }
 
   return (
     <TamaguiTabs
@@ -1127,21 +1176,37 @@ const TabsRoot = ({
       // The root is the first link in the chain a filling panel needs.
       // `flex: 1` alone is not enough — without `minHeight: 0` the column
       // refuses to shrink below its content and the panel never gets a box.
-      {...(fill ? fillProps : undefined)}
+      {...fillSpread}
       data-tabs-variant={variant}
       data-tabs-distribution={equalDistribution ? 'equal' : 'content'}
       data-tabs-fill={fill ? 'true' : undefined}
       data-tabs-dir={direction}
-      data-size-token={visualSizeToken}
+      data-size-token={geometry.visualSizeToken}
       data-density={knobProps.density}
-      data-visual-px={sizePx}>
+      data-visual-px={geometry.sizePx}>
       <TabStrip
-        tabList={tabList}
+        tabList={
+          <TabsTabList
+            items={items}
+            currentValue={currentValue}
+            variant={variant}
+            equalDistribution={equalDistribution}
+            disabled={disabled === true}
+            loop={loop}
+            ariaLabel={ariaLabel}
+            direction={direction}
+            tabRefs={tabRefs}
+            strip={strip}
+            interaction={interaction}
+            skin={skin}
+            geometry={geometry}
+          />
+        }
         variant={variant}
         equalDistribution={equalDistribution}
-        fades={fades}
-        scrollRef={scrollRef}
-        slop={slop}
+        fades={strip.fades}
+        scrollRef={strip.scrollRef}
+        slop={geometry.slop}
         onScrollOffset={strip.handleScroll}
         onViewportChange={strip.handleViewportChange}
         onContentChange={strip.handleContentChange}
@@ -1153,7 +1218,7 @@ const TabsRoot = ({
       */}
       <YStack
         data-tabs-panels=""
-        {...(fill ? fillProps : undefined)}>
+        {...fillSpread}>
         <TabPanels
           items={items}
           currentValue={currentValue}

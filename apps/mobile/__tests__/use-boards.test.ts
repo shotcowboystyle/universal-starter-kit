@@ -81,7 +81,7 @@ describe(useCreateBoard, () => {
       expect(result.current.isSuccess).toBe(true);
     });
 
-    expect(boardApi.createBoard).toHaveBeenCalledWith({ title: 'New Board' }, expect.anything());
+    expect(boardApi.createBoard).toHaveBeenCalledWith({ title: 'New Board' });
   });
 });
 
@@ -118,6 +118,6 @@ describe(useDeleteBoard, () => {
       expect(result.current.isSuccess).toBe(true);
     });
 
-    expect(boardApi.deleteBoard).toHaveBeenCalledWith('b1', expect.anything());
+    expect(boardApi.deleteBoard).toHaveBeenCalledWith('b1');
   });
 });

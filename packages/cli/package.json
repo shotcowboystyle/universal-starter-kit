@@ -31,6 +31,7 @@
       "import": "./lib/index.mjs"
     },
     "./bin/multiplatform-one": {
+      "source": "./src/bin/multiplatform-one.ts",
       "types": "./types/bin/multiplatform-one.d.ts",
       "import": "./lib/bin/multiplatform-one.mjs"
     },
@@ -38,7 +39,7 @@
   },
   "scripts": {
     "build": "rm -rf lib types 2>/dev/null && tsc -p tsconfig.build.json && tsdown && node scripts/stamp-source.mjs",
-    "test": "vitest run",
+    "test": "vitest run --coverage --coverage.reportOnFailure --coverage.reporter=text --coverage.reporter=json --coverage.reporter=lcov",
     "typecheck": "tsgo --noEmit"
   },
   "dependencies": {
@@ -53,6 +54,7 @@
   "devDependencies": {
     "@types/inquirer": "^9.0.9",
     "@types/node": "catalog:",
+    "tsdown": "^0.23.7",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },

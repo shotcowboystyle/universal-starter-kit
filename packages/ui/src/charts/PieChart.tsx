@@ -11,7 +11,7 @@ import { resolveSeriesFills } from './compose-chart';
 import { formatChartValue, pieSlices, canMaskPieSlices, uniqueKeys } from './math';
 import { PieSeries } from './series';
 import { chartDatumTextProps, chartWebProps } from './svg';
-import type { ChartDatum, ChartDatumEvents } from './types';
+import type { ChartDatum, ChartDatumEvents, ChartSize } from './types';
 import { useChartTheme } from './use-chart-theme';
 
 export interface PieChartProps extends ChartDatumEvents, Omit<YStackProps, 'children' | 'width' | 'height'> {
@@ -60,28 +60,124 @@ const resolveInnerRatio = (donut: boolean | number): number => {
   return Math.min(Math.max(donut, 0), 0.9);
 };
 
-export const PieChart = ({
+const PieLegend = ({
   data,
-  height = 200,
-  donut = false,
+  fills,
+  format,
+}: {
+  data: ChartDatum[];
+  fills: string[];
+  format: (value: number) => string;
+}) => {
+  const { knobProps } = useResolvedKnobs();
+  const datumKeys = uniqueKeys(data.map((datum) => datum.label));
+  return (
+    <YStack
+      flex={1}
+      minWidth={140}
+      justifyContent="center"
+      gap="$2"
+      {...{ 'data-pie-legend': 'true' }}>
+      {data.map((datum, index) => (
+        <XStack
+          key={datumKeys[index]}
+          {...chartDatumTextProps(index)}
+          gap="$2"
+          alignItems="center"
+          minWidth={0}>
+          {/* Legend keys are chart CHROME, not marks: the swatch follows
+              the radius knob and goes square in the `none` world (Axiom 3
+              NULL). The pinned $2 arc was knob-dead. */}
+          <YStack
+            width={12}
+            height={12}
+            borderRadius={knobProps.borderRadius.borderRadius}
+            flexShrink={0}
+            backgroundColor={fills[index]}
+          />
+          {/* The label yields (truncates) before the value — values are
+              data and never truncate (Axiom 11). */}
+          <Text
+            {...chartWebProps({ 'data-mpo-chart-datum-label': 'true' })}
+            {...knobProps.body}
+            fontSize="$2"
+            color={knobProps.textAccentColor}
+            flex={1}
+            numberOfLines={1}>
+            {datum.label}
+          </Text>
+          <Text
+            {...chartWebProps({ 'data-mpo-chart-datum-value': 'true' })}
+            {...knobProps.body}
+            fontSize="$2"
+            flexShrink={0}>
+            {format(datum.value)}
+          </Text>
+        </XStack>
+      ))}
+    </YStack>
+  );
+};
+
+const PieMarks = ({
+  size,
+  data,
+  innerRatio,
   padAngle,
-  colors,
-  showLegend = true,
+  fills,
+  events,
   valueFormatter,
-  title,
-  label,
-  onDatumPress,
-  onDatumHoverIn,
-  onDatumHoverOut,
-  ...stackProps
-}: PieChartProps) => {
+}: {
+  size: ChartSize;
+  data: ChartDatum[];
+  innerRatio: number;
+  padAngle: number | undefined;
+  fills: string[];
+  events: ChartDatumEvents;
+  valueFormatter: ((value: number) => string) | undefined;
+}) => {
+  const outerRadius = Math.min(size.width, size.height) / 2;
+  const total = data.reduce((sum, datum) => sum + datum.value, 0);
+  const { onDatumPress, onDatumHoverIn, onDatumHoverOut } = events;
+  const interactive = onDatumPress !== undefined || onDatumHoverIn !== undefined || onDatumHoverOut !== undefined;
+  return (
+    <PieSeries
+      data={data}
+      cx={size.width / 2}
+      cy={size.height / 2}
+      outerRadius={outerRadius}
+      innerRadius={outerRadius * innerRatio}
+      padAngle={padAngle}
+      fills={fills}
+      onDatumPress={onDatumPress}
+      onDatumHoverIn={onDatumHoverIn}
+      onDatumHoverOut={onDatumHoverOut}
+      datumLabel={interactive ? (datum) => describeDatum({ datum, total, formatValue: valueFormatter }) : undefined}
+    />
+  );
+};
+
+export const PieChart = (allProps: PieChartProps) => {
+  const {
+    data,
+    height = 200,
+    donut = false,
+    padAngle,
+    colors,
+    showLegend = true,
+    valueFormatter,
+    title,
+    label,
+    onDatumPress,
+    onDatumHoverIn,
+    onDatumHoverOut,
+    ...stackProps
+  } = allProps;
   const { t } = useTranslation();
   const { knobProps } = useResolvedKnobs();
   const { palette } = useChartTheme();
   const fills = resolveSeriesFills(data, palette, { colors, categorical: true });
   const format = valueFormatter ?? formatChartValue;
-  const datumKeys = uniqueKeys(data.map((datum) => datum.label));
-  const total = data.reduce((sum, datum) => sum + datum.value, 0);
   const ariaLabel =
     label ??
     describeChart({
@@ -91,7 +187,6 @@ export const PieChart = ({
       formatValue: valueFormatter,
       includeShare: true,
     });
-  const interactive = onDatumPress !== undefined || onDatumHoverIn !== undefined || onDatumHoverOut !== undefined;
   const innerRatio = resolveInnerRatio(donut);
 
   const chart = (
@@ -123,74 +218,26 @@ export const PieChart = ({
           }}
           height={height}
           width={height}>
-          {(size) => {
-            const outerRadius = Math.min(size.width, size.height) / 2;
-            return (
-              <PieSeries
-                data={data}
-                cx={size.width / 2}
-                cy={size.height / 2}
-                outerRadius={outerRadius}
-                innerRadius={outerRadius * innerRatio}
-                padAngle={padAngle}
-                fills={fills}
-                onDatumPress={onDatumPress}
-                onDatumHoverIn={onDatumHoverIn}
-                onDatumHoverOut={onDatumHoverOut}
-                datumLabel={
-                  interactive ? (datum) => describeDatum({ datum, total, formatValue: valueFormatter }) : undefined
-                }
-              />
-            );
-          }}
+          {(size) => (
+            <PieMarks
+              size={size}
+              data={data}
+              innerRatio={innerRatio}
+              padAngle={padAngle}
+              fills={fills}
+              events={{ onDatumPress, onDatumHoverIn, onDatumHoverOut }}
+              valueFormatter={valueFormatter}
+            />
+          )}
         </ChartSurface>
       </YStack>
 
       {showLegend ? (
-        <YStack
-          flex={1}
-          minWidth={140}
-          justifyContent="center"
-          gap="$2"
-          {...{ 'data-pie-legend': 'true' }}>
-          {data.map((datum, index) => (
-            <XStack
-              key={datumKeys[index]}
-              {...chartDatumTextProps(index)}
-              gap="$2"
-              alignItems="center"
-              minWidth={0}>
-              {/* Legend keys are chart CHROME, not marks: the swatch follows
-                  the radius knob and goes square in the `none` world (Axiom 3
-                  NULL). The pinned $2 arc was knob-dead. */}
-              <YStack
-                width={12}
-                height={12}
-                borderRadius={knobProps.borderRadius.borderRadius}
-                flexShrink={0}
-                backgroundColor={fills[index]}
-              />
-              {/* The label yields (truncates) before the value — values are
-                  data and never truncate (Axiom 11). */}
-              <Text
-                {...chartWebProps({ 'data-mpo-chart-datum-label': 'true' })}
-                {...knobProps.body}
-                fontSize="$2"
-                color={knobProps.textAccentColor}
-                flex={1}
-                numberOfLines={1}>
-                {datum.label}
-              </Text>
-              <Text
-                {...chartWebProps({ 'data-mpo-chart-datum-value': 'true' })}
-                {...knobProps.body}
-                fontSize="$2"
-                flexShrink={0}>
-                {format(datum.value)}
-              </Text>
-            </XStack>
-          ))}
-        </YStack>
+        <PieLegend
+          data={data}
+          fills={fills}
+          format={format}
+        />
       ) : null}
     </XStack>
   );

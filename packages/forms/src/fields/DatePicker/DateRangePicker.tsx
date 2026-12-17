@@ -1,40 +1,26 @@
 import { useTouchSurface, formatAbsoluteDate, transitionProps, useResolvedKnobs } from '@repo/theme';
 import type { DeepKeys, DeepValue } from '@tanstack/form-core';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
-import { Separator, View, useMedia, useProps } from 'tamagui';
+import { Separator, View } from 'tamagui';
 import type { Popover, SizeTokens } from 'tamagui';
 
-import { Field, FieldLayout } from '../../FieldLayout';
-import type { FormFieldProps } from '../../FieldLayout';
+import { FieldLayout } from '../../FieldLayout';
+import type { TanstackFieldProps } from '../../form-field-props';
 import { Input as InputParts } from '../../InputParts';
 import { formInputColors } from '../../shared/color-ramps';
 import { t } from '../../shared/t';
-import {
-  getFieldError,
-  getFieldHeight,
-  mergeFieldHandler,
-  useFormField,
-  useResolvedValidators,
-} from '../../shared/utils';
-import type { FieldValidators } from '../../shared/utils';
+import { useBoundField } from '../../shared/use-bound-field';
+import { getFieldHeight } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
-import type { FieldComponentProps, Validator } from '../../types';
+import type { Validator } from '../../types';
 
 import { FieldValueSync } from './FieldValueSync';
-import {
-  CalendarDays,
-  CalendarHeader,
-  CalendarPanelFrame,
-  DatePickerInputTrigger,
-  DatePickerPopoverShell,
-  CalendarViewSwitcher,
-  isSameDay,
-  useCalendarData,
-  useDateNavigation,
-  yearPageSize,
-} from './parts';
-import type { ViewMode } from './parts';
+import { MonthPanel, useDualCalendarLayout } from './month-panel';
+import type { CalendarData } from './parts';
+import { CalendarDays, DatePickerInputTrigger, DatePickerPopoverShell, isSameDay, useDateNavigation } from './parts';
+import { PickerFieldShell } from './PickerFieldShell';
+import { isOutOfBounds, resolveRangePress } from './selection';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -51,29 +37,22 @@ export type DateRangePickerProps<
   TFieldValidator extends Validator<DeepValue<TParentData, TName>> = undefined,
   TFormValidator extends Validator<TParentData> = undefined,
   TData extends DeepValue<TParentData, TName> = DeepValue<TParentData, TName>,
-> = Omit<
-  FormFieldProps<TParentData, TName, TFieldValidator, TFormValidator, TData>,
-  'children' | 'field' | 'onChange'
-> &
-  Partial<
-    Omit<FieldComponentProps<TParentData, TName, TFieldValidator, TFormValidator, TData>, 'children' | 'validators'>
-  > & {
-    validators?: FieldValidators;
-    placeholder?: string;
-    minDate?: Date;
-    maxDate?: Date;
-    disabled?: boolean;
-    readOnly?: boolean;
-    /** Controlled value for standalone (no form/name) usage */
-    value?: DateRange | null;
-    /** Standalone change callback — fires when a complete range is set/cleared */
-    onChange?: (value: DateRange | null) => void;
-    inputProps?: Omit<ComponentProps<typeof InputParts.Area>, 'value' | 'onChangeText' | 'ref'>;
-    /** When true, renders a skeleton placeholder instead of the date range picker */
-    skeleton?: boolean;
-    /** When true, applies compact density (tighter layout gaps; control size unchanged) */
-    compact?: boolean;
-  };
+> = TanstackFieldProps<TParentData, TName, TFieldValidator, TFormValidator, TData> & {
+  placeholder?: string;
+  minDate?: Date;
+  maxDate?: Date;
+  disabled?: boolean;
+  readOnly?: boolean;
+  /** Controlled value for standalone (no form/name) usage */
+  value?: DateRange | null;
+  /** Standalone change callback — fires when a complete range is set/cleared */
+  onChange?: (value: DateRange | null) => void;
+  inputProps?: Omit<ComponentProps<typeof InputParts.Area>, 'value' | 'onChangeText' | 'ref'>;
+  /** When true, renders a skeleton placeholder instead of the date range picker */
+  skeleton?: boolean;
+  /** When true, applies compact density (tighter layout gaps; control size unchanged) */
+  compact?: boolean;
+};
 
 // ---------------------------------------------------------------------------
 // Range day status helpers
@@ -113,7 +92,7 @@ const getRangeStatus = (day: Date, start: Date | null, end: Date | null): RangeS
 // ---------------------------------------------------------------------------
 
 interface RangeDayGridProps {
-  calendarData: ReturnType<typeof useCalendarData>;
+  calendarData: CalendarData;
   rangeStart: Date | null;
   rangeEnd: Date | null;
   onSelectDate: (date: Date) => void;
@@ -197,52 +176,30 @@ const SingleCalendar = ({
   maxDate,
   showPrev = true,
   showNext = true,
-}: SingleCalendarProps) => {
-  const [viewMode, setViewMode] = useState<ViewMode>('day');
-  const calendarData = useCalendarData(displayDate);
-  const [yearPageStart, setYearPageStart] = useState(() => calendarData.year - (calendarData.year % yearPageSize));
-
-  return (
-    <CalendarViewSwitcher
-      calendarData={calendarData}
-      displayDate={displayDate}
-      onSetDisplayDate={onSetDisplayDate}
-      viewMode={viewMode}
-      setViewMode={setViewMode}
-      yearPageStart={yearPageStart}
-      setYearPageStart={setYearPageStart}>
-      <CalendarPanelFrame>
-        <CalendarHeader
-          year={calendarData.year}
-          monthName={calendarData.monthName}
-          onPrevMonth={() => {
-            onNavigateMonth(-1);
-          }}
-          onNextMonth={() => {
-            onNavigateMonth(1);
-          }}
-          showPrev={showPrev}
-          showNext={showNext}
-          onYearPress={() => {
-            setYearPageStart(calendarData.year - (calendarData.year % yearPageSize));
-            setViewMode('year');
-          }}
-          onMonthPress={() => {
-            setViewMode('month');
-          }}
-        />
-        <RangeDayGrid
-          calendarData={calendarData}
-          rangeStart={rangeStart}
-          rangeEnd={rangeEnd}
-          onSelectDate={onSelectDate}
-          minDate={minDate}
-          maxDate={maxDate}
-        />
-      </CalendarPanelFrame>
-    </CalendarViewSwitcher>
-  );
-};
+}: SingleCalendarProps) => (
+  <MonthPanel
+    displayDate={displayDate}
+    onSetDisplayDate={onSetDisplayDate}
+    onPrevMonth={() => {
+      onNavigateMonth(-1);
+    }}
+    onNextMonth={() => {
+      onNavigateMonth(1);
+    }}
+    showPrev={showPrev}
+    showNext={showNext}>
+    {(calendarData) => (
+      <RangeDayGrid
+        calendarData={calendarData}
+        rangeStart={rangeStart}
+        rangeEnd={rangeEnd}
+        onSelectDate={onSelectDate}
+        minDate={minDate}
+        maxDate={maxDate}
+      />
+    )}
+  </MonthPanel>
+);
 
 // ---------------------------------------------------------------------------
 // DualCalendarBody — two panels side-by-side on wide screens
@@ -269,34 +226,11 @@ const DualCalendarBody = ({
   minDate,
   maxDate,
 }: DualCalendarBodyProps) => {
-  const { knobProps } = useResolvedKnobs();
-  // v5 `sm` = minWidth 640 (`gtSm` died with the v5 media map):
-  // dual-calendar layout exactly when the panel floats (OVERLAY_BREAKPOINT).
-  const { sm: fullWidthMode } = useMedia();
-
-  const prevMonthDate = useMemo(() => {
-    const date = new Date(displayDate);
-    date.setDate(1);
-    date.setMonth(date.getMonth() - 1);
-    return date;
-  }, [displayDate]);
-
-  const handleNavigate = useCallback(
-    (months: number) => {
-      navigateMonth(months < 0 ? 'prev' : 'next');
-    },
-    [navigateMonth],
-  );
-
-  const handleSetDisplayForPrev = useCallback(
-    (date: Date) => {
-      const next = new Date(date);
-      next.setDate(1);
-      next.setMonth(next.getMonth() + 1);
-      setDisplayDate(next);
-    },
-    [setDisplayDate],
-  );
+  const { knobProps, fullWidthMode, prevMonthDate, handleNavigate, handleSetDisplayForPrev } = useDualCalendarLayout({
+    displayDate,
+    setDisplayDate,
+    navigateMonth,
+  });
 
   if (!fullWidthMode) {
     return (
@@ -352,9 +286,6 @@ const keepIfSameDay = (prev: Date | null, next: Date | null): Date | null => {
   }
   return prev !== null && next !== null && isSameDay(prev, next) ? prev : next;
 };
-
-const hasErrorValue = (error: string | boolean | undefined): boolean =>
-  error !== undefined && error !== false && error !== '';
 
 // Boundary parser for the untyped form/controlled value.
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- boundary parser: value arrives untyped from TanStack field state
@@ -440,52 +371,40 @@ const formatRange = (start: Date | null, end: Date | null): string => {
   return `${formatDate(start)} – ${formatDate(end)}`;
 };
 
+interface RangeOpenChangeDeps {
+  rangeStart: Date | null;
+  setDisplayDate: (date: Date) => void;
+  setOpen: (open: boolean) => void;
+  blurHandler?: () => void;
+}
+
+const applyRangeOpenChange = (
+  isOpen: boolean,
+  { rangeStart, setDisplayDate, setOpen, blurHandler }: RangeOpenChangeDeps,
+): void => {
+  // Re-seed the visible month from the current range on every open.
+  if (isOpen && rangeStart !== null) {
+    setDisplayDate(rangeStart);
+  }
+  setOpen(isOpen);
+  if (!isOpen) {
+    blurHandler?.();
+  }
+};
+
 // ---------------------------------------------------------------------------
 // DateRangePicker — main component
 // ---------------------------------------------------------------------------
 
-export const DateRangePicker = <
-  TParentData,
-  TName extends DeepKeys<TParentData>,
-  TFieldValidator extends Validator<DeepValue<TParentData, TName>> = undefined,
-  TFormValidator extends Validator<TParentData> = undefined,
-  TData extends DeepValue<TParentData, TName> = DeepValue<TParentData, TName>,
->(
-  props: DateRangePickerProps<TParentData, TName, TFieldValidator, TFormValidator, TData>,
-) => {
-  const hydrationTouch = useTouchSurface();
-  const {
-    defaultValue,
-    value: valueProp,
-    onChange,
-    form,
-    placeholder = t('Start date – End date'),
-    minDate,
-    maxDate,
-    disabled,
-    readOnly,
-    mode,
-    name,
-    preserveValue,
-    validators,
-    label,
-    labelProps,
-    error: errorProp,
-    helperText,
-    required,
-    size,
-    onBlur: _onBlur,
-    skeleton,
-    compact,
-    id: idProp,
-  } = useProps(props);
+interface RangeSelectionInput {
+  valueProp: unknown;
+  defaultValue: unknown;
+  minDate: Date | undefined;
+  maxDate: Date | undefined;
+}
 
-  const { resolvedForm, knobProps, id } = useFormField({ form, id: idProp, compact });
-  const resolvedValidators = useResolvedValidators(required, validators, label, name);
-  // SAFETY: `size` is a SizeTokens prop and knobProps.sizeToken is a size token; the union is only widened by the knob typing.
-  const resolvedSize = (size ?? knobProps.sizeToken) as SizeTokens;
-  const visualHeight = getFieldHeight(resolvedSize, 1, hydrationTouch);
-
+/** Open state, picked range, month navigation and the press/clear handlers. */
+const useRangeSelection = ({ valueProp, defaultValue, minDate, maxDate }: RangeSelectionInput) => {
   const initialRange = parseDateRange(valueProp ?? defaultValue);
   const [open, setOpen] = useState(false);
   const [rangeStart, setRangeStart] = useState<Date | null>(() => initialRange?.start ?? null);
@@ -543,37 +462,28 @@ export const DateRangePicker = <
 
   const handleSelectDate = useCallback(
     (date: Date, fieldChange?: RangeChange) => {
-      if (minDate && date < minDate) {
+      if (isOutOfBounds(date, minDate, maxDate)) {
         return;
       }
-      if (maxDate && date > maxDate) {
-        return;
-      }
-
-      if (rangeStart === null || rangeEnd !== null) {
+      const press = resolveRangePress(rangeStart, rangeEnd, date);
+      pickingRangeRef.current = press.kind === 'begin';
+      if (press.kind === 'begin') {
         // Begin a new range locally only — do not commit null to a controlled
         // parent (that would sync-wipe rangeStart before the end date is picked).
-        pickingRangeRef.current = true;
         setRangeStart(date);
         setRangeEnd(null);
         return;
       }
-
-      pickingRangeRef.current = false;
-      if (date < rangeStart) {
-        setRangeEnd(rangeStart);
-        setRangeStart(date);
-        fieldChange?.({ start: date, end: rangeStart });
-        closePopover();
-      } else if (isSameDay(date, rangeStart)) {
+      if (press.kind === 'cancel') {
         setRangeStart(null);
         setRangeEnd(null);
         fieldChange?.(null);
-      } else {
-        setRangeEnd(date);
-        fieldChange?.({ start: rangeStart, end: date });
-        closePopover();
+        return;
       }
+      setRangeStart(press.start);
+      setRangeEnd(press.end);
+      fieldChange?.({ start: press.start, end: press.end });
+      closePopover();
     },
     [rangeStart, rangeEnd, minDate, maxDate, closePopover],
   );
@@ -584,6 +494,67 @@ export const DateRangePicker = <
     setRangeEnd(null);
     fieldChange?.(null);
   }, []);
+
+  return {
+    open,
+    setOpen,
+    rangeStart,
+    rangeEnd,
+    displayDate,
+    setDisplayDate,
+    navigateMonth,
+    popoverRef,
+    openPicker,
+    adoptExternalValue,
+    handleSelectDate,
+    handleClear,
+  };
+};
+
+export const DateRangePicker = <
+  TParentData,
+  TName extends DeepKeys<TParentData>,
+  TFieldValidator extends Validator<DeepValue<TParentData, TName>> = undefined,
+  TFormValidator extends Validator<TParentData> = undefined,
+  TData extends DeepValue<TParentData, TName> = DeepValue<TParentData, TName>,
+>(
+  props: DateRangePickerProps<TParentData, TName, TFieldValidator, TFormValidator, TData>,
+) => {
+  const hydrationTouch = useTouchSurface();
+  const bound = useBoundField(props);
+  const {
+    defaultValue,
+    value: valueProp,
+    onChange,
+    placeholder = t('Start date – End date'),
+    minDate,
+    maxDate,
+    disabled,
+    readOnly,
+    label,
+    required,
+    size,
+    knobProps,
+    id,
+  } = bound;
+  // SAFETY: `size` is a SizeTokens prop and knobProps.sizeToken is a size token; the union is only widened by the knob typing.
+  const resolvedSize = (size ?? knobProps.sizeToken) as SizeTokens;
+  const visualHeight = getFieldHeight(resolvedSize, 1, hydrationTouch);
+
+  const {
+    open,
+    setOpen,
+    rangeStart,
+    rangeEnd,
+    displayDate,
+    setDisplayDate,
+    navigateMonth,
+    popoverRef,
+    openPicker,
+    adoptExternalValue,
+    handleSelectDate,
+    handleClear,
+  } = useRangeSelection({ valueProp, defaultValue, minDate, maxDate });
 
   const calendarContent = (fieldChange?: RangeChange) => (
     <DualCalendarBody
@@ -612,14 +583,7 @@ export const DateRangePicker = <
       );
     }
     const handleOpenChange = (isOpen: boolean) => {
-      // Re-seed the visible month from the current range on every open.
-      if (isOpen && rangeStart !== null) {
-        setDisplayDate(rangeStart);
-      }
-      setOpen(isOpen);
-      if (!isOpen) {
-        blurHandler?.();
-      }
+      applyRangeOpenChange(isOpen, { rangeStart, setDisplayDate, setOpen, blurHandler });
     };
     return (
       <DatePickerPopoverShell
@@ -655,81 +619,28 @@ export const DateRangePicker = <
     );
   };
 
-  // Render skeleton placeholder (after all hooks)
-  if (skeleton) {
-    return (
-      <RangeSkeleton
-        id={id}
-        label={label}
-        size={size}
-        knobProps={knobProps}
-        resolvedSize={resolvedSize}
-        visualHeight={visualHeight}
-      />
-    );
-  }
-
-  if (resolvedForm == null || name == null || name === '') {
-    return (
-      <FieldLayout
-        id={id}
-        label={label}
-        labelProps={labelProps}
-        error={errorProp}
-        helperText={helperText}
-        required={required}
-        size={size}
-        knobProps={knobProps}
-        // FieldLayout owns the dimWhole assembly dim (keepLabel pins
-        // the sibling label/helper readable) — it needs the disabled state.
-        disabled={disabled}>
-        <InputParts size={resolvedSize}>{renderPopover(hasErrorValue(errorProp), undefined, onChange)}</InputParts>
-      </FieldLayout>
-    );
-  }
-
   return (
-    <Field
-      defaultValue={defaultValue}
-      form={resolvedForm}
-      mode={mode}
-      name={name}
-      preserveValue={preserveValue}
-      validators={resolvedValidators}>
-      {(field) => {
-        const resolvedError = getFieldError(field, errorProp);
-
-        return (
-          <>
-            {/* Form branch displays from `rangeStart`/`rangeEnd` — keep them
-                synced to the live field value (late seeds / programmatic
-                updates). */}
-            <FieldValueSync
-              value={field.state.value}
-              onSync={adoptExternalValue}
-            />
-            <FieldLayout
-              id={id}
-              label={label}
-              labelProps={labelProps}
-              error={resolvedError}
-              helperText={helperText}
-              required={required}
-              size={size}
-              knobProps={knobProps}
-              // See standalone branch — FieldLayout carries dimWhole.
-              disabled={disabled}>
-              <InputParts size={resolvedSize}>
-                {renderPopover(
-                  hasErrorValue(resolvedError),
-                  mergeFieldHandler(field, 'handleBlur', _onBlur),
-                  mergeFieldHandler(field, 'handleChange'),
-                )}
-              </InputParts>
-            </FieldLayout>
-          </>
-        );
-      }}
-    </Field>
+    <PickerFieldShell<DateRange | null>
+      bound={bound}
+      inputSize={resolvedSize}
+      renderSkeleton={() => (
+        <RangeSkeleton
+          id={id}
+          label={label}
+          size={size}
+          knobProps={knobProps}
+          resolvedSize={resolvedSize}
+          visualHeight={visualHeight}
+        />
+      )}
+      standaloneChange={onChange}
+      renderSync={(value) => (
+        <FieldValueSync
+          value={value}
+          onSync={adoptExternalValue}
+        />
+      )}
+      renderControl={renderPopover}
+    />
   );
 };

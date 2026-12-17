@@ -6,10 +6,9 @@
  */
 
 import type { Meta } from '@storybook/react-native-web-vite';
-import { YStack } from 'tamagui';
 
-import type { DataTableColumn, FilterableField, TableFilter } from '../../types';
-import { DataTable } from '../DataTable';
+import type { FilterableField, TableFilter } from '../../types';
+import { FilterPeopleTable, departmentField, emailContains } from '../story-fixtures/filter-people';
 
 const meta: Meta = {
   title: 'Table/DataTableFilterChips',
@@ -27,46 +26,7 @@ const meta: Meta = {
 
 export default meta;
 
-interface Person {
-  id: number;
-  firstName: string;
-  age: number;
-  email: string;
-  department: string;
-}
-
-const people: Person[] = [
-  { id: 1, firstName: 'Ada', age: 36, email: 'ada@corp.com', department: 'Engineering' },
-  { id: 2, firstName: 'Grace', age: 45, email: 'grace@corp.com', department: 'Engineering' },
-  { id: 3, firstName: 'Alan', age: 41, email: 'alan@other.org', department: 'Marketing' },
-  { id: 4, firstName: 'Katherine', age: 29, email: 'kate@corp.com', department: 'Design' },
-];
-
-const columns: DataTableColumn<Person>[] = [
-  { accessorKey: 'firstName', header: 'First Name' },
-  { accessorKey: 'age', header: 'Age' },
-];
-
-const filterableFields: FilterableField[] = [
-  { id: 'email', label: 'Email', type: 'text' },
-  {
-    id: 'department',
-    label: 'Department',
-    type: 'select',
-    options: [
-      { label: 'Engineering', value: 'Engineering' },
-      { label: 'Marketing', value: 'Marketing' },
-      { label: 'Design', value: 'Design' },
-    ],
-  },
-];
-
-const emailContains = (value: string): TableFilter => ({
-  id: 'flt-email',
-  columnId: 'email',
-  value: { operator: 'contains', value },
-  label: 'Email',
-});
+const filterableFields: FilterableField[] = [{ id: 'email', label: 'Email', type: 'text' }, departmentField];
 
 const departmentIs = (value: string): TableFilter => ({
   id: 'flt-department',
@@ -76,19 +36,11 @@ const departmentIs = (value: string): TableFilter => ({
 });
 
 const ChipTable = ({ initialFilters }: { initialFilters: TableFilter[] }) => (
-  <YStack
-    padding="$4"
-    width="100%">
-    <DataTable
-      data={people}
-      columns={columns}
-      filterableFields={filterableFields}
-      enableFiltering
-      enableGlobalSearch
-      initialState={{ filters: initialFilters }}
-      aria-label="People with filter chips"
-    />
-  </YStack>
+  <FilterPeopleTable
+    filterableFields={filterableFields}
+    ariaLabel="People with filter chips"
+    initialFilters={initialFilters}
+  />
 );
 
 export const Default = {

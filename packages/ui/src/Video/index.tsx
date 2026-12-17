@@ -1,11 +1,14 @@
 import { useResolvedKnobs } from '@repo/theme';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { YStack } from 'tamagui';
 import type { TamaguiElement } from 'tamagui';
 
 import { PlayerChrome } from './PlayerChrome';
 import type { VideoProps } from './types';
+import { stageKeyAction } from './video-keys';
+import type { StageKeyAction } from './video-keys';
 import { VideoCaption, VideoFrame, mediaTileFrameProps } from './VideoFrame';
 
 export type { VideoProps } from './types';
@@ -37,24 +40,26 @@ const isStageFullscreen = (stage: HTMLElement | null): boolean => {
   return document.fullscreenElement === stage || doc.webkitFullscreenElement === stage;
 };
 
+type VendorDocument = Document & { webkitExitFullscreen?: () => Promise<void> | void };
+type VendorStage = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
+
+const exitFullscreen = async () => {
+  // SAFETY: the webkit-prefixed members are optional vendor extensions absent from lib.dom.
+  const doc = document as VendorDocument;
+  await ('exitFullscreen' in document ? document.exitFullscreen() : doc.webkitExitFullscreen?.());
+};
+
+const requestFullscreen = async (stage: HTMLElement) => {
+  // SAFETY: `webkitRequestFullscreen` is an optional vendor extension absent from lib.dom.
+  const el = stage as VendorStage;
+  await ('requestFullscreen' in stage ? stage.requestFullscreen() : el.webkitRequestFullscreen?.());
+};
+
 const toggleStageFullscreen = async (stage: HTMLElement | null) => {
   if (!stage || typeof document === 'undefined') {
     return;
   }
-  // SAFETY: the webkit-prefixed members are optional vendor extensions absent from lib.dom.
-  const doc = document as Document & {
-    webkitExitFullscreen?: () => Promise<void> | void;
-    webkitFullscreenElement?: Element | null;
-  };
-  // SAFETY: `webkitRequestFullscreen` is an optional vendor extension absent from lib.dom.
-  const el = stage as HTMLElement & {
-    webkitRequestFullscreen?: () => Promise<void> | void;
-  };
-  if (isStageFullscreen(stage)) {
-    await ('exitFullscreen' in document ? document.exitFullscreen() : doc.webkitExitFullscreen?.());
-    return;
-  }
-  await ('requestFullscreen' in stage ? stage.requestFullscreen() : el.webkitRequestFullscreen?.());
+  await (isStageFullscreen(stage) ? exitFullscreen() : requestFullscreen(stage));
 };
 
 /** Autoplay-policy and interrupted-play rejections are expected; playback state follows the media events. */
@@ -66,56 +71,17 @@ const ignoreRejection = async (pending: Promise<void> | undefined) => {
   }
 };
 
-type KeyCommand =
-  | 'togglePlay'
-  | 'seekBack'
-  | 'seekForward'
-  | 'toggleMuted'
-  | 'toggleFullscreen'
-  | 'seekStart'
-  | 'seekEnd';
-
-const SEEK_STEP_SECONDS = 5;
-
-const keyCommandFor = (key: string): KeyCommand | undefined => {
-  switch (key) {
-    case ' ':
-    case 'k':
-    case 'K': {
-      return 'togglePlay';
-    }
-    case 'ArrowLeft': {
-      return 'seekBack';
-    }
-    case 'ArrowRight': {
-      return 'seekForward';
-    }
-    case 'm':
-    case 'M': {
-      return 'toggleMuted';
-    }
-    case 'f':
-    case 'F': {
-      return 'toggleFullscreen';
-    }
-    case 'Home': {
-      return 'seekStart';
-    }
-    case 'End': {
-      return 'seekEnd';
-    }
-    default: {
-      return undefined;
-    }
-  }
-};
-
 interface MediaSetters {
   setPlaying: (playing: boolean) => void;
   setCurrentTime: (time: number) => void;
   setDuration: (duration: number) => void;
   setMuted: (muted: boolean) => void;
 }
+
+const syncMediaElement = (el: HTMLVideoElement, { muted, loop }: { muted: boolean; loop: boolean }) => {
+  el.muted = muted;
+  el.loop = loop;
+};
 
 /** Mirror the media element's state into React state; returns the unbind function. */
 const bindMediaListeners = (
@@ -202,42 +168,110 @@ const useAutoHideChrome = (controls: boolean, playing: boolean) => {
   return { held, bumpChrome };
 };
 
-/**
- * General-purpose video surface for desk / docs (gallery Video).
- * Web uses a native `<video>` with house overlay chrome (YouTube / Media
- * Chrome / AVKit transport). Native playback lives in `index.native.tsx`
- * behind an optional `expo-video` peer so web-only consumers stay light.
- */
-export const Video = ({
-  src,
-  children,
-  muted: mutedProp = false,
-  autoPlay = false,
-  controls = true,
-  loop = false,
-  poster,
-  title,
-  compact,
-  ...props
-}: VideoProps) => {
-  const { t } = useTranslation();
-  const { knobProps } = useResolvedKnobs({ component: 'Video', compact });
-  const stageRef = useRef<TamaguiElement>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
+interface VideoActions {
+  togglePlay: () => void;
+  onSeek: (time: number) => void;
+  toggleMuted: () => void;
+  toggleFullscreen: () => void;
+}
 
+/** Imperative transport over the web `<video>`: play, seek, mute, fullscreen. */
+const useVideoActions = (
+  videoRef: RefObject<HTMLVideoElement | null>,
+  stageRef: RefObject<TamaguiElement | null>,
+  setCurrentTime: (time: number) => void,
+  setMuted: (muted: boolean) => void,
+  bumpChrome: () => void,
+): VideoActions => {
+  const togglePlay = useCallback(() => {
+    const el = videoRef.current;
+    if (!el) {
+      return;
+    }
+    bumpChrome();
+    if (el.paused) {
+      void ignoreRejection(el.play());
+    } else {
+      el.pause();
+    }
+  }, [bumpChrome, videoRef]);
+
+  const onSeek = useCallback(
+    (time: number) => {
+      const el = videoRef.current;
+      if (!el || !Number.isFinite(time)) {
+        return;
+      }
+      el.currentTime = time;
+      setCurrentTime(time);
+    },
+    [setCurrentTime, videoRef],
+  );
+
+  const toggleMuted = useCallback(() => {
+    const el = videoRef.current;
+    if (!el) {
+      return;
+    }
+    el.muted = !el.muted;
+    setMuted(el.muted);
+  }, [setMuted, videoRef]);
+
+  const toggleFullscreen = useCallback(() => {
+    const node = stageRef.current;
+    const stage = node instanceof HTMLElement ? node : (asVideoElement(node)?.parentElement ?? null);
+    void ignoreRejection(toggleStageFullscreen(stage));
+  }, [stageRef]);
+
+  return { togglePlay, onSeek, toggleMuted, toggleFullscreen };
+};
+
+interface StageKeyEvent {
+  key?: string;
+  preventDefault?: () => void;
+  target?: EventTarget | null;
+  currentTarget?: EventTarget | null;
+}
+
+const runStageAction = (
+  action: StageKeyAction,
+  { togglePlay, onSeek, toggleMuted, toggleFullscreen }: VideoActions,
+) => {
+  if (action.type === 'seek') {
+    onSeek(action.time);
+    return;
+  }
+  const commands = { togglePlay, toggleMuted, toggleFullscreen };
+  commands[action.command]();
+};
+
+/** Keyboard transport on the stage (YouTube / Media Chrome bindings). */
+const useStageKeyDown = (controls: boolean, videoRef: RefObject<HTMLVideoElement | null>, actions: VideoActions) =>
+  useCallback(
+    (e: StageKeyEvent) => {
+      const action = stageKeyAction(e, videoRef.current, controls);
+      if (action) {
+        e.preventDefault?.();
+        runStageAction(action, actions);
+      }
+    },
+    [actions, controls, videoRef],
+  );
+
+/** Mirror the media element's state into React state, and track fullscreen changes. */
+const useMediaState = (
+  src: string,
+  loop: boolean,
+  mutedProp: boolean,
+  autoPlay: boolean,
+  videoRef: RefObject<HTMLVideoElement | null>,
+  stageRef: RefObject<TamaguiElement | null>,
+) => {
   const [playing, setPlaying] = useState(autoPlay);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [muted, setMuted] = useState(mutedProp);
   const [fullscreen, setFullscreen] = useState(false);
-  const [hovering, setHovering] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const [seeking, setSeeking] = useState(false);
-
-  const { held, bumpChrome } = useAutoHideChrome(controls, playing);
-  const interacting = hovering || focused || seeking;
-  const chromeActive = !playing || interacting || held;
-  const chromeVisible = controls && chromeActive;
 
   const [seenMutedProp, setSeenMutedProp] = useState(mutedProp);
   if (seenMutedProp !== mutedProp) {
@@ -249,11 +283,10 @@ export const Video = ({
     const el = src === '' ? null : (videoRef.current ?? asVideoElement(stageRef.current));
     videoRef.current = el;
     if (el) {
-      el.muted = muted;
-      el.loop = loop;
+      syncMediaElement(el, { muted, loop });
     }
     return el ? bindMediaListeners(el, { setPlaying, setCurrentTime, setDuration, setMuted }) : undefined;
-  }, [src, loop, muted]);
+  }, [src, loop, muted, videoRef, stageRef]);
 
   useEffect(() => {
     const stage = src !== '' && stageRef.current instanceof HTMLElement ? stageRef.current : null;
@@ -267,107 +300,75 @@ export const Video = ({
       document.removeEventListener('fullscreenchange', onFs);
       document.removeEventListener('webkitfullscreenchange', onFs);
     };
-  }, [src]);
+  }, [src, stageRef]);
 
-  const togglePlay = useCallback(() => {
-    const el = videoRef.current;
-    if (!el) {
-      return;
-    }
-    bumpChrome();
-    if (el.paused) {
-      void ignoreRejection(el.play());
-    } else {
-      el.pause();
-    }
-  }, [bumpChrome]);
+  return { playing, currentTime, duration, muted, fullscreen, setCurrentTime, setMuted };
+};
 
-  const onSeek = useCallback((time: number) => {
-    const el = videoRef.current;
-    if (!el || !Number.isFinite(time)) {
-      return;
-    }
-    el.currentTime = time;
-    setCurrentTime(time);
-  }, []);
+/** Everything the web player needs: refs, media state, chrome visibility and the transport actions. */
+const useVideoController = ({
+  src,
+  autoPlay,
+  loop,
+  mutedProp,
+  controls,
+}: {
+  src: string;
+  autoPlay: boolean;
+  loop: boolean;
+  mutedProp: boolean;
+  controls: boolean;
+}) => {
+  const stageRef = useRef<TamaguiElement>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const media = useMediaState(src, loop, mutedProp, autoPlay, videoRef, stageRef);
+  const { playing, setCurrentTime, setMuted } = media;
+  const [hovering, setHovering] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [seeking, setSeeking] = useState(false);
 
-  const toggleMuted = useCallback(() => {
-    const el = videoRef.current;
-    if (!el) {
-      return;
-    }
-    el.muted = !el.muted;
-    setMuted(el.muted);
-  }, []);
+  const { held, bumpChrome } = useAutoHideChrome(controls, playing);
+  const engaged = hovering || focused || seeking || held;
+  const chromeVisible = controls && (!playing || engaged);
 
-  const toggleFullscreen = useCallback(() => {
-    const node = stageRef.current;
-    const stage = node instanceof HTMLElement ? node : (asVideoElement(node)?.parentElement ?? null);
-    void ignoreRejection(toggleStageFullscreen(stage));
-  }, []);
+  const actions = useVideoActions(videoRef, stageRef, setCurrentTime, setMuted, bumpChrome);
+  const onStageKeyDown = useStageKeyDown(controls, videoRef, actions);
 
-  const onStageKeyDown = useCallback(
-    (e: {
-      key?: string;
-      preventDefault?: () => void;
-      target?: EventTarget | null;
-      currentTarget?: EventTarget | null;
-    }) => {
-      if (!controls) {
-        return;
-      }
-      const target = e.target instanceof Element ? e.target : null;
-      if (target && target !== e.currentTarget && target.closest("[role='slider'], [role='button'], button")) {
-        return;
-      }
-      const el = videoRef.current;
-      if (!el) {
-        return;
-      }
-      const command = keyCommandFor(e.key ?? '');
-      if (command === undefined) {
-        return;
-      }
-      e.preventDefault?.();
-      const position = el.currentTime || 0;
-      switch (command) {
-        case 'togglePlay': {
-          togglePlay();
-          break;
-        }
-        case 'seekBack': {
-          onSeek(Math.max(0, position - SEEK_STEP_SECONDS));
-          break;
-        }
-        case 'seekForward': {
-          onSeek(Math.min(el.duration || 0, position + SEEK_STEP_SECONDS));
-          break;
-        }
-        case 'toggleMuted': {
-          toggleMuted();
-          break;
-        }
-        case 'toggleFullscreen': {
-          toggleFullscreen();
-          break;
-        }
-        case 'seekStart': {
-          onSeek(0);
-          break;
-        }
-        case 'seekEnd': {
-          onSeek(el.duration || 0);
-          break;
-        }
-        default: {
-          break;
-        }
-      }
-    },
-    [controls, onSeek, toggleFullscreen, toggleMuted, togglePlay],
-  );
+  return {
+    stageRef,
+    videoRef,
+    media,
+    chromeVisible,
+    bumpChrome,
+    actions,
+    onStageKeyDown,
+    chromeHandlers: { onHoverChange: setHovering, onFocusChange: setFocused, onSeekingChange: setSeeking },
+  };
+};
 
-  const mediaStage = src ? (
+type VideoController = ReturnType<typeof useVideoController>;
+
+interface VideoStageProps {
+  player: VideoController;
+  knobProps: ReturnType<typeof useResolvedKnobs>['knobProps'];
+  src: string;
+  autoPlay: boolean;
+  loop: boolean;
+  controls: boolean;
+  poster: string | undefined;
+  title: string | undefined;
+}
+
+const VideoStage = ({ player, knobProps, src, autoPlay, loop, controls, poster, title }: VideoStageProps) => {
+  const { t } = useTranslation();
+  const { stageRef, videoRef, media, chromeVisible, bumpChrome, actions, onStageKeyDown, chromeHandlers } = player;
+  const {
+    togglePlay: handleTogglePlay,
+    onSeek: handleSeek,
+    toggleMuted: handleToggleMuted,
+    toggleFullscreen: handleToggleFullscreen,
+  } = actions;
+  return (
     <YStack
       ref={stageRef}
       position="relative"
@@ -383,7 +384,7 @@ export const Video = ({
         onKeyDown: onStageKeyDown,
         onPointerMove: controls ? bumpChrome : undefined,
       }}
-      onPress={controls ? togglePlay : undefined}>
+      onPress={controls ? handleTogglePlay : undefined}>
       <YStack
         render="video"
         ref={(node: TamaguiElement | null) => {
@@ -393,7 +394,7 @@ export const Video = ({
         src={src}
         autoPlay={autoPlay}
         playsInline
-        muted={muted}
+        muted={media.muted}
         loop={loop}
         poster={poster}
         preload="metadata"
@@ -409,32 +410,44 @@ export const Video = ({
       />
       {controls ? (
         <PlayerChrome
-          playing={playing}
-          currentTime={currentTime}
-          duration={duration}
-          muted={muted}
-          fullscreen={fullscreen}
+          playing={media.playing}
+          currentTime={media.currentTime}
+          duration={media.duration}
+          muted={media.muted}
+          fullscreen={media.fullscreen}
           visible={chromeVisible}
-          onTogglePlay={togglePlay}
-          onSeek={onSeek}
-          onToggleMuted={toggleMuted}
-          onToggleFullscreen={toggleFullscreen}
-          onHoverChange={setHovering}
-          onFocusChange={setFocused}
-          onSeekingChange={setSeeking}
+          onTogglePlay={handleTogglePlay}
+          onSeek={handleSeek}
+          onToggleMuted={handleToggleMuted}
+          onToggleFullscreen={handleToggleFullscreen}
+          {...chromeHandlers}
         />
       ) : null}
     </YStack>
-  ) : (
-    <YStack
-      overflow="hidden"
-      width="100%"
-      aspectRatio={16 / 9}
-      {...mediaTileFrameProps(knobProps)}
-      justifyContent="center"
-      alignItems="center"
-    />
   );
+};
+
+/**
+ * General-purpose video surface for desk / docs (gallery Video).
+ * Web uses a native `<video>` with house overlay chrome (YouTube / Media
+ * Chrome / AVKit transport). Native playback lives in `index.native.tsx`
+ * behind an optional `expo-video` peer so web-only consumers stay light.
+ */
+export const Video = (allProps: VideoProps) => {
+  const {
+    src,
+    children,
+    muted: mutedProp = false,
+    autoPlay = false,
+    controls = true,
+    loop = false,
+    poster,
+    title,
+    compact,
+    ...props
+  } = allProps;
+  const { knobProps } = useResolvedKnobs({ component: 'Video', compact });
+  const player = useVideoController({ src, autoPlay, loop, mutedProp, controls });
 
   return (
     <VideoFrame
@@ -443,7 +456,27 @@ export const Video = ({
       marginVertical={knobProps.gapLg.gap}
       {...knobProps.gap}
       {...props}>
-      {mediaStage}
+      {src ? (
+        <VideoStage
+          player={player}
+          knobProps={knobProps}
+          src={src}
+          autoPlay={autoPlay}
+          loop={loop}
+          controls={controls}
+          poster={poster}
+          title={title}
+        />
+      ) : (
+        <YStack
+          overflow="hidden"
+          width="100%"
+          aspectRatio={16 / 9}
+          {...mediaTileFrameProps(knobProps)}
+          justifyContent="center"
+          alignItems="center"
+        />
+      )}
       {children == null ? null : <VideoCaption>{children}</VideoCaption>}
     </VideoFrame>
   );

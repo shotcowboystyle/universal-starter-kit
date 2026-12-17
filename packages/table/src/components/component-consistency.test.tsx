@@ -25,7 +25,7 @@ describe('Component Consistency', () => {
     // The operator/value editor is shared between the column funnel and the
     // toolbar filter surface (LC-16) — the Select lives there now.
     const editorSource = readSource('FilterOperatorValueEditor/index.tsx');
-    expect(editorSource).toMatch(/@multiplatform\.one\/forms/u);
+    expect(editorSource).toMatch(/@repo\/forms/u);
     expect(editorSource).toMatch(/Select/u);
 
     // ColumnHeaderFilter consumes the shared editor rather than re-composing.
@@ -46,7 +46,7 @@ describe('Component Consistency', () => {
     const source = readSource('DataTableGrouping/index.tsx');
 
     // Should import Select from @repo/forms
-    expect(source).toMatch(/@multiplatform\.one\/forms/u);
+    expect(source).toMatch(/@repo\/forms/u);
 
     // Should NOT contain raw HTML <select> elements
     expect(source).not.toMatch(/<select[\s>]/u);
@@ -59,7 +59,7 @@ describe('Component Consistency', () => {
     const source = readSource('DataTableToolbar/index.tsx');
 
     // Should import Input from @repo/forms
-    expect(source).toMatch(/@multiplatform\.one\/forms/u);
+    expect(source).toMatch(/@repo\/forms/u);
 
     // Should NOT import Input from tamagui (styled wrapper around TInput is acceptable
     // only if TInput is NOT used as a standalone input component)

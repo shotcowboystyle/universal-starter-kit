@@ -173,33 +173,61 @@ interface PopupBodyProps {
   children: ReactNode;
 }
 
+interface PopupHeaderProps {
+  title: ReactNode;
+  showCloseButton: boolean;
+  closePx: number;
+}
+
+const PopupHeader = ({ title, showCloseButton, closePx }: PopupHeaderProps) => {
+  const { knobProps } = useResolvedKnobs();
+  const hasTitle = Boolean(title);
+  if (!(hasTitle || showCloseButton)) {
+    return null;
+  }
+  return (
+    <Unspaced>
+      <XStack
+        justifyContent="space-between"
+        alignItems="center"
+        paddingRight={showCloseButton ? closePx : undefined}
+        minHeight={showCloseButton ? closePx : undefined}>
+        {hasTitle ? (
+          <YStack flex={1}>
+            <Dialog.Title {...knobProps.heading}>{title}</Dialog.Title>
+          </YStack>
+        ) : null}
+      </XStack>
+    </Unspaced>
+  );
+};
+
+const PopupDescription = ({ description }: { description: ReactNode }) => {
+  const { knobProps } = useResolvedKnobs();
+  const hasDescription = Boolean(description);
+  if (!hasDescription) {
+    return (
+      <VisuallyHidden>
+        <Dialog.Description> </Dialog.Description>
+      </VisuallyHidden>
+    );
+  }
+  return (
+    <Dialog.Description
+      {...knobProps.body}
+      {...knobProps.label}
+      color={formCommonColors.muted}>
+      {description}
+    </Dialog.Description>
+  );
+};
+
 const PopupBody = ({ title, description, footer, size, showCloseButton, onClose, children }: PopupBodyProps) => {
   const { knobProps } = useResolvedKnobs();
   const { knobProps: nestedKnobs } = useResolvedKnobs({ compact: true });
-  const closePx = nestedKnobs.nestedControl.px;
-  const hasTitle = Boolean(title);
-  const hasDescription = Boolean(description);
-  const hasFooter = Boolean(footer);
   const fill = size === 'fullscreen' ? 1 : undefined;
-
-  const headerContent =
-    hasTitle || showCloseButton ? (
-      <Unspaced>
-        <XStack
-          justifyContent="space-between"
-          alignItems="center"
-          paddingRight={showCloseButton ? closePx : undefined}
-          minHeight={showCloseButton ? closePx : undefined}>
-          {hasTitle ? (
-            <YStack flex={1}>
-              <Dialog.Title {...knobProps.heading}>{title}</Dialog.Title>
-            </YStack>
-          ) : null}
-        </XStack>
-      </Unspaced>
-    ) : null;
-
-  const footerContent = hasFooter ? <YStack paddingTop="$2">{footer}</YStack> : null;
+  const hasTitle = Boolean(title);
+  const hasFooter = Boolean(footer);
 
   return (
     <YStack
@@ -211,21 +239,14 @@ const PopupBody = ({ title, description, footer, size, showCloseButton, onClose,
           <Dialog.Title>Dialog</Dialog.Title>
         </VisuallyHidden>
       )}
-      {headerContent}
-      {hasDescription ? (
-        <Dialog.Description
-          {...knobProps.body}
-          {...knobProps.label}
-          color={formCommonColors.muted}>
-          {description}
-        </Dialog.Description>
-      ) : (
-        <VisuallyHidden>
-          <Dialog.Description> </Dialog.Description>
-        </VisuallyHidden>
-      )}
+      <PopupHeader
+        title={title}
+        showCloseButton={showCloseButton}
+        closePx={nestedKnobs.nestedControl.px}
+      />
+      <PopupDescription description={description} />
       <YStack flex={fill}>{children}</YStack>
-      {footerContent}
+      {hasFooter ? <YStack paddingTop="$2">{footer}</YStack> : null}
       {showCloseButton ? <PopupCloseButton onPress={onClose} /> : null}
     </YStack>
   );
@@ -360,6 +381,46 @@ const SheetFace = ({
   );
 };
 
+// Dialog.Trigger is the wrapper View (tabIndex -1), not the painted Button.
+// Prevent Radix restoring there so useReturnFocusOnClose can return to the opener.
+const preventCloseAutoFocus = (event: Event) => {
+  event.preventDefault();
+};
+
+const ModalDialogShell = ({
+  open,
+  onOpenChange,
+  trigger,
+  disabled,
+  children,
+}: Pick<PopupFaceProps, 'open' | 'onOpenChange' | 'trigger' | 'disabled'> & { children: ReactNode }) => {
+  const { knobProps } = useResolvedKnobs();
+  return (
+    <Dialog
+      modal
+      open={open}
+      onOpenChange={onOpenChange}>
+      <PopupTrigger
+        trigger={trigger}
+        disabled={disabled}
+        onOpenChange={onOpenChange}
+        inDialog
+      />
+
+      <Dialog.Portal zIndex={zIndex.dropdown}>
+        <Dialog.Overlay
+          key="overlay"
+          backgroundColor="$shadow6"
+          transition={knobProps.transition}
+          enterStyle={{ opacity: 0 }}
+          exitStyle={{ opacity: 0 }}
+        />
+        {children}
+      </Dialog.Portal>
+    </Dialog>
+  );
+};
+
 const DrawerFace = ({ open, onOpenChange, trigger, disabled, size, body }: PopupFaceProps) => {
   const { knobProps } = useResolvedKnobs();
   const rtl = readRtl();
@@ -382,131 +443,135 @@ const DrawerFace = ({ open, onOpenChange, trigger, disabled, size, body }: Popup
       };
   const slideFromEnd = rtl ? -24 : 24;
   return (
-    <Dialog
-      modal
+    <ModalDialogShell
       open={open}
-      onOpenChange={onOpenChange}>
-      <PopupTrigger
-        trigger={trigger}
-        disabled={disabled}
-        onOpenChange={onOpenChange}
-        inDialog
-      />
-
-      <Dialog.Portal zIndex={zIndex.dropdown}>
-        <Dialog.Overlay
-          key="overlay"
-          backgroundColor="$shadow6"
-          transition={knobProps.transition}
-          enterStyle={{ opacity: 0 }}
-          exitStyle={{ opacity: 0 }}
-        />
-        <Dialog.Content
-          key="content"
-          unstyled
-          position="fixed"
-          top={0}
-          bottom={0}
-          {...(rtl ? { left: 0 } : { right: 0 })}
-          height="100%"
-          width={drawerWidth}
-          maxHeight="100%"
-          margin={0}
-          x={0}
-          y={0}
-          pointerEvents="auto"
-          tabIndex={-1}
-          data-testid="adaptive-popup-surface"
-          data-adaptive-popup-mode="drawer"
-          data-popup-ground="$background"
-          data-drawer-gap="0"
-          data-drawer-edge="inline-end"
-          data-popup-width={String(drawerWidth)}
-          data-drawer-attached-radius="0"
-          {...knobProps.elevatedSurface}
-          {...drawerRadiusRest}
-          {...drawerRadius}
-          elevate={false}
-          elevation={knobProps.elevatedSurface.elevation}
-          backgroundColor="$background"
-          {...overlayFrameFocus}
-          transition={knobProps.transition}
-          animateOnly={['transform', 'opacity']}
-          enterStyle={{ opacity: 0, x: slideFromEnd }}
-          exitStyle={{ opacity: 0, x: slideFromEnd }}
-          {...knobProps.panelPadding}
-          onOpenAutoFocus={focusFirstField}
-          onCloseAutoFocus={(event) => {
-            // Dialog.Trigger is the wrapper View (tabIndex -1), not
-            // the painted Button. Prevent Radix restoring there so
-            // useReturnFocusOnClose can return to the opener.
-            event.preventDefault();
-          }}>
-          {body}
-          <DialogShowFocus onOpenAutoFocus={focusFirstField} />
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog>
+      onOpenChange={onOpenChange}
+      trigger={trigger}
+      disabled={disabled}>
+      <Dialog.Content
+        key="content"
+        unstyled
+        position="fixed"
+        top={0}
+        bottom={0}
+        {...(rtl ? { left: 0 } : { right: 0 })}
+        height="100%"
+        width={drawerWidth}
+        maxHeight="100%"
+        margin={0}
+        x={0}
+        y={0}
+        pointerEvents="auto"
+        tabIndex={-1}
+        data-testid="adaptive-popup-surface"
+        data-adaptive-popup-mode="drawer"
+        data-popup-ground="$background"
+        data-drawer-gap="0"
+        data-drawer-edge="inline-end"
+        data-popup-width={String(drawerWidth)}
+        data-drawer-attached-radius="0"
+        {...knobProps.elevatedSurface}
+        {...drawerRadiusRest}
+        {...drawerRadius}
+        elevate={false}
+        elevation={knobProps.elevatedSurface.elevation}
+        backgroundColor="$background"
+        {...overlayFrameFocus}
+        transition={knobProps.transition}
+        animateOnly={['transform', 'opacity']}
+        enterStyle={{ opacity: 0, x: slideFromEnd }}
+        exitStyle={{ opacity: 0, x: slideFromEnd }}
+        {...knobProps.panelPadding}
+        onOpenAutoFocus={focusFirstField}
+        onCloseAutoFocus={preventCloseAutoFocus}>
+        {body}
+        <DialogShowFocus onOpenAutoFocus={focusFirstField} />
+      </Dialog.Content>
+    </ModalDialogShell>
   );
 };
 
 const DialogFace = ({ open, onOpenChange, trigger, disabled, size, body }: PopupFaceProps) => {
   const { knobProps } = useResolvedKnobs();
   return (
-    <Dialog
-      modal
+    <ModalDialogShell
       open={open}
-      onOpenChange={onOpenChange}>
-      <PopupTrigger
-        trigger={trigger}
-        disabled={disabled}
-        onOpenChange={onOpenChange}
-        inDialog
-      />
-
-      <Dialog.Portal zIndex={zIndex.dropdown}>
-        <Dialog.Overlay
-          key="overlay"
-          backgroundColor="$shadow6"
-          transition={knobProps.transition}
-          enterStyle={{ opacity: 0 }}
-          exitStyle={{ opacity: 0 }}
-        />
-        <Dialog.Content
-          key="content"
-          // Dialog.Content's styled base bakes in `elevate: true` (plus its
-          // own bg/border/radius/padding); `unstyled` drops that so the
-          // elevatedSurface knob recipe (SF-OVERLAY/E-OVERLAY) is the only
-          // surface source and elevation `none` actually flattens.
-          unstyled
-          position="relative"
-          pointerEvents="auto"
-          tabIndex={-1}
-          data-testid="adaptive-popup-surface"
-          data-adaptive-popup-mode="dialog"
-          {...knobProps.elevatedSurface}
-          {...overlayFrameFocus}
-          transition={knobProps.transition}
-          animateOnly={['transform', 'opacity']}
-          enterStyle={{ opacity: 0, scale: 0.96, y: -10 }}
-          exitStyle={{ opacity: 0, scale: 0.96, y: -10 }}
-          maxWidth={widthFor(size)}
-          maxHeight={heightFor(size)}
-          width="90vw"
-          {...knobProps.panelPadding}
-          onOpenAutoFocus={focusFirstField}
-          onCloseAutoFocus={(event) => {
-            // Dialog.Trigger is the wrapper View (tabIndex -1), not
-            // the painted Button. Prevent Radix restoring there so
-            // useReturnFocusOnClose can return to the opener.
-            event.preventDefault();
-          }}>
-          {body}
-          <DialogShowFocus onOpenAutoFocus={focusFirstField} />
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog>
+      onOpenChange={onOpenChange}
+      trigger={trigger}
+      disabled={disabled}>
+      <Dialog.Content
+        key="content"
+        // Dialog.Content's styled base bakes in `elevate: true` (plus its
+        // own bg/border/radius/padding); `unstyled` drops that so the
+        // elevatedSurface knob recipe (SF-OVERLAY/E-OVERLAY) is the only
+        // surface source and elevation `none` actually flattens.
+        unstyled
+        position="relative"
+        pointerEvents="auto"
+        tabIndex={-1}
+        data-testid="adaptive-popup-surface"
+        data-adaptive-popup-mode="dialog"
+        {...knobProps.elevatedSurface}
+        {...overlayFrameFocus}
+        transition={knobProps.transition}
+        animateOnly={['transform', 'opacity']}
+        enterStyle={{ opacity: 0, scale: 0.96, y: -10 }}
+        exitStyle={{ opacity: 0, scale: 0.96, y: -10 }}
+        maxWidth={widthFor(size)}
+        maxHeight={heightFor(size)}
+        width="90vw"
+        {...knobProps.panelPadding}
+        onOpenAutoFocus={focusFirstField}
+        onCloseAutoFocus={preventCloseAutoFocus}>
+        {body}
+        <DialogShowFocus onOpenAutoFocus={focusFirstField} />
+      </Dialog.Content>
+    </ModalDialogShell>
   );
+};
+
+/** Picks sheet / drawer / dialog from the viewport; the media query is the SSR fallback. */
+const useRenderedFace = (face: AdaptivePopupProps['face'], size: AdaptivePopupSize) => {
+  const media = useMedia();
+  const viewportGtSm = useViewportGtSm();
+  // `media.sm` = v5 minWidth 640 (`gtSm` died with the v5 media map)
+  // — SSR fallback only; the viewport hook wins on client.
+  const isDesktop = typeof window === 'undefined' ? media.sm : viewportGtSm;
+  return pickAdaptivePopupFace({
+    face,
+    size,
+    viewportWidth: isDesktop ? OVERLAY_BREAKPOINT + 1 : OVERLAY_BREAKPOINT,
+  });
+};
+
+// Compact: sheet. Regular: modal dialog (form sheet). Drawer is the third
+// face: edge-anchored companion above the overlay breakpoint. Same 860
+// pivot as FloatingPanel (useViewportGtSm) — never Tamagui Adapt. Popover
+// is the wrong desktop primitive here — AdaptivePopup is a titled form
+// with a footer, not a small anchored bubble (that's FloatingPanel).
+const PopupFaceSwitch = ({
+  renderedFace,
+  sheetFrameRef,
+  label,
+  ...faceProps
+}: PopupFaceProps & {
+  renderedFace: ReturnType<typeof pickAdaptivePopupFace>;
+  sheetFrameRef: RefObject<HTMLElement | null>;
+  label: string;
+}) => {
+  if (renderedFace === 'sheet') {
+    return (
+      <SheetFace
+        {...faceProps}
+        frameRef={sheetFrameRef}
+        label={label}
+      />
+    );
+  }
+  if (renderedFace === 'drawer') {
+    return <DrawerFace {...faceProps} />;
+  }
+  return <DialogFace {...faceProps} />;
 };
 
 export const AdaptivePopup = ({
@@ -522,16 +587,7 @@ export const AdaptivePopup = ({
   footer,
   disabled,
 }: AdaptivePopupProps) => {
-  const media = useMedia();
-  const viewportGtSm = useViewportGtSm();
-  // `media.sm` = v5 minWidth 640 (`gtSm` died with the v5 media map)
-  // — SSR fallback only; the viewport hook wins on client.
-  const isDesktop = typeof window === 'undefined' ? media.sm : viewportGtSm;
-  const renderedFace = pickAdaptivePopupFace({
-    face,
-    size,
-    viewportWidth: isDesktop ? OVERLAY_BREAKPOINT + 1 : OVERLAY_BREAKPOINT,
-  });
+  const renderedFace = useRenderedFace(face, size);
   // Sheet mode only: the desktop Dialog already dismisses via Dismissable.
   useSheetEscapeDismiss(open && renderedFace === 'sheet', () => {
     onOpenChange(false);
@@ -557,24 +613,18 @@ export const AdaptivePopup = ({
       {children}
     </PopupBody>
   );
-  const faceProps = { open, onOpenChange, trigger, disabled, size, body };
 
-  // Compact: sheet. Regular: modal dialog (form sheet). Drawer is the third
-  // face: edge-anchored companion above the overlay breakpoint. Same 860
-  // pivot as FloatingPanel (useViewportGtSm) — never Tamagui Adapt. Popover
-  // is the wrong desktop primitive here — AdaptivePopup is a titled form
-  // with a footer, not a small anchored bubble (that's FloatingPanel).
-  if (renderedFace === 'sheet') {
-    return (
-      <SheetFace
-        {...faceProps}
-        frameRef={sheetFrameRef}
-        label={dialogLabel(title)}
-      />
-    );
-  }
-  if (renderedFace === 'drawer') {
-    return <DrawerFace {...faceProps} />;
-  }
-  return <DialogFace {...faceProps} />;
+  return (
+    <PopupFaceSwitch
+      open={open}
+      onOpenChange={onOpenChange}
+      trigger={trigger}
+      disabled={disabled}
+      size={size}
+      body={body}
+      renderedFace={renderedFace}
+      sheetFrameRef={sheetFrameRef}
+      label={dialogLabel(title)}
+    />
+  );
 };

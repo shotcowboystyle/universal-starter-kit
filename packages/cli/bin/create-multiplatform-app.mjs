@@ -60,9 +60,18 @@ const cliVersion = () => {
   return pkg.version;
 };
 
+/** @param {string[]} argv @param {...string} flags @returns {boolean} whether the FIRST argument is one of `flags` */
+const firstArgIs = (argv, ...flags) => flags.includes(argv[0]);
+
+/** @param {string[]} argv @param {boolean} yes @returns {string[] | undefined} the services to keep; undefined asks interactively */
+const selectedServices = (argv, yes) => {
+  const services = flagValues(argv, '--service');
+  return services.length > 0 || yes ? services : undefined;
+};
+
 const main = async () => {
   const argv = process.argv.slice(2);
-  if (argv[0] === '--help' || argv[0] === '-h') {
+  if (firstArgIs(argv, '--help', '-h')) {
     console.log(`create-multiplatform-app [name] [--app <name>]... [--service <name>]... [--into]
                         [--source <path|url>] [--checkout <ref>] [--mpo-version <range>]
                         [--skip-install] [--skip-git] [--yes]
@@ -72,16 +81,15 @@ Same as: mpo init [name] ...
 `);
     return;
   }
-  if (argv[0] === '--version' || argv[0] === '-V') {
+  if (firstArgIs(argv, '--version', '-V')) {
     console.log(cliVersion());
     return;
   }
   const { init } = await loadInit();
-  const services = flagValues(argv, '--service');
   const yes = argv.includes('--yes') || argv.includes('-y');
   await init(firstPositional(argv), {
     apps: flagValues(argv, '--app'),
-    services: services.length > 0 || yes ? services : undefined,
+    services: selectedServices(argv, yes),
     source: flagValues(argv, '--source')[0],
     checkout: flagValues(argv, '--checkout')[0],
     mpoVersion: flagValues(argv, '--mpo-version')[0],

@@ -13,40 +13,27 @@ import {
 import { defaultKnobs } from './knobs';
 import type { Knobs } from './knobs';
 import { getPreset } from './shared';
+import { mergeKnobChanges } from './use-theme-shared';
 
-// ---------------------------------------------------------------------------
-// Scheme type (lives here since it's orthogonal to knobs)
-// ---------------------------------------------------------------------------
-
-export type ThemeScheme = 'system' | 'dark' | 'light';
+export type { ThemeScheme } from './use-theme-shared';
 
 const presetKnobs = (name: string | undefined): Knobs | undefined =>
   name === undefined || name === '' ? undefined : getPreset(name)?.knobs;
 
-const knobKeysOf = (partial: Partial<Knobs>) =>
-  // SAFETY: a Partial<Knobs> only carries keys declared on Knobs.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.keys widens to string[]
-  Object.keys(partial) as (keyof Knobs)[];
-
-/** Merge `partial` over `current`, deep-comparing object values so equal updates are no-ops. */
-const mergeKnobChanges = (current: Knobs, partial: Partial<Knobs>) => {
-  let hasChanges = false;
-  const updated = { ...current };
-  for (const key of knobKeysOf(partial)) {
-    const newValue = partial[key];
-    if (newValue === undefined) {
-      continue;
-    }
-    const oldValue = current[key];
-    const changed =
-      newValue instanceof Object ? JSON.stringify(newValue) !== JSON.stringify(oldValue) : newValue !== oldValue;
-    if (changed) {
-      Object.assign(updated, { [key]: newValue });
-      hasChanges = true;
-    }
+/** Deep-compares object values so equal updates are no-ops. */
+/** Dev-only nudge: the overrides ride in a cookie, which browsers cap near 4 KB. */
+const warnIfOverridesCookieLarge = (knobOverrides: Partial<Knobs>): void => {
+  if (process.env.NODE_ENV !== 'development') {
+    return;
   }
-  return { updated, hasChanges };
+  const size = JSON.stringify(knobOverrides).length;
+  if (size > 3072) {
+    console.warn(`[@repo/theme] Knob overrides cookie is ${size} chars (>3072). Consider reducing overrides.`);
+  }
 };
+
+const knobValueChanged = (newValue: Knobs[keyof Knobs], oldValue: Knobs[keyof Knobs]) =>
+  newValue instanceof Object ? JSON.stringify(newValue) !== JSON.stringify(oldValue) : newValue !== oldValue;
 
 // ---------------------------------------------------------------------------
 // useTheme hook — knob-aware
@@ -163,31 +150,21 @@ export const useTheme = (): [
       }
 
       const { current } = knobsRef;
-      const { updated, hasChanges } = mergeKnobChanges(current, partial);
+      const { updated, hasChanges } = mergeKnobChanges(current, partial, knobValueChanged);
+      if (hasChanges) {
+        knobsRef.current = updated;
+        setLocalKnobs(updated);
+      }
 
       const shouldSave = hasChanges || !themeSavedToCookie.current;
-      if (shouldSave) {
-        if (hasChanges) {
-          knobsRef.current = updated;
-          setLocalKnobs(updated);
-        }
-
-        if (!isCookieDisabled && isClient) {
-          const base = presetKnobs(activePreset) ?? defaultKnobs;
-          const knobOverrides = computeOverrides(base, updated);
-          writeCookies(activePreset ?? '', knobOverrides);
-          themeSavedToCookie.current = true;
-
-          if (process.env.NODE_ENV === 'development') {
-            const size = JSON.stringify(knobOverrides).length;
-            if (size > 3072) {
-              console.warn(
-                `[@repo/theme] Knob overrides cookie is ${size} chars (>3072). Consider reducing overrides.`,
-              );
-            }
-          }
-        }
+      if (!shouldSave || isCookieDisabled || !isClient) {
+        return;
       }
+      const base = presetKnobs(activePreset) ?? defaultKnobs;
+      const knobOverrides = computeOverrides(base, updated);
+      writeCookies(activePreset ?? '', knobOverrides);
+      themeSavedToCookie.current = true;
+      warnIfOverridesCookieLarge(knobOverrides);
     },
     [activePreset, isCookieDisabled, isClient, writeCookies],
   );
@@ -197,11 +174,8 @@ export const useTheme = (): [
   // -------------------------------------------------------------------------
   const setPresetFn = useCallback(
     (newPresetName: string) => {
-      const preset = getPreset(newPresetName);
-      const knobs = preset?.knobs ?? defaultKnobs;
-
       setActivePreset(newPresetName);
-      setLocalKnobs(knobs);
+      setLocalKnobs(presetKnobs(newPresetName) ?? defaultKnobs);
 
       if (!isCookieDisabled && isClient) {
         writeCookies(newPresetName, {});

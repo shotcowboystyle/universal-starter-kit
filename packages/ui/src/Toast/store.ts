@@ -127,38 +127,46 @@ interface ToastPolicy {
   dismissible: boolean;
 }
 
+const isSticky = (options: ToastShowOptions): boolean =>
+  options.sticky === true || options.duration === 0 || options.duration === Number.POSITIVE_INFINITY;
+
+const resolveDuration = (options: ToastShowOptions, intent: ToastIntent, sticky: boolean): number => {
+  if (sticky) {
+    return 0;
+  }
+  const base = options.duration ?? intentDefaultDuration(intent);
+  return options.action == null ? base : Math.max(base, TOAST_ACTION_MIN_MS);
+};
+
+// Error + sticky toasts must carry the close affordance: without expiry
+// (or with the long error ceiling) the X is the user's only way out.
+const resolveDismissible = (options: ToastShowOptions, intent: ToastIntent, sticky: boolean): boolean => {
+  const dismissible = options.dismissible ?? true;
+  const mustStayDismissible = sticky || intent === 'error';
+  if (dismissible || !mustStayDismissible) {
+    return dismissible;
+  }
+  if (process.env.NODE_ENV !== 'production') {
+    console.warn(
+      `[toast] dismissible: false ignored for ${sticky ? 'sticky' : 'error'} toast ` +
+        `"${options.title}" — persistent toasts must stay dismissable by hand.`,
+    );
+  }
+  return true;
+};
+
 /**
  * Resolve the expiry + dismissibility policy for a show() payload.
  * Exported for tests — the table above is the contract.
  */
 export const resolveToastPolicy = (options: ToastShowOptions): ToastPolicy => {
   const intent = options.intent ?? 'accent';
-  const hasAction = options.action != null;
-  const sticky = options.sticky === true || options.duration === 0 || options.duration === Number.POSITIVE_INFINITY;
-
-  let duration: number;
-  if (sticky) {
-    duration = 0;
-  } else {
-    const base = options.duration ?? intentDefaultDuration(intent);
-    duration = hasAction ? Math.max(base, TOAST_ACTION_MIN_MS) : base;
-  }
-
-  // Error + sticky toasts must carry the close affordance: without expiry
-  // (or with the long error ceiling) the X is the user's only way out.
-  const mustStayDismissible = sticky || intent === 'error';
-  let dismissible = options.dismissible ?? true;
-  if (mustStayDismissible && !dismissible) {
-    if (process.env.NODE_ENV !== 'production') {
-      console.warn(
-        `[toast] dismissible: false ignored for ${sticky ? 'sticky' : 'error'} toast ` +
-          `"${options.title}" — persistent toasts must stay dismissable by hand.`,
-      );
-    }
-    dismissible = true;
-  }
-
-  return { duration, sticky, dismissible };
+  const sticky = isSticky(options);
+  return {
+    duration: resolveDuration(options, intent, sticky),
+    sticky,
+    dismissible: resolveDismissible(options, intent, sticky),
+  };
 };
 
 /** Show a toast. Returns its id (usable with `dismissToast`). */

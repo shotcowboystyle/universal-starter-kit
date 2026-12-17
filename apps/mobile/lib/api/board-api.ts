@@ -4,13 +4,13 @@ import { API_ROUTES } from '@/constants/routes';
 
 import { fetchWithAuth } from './fetch-with-auth';
 
-export interface CreateBoardInput {
+interface CreateBoardInput {
   title: string;
   description?: string;
   owner?: string;
 }
 
-export interface UpdateBoardInput {
+interface UpdateBoardInput {
   title?: string;
   description?: string | null;
 }

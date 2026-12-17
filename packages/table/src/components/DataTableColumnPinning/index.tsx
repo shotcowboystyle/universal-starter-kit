@@ -4,6 +4,7 @@ import type { ColumnPinningState, Table as ReactTable } from '@tanstack/react-ta
 import { useCallback, useMemo, useState } from 'react';
 import { Text, View, isWeb, styled } from 'tamagui';
 
+import { pinColumnInState } from '../../hooks/use-table-column-pinning';
 import { t } from '../../shared/t';
 import { iconSizeForToken } from '../../utils/chrome-icons';
 import { useDataTableState } from '../DataTable/data-table-state-context';
@@ -27,6 +28,40 @@ const pinSideOf = (pinning: ColumnPinningState, columnId: string): PinSide | und
     return 'right';
   }
   return undefined;
+};
+
+interface TogglePinResult {
+  next: ColumnPinningState;
+  /** Present when `onPinChange` should fire: its extra args (none = unpinned, else the side pinned to). */
+  notify?: [] | [PinSide];
+}
+
+/**
+ * Pure transition for `togglePin`: a pinned column unpins; an unpinned one
+ * pins to `position` unless that side is at `maxPinnedColumns` (undefined =
+ * no change at all). No position leaves the pinning as-is without notifying.
+ */
+const togglePinState = (
+  current: ColumnPinningState,
+  columnId: string,
+  position: PinSide | undefined,
+  maxPinnedColumns: number,
+): TogglePinResult | undefined => {
+  const pinnedSide = pinSideOf(current, columnId);
+  if (pinnedSide) {
+    return {
+      next: { ...current, [pinnedSide]: (current[pinnedSide] ?? []).filter((id) => id !== columnId) },
+      notify: [],
+    };
+  }
+  if (!position) {
+    return { next: { ...current } };
+  }
+  const sideIds = current[position] ?? [];
+  if (sideIds.length >= maxPinnedColumns) {
+    return undefined;
+  }
+  return { next: { ...current, [position]: [...sideIds, columnId] }, notify: [position] };
 };
 
 // Next action in the pin cycle (mirrors cyclePin) so the accessible name
@@ -113,6 +148,82 @@ const PinnedIndicator = styled(View, {
 export type StickyColumnProps = React.ComponentProps<typeof StickyColumn>;
 export type PinnedIndicatorProps = React.ComponentProps<typeof PinnedIndicator>;
 
+// Axiom 6 HONEST STATE: a pinned column is an active signal — it keeps full
+// strength; the idle affordance rests dimmed. An inert trigger (LC-40: table
+// disabled / both sides maxed) keeps its dim in every state — feedback would
+// promise an action it won't take.
+const pinTriggerOpacity = (inert: boolean, pinned: boolean) =>
+  inert
+    ? { opacity: 0.4, hoverStyle: { opacity: 0.4 }, pressStyle: { opacity: 0.4 } }
+    : { opacity: pinned ? 1 : 0.7, hoverStyle: { opacity: 1 }, pressStyle: { opacity: 0.9 } };
+
+const PinButtonView = ({
+  inert,
+  currentPosition,
+  label,
+  iconPx,
+  knobProps,
+  onCycle,
+}: {
+  inert: boolean;
+  currentPosition: PinSide | undefined;
+  label: string;
+  iconPx: number;
+  knobProps: ReturnType<typeof useResolvedKnobs>['knobProps'];
+  onCycle: () => void;
+}) => {
+  const pinned = currentPosition !== undefined;
+  return (
+    // LC-54 amendment (2026-08-13): the grown press target NEVER paints —
+    // hover/press fills on this box spread across the full 44px floor and
+    // bled into the neighboring header band via the negative outsets.
+    // Floor-wide feedback is subtree opacity; the painted hover chrome
+    // rides the glyph-scale ring inside (ColumnHeaderFilter anatomy).
+    <View
+      cursor={inert ? 'default' : 'pointer'}
+      {...pressTargetStyle()}
+      alignItems="center"
+      justifyContent="center"
+      marginVertical={-PIN_TRIGGER_OUTSET}
+      marginHorizontal={-PIN_TRIGGER_OUTSET}
+      hitSlop={pressTargetHitSlop(PIN_TRIGGER_VISUAL)}
+      {...pinTriggerOpacity(inert, pinned)}
+      onPress={(e) => {
+        e?.stopPropagation?.();
+        if (!inert) {
+          onCycle();
+        }
+      }}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View renders on native too, where role is the only button semantic
+      role="button"
+      aria-label={label}
+      aria-disabled={inert || undefined}>
+      <View
+        padding="$1"
+        borderRadius="$2"
+        flexDirection="row"
+        alignItems="center"
+        justifyContent="center"
+        gap={knobProps.gap.gap}
+        {...(inert ? undefined : { hoverStyle: { backgroundColor: '$color4' } })}>
+        <PushPinIcon
+          size={iconPx}
+          color={pinned ? 'var(--accentColor)' : 'var(--color10)'}
+          weight={pinned ? 'fill' : 'regular'}
+        />
+        {currentPosition ? (
+          <Text
+            {...knobProps.label}
+            fontWeight="400"
+            color="$color10">
+            {currentPosition === 'left' ? 'L' : 'R'}
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+};
+
 export const DataTableColumnPinning = <TData,>(props: DataTableColumnPinningProps<TData>) => {
   // Try to consume from DataTableStateContext (compound component pattern)
   const ctx = useDataTableState();
@@ -136,43 +247,21 @@ export const DataTableColumnPinning = <TData,>(props: DataTableColumnPinningProp
   const pinnedColumns = table.getState().columnPinning ?? EMPTY_PINNING;
 
   const togglePin = useCallback(
-    (columnId: string, position?: 'left' | 'right') => {
-      const currentPinning = table.getState().columnPinning ?? EMPTY_PINNING;
-      const isCurrentlyPinnedLeft = (currentPinning.left ?? []).includes(columnId);
-      const isCurrentlyPinnedRight = (currentPinning.right ?? []).includes(columnId);
-
-      const newPinned = { ...currentPinning };
-
-      // Unpin if already pinned
-      if (isCurrentlyPinnedLeft) {
-        newPinned.left = (currentPinning.left ?? []).filter((id) => id !== columnId);
-        onPinChange?.(columnId);
-      } else if (isCurrentlyPinnedRight) {
-        newPinned.right = (currentPinning.right ?? []).filter((id) => id !== columnId);
-        onPinChange?.(columnId);
-      } else {
-        // Pin to specified position
-        if (position === 'left') {
-          if ((currentPinning.left ?? []).length < maxPinnedColumns) {
-            newPinned.left = [...(currentPinning.left ?? []), columnId];
-            onPinChange?.(columnId, 'left');
-          } else {
-            // Don't pin if max limit reached
-            return;
-          }
-        } else if (position === 'right') {
-          if ((currentPinning.right ?? []).length < maxPinnedColumns) {
-            newPinned.right = [...(currentPinning.right ?? []), columnId];
-            onPinChange?.(columnId, 'right');
-          } else {
-            // Don't pin if max limit reached
-            return;
-          }
-        }
+    (columnId: string, position?: PinSide) => {
+      const result = togglePinState(
+        table.getState().columnPinning ?? EMPTY_PINNING,
+        columnId,
+        position,
+        maxPinnedColumns,
+      );
+      if (!result) {
+        return;
       }
-
+      if (result.notify) {
+        onPinChange?.(columnId, ...result.notify);
+      }
       // Update table state
-      table.setColumnPinning(newPinned);
+      table.setColumnPinning(result.next);
     },
     [maxPinnedColumns, onPinChange, table],
   );
@@ -248,73 +337,25 @@ export const DataTableColumnPinning = <TData,>(props: DataTableColumnPinningProp
 
       const firstPosition = position ?? 'left';
       const currentPosition = getPinPosition(columnId);
-      const pinned = currentPosition !== undefined;
       const next = nextPinAction(disabled, currentPosition, firstPosition, canPin);
-      const inert = next === 'none';
-      const idleOpacity = pinned ? 1 : 0.7;
 
       // DG-A11Y-06 / Axiom 12: names are differentiated per column and use the
       // human column label (string header) when available, not the raw id.
       const header = table.getColumn(columnId)?.columnDef.header;
       // oxlint-disable-next-line anti-slop/no-runtime-typeof -- TanStack's header is a string | render-function union; typeof is its discriminant
       const columnLabel = typeof header === 'string' ? header : columnId;
-      const label = pinActionLabel(next, columnLabel);
 
       return (
-        // LC-54 amendment (2026-08-13): the grown press target NEVER paints —
-        // hover/press fills on this box spread across the full 44px floor and
-        // bled into the neighboring header band via the negative outsets.
-        // Floor-wide feedback is subtree opacity; the painted hover chrome
-        // rides the glyph-scale ring inside (ColumnHeaderFilter anatomy).
-        <View
-          cursor={inert ? 'default' : 'pointer'}
-          {...pressTargetStyle()}
-          alignItems="center"
-          justifyContent="center"
-          marginVertical={-PIN_TRIGGER_OUTSET}
-          marginHorizontal={-PIN_TRIGGER_OUTSET}
-          hitSlop={pressTargetHitSlop(PIN_TRIGGER_VISUAL)}
-          // Axiom 6 HONEST STATE: a pinned column is an active signal — it
-          // keeps full strength; the idle affordance rests dimmed. An inert
-          // trigger (LC-40: table disabled / both sides maxed) keeps its dim
-          // in every state — feedback would promise an action it won't take.
-          opacity={inert ? 0.4 : idleOpacity}
-          hoverStyle={{ opacity: inert ? 0.4 : 1 }}
-          pressStyle={{ opacity: inert ? 0.4 : 0.9 }}
-          onPress={(e) => {
-            e?.stopPropagation?.();
-            if (inert) {
-              return;
-            }
+        <PinButtonView
+          inert={next === 'none'}
+          currentPosition={currentPosition}
+          label={pinActionLabel(next, columnLabel)}
+          iconPx={iconPx}
+          knobProps={knobProps}
+          onCycle={() => {
             cyclePin(columnId, firstPosition);
           }}
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View renders on native too, where role is the only button semantic
-          role="button"
-          aria-label={label}
-          aria-disabled={inert || undefined}>
-          <View
-            padding="$1"
-            borderRadius="$2"
-            flexDirection="row"
-            alignItems="center"
-            justifyContent="center"
-            gap={knobProps.gap.gap}
-            {...(inert ? undefined : { hoverStyle: { backgroundColor: '$color4' } })}>
-            <PushPinIcon
-              size={iconPx}
-              color={pinned ? 'var(--accentColor)' : 'var(--color10)'}
-              weight={pinned ? 'fill' : 'regular'}
-            />
-            {pinned && currentPosition ? (
-              <Text
-                {...knobProps.label}
-                fontWeight="400"
-                color="$color10">
-                {currentPosition === 'left' ? 'L' : 'R'}
-              </Text>
-            ) : null}
-          </View>
-        </View>
+        />
       );
     },
     [allowPinning, disabled, getPinPosition, canPin, cyclePin, table, iconPx, knobProps],
@@ -382,18 +423,7 @@ export const useColumnPinning = <TData,>(
   const pinColumn = useCallback(
     (columnId: string, position: 'left' | 'right') => {
       setPinnedState((prev) => {
-        const newState = { ...prev };
-        // Remove from other position if exists
-        newState.left = prev.left.filter((id) => id !== columnId);
-        newState.right = prev.right.filter((id) => id !== columnId);
-
-        // Add to new position
-        if (position === 'left') {
-          newState.left = [...newState.left, columnId];
-        } else {
-          newState.right = [...newState.right, columnId];
-        }
-
+        const newState = pinColumnInState(prev, columnId, position);
         table.setColumnPinning(newState);
         return newState;
       });

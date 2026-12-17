@@ -27,7 +27,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-import { defaultSpecPath } from './drawing-registry.mjs';
+import { defaultSpecPath, parseMembers } from './drawing-registry.mjs';
 
 export const SLOT_MARGIN_HEADING = '## Slot margins';
 export const SLOT_MARGIN_CLASS = 'SLOT-MARGIN';
@@ -80,22 +80,6 @@ export const readSpecTable = (markdown, heading) => {
       return /^:?-+:?$/u.test(cells[0] ?? '') ? [] : [cells];
     })
     .slice(1);
-};
-
-/**
- * `Members: **Card.Footer**, **Card.Header**.` → ["Card.Footer", "Card.Header"].
- * @param {string} text a table cell
- * @returns {string[]} the bolded member names
- */
-const parseMembers = (text) => {
-  const rest = /Members:(?<rest>.*)$/iu.exec(text)?.groups?.rest;
-  if (rest === undefined) {
-    return [];
-  }
-  return [...rest.matchAll(/\*\*(?<name>[^*]+)\*\*/gu)].flatMap((m) => {
-    const name = (m.groups?.name ?? '').trim();
-    return name === '' ? [] : [name];
-  });
 };
 
 /**

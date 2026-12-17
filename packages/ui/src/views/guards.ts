@@ -1,3 +1,4 @@
+import type { RegisterableHotkey } from '@tanstack/react-hotkeys';
 import type { ReactNode } from 'react';
 
 /** Runtime type guards for values that arrive from consumers untyped at the seam. */
@@ -21,3 +22,10 @@ export const isNonEmpty = (value: string | undefined): value is string => value 
 /** Bounds-checked read: `undefined` for a negative or past-the-end index (a bare `.at(-1)` would wrap). */
 export const elementAt = <E>(items: readonly E[], index: number): E | undefined =>
   index < 0 ? undefined : items.at(index);
+
+/** The caller's override for a named hotkey, or its default binding. */
+export const hotkeyOr = <Name extends string>(
+  overrides: { [K in Name]?: RegisterableHotkey } | undefined,
+  name: Name,
+  fallback: RegisterableHotkey,
+): RegisterableHotkey => overrides?.[name] ?? fallback;

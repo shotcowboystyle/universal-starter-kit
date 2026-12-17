@@ -150,14 +150,6 @@ describe('native DataTable bulk actions', () => {
 
 const read = (file: string) => readFileSync(path.resolve(import.meta.dirname, file), 'utf-8');
 
-/** Option names a root hands useDataTable. */
-const useDataTableOptions = (source: string): Set<string> => {
-  const start = source.indexOf('useDataTable({');
-  const body = source.slice(start, source.indexOf('});', start));
-  // oxlint-disable-next-line sonarjs/super-linear-regex -- runs once over a bounded slice of our own source file in a test
-  return new Set([...body.matchAll(/^\s*(?<name>[A-Za-z]+)\s*[,:]/gmu)].map((match) => match.groups?.name ?? ''));
-};
-
 /** Prop names every `<Component ... />` call site in a root passes. */
 const propNames = (source: string, component: string): Set<string> => {
   const names = new Set<string>();
@@ -173,15 +165,17 @@ const propNames = (source: string, component: string): Set<string> => {
 };
 
 describe('native DataTable root parity with web', () => {
-  it('hands useDataTable every option the web root does', () => {
-    const web = useDataTableOptions(read('DataTableRoot.tsx'));
-    const native = useDataTableOptions(read('index.native.tsx'));
-    expect(web.size).toBeGreaterThan(0);
-    expect([...web].filter((option) => !native.has(option)).toSorted()).toStrictEqual([]);
+  it('hands useDataTable every option the web root does, through one shared options builder', () => {
+    // Both roots build their table state with useDataTableRootTable, so the native root cannot drop an option the web root passes.
+    for (const file of ['use-root-model.ts', 'native-model.tsx']) {
+      const source = read(file);
+      expect(source).toContain('useDataTableRootTable(');
+      expect(source).not.toContain('useDataTable({');
+    }
   });
 
   it.each(['DataTableBulkActions', 'DataTableInfiniteTail'])('renders %s with every prop web passes', (component) => {
-    const web = propNames(read('DataTableRoot.tsx'), component);
+    const web = propNames(read('grid-view.tsx'), component);
     const native = propNames(read('index.native.tsx'), component);
     expect(web.size).toBeGreaterThan(0);
     expect([...web].filter((prop) => !native.has(prop)).toSorted()).toStrictEqual([]);

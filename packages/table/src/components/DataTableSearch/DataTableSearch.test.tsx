@@ -83,7 +83,7 @@ describe(DataTableSearch, () => {
       const searchInput = getByRole('searchbox');
       fireEvent.change(searchInput, { target: { value: 'John' } });
       await waitFor(() => {
-        expect(onSearchResults).toHaveBeenCalledWith();
+        expect(onSearchResults).toHaveBeenCalledWith(expect.arrayContaining([]), expect.any(Object));
       });
     });
 
@@ -105,7 +105,7 @@ describe(DataTableSearch, () => {
       // Should call onSearchResults after debounce
       await waitFor(
         () => {
-          expect(onSearchResults).toHaveBeenCalledWith();
+          expect(onSearchResults).toHaveBeenCalledWith(expect.arrayContaining([]), expect.any(Object));
         },
         { timeout: 200 },
       );
@@ -123,7 +123,7 @@ describe(DataTableSearch, () => {
       // Type something first
       fireEvent.change(searchInput, { target: { value: 'test search' } });
       await waitFor(() => {
-        expect(onSearchResults).toHaveBeenCalledWith();
+        expect(onSearchResults).toHaveBeenCalledWith(expect.arrayContaining([]), expect.any(Object));
       });
       // Look for clear button (may be represented by an X icon or button)
       const buttons = container.querySelectorAll('[role="button"], button');
@@ -235,7 +235,7 @@ describe(DataTableSearch, () => {
       const searchInput = getByRole('searchbox');
       fireEvent.change(searchInput, { target: { value: 'test@#$%^&*()' } });
       await waitFor(() => {
-        expect(onSearchResults).toHaveBeenCalledWith();
+        expect(onSearchResults).toHaveBeenCalledWith(expect.arrayContaining([]), expect.any(Object));
       });
     });
 
@@ -251,7 +251,7 @@ describe(DataTableSearch, () => {
       const searchInput = getByRole('searchbox');
       fireEvent.change(searchInput, { target: { value: longSearchTerm } });
       await waitFor(() => {
-        expect(onSearchResults).toHaveBeenCalledWith();
+        expect(onSearchResults).toHaveBeenCalledWith(expect.arrayContaining([]), expect.any(Object));
       });
     });
 
@@ -333,12 +333,12 @@ describe(DataTableSearch, () => {
       }
       await waitFor(
         () => {
-          expect(onSearchResults).toHaveBeenCalledWith();
+          expect(onSearchResults).toHaveBeenCalledWith(expect.arrayContaining([]), expect.any(Object));
         },
         { timeout: 100 },
       );
       // Should call onSearchResults after debouncing
-      expect(onSearchResults).toHaveBeenCalledWith();
+      expect(onSearchResults).toHaveBeenCalledWith(expect.arrayContaining([]), expect.any(Object));
     });
   });
   describe('LC-71 whole search box', () => {

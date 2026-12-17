@@ -1,10 +1,12 @@
 import { CaretDownIcon, CaretUpIcon } from '@phosphor-icons/react';
 import { useResolvedKnobs } from '@repo/theme';
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import type { RefObject } from 'react';
 import { View } from 'tamagui';
 
 import { FocusContext, getInputFrameTransitionProps } from '../InputParts';
+
+import { useHoverScrollLoop } from './use-hover-scroll-loop';
 
 const dropdownMaxRadiusTokenNum = 8;
 
@@ -32,6 +34,27 @@ export const scrollArrowThreshold = 8;
 
 // ── Scroll Arrow (sticky inside scrollable panels) ────────────
 
+const ARROW_BY_DIRECTION = {
+  up: {
+    Icon: CaretUpIcon,
+    edge: { top: 0 },
+    gradient: 'linear-gradient(to bottom, var(--background) 40%, transparent)',
+    distanceToEdge: (el: HTMLElement) => el.scrollTop,
+    scrollToward: (el: HTMLElement, px: number) => {
+      el.scrollTop -= px;
+    },
+  },
+  down: {
+    Icon: CaretDownIcon,
+    edge: { bottom: 0 },
+    gradient: 'linear-gradient(to top, var(--background) 40%, transparent)',
+    distanceToEdge: (el: HTMLElement) => el.scrollHeight - el.clientHeight - el.scrollTop,
+    scrollToward: (el: HTMLElement, px: number) => {
+      el.scrollTop += px;
+    },
+  },
+} as const;
+
 export const ScrollArrow = ({
   direction,
   scrollRef,
@@ -43,122 +66,16 @@ export const ScrollArrow = ({
   visible: boolean;
   arrowScrollDirRef: RefObject<'up' | 'down' | null>;
 }) => {
-  const isUp = direction === 'up';
-  const animationFrameRef = useRef(0);
-  const lastTimeRef = useRef(0);
-  const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hoveringRef = useRef(false);
-  const activeRef = useRef(false);
-  const selfScrollingRef = useRef(false);
-  const resumeDelay = 100;
+  const { Icon, edge, gradient, distanceToEdge, scrollToward } = ARROW_BY_DIRECTION[direction];
+  const { handlePointerEnter, handlePointerLeave } = useHoverScrollLoop({
+    scrollRef,
+    arrowScrollDirRef,
+    direction,
+    visible,
+    distanceToEdge,
+    scrollToward,
+  });
 
-  const stopLoop = useCallback(() => {
-    activeRef.current = false;
-    cancelAnimationFrame(animationFrameRef.current);
-    animationFrameRef.current = 0;
-  }, []);
-
-  const startLoop = useCallback(() => {
-    if (activeRef.current || !hoveringRef.current) {
-      return;
-    }
-    activeRef.current = true;
-    lastTimeRef.current = performance.now();
-    const tick = () => {
-      const el = scrollRef.current;
-      if (!el || !hoveringRef.current || !activeRef.current) {
-        activeRef.current = false;
-        return;
-      }
-      const now = performance.now();
-      const elapsed = now - lastTimeRef.current;
-      lastTimeRef.current = now;
-      const px = Math.min(
-        elapsed / 2,
-        Math.max(isUp ? el.scrollTop : el.scrollHeight - el.clientHeight - el.scrollTop, 0),
-      );
-      if (px > 0) {
-        selfScrollingRef.current = true;
-        arrowScrollDirRef.current = isUp ? 'up' : 'down';
-        el.scrollTop += isUp ? -px : px;
-      }
-      animationFrameRef.current = requestAnimationFrame(tick);
-    };
-    animationFrameRef.current = requestAnimationFrame(tick);
-  }, [isUp, scrollRef, arrowScrollDirRef]);
-
-  const openTimestampRef = useRef(0);
-  useEffect(() => {
-    openTimestampRef.current = performance.now();
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `visible` is the trigger: each open/close restamps the open time
-  }, [visible]);
-
-  const handlePointerEnter = useCallback(() => {
-    hoveringRef.current = true;
-    const elapsed = performance.now() - openTimestampRef.current;
-    const wasOverOnOpen = elapsed < 80;
-    if (wasOverOnOpen) {
-      if (resumeTimerRef.current !== null) {
-        clearTimeout(resumeTimerRef.current);
-      }
-      resumeTimerRef.current = setTimeout(() => {
-        resumeTimerRef.current = null;
-        if (hoveringRef.current) {
-          startLoop();
-        }
-      }, 600);
-    } else {
-      startLoop();
-    }
-  }, [startLoop]);
-
-  const handlePointerLeave = useCallback(() => {
-    hoveringRef.current = false;
-    if (resumeTimerRef.current !== null) {
-      clearTimeout(resumeTimerRef.current);
-      resumeTimerRef.current = null;
-    }
-    stopLoop();
-  }, [stopLoop]);
-
-  // oxlint-disable-next-line react-doctor/effect-needs-cleanup -- the resume timer lives in resumeTimerRef and is cleared by handlePointerLeave on unmount
-  useEffect(() => {
-    const el = visible ? scrollRef.current : null;
-    const onScroll = () => {
-      if (selfScrollingRef.current) {
-        selfScrollingRef.current = false;
-        return;
-      }
-      if (!hoveringRef.current) {
-        return;
-      }
-      stopLoop();
-      if (resumeTimerRef.current !== null) {
-        clearTimeout(resumeTimerRef.current);
-      }
-      resumeTimerRef.current = setTimeout(() => {
-        resumeTimerRef.current = null;
-        if (hoveringRef.current) {
-          startLoop();
-        }
-      }, resumeDelay);
-    };
-    // oxlint-disable-next-line github/prefer-observers -- needs scroll events caused by the user wheel/drag, not visibility changes
-    el?.addEventListener('scroll', onScroll);
-    return () => {
-      el?.removeEventListener('scroll', onScroll);
-    };
-    // oxlint-disable-next-line react-doctor/prefer-use-effect-event -- startLoop is stable, so the subscription is not churned
-  }, [scrollRef, visible, startLoop, stopLoop]);
-
-  useEffect(
-    () => () => {
-      handlePointerLeave();
-    },
-    [handlePointerLeave],
-  );
-
-  const Icon = isUp ? CaretUpIcon : CaretDownIcon;
   const { knobProps } = useResolvedKnobs();
   const iconSize = knobProps.controlIcon.width;
   const transitionProps = getInputFrameTransitionProps(
@@ -170,8 +87,7 @@ export const ScrollArrow = ({
   return (
     <View
       position="sticky"
-      top={isUp ? 0 : undefined}
-      bottom={isUp ? undefined : 0}
+      {...edge}
       height={0}
       zIndex={2}>
       <View
@@ -181,8 +97,7 @@ export const ScrollArrow = ({
         position="absolute"
         left={0}
         right={0}
-        top={isUp ? 0 : undefined}
-        bottom={isUp ? undefined : 0}
+        {...edge}
         {...knobProps.controlIcon}
         width="100%"
         alignItems="center"
@@ -190,12 +105,7 @@ export const ScrollArrow = ({
         pointerEvents={visible ? 'auto' : 'none'}
         opacity={visible ? 1 : 0}
         {...transitionProps}
-        style={{
-          ...transitionStyle,
-          background: isUp
-            ? 'linear-gradient(to bottom, var(--background) 40%, transparent)'
-            : 'linear-gradient(to top, var(--background) 40%, transparent)',
-        }}
+        style={{ ...transitionStyle, background: gradient }}
         onPointerEnter={visible ? handlePointerEnter : undefined}
         onPointerLeave={handlePointerLeave}>
         <View

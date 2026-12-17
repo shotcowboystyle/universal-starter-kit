@@ -11,6 +11,8 @@ import createExternal from 'vite-plugin-external';
 import i18nextLoader from 'vite-plugin-i18next-loader';
 
 import { phosphorTokenColorPlugin } from './phosphor-token-color.ts';
+import { createCanonicalCopy } from './pnpm-store-copy.ts';
+import type { ResolvedModule } from './pnpm-store-copy.ts';
 import { bakePublicConfig, mergePublicConfigKeys, publicConfigPlugin, readPublicConfigKeys } from './public-config.ts';
 import { withSingletonDepAliases } from './singleton-dep-aliases.ts';
 import { ensureTamaguiWorkspacePaths } from './tamagui-workspace-paths.ts';
@@ -345,12 +347,6 @@ const clientBrokenEsmPlugin = (): Plugin => ({
   },
 });
 
-/** A resolution as rollup's plugin context reports it. */
-interface ResolvedModule {
-  id: string;
-  external?: boolean | string;
-}
-
 /** The slice of rollup's plugin context that the native resolvers call. */
 interface NativeResolveContext {
   resolve: (id: string, importer: string | undefined, options: { skipSelf: boolean }) => Promise<ResolvedModule | null>;
@@ -467,14 +463,6 @@ const registerNativeEngineIoBrowserTransports = (): void => {
  * BARE specifiers are inspected — once a package's entry is canonical, its own
  * relative imports resolve inside the canonical copy for free.
  */
-/**
- * <...>/node_modules/.pnpm/<pkg>@<ver>_<peerhash>/node_modules/<name>[/<rest>]
- */
-const pnpmStorePath =
-  /[\\/]node_modules[\\/]\.pnpm[\\/][^\\/]+[\\/]node_modules[\\/](?<pkg>(?:@[^\\/]+[\\/])?[^\\/]+)(?:[\\/](?<rest>.*))?$/u;
-
-const versionOf = (dir: string): string | null => readPackageManifest(path.join(dir, PACKAGE_JSON))?.version ?? null;
-
 const registerNativeSinglePackageInstances = (): void => {
   const name = 'vxrn-single-package-instances';
   if (isNativePluginRegistered(name)) {
@@ -483,51 +471,7 @@ const registerNativeSinglePackageInstances = (): void => {
 
   const rootModules = path.join(findProjectRoot(), 'node_modules');
 
-  // package name -> hoisted root dir that is a safe stand-in, or null
-  const hoisted = new Map<string, string | null>();
-  const hoistedTwin = (pkg: string, storeDir: string): string | null => {
-    if (!hoisted.has(pkg)) {
-      const rootDir = path.join(rootModules, pkg);
-      let twin: string | null = null;
-      if (fs.existsSync(rootDir)) {
-        const rootVersion = versionOf(rootDir);
-        const storeVersion = versionOf(storeDir);
-        // Same package, same version => identical library code, and the two
-        // dirs are genuinely distinct (not one symlinked onto the other).
-        if (rootVersion !== null && rootVersion !== '' && rootVersion === storeVersion) {
-          try {
-            if (fs.realpathSync(rootDir) !== fs.realpathSync(storeDir)) {
-              twin = rootDir;
-            }
-          } catch {
-            twin = null;
-          }
-        }
-      }
-      hoisted.set(pkg, twin);
-    }
-    return hoisted.get(pkg) ?? null;
-  };
-
-  /**
-   * The hoisted root copy of a store-resident resolution, when it exists, carries the same version and has the file.
-   */
-  const canonicalCopy = (resolved: ResolvedModule | null): string | null => {
-    const isExternal = resolved?.external !== undefined && resolved.external !== false && resolved.external !== '';
-    const match = resolved === null || isExternal ? null : pnpmStorePath.exec(resolved.id);
-    if (resolved === null || match === null) {
-      return null;
-    }
-    const pkg = (match.groups?.pkg ?? '').split(path.sep).join('/');
-    const rest = match.groups?.rest ?? '';
-    const storeDir = resolved.id.slice(0, resolved.id.length - (rest === '' ? 0 : rest.length + 1));
-    const twin = hoistedTwin(pkg, storeDir);
-    if (twin === null) {
-      return null;
-    }
-    const candidate = rest === '' ? twin : path.join(twin, rest);
-    return fs.existsSync(candidate) && fs.statSync(candidate).isFile() ? candidate : null;
-  };
+  const canonicalCopy = createCanonicalCopy(rootModules);
 
   const seen = new Map<string, string | null>();
 

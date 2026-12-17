@@ -21,7 +21,7 @@
   },
   "scripts": {
     "build": "tsgo --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --coverage --coverage.reportOnFailure --coverage.reporter=text --coverage.reporter=json --coverage.reporter=lcov"
   },
   "dependencies": {
     "axios": "^1.15.2",

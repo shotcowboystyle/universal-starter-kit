@@ -16,7 +16,21 @@ export type {
 export { TaskStatus } from './types';
 
 // Workspace types (interface only — implementations live in each app)
-export type { WorkspaceState } from './workspace-types';
+export type {
+  BoardSliceState,
+  FilterSliceState,
+  ProjectSliceState,
+  ResetSliceState,
+  TaskSliceState,
+  UserSliceState,
+  WorkspaceState,
+} from './workspace-types';
+
+// API client helpers and query keys shared by the apps
+export { buildAuthHeaders, parseSuccessResponse, throwResponseError, withTaskFilters } from './api-helpers';
+export { BOARD_KEYS, invalidateBoardAndList, invalidateBoardProjects, PROJECT_KEYS, TASK_KEYS } from './query-cache';
+
+export { createBoardHooks, createProjectMutationHooks, useTaskList } from './query-hooks';
 
 // Auth store (zustand + StorageAdapter)
 export type { StorageAdapter } from './storage-adapter';

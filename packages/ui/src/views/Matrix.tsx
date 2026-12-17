@@ -10,7 +10,7 @@ import {
   useResolvedKnobs,
   wasKeyboardFocus,
 } from '@repo/theme';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ScrollView as RNScrollView } from 'react-native';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
@@ -25,6 +25,7 @@ import { useTranslation } from '../shared/i18n';
 import { withInterp } from '../shared/t';
 import { Skeleton } from '../Skeleton';
 
+import { resolveDensity, usePinnedAxisScroll } from './canvas-shared';
 import { formatRangeLabel } from './gantt-math';
 import { isNonEmpty } from './guards';
 import {
@@ -229,19 +230,8 @@ const useCellPressProps = (onPress: (() => void) | undefined) => {
   return { ringProps, pressProps };
 };
 
-const MatrixCellBox = ({
-  row,
-  bucket,
-  summary,
-  intensity,
-  fill,
-  text,
-  name,
-  width,
-  height,
-  lastColumn,
-  onPress,
-}: MatrixCellBoxProps) => {
+const MatrixCellBox = (props: MatrixCellBoxProps) => {
+  const { row, bucket, summary, intensity, fill, text, name, width, height, lastColumn, onPress } = props;
   const { knobProps } = useResolvedKnobs();
   const readable = useReadableTextOn(fill);
   const { ringProps, pressProps } = useCellPressProps(onPress);
@@ -732,6 +722,69 @@ const MatrixLegend = ({ legendItems }: { legendItems: MatrixLegendItem[] | undef
 
 // ── MatrixView ────────────────────────────────────────────────
 
+/** The grouping rule (day / week / month) and its change report. */
+const useMatrixRule = (initialRule: MatrixBucketRule, onRuleChange: ((rule: MatrixBucketRule) => void) | undefined) => {
+  const [rule, setRule] = useState<MatrixBucketRule>(initialRule);
+  const changeRule = useCallback(
+    (next: MatrixBucketRule) => {
+      setRule(next);
+      onRuleChange?.(next);
+    },
+    [onRuleChange],
+  );
+  return { rule, changeRule };
+};
+
+interface MatrixAxisOptions {
+  rows: MatrixRow[];
+  cells: MatrixCell[];
+  rangeProp: MatrixViewProps['range'] | undefined;
+  rule: MatrixBucketRule;
+  firstDayOfWeek: 0 | 1;
+  columnWidth: number;
+}
+
+/** The generated column axis and the per-cell summaries scaled against the grid's max. */
+const useMatrixAxis = ({ rows, cells, rangeProp, rule, firstDayOfWeek, columnWidth }: MatrixAxisOptions) => {
+  const range = useMemo(
+    () =>
+      rangeProp
+        ? alignMatrixRange(rangeProp, rule, firstDayOfWeek)
+        : computeMatrixRange(
+            cells.map((cell) => cell.date),
+            rule,
+            firstDayOfWeek,
+          ),
+    [rangeProp, cells, rule, firstDayOfWeek],
+  );
+  const buckets = useMemo(() => generateBuckets(range, rule, firstDayOfWeek), [range, rule, firstDayOfWeek]);
+  const summaries = useMemo(() => summarizeMatrixCells(cells, rule, firstDayOfWeek), [cells, rule, firstDayOfWeek]);
+  const maxValue = useMemo(() => {
+    const rowIds = new Set(rows.map((row) => row.id));
+    const bucketKeys = new Set(buckets.map((bucket) => bucket.key));
+    return matrixMaxValue(
+      [...summaries.values()].filter((summary) => rowIds.has(summary.rowId) && bucketKeys.has(summary.bucketKey)),
+    );
+  }, [summaries, rows, buckets]);
+  const rangeLabel = useMemo(() => formatRangeLabel(range), [range]);
+  return { buckets, summaries, maxValue, rangeLabel, gridWidth: buckets.length * columnWidth };
+};
+
+/** Cell text: the caller's formatter, else the cell label, else the summed value (or count). */
+const useCellText = (formatCell: MatrixViewProps['formatCell'] | undefined) =>
+  useCallback(
+    (summary: MatrixCellSummary): string => {
+      if (formatCell) {
+        return formatCell(summary);
+      }
+      if (summary.label !== undefined) {
+        return summary.label;
+      }
+      return formatNumber(summary.value ?? summary.count);
+    },
+    [formatCell],
+  );
+
 /**
  * Generic matrix view: one row per subject, one column per time bucket, one
  * cell per intersection carrying a value and a paint strength rather than a
@@ -763,96 +816,56 @@ const MatrixLegend = ({ legendItems }: { legendItems: MatrixLegendItem[] | undef
  * />
  * ```
  */
-export const MatrixView = ({
-  rows,
-  cells,
-  rule: initialRule = 'month',
-  onRuleChange,
-  range: rangeProp,
-  firstDayOfWeek = 0,
-  onCellPress,
-  formatCell,
-  isLoading = false,
-  error = null,
-  onRetry,
-  emptyTitle,
-  emptyDescription,
-  height: heightProp,
-  labelWidth = 180,
-  columnWidth: columnWidthProp,
-  subjectLabel,
-  showRuleSwitcher = true,
-  showLegend = true,
-  legendItems,
-  ...stackProps
-}: MatrixViewProps) => {
+export const MatrixView = (props: MatrixViewProps) => {
+  const {
+    rows,
+    cells,
+    rule: initialRule = 'month',
+    onRuleChange,
+    range: rangeProp,
+    firstDayOfWeek = 0,
+    onCellPress,
+    formatCell,
+    isLoading = false,
+    error = null,
+    onRetry,
+    emptyTitle,
+    emptyDescription,
+    height: heightProp,
+    labelWidth = 180,
+    columnWidth: columnWidthProp,
+    subjectLabel,
+    showRuleSwitcher = true,
+    showLegend = true,
+    legendItems,
+    ...stackProps
+  } = props;
   const { t } = useTranslation();
   const { knobProps } = useResolvedKnobs();
-  const [rule, setRule] = useState<MatrixBucketRule>(initialRule);
+  const { rule, changeRule } = useMatrixRule(initialRule, onRuleChange);
   if (typeof document !== 'undefined') {
     ensureKeyboardModalityTracking();
   }
 
   // ── Knob-derived geometry (size/space step the density) ──────────
-  const sz = knobProps.sizeToken;
-  const steps = SIZE_STEPS[sz === '$3' || sz === '$5' ? sz : 'default'];
-  const height = heightProp ?? steps.height;
   // Cell paint is the press target: never below 44px on either axis.
-  const rowHeight = Math.max(MIN_PRESS_TARGET, steps.rowHeight);
+  const { step: steps, height, rowHeight } = resolveDensity(SIZE_STEPS, knobProps.sizeToken, heightProp);
   const columnWidth = Math.max(MIN_PRESS_TARGET, columnWidthProp ?? steps.columnWidth);
   const { axisHeight } = steps;
 
   // ── Axis + cells ─────────────────────────────────────────────────────────
-  const range = useMemo(
-    () =>
-      rangeProp
-        ? alignMatrixRange(rangeProp, rule, firstDayOfWeek)
-        : computeMatrixRange(
-            cells.map((cell) => cell.date),
-            rule,
-            firstDayOfWeek,
-          ),
-    [rangeProp, cells, rule, firstDayOfWeek],
-  );
-  const buckets = useMemo(() => generateBuckets(range, rule, firstDayOfWeek), [range, rule, firstDayOfWeek]);
-  const summaries = useMemo(() => summarizeMatrixCells(cells, rule, firstDayOfWeek), [cells, rule, firstDayOfWeek]);
-  const maxValue = useMemo(() => {
-    const rowIds = new Set(rows.map((row) => row.id));
-    const bucketKeys = new Set(buckets.map((bucket) => bucket.key));
-    return matrixMaxValue(
-      [...summaries.values()].filter((summary) => rowIds.has(summary.rowId) && bucketKeys.has(summary.bucketKey)),
-    );
-  }, [summaries, rows, buckets]);
-  const gridWidth = buckets.length * columnWidth;
-  const rangeLabel = useMemo(() => formatRangeLabel(range), [range]);
-
-  const changeRule = useCallback(
-    (next: MatrixBucketRule) => {
-      setRule(next);
-      onRuleChange?.(next);
-    },
-    [onRuleChange],
-  );
-
-  const cellText = useCallback(
-    (summary: MatrixCellSummary): string => {
-      if (formatCell) {
-        return formatCell(summary);
-      }
-      if (summary.label !== undefined) {
-        return summary.label;
-      }
-      return formatNumber(summary.value ?? summary.count);
-    },
-    [formatCell],
-  );
+  const { buckets, summaries, maxValue, rangeLabel, gridWidth } = useMatrixAxis({
+    rows,
+    cells,
+    rangeProp,
+    rule,
+    firstDayOfWeek,
+    columnWidth,
+  });
+  const cellText = useCellText(formatCell);
 
   // ── Pinned-axis sync (the Gantt follower) ────────────────────────────────
-  const axisScrollRef = useRef<RNScrollView>(null);
-  const handleCanvasScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const x = event.nativeEvent.contentOffset?.x ?? 0;
-    axisScrollRef.current?.scrollTo?.({ x, animated: false });
-  }, []);
+  const { axisScrollRef, handleCanvasScroll } = usePinnedAxisScroll();
 
   const hasError = Boolean(error);
   const showSkeleton = !hasError && isLoading && rows.length === 0;

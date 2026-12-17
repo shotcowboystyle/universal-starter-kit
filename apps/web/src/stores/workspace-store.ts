@@ -6,7 +6,6 @@ import { createProjectSlice } from './project-store';
 import { createTaskSlice } from './task-store';
 import type { WorkspaceState } from './types';
 
-export type { BoardSliceState, ProjectSliceState, TaskSliceState } from './types';
 
 export const useWorkspaceStore = create<WorkspaceState>()(
   persist(

@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { installMemoryLocalStorage } from '@repo/store/testing';
 import { cleanup } from '@testing-library/react';
 import dotenv from 'dotenv';
 import { afterEach, vi } from 'vitest';
@@ -31,39 +32,7 @@ afterEach(() => {
 });
 
 // 3. Browser Environment Mocks
-// Node.js 24+ ships a built-in localStorage that shadows jsdom's Storage
-// implementation. The built-in requires --localstorage-file and its setItem
-// is undefined without it. Replace it with a proper in-memory Storage mock
-// so Zustand persist middleware (and any other code) can use it normally.
-const localStorageMock = (() => {
-  const store = new Map<string, string>();
-  return {
-    getItem: (key: string) => store.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      store.set(key, value);
-    },
-    removeItem: (key: string) => {
-      store.delete(key);
-    },
-    clear: () => {
-      store.clear();
-    },
-    get length() {
-      return store.size;
-    },
-    key: (n: number) => [...store.keys()][n] ?? null,
-  };
-})();
-Object.defineProperty(globalThis, 'localStorage', {
-  value: localStorageMock,
-  writable: true,
-  configurable: true,
-});
-Object.defineProperty(window, 'localStorage', {
-  value: localStorageMock,
-  writable: true,
-  configurable: true,
-});
+installMemoryLocalStorage();
 
 // Mock ResizeObserver
 window.ResizeObserver ||= vi.fn().mockImplementation(() => ({

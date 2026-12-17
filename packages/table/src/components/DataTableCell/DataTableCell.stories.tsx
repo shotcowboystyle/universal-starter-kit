@@ -18,18 +18,21 @@ import { fn } from 'storybook/test';
 import { Text, View, XStack, YStack } from 'tamagui';
 
 import type { DataTableCellRenderContext, DataTableField, DataTableFieldProps } from '../../types';
+import { formatOptions, priorityOptions } from '../story-fixtures/field-options';
 
 import { DataTableCell } from './index';
 
 // Custom renderers receive the cell's honest state as the 4th argument and
 // must go non-interactive while read-only (commits are blocked there).
+const isInert = (context?: DataTableCellRenderContext) => context?.readOnly === true || context?.disabled === true;
+
 const customCellRender = (
   value: any,
   _row: any,
   onChange: (value: any) => void,
   context?: DataTableCellRenderContext,
 ) =>
-  context?.readOnly || context?.disabled ? (
+  isInert(context) ? (
     <Text fontSize="$2">{String(value)}</Text>
   ) : (
     <Text
@@ -199,18 +202,6 @@ const statusOptions = [
   { label: 'Failed', value: 'failed' },
   { label: 'Paused', value: 'paused' },
   { label: 'Archived', value: 'archived' },
-];
-
-const priorityOptions = [
-  { label: 'Low', value: 'low' },
-  { label: 'Medium', value: 'medium' },
-  { label: 'High', value: 'high' },
-];
-
-const formatOptions = [
-  { label: 'Bold', value: 'bold' },
-  { label: 'Italic', value: 'italic' },
-  { label: 'Underline', value: 'underline' },
 ];
 
 const mentionUsers = [

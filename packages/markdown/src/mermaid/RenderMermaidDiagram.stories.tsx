@@ -57,10 +57,13 @@ const describeResult = (result: MermaidRenderResult | null): string => {
   return result.ok ? `ok: true · ${result.svg.length} chars of svg` : `ok: false · ${result.error}`;
 };
 
-/** Calls the engine once and shows the union it resolved to. */
-const EngineSpecimen = ({ label, code, scheme, fontFamily }: EngineSpecimenProps) => {
+const specimenKey = (code: string, scheme?: string, fontFamily?: string): string =>
+  `${code}|${scheme ?? ''}|${fontFamily ?? ''}`;
+
+/** Calls the engine for the given inputs and mounts the svg into the returned host ref. */
+const useEngineResult = ({ code, scheme, fontFamily }: Omit<EngineSpecimenProps, 'label'>) => {
   const hostRef = useRef<HTMLDivElement>(null);
-  const inputKey = `${code}|${scheme ?? ''}|${fontFamily ?? ''}`;
+  const inputKey = specimenKey(code, scheme, fontFamily);
   const [settled, setSettled] = useState<{ key: string; result: MermaidRenderResult } | null>(null);
   // A result settled for other inputs is stale: show "awaiting" until the current call resolves.
   const result = settled?.key === inputKey ? settled.result : null;
@@ -73,7 +76,7 @@ const EngineSpecimen = ({ label, code, scheme, fontFamily }: EngineSpecimenProps
       if (cancelled) {
         return;
       }
-      setSettled({ key: `${code}|${scheme ?? ''}|${fontFamily ?? ''}`, result: next });
+      setSettled({ key: inputKey, result: next });
       if (next.ok && hostRef.current) {
         mountDiagramSvg(hostRef.current, next.svg);
       }
@@ -82,7 +85,14 @@ const EngineSpecimen = ({ label, code, scheme, fontFamily }: EngineSpecimenProps
     return () => {
       cancelled = true;
     };
-  }, [code, scheme, fontFamily]);
+  }, [code, scheme, fontFamily, inputKey]);
+
+  return { hostRef, result };
+};
+
+/** Calls the engine once and shows the union it resolved to. */
+const EngineSpecimen = ({ label, ...inputs }: EngineSpecimenProps) => {
+  const { hostRef, result } = useEngineResult(inputs);
 
   return (
     <YStack

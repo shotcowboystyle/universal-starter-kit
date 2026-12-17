@@ -1,6 +1,8 @@
 import { Table } from '@repo/table-primitives';
 import type { TableCaptionProps } from '@repo/table-primitives';
 
+import { StoryGrid } from './story-grid';
+
 const TableCaption = Table.Caption;
 
 export default {
@@ -11,28 +13,15 @@ export default {
 
 /** A real `<caption>` as the table's accessible name, above the head. */
 const CaptionDemo = (props: Partial<TableCaptionProps>) => (
-  <Table>
-    <Table.Caption {...props}>Monthly sales, Q3</Table.Caption>
-    <Table.Head>
-      <Table.Row>
-        <Table.HeaderCell>Month</Table.HeaderCell>
-        <Table.HeaderCell>Orders</Table.HeaderCell>
-        <Table.HeaderCell>Revenue</Table.HeaderCell>
-      </Table.Row>
-    </Table.Head>
-    <Table.Body>
-      <Table.Row>
-        <Table.Cell>July</Table.Cell>
-        <Table.Cell>120</Table.Cell>
-        <Table.Cell>9,800</Table.Cell>
-      </Table.Row>
-      <Table.Row>
-        <Table.Cell>August</Table.Cell>
-        <Table.Cell>134</Table.Cell>
-        <Table.Cell>11,200</Table.Cell>
-      </Table.Row>
-    </Table.Body>
-  </Table>
+  <StoryGrid
+    caption="Monthly sales, Q3"
+    captionProps={props}
+    headers={['Month', 'Orders', 'Revenue']}
+    rows={[
+      ['July', '120', '9,800'],
+      ['August', '134', '11,200'],
+    ]}
+  />
 );
 
 export const main = {
@@ -44,20 +33,11 @@ export const main = {
 export const cardLayout = {
   name: 'Card layout',
   render: () => (
-    <Table layout="cards">
-      <Table.Caption>Monthly sales, Q3</Table.Caption>
-      <Table.Head>
-        <Table.Row>
-          <Table.HeaderCell>Month</Table.HeaderCell>
-          <Table.HeaderCell>Orders</Table.HeaderCell>
-        </Table.Row>
-      </Table.Head>
-      <Table.Body>
-        <Table.Row>
-          <Table.Cell>July</Table.Cell>
-          <Table.Cell>120</Table.Cell>
-        </Table.Row>
-      </Table.Body>
-    </Table>
+    <StoryGrid
+      layout="cards"
+      caption="Monthly sales, Q3"
+      headers={['Month', 'Orders']}
+      rows={[['July', '120']]}
+    />
   ),
 };

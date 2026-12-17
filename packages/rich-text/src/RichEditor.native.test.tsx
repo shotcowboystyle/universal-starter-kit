@@ -12,6 +12,8 @@ import * as jsxRuntime from 'react/jsx-runtime';
 import { JsxEmit, ModuleKind, transpileModule } from 'typescript';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+// oxlint-disable-next-line sonarjs/no-wildcard-import -- the module namespace object is what gets substituted for `require('./editor-shell')`
+import * as editorShell from './editor-shell';
 import type { RichEditor as NativeRichEditor } from './RichEditor.native';
 
 let bodyFamily: string | null = 'Inter';
@@ -100,6 +102,7 @@ const modules = new Map<string, object>([
   ['@repo/ui', { Pencil: () => null }],
   ['@repo/forms', { Button: Pressable, clampRadiusForLargeComponent: () => 4 }],
   ['./types', { defaultEditorState: {} }],
+  ['./editor-shell', editorShell],
   ['./context', { RichEditorContext: { Provider: Container } }],
   ['./styled', { EditorFrame: Container }],
   ['./toolbar/FixedToolbar', { FixedToolbar: () => null }],

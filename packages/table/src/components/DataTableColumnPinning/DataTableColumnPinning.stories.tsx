@@ -4,8 +4,11 @@ import { action } from '@repo/storybook';
 import { formatCurrency, useResolvedKnobs } from '@repo/theme';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
+import type { Header } from '@tanstack/react-table';
 import { useState } from 'react';
 import { Card, H3, Paragraph, ScrollView, Separator, Text, View, XStack, YStack } from 'tamagui';
+
+import { seededRandom } from '../story-fixtures/seeded-random';
 
 import { DataTableColumnPinning, useColumnPinning } from './index';
 
@@ -21,27 +24,6 @@ interface Person {
   status: 'active' | 'inactive' | 'pending';
   performance: number;
 }
-
-/**
- * Seeded PRNG (mulberry32). The fixture must produce byte-identical rows on
- * every page load: `Math.random()` here redrew Salary and the performance-bar
- * width per capture, which is what flapped the visual baselines for this
- * family. Determinism at the source keeps every pixel under comparison, where
- * a screenshot mask or delay would not.
- */
-const seededRandom = (seed: number) => {
-  let state = seed;
-  return () => {
-    // oxlint-disable-next-line eslint/no-bitwise, unicorn/prefer-math-trunc -- mulberry32 needs int32 wrap-around, which Math.trunc does not do
-    state = (state + 0x6d_2b_79_f5) | 0;
-    // oxlint-disable-next-line eslint/no-bitwise -- mulberry32 is defined in 32-bit integer ops
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    // oxlint-disable-next-line eslint/no-bitwise -- mulberry32 is defined in 32-bit integer ops
-    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
-    // oxlint-disable-next-line eslint/no-bitwise -- mulberry32 is defined in 32-bit integer ops
-    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
-  };
-};
 
 const PLAIN_BG = '$background';
 
@@ -178,6 +160,81 @@ const meta: Meta<typeof DataTableColumnPinning> = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+type Pinning = ReturnType<typeof DataTableColumnPinning<Person>>;
+type PinSide = 'left' | 'right';
+
+const PIN_SIDE_LABEL: Record<PinSide, string> = { left: 'Pin Left', right: 'Pin Right' };
+
+const PinSideIconButton = ({
+  side,
+  columnId,
+  headerLabel,
+  pinning,
+}: {
+  side: PinSide;
+  columnId: string;
+  headerLabel: string;
+  pinning: Pinning;
+}) => {
+  const isActive = pinning.getPinPosition(columnId) === side;
+  return (
+    <Button
+      size="$1"
+      icon={isActive ? PushPinSlashIcon : PushPinIcon}
+      onPress={() => {
+        pinning.togglePin(columnId, side);
+      }}
+      disabled={!pinning.isPinned(columnId) && !pinning.canPin(side)}
+      circular
+      aria-label={isActive ? `Unpin ${headerLabel} column` : `Pin ${headerLabel} column ${side}`}
+    />
+  );
+};
+
+const PinHeaderCell = ({ header, pinning }: { header: Header<Person, unknown>; pinning: Pinning }) => {
+  const columnId = header.column.id;
+  const isPinned = pinning.isPinned(columnId);
+  const { header: columnHeader } = header.column.columnDef;
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- TanStack's header is a string | render-function union; typeof is its discriminant
+  const headerLabel = typeof columnHeader === 'string' ? columnHeader : columnId;
+
+  return (
+    <View
+      width={header.getSize()}
+      padding="$2"
+      borderRightWidth={1}
+      borderColor="$borderColor"
+      backgroundColor={isPinned ? '$gray3' : PLAIN_BG}>
+      <XStack
+        alignItems="center"
+        justifyContent="space-between">
+        <Text fontWeight="bold">{flexRender(columnHeader, header.getContext())}</Text>
+        <XStack gap="$1">
+          <PinSideIconButton
+            side="left"
+            columnId={columnId}
+            headerLabel={headerLabel}
+            pinning={pinning}
+          />
+          <PinSideIconButton
+            side="right"
+            columnId={columnId}
+            headerLabel={headerLabel}
+            pinning={pinning}
+          />
+        </XStack>
+      </XStack>
+      {isPinned && (
+        <Text
+          fontSize="$1"
+          color="$gray10">
+          Pinned: {pinning.getPinPosition(columnId)}
+        </Text>
+      )}
+    </View>
+  );
+};
+
 const BasicPinningExample = () => {
   // oxlint-disable-next-line react/hook-use-state -- rows are a first-render snapshot and never update
   const [data] = useState(defaultData);
@@ -229,68 +286,13 @@ const BasicPinningExample = () => {
             borderColor="$borderColor">
             {table.getHeaderGroups().map((headerGroup) => (
               <XStack key={headerGroup.id}>
-                {headerGroup.headers.map((header) => {
-                  const isPinned = pinning.isPinned(header.column.id);
-                  const position = pinning.getPinPosition(header.column.id);
-                  const headerLabel =
-                    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- TanStack's header is a string | render-function union; typeof is its discriminant
-                    typeof header.column.columnDef.header === 'string'
-                      ? header.column.columnDef.header
-                      : header.column.id;
-
-                  return (
-                    <View
-                      key={header.id}
-                      width={header.getSize()}
-                      padding="$2"
-                      borderRightWidth={1}
-                      borderColor="$borderColor"
-                      backgroundColor={isPinned ? '$gray3' : PLAIN_BG}>
-                      <XStack
-                        alignItems="center"
-                        justifyContent="space-between">
-                        <Text fontWeight="bold">{flexRender(header.column.columnDef.header, header.getContext())}</Text>
-                        <XStack gap="$1">
-                          <Button
-                            size="$1"
-                            icon={isPinned && position === 'left' ? PushPinSlashIcon : PushPinIcon}
-                            onPress={() => {
-                              pinning.togglePin(header.column.id, 'left');
-                            }}
-                            disabled={!isPinned && position !== 'left' && !pinning.canPin('left')}
-                            circular
-                            aria-label={
-                              isPinned && position === 'left'
-                                ? `Unpin ${headerLabel} column`
-                                : `Pin ${headerLabel} column left`
-                            }
-                          />
-                          <Button
-                            size="$1"
-                            icon={isPinned && position === 'right' ? PushPinSlashIcon : PushPinIcon}
-                            onPress={() => {
-                              pinning.togglePin(header.column.id, 'right');
-                            }}
-                            disabled={!isPinned && position !== 'right' && !pinning.canPin('right')}
-                            circular
-                            aria-label={
-                              isPinned && position === 'right'
-                                ? `Unpin ${headerLabel} column`
-                                : `Pin ${headerLabel} column right`
-                            }
-                          />
-                        </XStack>
-                      </XStack>
-                      {isPinned && (
-                        <Text
-                          fontSize="$1"
-                          color="$gray10">
-                          Pinned: {position}
-                        </Text>
-                      )}
-                    </View>
-                  );
-                })}
+                {headerGroup.headers.map((header) => (
+                  <PinHeaderCell
+                    key={header.id}
+                    header={header}
+                    pinning={pinning}
+                  />
+                ))}
               </XStack>
             ))}
           </XStack>
@@ -330,6 +332,81 @@ export const Basic: Story = {
   name: 'Main',
   render: () => <BasicPinningExample />,
 };
+
+type PinnedState = ReturnType<typeof useColumnPinning<Person>>['pinnedState'];
+
+interface AdvancedPinProps {
+  pinnedState: PinnedState;
+  pinColumn: (columnId: string, position: PinSide) => void;
+  unpinColumn: (columnId: string) => void;
+}
+
+const AdvancedPinActions = ({
+  columnId,
+  pinnedState,
+  pinColumn,
+  unpinColumn,
+}: AdvancedPinProps & { columnId: string }) => (
+  <XStack gap="$1">
+    {!pinnedState.left.includes(columnId) && (
+      <Button
+        size="$1"
+        onPress={() => {
+          pinColumn(columnId, 'left');
+        }}
+        disabled={pinnedState.left.length >= 3}
+        {...({ fontSize: '$1' } as any)}>
+        Pin Left
+      </Button>
+    )}
+    {!pinnedState.right.includes(columnId) && (
+      <Button
+        size="$1"
+        onPress={() => {
+          pinColumn(columnId, 'right');
+        }}
+        disabled={pinnedState.right.length >= 3}
+        {...({ fontSize: '$1' } as any)}>
+        Pin Right
+      </Button>
+    )}
+    {[...pinnedState.left, ...pinnedState.right].includes(columnId) && (
+      <Button
+        size="$1"
+        onPress={() => {
+          unpinColumn(columnId);
+        }}
+        {...({ fontSize: '$1', color: '$red10' } as any)}>
+        Unpin
+      </Button>
+    )}
+  </XStack>
+);
+
+const AdvancedHeaderCell = ({ header, ...pinProps }: AdvancedPinProps & { header: Header<Person, unknown> }) => (
+  <View
+    width={header.getSize()}
+    padding="$3"
+    borderRightWidth={1}
+    borderColor="$borderColor"
+    backgroundColor={pinnedTint(
+      pinProps.pinnedState.left.includes(header.column.id),
+      pinProps.pinnedState.right.includes(header.column.id),
+      { left: '$blue3', right: '$purple3', none: '$gray3' },
+    )}>
+    <YStack gap="$1">
+      <Text
+        fontWeight="bold"
+        fontSize="$3">
+        {flexRender(header.column.columnDef.header, header.getContext())}
+      </Text>
+      <AdvancedPinActions
+        columnId={header.column.id}
+        {...pinProps}
+      />
+    </YStack>
+  </View>
+);
 
 const AdvancedPinningExample = () => {
   // oxlint-disable-next-line react/hook-use-state -- rows are a first-render snapshot and never update
@@ -394,67 +471,15 @@ const AdvancedPinningExample = () => {
               borderColor="$borderColor">
               {table.getHeaderGroups().map((headerGroup) => (
                 <XStack key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => {
-                    const isPinnedLeft = pinnedState.left.includes(header.column.id);
-                    const isPinnedRight = pinnedState.right.includes(header.column.id);
-                    const isPinned = isPinnedLeft || isPinnedRight;
-
-                    return (
-                      <View
-                        key={header.id}
-                        width={header.getSize()}
-                        padding="$3"
-                        borderRightWidth={1}
-                        borderColor="$borderColor"
-                        backgroundColor={pinnedTint(isPinnedLeft, isPinnedRight, {
-                          left: '$blue3',
-                          right: '$purple3',
-                          none: '$gray3',
-                        })}>
-                        <YStack gap="$1">
-                          <Text
-                            fontWeight="bold"
-                            fontSize="$3">
-                            {flexRender(header.column.columnDef.header, header.getContext())}
-                          </Text>
-                          <XStack gap="$1">
-                            {!isPinnedLeft && (
-                              <Button
-                                size="$1"
-                                onPress={() => {
-                                  pinColumn(header.column.id, 'left');
-                                }}
-                                disabled={pinnedState.left.length >= 3}
-                                {...({ fontSize: '$1' } as any)}>
-                                Pin Left
-                              </Button>
-                            )}
-                            {!isPinnedRight && (
-                              <Button
-                                size="$1"
-                                onPress={() => {
-                                  pinColumn(header.column.id, 'right');
-                                }}
-                                disabled={pinnedState.right.length >= 3}
-                                {...({ fontSize: '$1' } as any)}>
-                                Pin Right
-                              </Button>
-                            )}
-                            {isPinned && (
-                              <Button
-                                size="$1"
-                                onPress={() => {
-                                  unpinColumn(header.column.id);
-                                }}
-                                {...({ fontSize: '$1', color: '$red10' } as any)}>
-                                Unpin
-                              </Button>
-                            )}
-                          </XStack>
-                        </YStack>
-                      </View>
-                    );
-                  })}
+                  {headerGroup.headers.map((header) => (
+                    <AdvancedHeaderCell
+                      key={header.id}
+                      header={header}
+                      pinnedState={pinnedState}
+                      pinColumn={pinColumn}
+                      unpinColumn={unpinColumn}
+                    />
+                  ))}
                 </XStack>
               ))}
             </XStack>
@@ -500,6 +525,40 @@ export const Advanced: Story = {
   render: () => <AdvancedPinningExample />,
 };
 
+const MaxPinnedSideButton = ({ side, columnId, pinning }: { side: PinSide; columnId: string; pinning: Pinning }) => (
+  <Button
+    size="$2"
+    onPress={() => {
+      pinning.togglePin(columnId, side);
+    }}
+    disabled={!pinning.isPinned(columnId) && !pinning.canPin(side)}>
+    {pinning.getPinPosition(columnId) === side ? 'Unpin' : PIN_SIDE_LABEL[side]}
+  </Button>
+);
+
+const MaxPinnedRow = ({ columnId, pinning }: { columnId: string; pinning: Pinning }) => (
+  <XStack
+    alignItems="center"
+    justifyContent="space-between"
+    padding="$2"
+    borderRadius="$2"
+    backgroundColor={pinning.isPinned(columnId) ? '$blue3' : '$gray2'}>
+    <Text>{columnId}</Text>
+    <XStack gap="$2">
+      <MaxPinnedSideButton
+        side="left"
+        columnId={columnId}
+        pinning={pinning}
+      />
+      <MaxPinnedSideButton
+        side="right"
+        columnId={columnId}
+        pinning={pinning}
+      />
+    </XStack>
+  </XStack>
+);
+
 const MaxPinnedColumnsExample = () => {
   // oxlint-disable-next-line react/hook-use-state -- rows are a first-render snapshot and never update
   const [data] = useState(defaultData.slice(0, 10));
@@ -532,33 +591,11 @@ const MaxPinnedColumnsExample = () => {
           padding="$4"
           gap="$2">
           {table.getAllColumns().map((column) => (
-            <XStack
+            <MaxPinnedRow
               key={column.id}
-              alignItems="center"
-              justifyContent="space-between"
-              padding="$2"
-              borderRadius="$2"
-              backgroundColor={pinning.isPinned(column.id) ? '$blue3' : '$gray2'}>
-              <Text>{column.id}</Text>
-              <XStack gap="$2">
-                <Button
-                  size="$2"
-                  onPress={() => {
-                    pinning.togglePin(column.id, 'left');
-                  }}
-                  disabled={!pinning.isPinned(column.id) && !pinning.canPin('left')}>
-                  {pinning.getPinPosition(column.id) === 'left' ? 'Unpin' : 'Pin Left'}
-                </Button>
-                <Button
-                  size="$2"
-                  onPress={() => {
-                    pinning.togglePin(column.id, 'right');
-                  }}
-                  disabled={!pinning.isPinned(column.id) && !pinning.canPin('right')}>
-                  {pinning.getPinPosition(column.id) === 'right' ? 'Unpin' : 'Pin Right'}
-                </Button>
-              </XStack>
-            </XStack>
+              columnId={column.id}
+              pinning={pinning}
+            />
           ))}
         </YStack>
 

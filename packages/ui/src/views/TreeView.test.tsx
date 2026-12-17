@@ -14,7 +14,10 @@ import { treeDefaultHeight, treeIndentStep } from './tree-view-layout';
 import { TreeView } from './TreeView';
 import type { TreeNode } from './TreeView';
 
-const treeViewSource = readFileSync(path.join(import.meta.dirname, 'TreeView.tsx'), 'utf-8');
+// The tree's parts live in sibling modules; the ink rule spans all of them.
+const treeViewSource = ['TreeView.tsx', 'tree-view-rows.tsx']
+  .map((file) => readFileSync(path.join(import.meta.dirname, file), 'utf-8'))
+  .join('\n');
 
 describe('TreeView suite', () => {
   afterEach(cleanup);
@@ -112,7 +115,7 @@ describe('TreeView suite', () => {
     it('row labels are T-VALUE primary ink, never a secondary ramp step', () => {
       expect(treeViewSource).not.toMatch(/componentColors\.text\.(?:secondary|muted)/u);
       expect(treeViewSource).toMatch(
-        /color=\{isSelected && isNonEmpty\(onAccentLabel\) \? onAccentLabel : ['"]\$color['"]\}/u,
+        /color=\{isSelected && isNonEmpty\(look\.onAccentLabel\) \? look\.onAccentLabel : ['"]\$color['"]\}/u,
       );
     });
   });

@@ -3,7 +3,7 @@ import type { ErrorBoundaryProps } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable } from 'react-native';
 
-export const ErrorBoundary = ({ error, retry }: ErrorBoundaryProps) => {
+const ErrorBoundary = ({ error, retry }: ErrorBoundaryProps) => {
   const { t } = useTranslation();
   const theme = useTheme();
 

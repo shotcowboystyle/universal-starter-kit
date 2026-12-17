@@ -61,7 +61,7 @@ describe(useCreateProject, () => {
       expect(result.current.isSuccess).toBe(true);
     });
 
-    expect(projectApi.createProject).toHaveBeenCalledWith({ title: 'New', boardId: 'b1' }, expect.anything());
+    expect(projectApi.createProject).toHaveBeenCalledWith({ title: 'New', boardId: 'b1' });
   });
 
   it('should handle project with object board reference', async () => {

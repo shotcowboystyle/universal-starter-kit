@@ -70,20 +70,13 @@ const metroExportTarget = (target: ExportTarget, conditions: Set<string>): strin
   if (typeof target === 'string') {
     return target;
   }
-  if (Array.isArray(target)) {
-    for (const item of target) {
-      const hit = metroExportTarget(item, conditions);
-      if (hit !== null && hit !== '') {
-        return hit;
-      }
-    }
-    return null;
-  }
-  for (const [condition, value] of Object.entries(target)) {
-    if (!conditions.has(condition)) {
-      continue;
-    }
-    const hit = metroExportTarget(value, conditions);
+  const candidates = Array.isArray(target)
+    ? target
+    : Object.entries(target)
+        .filter(([condition]) => conditions.has(condition))
+        .map(([, value]) => value);
+  for (const item of candidates) {
+    const hit = metroExportTarget(item, conditions);
     if (hit !== null && hit !== '') {
       return hit;
     }

@@ -33,6 +33,36 @@ import { resolveKnobs } from './resolve-knobs';
 const isSourceFile = (name: string) =>
   /\.tsx?$/u.test(name) && !/\.(?:spec|test|stories)\./u.test(name) && !name.endsWith('.d.ts');
 
+const skipDirs = new Set(['node_modules', 'dist', 'build', '.turbo', 'types', '__snapshots__']);
+
+const listSourceFiles = (dir: string): string[] =>
+  fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.isDirectory()) {
+      return skipDirs.has(entry.name) ? [] : listSourceFiles(path.join(dir, entry.name));
+    }
+    return isSourceFile(entry.name) ? [path.join(dir, entry.name)] : [];
+  });
+
+const outlineOffsetLiteral = /outlineOffset\s*:\s*(?:"(?<dq>-?\d+)px"|'(?<sq>-?\d+)px'|(?<bare>-?\d+))\b/u;
+
+/** The px a source line paints as `outlineOffset`, or undefined when it paints none (or only comments on it). */
+const paintedOffset = (line: string): number | undefined => {
+  const trimmed = line.trim();
+  const groups =
+    trimmed.startsWith('//') || trimmed.startsWith('*') ? undefined : outlineOffsetLiteral.exec(line)?.groups;
+  return groups === undefined ? undefined : Number(groups.dq ?? groups.sq ?? groups.bare);
+};
+
+const unsanctionedOffsets = (file: string, packagesDir: string): string[] =>
+  fs
+    .readFileSync(file, 'utf-8')
+    .split('\n')
+    .flatMap((line, index) => {
+      const value = paintedOffset(line);
+      const isViolation = value !== undefined && !isSanctionedFocusRingOffset(value);
+      return isViolation ? [`${path.relative(packagesDir, file)}:${index + 1} paints outlineOffset ${value}`] : [];
+    });
+
 describe('focusState tokens', () => {
   it('FOCUS_VISIBLE_RING meets ≥2px solid outline contract at offset 0 (F1)', () => {
     expect(FOCUS_VISIBLE_RING.outlineWidth).toBeGreaterThanOrEqual(FOCUS_RING_MIN_WIDTH);
@@ -337,37 +367,10 @@ describe('the sanctioned focus-ring offset set is closed', () => {
     // scope: it also carries non-focus decoration (the forced-colors skeleton
     // hairline at -1px), so folding it in would assert a rule §4 does not make.
     const packagesDir = path.resolve(import.meta.dirname, '../../..');
-    const skipDirs = new Set(['node_modules', 'dist', 'build', '.turbo', 'types', '__snapshots__']);
-    const files: string[] = [];
-    const walk = (dir: string) => {
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        if (entry.isDirectory()) {
-          if (!skipDirs.has(entry.name)) {
-            walk(path.join(dir, entry.name));
-          }
-        } else if (isSourceFile(entry.name)) {
-          files.push(path.join(dir, entry.name));
-        }
-      }
-    };
-    walk(packagesDir);
+    const files = listSourceFiles(packagesDir);
     expect(files.length).toBeGreaterThan(200);
 
-    const violations: string[] = [];
-    const literal = /outlineOffset\s*:\s*(?:"(?<dq>-?\d+)px"|'(?<sq>-?\d+)px'|(?<bare>-?\d+))\b/u;
-    for (const file of files) {
-      const lines = fs.readFileSync(file, 'utf-8').split('\n');
-      for (const [index, line] of lines.entries()) {
-        const trimmed = line.trim();
-        const match = trimmed.startsWith('//') || trimmed.startsWith('*') ? null : literal.exec(line);
-        if (match !== null) {
-          const value = Number(match.groups?.dq ?? match.groups?.sq ?? match.groups?.bare);
-          if (!isSanctionedFocusRingOffset(value)) {
-            violations.push(`${path.relative(packagesDir, file)}:${index + 1} paints outlineOffset ${value}`);
-          }
-        }
-      }
-    }
+    const violations = files.flatMap((file) => unsanctionedOffsets(file, packagesDir));
     expect(
       violations,
       `unsanctioned focus-ring offsets (LC-71 §4 closes the set at -2/0/2):\n${violations.join('\n')}`,

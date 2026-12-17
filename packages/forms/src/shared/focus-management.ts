@@ -139,7 +139,7 @@ export const useReturnFocusOnClose = (open: boolean, skipReturnFocusRef?: RefObj
 };
 
 /** Moves focus into the sheet frame and cycles Tab inside it; returns the detach function. */
-const trapSheetFocus = (frame: HTMLElement): (() => void) => {
+export const trapSheetFocus = (frame: HTMLElement): (() => void) => {
   // Focus moves in once the sheet has mounted its frame (spring start).
   const focusIn = () => {
     if (!canUseDom()) {

@@ -20,6 +20,7 @@ import { t } from '../../shared/t';
 import { themeTokenValue } from '../field-helpers';
 
 import { osDateTimeIosDisplay } from './os-date-time-ios-display';
+import { boundsFor, withTimeOf } from './os-date-time-merge';
 
 export type OsDateTimeMode = 'date' | 'time' | 'datetime';
 
@@ -51,16 +52,11 @@ const useNativePickerScheme = (): 'light' | 'dark' => {
   return osScheme === 'dark' ? 'dark' : 'light';
 };
 
-export const OsDateTimeSheet = ({ open, value, mode, minDate, maxDate, onCancel, onConfirm }: OsDateTimeSheetProps) => {
-  const { knobProps } = useResolvedKnobs();
-  const themeVariant = useNativePickerScheme();
-  const theme = useTheme();
-  const accentColor = themeTokenValue(theme, 'accentBackground');
-  const isIOS = Platform.OS === 'ios';
+/** Draft value, the datetime date-then-time step, and re-seeding on each open. */
+const useSheetDraft = ({ open, value, mode }: Pick<OsDateTimeSheetProps, 'open' | 'value' | 'mode'>) => {
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [temp, setTemp] = useState(value);
   const pickerMode: 'date' | 'time' = mode === 'time' || (mode === 'datetime' && showTimePicker) ? 'time' : 'date';
-  const iosDisplay = osDateTimeIosDisplay(pickerMode);
 
   const reset = useCallback(() => {
     setShowTimePicker(false);
@@ -75,8 +71,21 @@ export const OsDateTimeSheet = ({ open, value, mode, minDate, maxDate, onCancel,
   } else if (!open && wasOpen) {
     setWasOpen(false);
   }
+  return { showTimePicker, setShowTimePicker, temp, setTemp, pickerMode, reset };
+};
 
-  const handleAndroidChange = (event: DateTimePickerEvent, selected?: Date) => {
+type SheetDraft = ReturnType<typeof useSheetDraft>;
+
+/** Android: the OS dialog; a datetime pick is two dialogs (date, then time). */
+const androidChangeHandler =
+  ({
+    mode,
+    draft,
+    onCancel,
+    onConfirm,
+  }: Pick<OsDateTimeSheetProps, 'mode' | 'onCancel' | 'onConfirm'> & { draft: SheetDraft }) =>
+  (event: DateTimePickerEvent, selected?: Date) => {
+    const { temp, setTemp, showTimePicker, setShowTimePicker, reset } = draft;
     if (event.type === 'dismissed') {
       reset();
       onCancel();
@@ -90,68 +99,39 @@ export const OsDateTimeSheet = ({ open, value, mode, minDate, maxDate, onCancel,
       setShowTimePicker(true);
       return;
     }
-    const picked =
-      mode === 'datetime'
-        ? new Date(
-            temp.getFullYear(),
-            temp.getMonth(),
-            temp.getDate(),
-            selected.getHours(),
-            selected.getMinutes(),
-            selected.getSeconds(),
-          )
-        : selected;
-    onConfirm(picked);
+    onConfirm(mode === 'datetime' ? withTimeOf(temp, selected) : selected);
     reset();
   };
 
-  const handleIOSChange = (_event: DateTimePickerEvent, selected?: Date) => {
+/** iOS: the time step of a datetime pick keeps the date chosen in the first step. */
+const iosChangeHandler =
+  (mode: OsDateTimeMode, draft: SheetDraft) => (_event: DateTimePickerEvent, selected?: Date) => {
     if (!selected) {
       return;
     }
-    if (mode === 'datetime' && showTimePicker) {
-      setTemp(
-        new Date(
-          temp.getFullYear(),
-          temp.getMonth(),
-          temp.getDate(),
-          selected.getHours(),
-          selected.getMinutes(),
-          selected.getSeconds(),
-        ),
-      );
-      return;
-    }
-    setTemp(selected);
+    draft.setTemp(mode === 'datetime' && draft.showTimePicker ? withTimeOf(draft.temp, selected) : selected);
   };
 
-  const confirm = () => {
-    onConfirm(temp);
-    reset();
-  };
+interface IosSheetProps {
+  mode: OsDateTimeMode;
+  minDate?: Date;
+  maxDate?: Date;
+  onCancel: () => void;
+  draft: SheetDraft;
+  onConfirm: () => void;
+}
 
-  if (!open) {
-    return null;
-  }
-
-  if (!isIOS) {
-    return (
-      <DateTimePicker
-        value={temp}
-        mode={pickerMode}
-        display="default"
-        onChange={handleAndroidChange}
-        minimumDate={mode === 'time' ? undefined : minDate}
-        maximumDate={mode === 'time' ? undefined : maxDate}
-      />
-    );
-  }
-
+const IosSheet = ({ mode, minDate, maxDate, onCancel, draft, onConfirm }: IosSheetProps) => {
+  const { knobProps } = useResolvedKnobs();
+  const themeVariant = useNativePickerScheme();
+  const theme = useTheme();
+  const { pickerMode, temp, showTimePicker, setShowTimePicker } = draft;
+  const needsNext = mode === 'datetime' && !showTimePicker;
   return (
     <Modal
       transparent
       animationType="fade"
-      visible={open}
+      visible
       onRequestClose={onCancel}>
       <Pressable
         style={styles.modalOverlay}
@@ -181,32 +161,27 @@ export const OsDateTimeSheet = ({ open, value, mode, minDate, maxDate, onCancel,
                 accessibilityRole="button">
                 <Text color={formCommonColors.text}>{t('Cancel')}</Text>
               </Pressable>
-              {mode === 'datetime' && !showTimePicker ? (
-                <Pressable
-                  onPress={() => {
-                    setShowTimePicker(true);
-                  }}
-                  accessibilityRole="button">
-                  <Text color="$accentBackground">{t('Next')}</Text>
-                </Pressable>
-              ) : (
-                <Pressable
-                  onPress={confirm}
-                  accessibilityRole="button">
-                  <Text color="$accentBackground">{t('Done')}</Text>
-                </Pressable>
-              )}
+              <Pressable
+                onPress={
+                  needsNext
+                    ? () => {
+                        setShowTimePicker(true);
+                      }
+                    : onConfirm
+                }
+                accessibilityRole="button">
+                <Text color="$accentBackground">{needsNext ? t('Next') : t('Done')}</Text>
+              </Pressable>
             </XStack>
             <YStack {...knobProps.panelPadding}>
               <DateTimePicker
                 value={temp}
                 mode={pickerMode}
-                display={iosDisplay}
+                display={osDateTimeIosDisplay(pickerMode)}
                 themeVariant={themeVariant}
-                accentColor={accentColor}
-                onChange={handleIOSChange}
-                minimumDate={mode === 'time' ? undefined : minDate}
-                maximumDate={mode === 'time' ? undefined : maxDate}
+                accentColor={themeTokenValue(theme, 'accentBackground')}
+                onChange={iosChangeHandler(mode, draft)}
+                {...boundsFor(mode, minDate, maxDate)}
                 style={pickerMode === 'time' ? styles.wheel : styles.calendar}
               />
             </YStack>
@@ -214,5 +189,40 @@ export const OsDateTimeSheet = ({ open, value, mode, minDate, maxDate, onCancel,
         </Pressable>
       </Pressable>
     </Modal>
+  );
+};
+
+export const OsDateTimeSheet = (props: OsDateTimeSheetProps) => {
+  const { open, value, mode, minDate, maxDate, onCancel, onConfirm } = props;
+  const draft = useSheetDraft({ open, value, mode });
+
+  if (!open) {
+    return null;
+  }
+
+  if (Platform.OS !== 'ios') {
+    return (
+      <DateTimePicker
+        value={draft.temp}
+        mode={draft.pickerMode}
+        display="default"
+        onChange={androidChangeHandler({ mode, draft, onCancel, onConfirm })}
+        {...boundsFor(mode, minDate, maxDate)}
+      />
+    );
+  }
+
+  return (
+    <IosSheet
+      mode={mode}
+      minDate={minDate}
+      maxDate={maxDate}
+      onCancel={onCancel}
+      draft={draft}
+      onConfirm={() => {
+        onConfirm(draft.temp);
+        draft.reset();
+      }}
+    />
   );
 };

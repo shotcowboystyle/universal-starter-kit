@@ -82,6 +82,27 @@ const displayModeOf = <Props,>(props: Props): DisplayMode | undefined => {
   return displayMode === 'table' || displayMode === 'flex' ? displayMode : undefined;
 };
 
+/** `cellWidth` variant shared by Cell and HeaderCell. `auto` is equal flex for consistency across rows. */
+const cellWidthVariants = {
+  auto: () => ({
+    flex: 1,
+  }),
+  ':number': (val: number) => ({
+    width: val,
+    minWidth: val,
+  }),
+  '...size': (name: SizeTokens, { tokens }: { tokens: { size: SizeTokenMap } }) => ({
+    width: sizeValue(tokens.size, name),
+    minWidth: sizeValue(tokens.size, name),
+  }),
+} as const;
+
+/** `cellHeight` variant shared by Cell and HeaderCell. */
+const cellHeightVariants = {
+  '...size': (name: SizeTokens, { tokens, props }: { tokens: { size: SizeTokenMap }; props: unknown }) =>
+    rowMinimum(displayModeOf(props), sizeValue(tokens.size, name)),
+} as const;
+
 const TableContext = createStyledContext<{
   cellWidth: SizeTokens | number;
   cellHeight: SizeTokens | number;
@@ -163,23 +184,8 @@ const Cell = styled(ThemeableStack, {
       table: { display: tableCellDisplay, style: { verticalAlign: 'middle' } },
       flex: { display: 'flex', overflow: 'visible' },
     },
-    cellWidth: {
-      /** Equal flex for consistency across rows (flex rows size independently) */
-      auto: () => ({
-        flex: 1,
-      }),
-      ':number': (val) => ({
-        width: val,
-        minWidth: val,
-      }),
-      '...size': (name, { tokens }) => ({
-        width: sizeValue(tokens.size, name),
-        minWidth: sizeValue(tokens.size, name),
-      }),
-    },
-    cellHeight: {
-      '...size': (name, { tokens, props }) => rowMinimum(displayModeOf(props), sizeValue(tokens.size, name)),
-    },
+    cellWidth: cellWidthVariants,
+    cellHeight: cellHeightVariants,
     // Row-flex axis map: y → alignItems (vertical), x →
     // justifyContent (horizontal).
     alignCells: (val: AlignCells) => ({
@@ -225,29 +231,14 @@ const HeaderCell = styled(ThemeableStack, {
       },
       flex: { display: 'flex' },
     },
-    cellWidth: {
-      /** Equal flex for consistency across rows */
-      auto: () => ({
-        flex: 1,
-      }),
-      ':number': (val) => ({
-        width: val,
-        minWidth: val,
-      }),
-      '...size': (name, { tokens }) => ({
-        width: sizeValue(tokens.size, name),
-        minWidth: sizeValue(tokens.size, name),
-      }),
-    },
+    cellWidth: cellWidthVariants,
     // Row-flex axis map: y → alignItems (vertical), x →
     // justifyContent (horizontal).
     alignHeaderCells: (val: AlignHeaderCells) => ({
       alignItems: val.y === 'center' ? 'center' : `flex-${val.y}`,
       justifyContent: val.x === 'center' ? 'center' : `flex-${val.x}`,
     }),
-    cellHeight: {
-      '...size': (name, { tokens, props }) => rowMinimum(displayModeOf(props), sizeValue(tokens.size, name)),
-    },
+    cellHeight: cellHeightVariants,
     cellLocation: {
       first: () => ({}),
       last: () => ({}),

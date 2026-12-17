@@ -1,4 +1,5 @@
 import { CheckIcon, WarningIcon } from '@phosphor-icons/react';
+import { splitNestedControl } from '@repo/forms';
 import {
   MIN_PRESS_TARGET,
   ensureKeyboardModalityTracking,
@@ -117,20 +118,6 @@ const stepState = (index: number, current: number, forcedCompleted = false): Ste
     return 'current';
   }
   return 'upcoming';
-};
-
-const splitNestedControl = (nested: {
-  px: number;
-  hitSlop: { top: number; bottom: number; left: number; right: number };
-  width: number;
-  height: number;
-  minWidth: number;
-  maxWidth: number;
-  minHeight: number;
-  maxHeight: number;
-}) => {
-  const { px, hitSlop, ...box } = nested;
-  return { px, hitSlop, box };
 };
 
 type Knobs = ReturnType<typeof useResolvedKnobs>;
@@ -474,6 +461,62 @@ const StepBody = ({
   );
 };
 
+const isActivationKey = (key: string | undefined) => key === 'Enter' || key === ' ';
+
+const stepKeyDownHandler =
+  (canActivate: boolean, activate: () => void) => (e: { key?: string; preventDefault?: () => void }) => {
+    if (canActivate && isActivationKey(e.key)) {
+      e.preventDefault?.();
+      activate();
+    }
+  };
+
+const StepFocusTarget = ({
+  index,
+  canActivate,
+  disabled,
+  ariaLabel,
+  rail,
+  children,
+}: {
+  index: number;
+  canActivate: boolean;
+  disabled: boolean | undefined;
+  ariaLabel: string;
+  rail: RailContext;
+  children: ReactNode;
+}) => {
+  const { onStepChange, setKbFocusIndex } = rail;
+  const activate = () => {
+    onStepChange?.(index);
+  };
+  const domButtonProps = { type: 'button', onKeyDown: stepKeyDownHandler(canActivate, activate) };
+  return (
+    <StepButton
+      render="button"
+      tabIndex={0}
+      aria-label={ariaLabel}
+      aria-disabled={disabled === true ? true : undefined}
+      cursor={disabled ? 'not-allowed' : 'pointer'}
+      onPress={() => {
+        if (canActivate) {
+          activate();
+        }
+      }}
+      onFocus={() => {
+        if (wasKeyboardFocus()) {
+          setKbFocusIndex(() => index);
+        }
+      }}
+      onBlur={() => {
+        setKbFocusIndex((prev) => (prev === index ? null : prev));
+      }}
+      {...domButtonProps}>
+      {children}
+    </StepButton>
+  );
+};
+
 const StepRow = ({
   step,
   index,
@@ -485,7 +528,7 @@ const StepRow = ({
   isLast: boolean;
   rail: RailContext;
 }) => {
-  const { t, horizontal, interactive, linear, onStepChange, setKbFocusIndex, disabledState } = rail;
+  const { t, horizontal, interactive, linear, disabledState } = rail;
   const state = stepState(index, rail.current, step.completed);
   const kind: MarkerKind = step.error ? 'error' : state;
   const { canActivate, isFocusable } = stepActivation({ interactive, disabled: step.disabled, state, linear });
@@ -506,19 +549,6 @@ const StepRow = ({
     />
   );
 
-  const domButtonProps = {
-    type: 'button',
-    onKeyDown: (e: { key?: string; preventDefault?: () => void }) => {
-      if (!canActivate) {
-        return;
-      }
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault?.();
-        onStepChange?.(index);
-      }
-    },
-  };
-
   const wrapped = (
     <View
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- tamagui View has no native <li> on native; role carries the semantics
@@ -527,28 +557,14 @@ const StepRow = ({
       flexShrink={horizontal ? 0 : undefined}
       {...(step.disabled ? disabledState.chromeKnobProps : undefined)}>
       {isFocusable ? (
-        <StepButton
-          render="button"
-          tabIndex={0}
-          aria-label={canActivate ? goToLabel : String(stepName)}
-          aria-disabled={step.disabled === true ? true : undefined}
-          cursor={step.disabled ? 'not-allowed' : 'pointer'}
-          onPress={() => {
-            if (canActivate) {
-              onStepChange?.(index);
-            }
-          }}
-          onFocus={() => {
-            if (wasKeyboardFocus()) {
-              setKbFocusIndex(() => index);
-            }
-          }}
-          onBlur={() => {
-            setKbFocusIndex((prev) => (prev === index ? null : prev));
-          }}
-          {...domButtonProps}>
+        <StepFocusTarget
+          index={index}
+          canActivate={canActivate}
+          disabled={step.disabled}
+          ariaLabel={canActivate ? goToLabel : String(stepName)}
+          rail={rail}>
           {body}
-        </StepButton>
+        </StepFocusTarget>
       ) : (
         body
       )}
@@ -574,6 +590,16 @@ const StepRow = ({
 
 // ── Component ─────────────────────────────────────────────────
 
+const useStepInks = () => {
+  const currentFill = useAaSolidFill(componentColors.indicator.selected);
+  return {
+    currentFill,
+    onSelected: useReadableTextOn(currentFill),
+    onCompleted: useReadableTextOn(componentColors.indicator.completed),
+    onError: useReadableTextOn('$red9'),
+  };
+};
+
 /**
  * Multi-step wizard / progress indicator (gallery: Progress indicator /
  * Stepper / Steps). Distinct from forms Progress (continuous bar) and
@@ -583,17 +609,18 @@ const StepRow = ({
  * helper text, error/optional, linear-by-default. Polaris has no wizard
  * stepper — display-only when `onStepChange` is omitted.
  */
-export const ProgressSteps = ({
-  steps,
-  current,
-  onStepChange,
-  orientation = 'horizontal',
-  allowJump = true,
-  linear = true,
-  compact,
-  labels = 'visible',
-  ...props
-}: ProgressStepsProps) => {
+export const ProgressSteps = (allProps: ProgressStepsProps) => {
+  const {
+    steps,
+    current,
+    onStepChange,
+    orientation = 'horizontal',
+    allowJump = true,
+    linear = true,
+    compact,
+    labels = 'visible',
+    ...props
+  } = allProps;
   const { t } = useTranslation();
   const { knobProps, control, disabledState } = useResolvedKnobs(
     compact === undefined ? { component: 'ProgressSteps' } : { component: 'ProgressSteps', compact },
@@ -606,10 +633,7 @@ export const ProgressSteps = ({
   // paper/ink from luminance rather than an assumed white glyph. An
   // `$accentBackground` under the 4.5 text floor against both scheme anchors
   // walks to the nearest accent solid that can carry the numeral.
-  const currentFill = useAaSolidFill(componentColors.indicator.selected);
-  const onSelected = useReadableTextOn(currentFill);
-  const onCompleted = useReadableTextOn(componentColors.indicator.completed);
-  const onError = useReadableTextOn('$red9');
+  const { currentFill, onSelected, onCompleted, onError } = useStepInks();
   const { px: markerPx, hitSlop, box: nestedBox } = splitNestedControl(knobProps.nestedControl);
   const horizontal = orientation === 'horizontal';
 

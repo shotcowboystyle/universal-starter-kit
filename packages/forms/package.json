@@ -17,7 +17,7 @@
   },
   "scripts": {
     "build": "tsgo --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --coverage"
   },
   "dependencies": {
     "@floating-ui/react": "catalog:",
@@ -51,6 +51,7 @@
     "@tamagui/vite-plugin": "catalog:",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "^14.6.7",
     "@types/react-dom": "catalog:",
     "@typescript/native-preview": "catalog:",
     "@vitejs/plugin-react": "catalog:",
@@ -64,6 +65,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-i18next": "catalog:",
+    "react-native-reanimated": "catalog:",
     "react-native-web": "catalog:",
     "storybook": "catalog:",
     "vitest": "catalog:"

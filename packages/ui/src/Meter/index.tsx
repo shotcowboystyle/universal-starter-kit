@@ -342,24 +342,25 @@ const hasText = (text: string | undefined): text is string => text !== undefined
  * Bounded-quantity display. Inert — no tab stop, no focus ring. The input
  * twin is Slider.
  */
-export const Meter = ({
-  value,
-  min,
-  max,
-  low,
-  high,
-  optimum,
-  label,
-  unit,
-  format = 'number',
-  valueLabel,
-  valueText,
-  layout = 'adjacent',
-  segments,
-  loading = false,
-  disabled = false,
-  ...props
-}: MeterProps) => {
+export const Meter = (allProps: MeterProps) => {
+  const {
+    value,
+    min,
+    max,
+    low,
+    high,
+    optimum,
+    label,
+    unit,
+    format = 'number',
+    valueLabel,
+    valueText,
+    layout = 'adjacent',
+    segments,
+    loading = false,
+    disabled = false,
+    ...props
+  } = allProps;
   const { knobProps } = useResolvedKnobs({ component: 'Meter' });
   const { trackH, railRadius } = useMeterSizing();
   const { outlined } = knobProps;

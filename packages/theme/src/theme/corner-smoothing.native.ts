@@ -7,16 +7,16 @@
  */
 import type { CornerSmoothing } from './knobs';
 
-/** Class attached on web only — never emitted into native fragments. */
-export const cornerSmoothClassName = 'mp-corner-smooth';
-
-export const CORNER_SMOOTHING_STYLE_TAG_ID = 'mp-corner-smoothing-styles';
-export const CORNER_SMOOTHING_ROOT_ATTR = 'data-mp-corner-smoothing';
-export const CORNER_SHAPE_CSS_VAR = '--mp-corner-shape';
-export const CORNER_SHAPE_ROUND = 'round';
-export const CORNER_SHAPE_SMOOTH = 'squircle';
-export const CORNER_SHAPE_ROUND_COMPUTED = 'superellipse(1)';
-export const CORNER_SHAPE_SMOOTH_COMPUTED = 'superellipse(2)';
+export {
+  CORNER_SHAPE_CSS_VAR,
+  CORNER_SHAPE_ROUND,
+  CORNER_SHAPE_ROUND_COMPUTED,
+  CORNER_SHAPE_SMOOTH,
+  CORNER_SHAPE_SMOOTH_COMPUTED,
+  CORNER_SMOOTHING_ROOT_ATTR,
+  CORNER_SMOOTHING_STYLE_TAG_ID,
+  cornerSmoothClassName,
+} from './corner-smoothing-constants';
 
 /** Web-only stylesheet — empty on native. */
 export const cornerSmoothingCss = '';

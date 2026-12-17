@@ -229,27 +229,154 @@ const renderErrorNode = ({ id, helperSize, knobProps }: FieldLayoutNodeContext, 
     </Paragraph>
   );
 
-export const FieldLayout = ({
+/** iOS has no aria-live regions — speak new errors explicitly. Web keeps the role="alert" / aria-live wiring on the error Paragraph. */
+const useAnnounceError = (errorMessage: string | undefined) => {
+  useEffect(() => {
+    if (!isWeb && errorMessage !== undefined) {
+      AccessibilityInfo.announceForAccessibility(errorMessage);
+    }
+  }, [errorMessage]);
+};
+
+interface FieldLabelProps {
+  id: FieldLayoutProps['id'];
+  label: FieldLayoutProps['label'];
+  labelProps: FieldLayoutProps['labelProps'];
+  required: FieldLayoutProps['required'];
+  requiredMarking: FieldLayoutProps['requiredMarking'];
+  hasErrorState: boolean;
+  sideLabel: boolean;
+}
+
+// On web, tamagui's Label resolves `htmlFor` and PREPENDS its own id onto
+// that control's `aria-labelledby` — so a labeled field is already wired
+// and a control that also sets `aria-labelledby={`${id}-label`}` ends up
+// with the token twice and an accessible name spoken twice ("Birth Date
+// Birth Date"). Controls carry the field `id` and an `aria-label` fallback
+// for the label-less case; they must not name themselves when a Label exists.
+// House Label owns T-LABEL (weight 400) and must not receive a
+// control-height sizeToken. Required mark is applied once here
+// via the house `required` prop — do not also suffix children.
+const renderFieldLabel = ({
   id,
   label,
   labelProps,
+  required,
+  requiredMarking,
+  hasErrorState,
+  sideLabel,
+}: FieldLabelProps) => {
+  const hasLabel = Boolean(label);
+  return hasLabel ? (
+    <Label
+      id={suffixedId(id, 'label')}
+      htmlFor={id}
+      required={required}
+      requiredMarking={requiredMarking}
+      error={hasErrorState}
+      fontWeight="400"
+      flexShrink={sideLabel ? 0 : undefined}
+      {...labelProps}>
+      {label}
+    </Label>
+  ) : null;
+};
+
+interface FieldFrameProps {
+  hasErrorState: boolean;
+  dimWhole: boolean;
+  assemblyProps: object | undefined;
+  sideLabel: boolean;
+  gapProps: object;
+  widthProps: object;
+  onBlur: FieldLayoutProps['onBlur'];
+  disabledStyle: string;
+  children: ReactNode;
+}
+
+const FieldFrame = ({
+  hasErrorState,
+  dimWhole,
+  assemblyProps,
+  sideLabel,
+  gapProps,
+  widthProps,
+  onBlur,
+  disabledStyle,
+  children,
+}: FieldFrameProps) => (
+  <YStack
+    theme={hasErrorState ? 'error' : undefined}
+    // The assembly-wide dim (label included) rides the resolved
+    // recipe and is populated only under `dimWhole`; `keepLabel`
+    // treatment lives on the control chrome itself.
+    opacity={1}
+    {...(dimWhole ? assemblyProps : undefined)}
+    {...(sideLabel ? {} : gapProps)}
+    {...widthProps}
+    onBlur={onBlur}
+    data-disabled-style={disabledStyle}
+    data-disabled-dimmed={dimWhole ? 'true' : 'false'}
+    data-label-placement={sideLabel ? 'side' : 'top'}>
+    {children}
+  </YStack>
+);
+
+interface FieldBodyProps {
+  sideLabel: boolean;
+  knobProps: KnobProps;
+  gapProps: object;
+  labelNode: ReactNode;
+  helperNode: ReactNode;
+  errorNode: ReactNode;
+  children: ReactNode;
+}
+
+const FieldBody = ({ sideLabel, knobProps, gapProps, labelNode, helperNode, errorNode, children }: FieldBodyProps) => {
+  if (!sideLabel) {
+    return (
+      <>
+        {labelNode}
+        {helperNode}
+        {errorNode}
+        {children}
+      </>
+    );
+  }
+  return (
+    <XStack
+      alignItems="flex-start"
+      {...knobProps.gap}
+      width="100%"
+      data-label-placement="side"
+      data-gap={knobProps.gap.gap}>
+      {labelNode}
+      <YStack
+        flex={1}
+        {...gapProps}>
+        {helperNode}
+        {errorNode}
+        {children}
+      </YStack>
+    </XStack>
+  );
+};
+
+/** Everything FieldLayout derives from its props: marking, error state, disabled flags, a11y wiring. */
+const useFieldLayoutModel = ({
+  id,
+  label,
   error: propError,
   field,
   helperText,
   required,
   requiredMarking: requiredMarkingProp,
-  disabled: _disabled,
+  disabled,
   size,
   knobProps: knobPropsProp,
-  onBlur,
   compactSpacing,
-  purpose,
-  autoComplete,
   placeholder,
   'aria-label': ariaLabel,
-  maxWidth,
-  width,
-  children,
 }: FieldLayoutProps) => {
   const { knobProps: resolvedKnobs, disabledState } = useResolvedKnobs();
   const knobProps = knobPropsProp ?? resolvedKnobs;
@@ -260,11 +387,7 @@ export const FieldLayout = ({
   // over field-meta errors — same contract as getFieldError (shared/utils.ts).
   const error = propError ?? firstFieldError(field);
   const errorMessage = asNonEmptyString(error);
-  const hasErrorState = Boolean(error);
-  const helperSize = resolveHelperSize(size, knobProps.sizeToken);
-  const { disabledStyle, dimWhole, keepLabelReadable } = resolveDisabledFlags(_disabled, knobProps.disabledStyle);
   const hasLabel = Boolean(label);
-  const sideLabel = isSideLabel(knobProps.fieldLabelPlacement, hasLabel, compactSpacing);
 
   warnPlaceholderAsLabel({
     placeholder,
@@ -277,101 +400,65 @@ export const FieldLayout = ({
     warnBannedErrorWords(errorMessage, { component: 'FieldLayout', id });
   }
 
-  // Use compact gap for inline-label fields (checkbox, switch) or when explicitly requested
-  const useCompact = compactSpacing === true || !hasLabel;
-  const gapProps = useCompact ? { gap: '$1' } : knobProps.gap;
-
-  const widthProps = resolveWidthProps({ maxWidth, width }, purpose, autoComplete);
-
-  const describedBy = describedByFor(id, errorMessage, helperText);
-
   const a11yLabel = a11yLabelFor(label, requiredSuffix, ariaLabel);
   const a11yDescription = errorMessage ?? helperText;
   const fieldA11y = useMemo<FieldA11y>(
     () => ({ label: a11yLabel, description: a11yDescription, required }),
     [a11yLabel, a11yDescription, required],
   );
+  useAnnounceError(errorMessage);
 
-  // iOS has no aria-live regions — speak new errors explicitly. Web keeps the
-  // role="alert" / aria-live wiring on the error Paragraph below.
-  useEffect(() => {
-    if (!isWeb && errorMessage !== undefined) {
-      AccessibilityInfo.announceForAccessibility(errorMessage);
-    }
-  }, [errorMessage]);
+  return {
+    knobProps,
+    errorMessage,
+    fieldA11y,
+    hasErrorState: Boolean(error),
+    helperSize: resolveHelperSize(size, knobProps.sizeToken),
+    ...resolveDisabledFlags(disabled, knobProps.disabledStyle),
+    assemblyProps: disabledState.assemblyKnobProps,
+    sideLabel: isSideLabel(knobProps.fieldLabelPlacement, hasLabel, compactSpacing),
+    // Use compact gap for inline-label fields (checkbox, switch) or when explicitly requested
+    gapProps: compactSpacing === true || !hasLabel ? { gap: '$1' } : knobProps.gap,
+  };
+};
 
-  // On web, tamagui's Label resolves `htmlFor` and PREPENDS its own id onto
-  // that control's `aria-labelledby` — so a labeled field is already wired
-  // and a control that also sets `aria-labelledby={`${id}-label`}` ends up
-  // with the token twice and an accessible name spoken twice ("Birth Date
-  // Birth Date"). Controls carry the field `id` and an `aria-label` fallback
-  // for the label-less case; they must not name themselves when a Label exists.
-  // House Label owns T-LABEL (weight 400) and must not receive a
-  // control-height sizeToken. Required mark is applied once here
-  // via the house `required` prop — do not also suffix children.
-  const labelNode = hasLabel ? (
-    <Label
-      id={suffixedId(id, 'label')}
-      htmlFor={id}
-      required={required}
-      requiredMarking={requiredMarkingProp}
-      error={hasErrorState}
-      fontWeight="400"
-      flexShrink={sideLabel ? 0 : undefined}
-      {...labelProps}>
-      {label}
-    </Label>
-  ) : null;
-
-  const nodeContext: FieldLayoutNodeContext = { id, helperSize, knobProps };
-  const helperNode = renderHelperNode(nodeContext, helperText, errorMessage !== undefined, keepLabelReadable);
-  const errorNode = renderErrorNode(nodeContext, errorMessage);
-
-  const controlColumn = (
-    <YStack
-      flex={sideLabel ? 1 : undefined}
-      {...gapProps}>
-      {helperNode}
-      {errorNode}
-      {children}
-    </YStack>
-  );
+export const FieldLayout = (props: FieldLayoutProps) => {
+  const { id, label, labelProps, helperText, required, requiredMarking, onBlur, maxWidth, width, children } = props;
+  const model = useFieldLayoutModel(props);
+  const { knobProps, errorMessage, hasErrorState, sideLabel, gapProps } = model;
+  const nodeContext: FieldLayoutNodeContext = { id, helperSize: model.helperSize, knobProps };
+  const describedBy = describedByFor(id, errorMessage, helperText);
 
   return (
     <FieldDescribedByContext.Provider value={describedBy}>
-      <FieldA11yContext.Provider value={fieldA11y}>
-        <YStack
-          theme={hasErrorState ? 'error' : undefined}
-          // The assembly-wide dim (label included) rides the resolved
-          // recipe and is populated only under `dimWhole`; `keepLabel`
-          // treatment lives on the control chrome itself.
-          opacity={1}
-          {...(dimWhole ? disabledState.assemblyKnobProps : undefined)}
-          {...(sideLabel ? {} : gapProps)}
-          {...widthProps}
+      <FieldA11yContext.Provider value={model.fieldA11y}>
+        <FieldFrame
+          hasErrorState={hasErrorState}
+          dimWhole={model.dimWhole}
+          assemblyProps={model.assemblyProps}
+          sideLabel={sideLabel}
+          gapProps={gapProps}
+          widthProps={resolveWidthProps({ maxWidth, width }, props.purpose, props.autoComplete)}
           onBlur={onBlur}
-          data-disabled-style={disabledStyle}
-          data-disabled-dimmed={dimWhole ? 'true' : 'false'}
-          data-label-placement={sideLabel ? 'side' : 'top'}>
-          {sideLabel ? (
-            <XStack
-              alignItems="flex-start"
-              {...knobProps.gap}
-              width="100%"
-              data-label-placement="side"
-              data-gap={knobProps.gap.gap}>
-              {labelNode}
-              {controlColumn}
-            </XStack>
-          ) : (
-            <>
-              {labelNode}
-              {helperNode}
-              {errorNode}
-              {children}
-            </>
-          )}
-        </YStack>
+          disabledStyle={model.disabledStyle}>
+          <FieldBody
+            sideLabel={sideLabel}
+            knobProps={knobProps}
+            gapProps={gapProps}
+            labelNode={renderFieldLabel({
+              id,
+              label,
+              labelProps,
+              required,
+              requiredMarking,
+              hasErrorState,
+              sideLabel,
+            })}
+            helperNode={renderHelperNode(nodeContext, helperText, errorMessage !== undefined, model.keepLabelReadable)}
+            errorNode={renderErrorNode(nodeContext, errorMessage)}>
+            {children}
+          </FieldBody>
+        </FieldFrame>
       </FieldA11yContext.Provider>
     </FieldDescribedByContext.Provider>
   );

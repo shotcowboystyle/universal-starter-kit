@@ -42,16 +42,15 @@ let emojiIndexPromise: Promise<EmojiEntry[]> | null = null;
  * keeps the JSON out of the editor chunk (zero eager bytes); the promise is
  * cached so the fetch happens at most once per session.
  */
+const isNonEmpty = (text: string | undefined): text is string => text !== undefined && text !== '';
+
+/** A dataset row as an entry; rows with no character are dropped. */
+const toEntries = (name: string, value: { char?: string; keywords?: string[] }): EmojiEntry[] =>
+  isNonEmpty(value.char) ? [{ name, char: value.char, keywords: value.keywords ?? [] }] : [];
+
 const buildEmojiIndex = async (): Promise<EmojiEntry[]> => {
   const { default: lib } = await import('emojilib/emojis.json');
-  const entries: EmojiEntry[] = [];
-  for (const [name, value] of Object.entries(lib)) {
-    if (value.char === undefined || value.char === '') {
-      continue;
-    }
-    entries.push({ name, char: value.char, keywords: value.keywords ?? [] });
-  }
-  return entries;
+  return Object.entries(lib).flatMap(([name, value]) => toEntries(name, value));
 };
 
 // Not `async`: an async wrapper would hand out a fresh promise per call, and
@@ -62,14 +61,26 @@ export const loadEmojiIndex = (): Promise<EmojiEntry[]> => {
   return emojiIndexPromise;
 };
 
-/** Test seam: reset the cached dataset promise */
-export const resetEmojiIndexForTesting = (): void => {
-  emojiIndexPromise = null;
-};
-
 // ===========================================================================
 // Search
 // ===========================================================================
+
+type TierMatcher = (entry: EmojiEntry, name: string, q: string) => boolean;
+
+/** Best match first: exact name, name prefix, name substring, then keyword prefix. */
+const TIER_MATCHERS: readonly TierMatcher[] = [
+  (_entry, name, q) => name === q,
+  (_entry, name, q) => name.startsWith(q),
+  (_entry, name, q) => name.includes(q),
+  (entry, _name, q) => entry.keywords.some((keyword) => keyword.toLowerCase().startsWith(q)),
+];
+
+/** The entry's tier in `TIER_MATCHERS`, or `TIER_MATCHERS.length` when it matches nothing. */
+const tierOf = (entry: EmojiEntry, q: string): number => {
+  const name = entry.name.toLowerCase();
+  const tier = TIER_MATCHERS.findIndex((matches) => matches(entry, name, q));
+  return tier === -1 ? TIER_MATCHERS.length : tier;
+};
 
 /**
  * Ranked shortname search: exact name, name prefix, name substring, then
@@ -82,23 +93,15 @@ export const searchEmoji = (entries: EmojiEntry[], query: string, limit = 20): E
     return entries.slice(0, limit);
   }
 
-  const tiers: EmojiEntry[][] = [[], [], [], []];
+  // One bucket per tier plus a last one for non-matches, which is never read.
+  const tiers: EmojiEntry[][] = [[], [], [], [], []];
   for (const entry of entries) {
-    const name = entry.name.toLowerCase();
-    if (name === q) {
-      tiers[0].push(entry);
-    } else if (name.startsWith(q)) {
-      tiers[1].push(entry);
-    } else if (name.includes(q)) {
-      tiers[2].push(entry);
-    } else if (entry.keywords.some((keyword) => keyword.toLowerCase().startsWith(q))) {
-      tiers[3].push(entry);
-    }
+    tiers[tierOf(entry, q)].push(entry);
     if (tiers[0].length + tiers[1].length >= limit) {
       break;
     }
   }
-  return tiers.flat().slice(0, limit);
+  return tiers.slice(0, TIER_MATCHERS.length).flat().slice(0, limit);
 };
 
 // ===========================================================================

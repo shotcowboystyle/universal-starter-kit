@@ -10,9 +10,8 @@ const describeFilterValue = (filterValue?: DateFilterValue) => {
   if (!filterValue) {
     return 'No filter applied';
   }
-  const valuePart = filterValue.value !== undefined && filterValue.value !== '' ? ` - ${filterValue.value}` : '';
-  const rangePart = filterValue.values ? ` - ${filterValue.values.join(' to ')}` : '';
-  return `${filterValue.operator}${valuePart}${rangePart}`;
+  const { operator, value, values } = filterValue;
+  return [operator, value, values?.join(' to ')].filter(Boolean).join(' - ');
 };
 
 const JAN_15_10AM = '2024-01-15T10:00:00.000Z';

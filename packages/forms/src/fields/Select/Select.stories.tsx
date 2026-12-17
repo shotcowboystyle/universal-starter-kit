@@ -86,73 +86,60 @@ const countryOptions: SelectOption[] = [
   { value: 'jp', label: 'Japan' },
 ];
 
-const getOptions = (categoryValue: string): SelectOption[] => {
-  switch (categoryValue) {
-    case 'fruits': {
-      return [
-        { value: 'apple', label: 'Apple' },
-        { value: 'banana', label: 'Banana' },
-        { value: 'orange', label: 'Orange' },
-        { value: 'mango', label: 'Mango' },
-        { value: 'grape', label: 'Grape' },
-        { value: 'pear', label: 'Pear' },
-      ];
-    }
-    case 'vegetables': {
-      return [
-        { value: 'carrot', label: 'Carrot' },
-        { value: 'broccoli', label: 'Broccoli' },
-        { value: 'spinach', label: 'Spinach' },
-        { value: 'potato', label: 'Potato' },
-        { value: 'onion', label: 'Onion' },
-        { value: 'pepper', label: 'Pepper' },
-      ];
-    }
-    case 'grains': {
-      return [
-        { value: 'rice', label: 'Rice' },
-        { value: 'wheat', label: 'Wheat' },
-        { value: 'oats', label: 'Oats' },
-        { value: 'barley', label: 'Barley' },
-        { value: 'quinoa', label: 'Quinoa' },
-        { value: 'millet', label: 'Millet' },
-      ];
-    }
-    case 'dairy': {
-      return [
-        { value: 'milk', label: 'Milk' },
-        { value: 'yogurt', label: 'Yogurt' },
-        { value: 'cheese', label: 'Cheese' },
-        { value: 'butter', label: 'Butter' },
-        { value: 'cream', label: 'Cream' },
-        { value: 'kefir', label: 'Kefir' },
-      ];
-    }
-    case 'proteins': {
-      return [
-        { value: 'chicken', label: 'Chicken' },
-        { value: 'fish', label: 'Fish' },
-        { value: 'beef', label: 'Beef' },
-        { value: 'tofu', label: 'Tofu' },
-        { value: 'lentils', label: 'Lentils' },
-        { value: 'eggs', label: 'Eggs' },
-      ];
-    }
-    case 'beverages': {
-      return [
-        { value: 'water', label: 'Water' },
-        { value: 'coffee', label: 'Coffee' },
-        { value: 'tea', label: 'Tea' },
-        { value: 'juice', label: 'Juice' },
-        { value: 'smoothie', label: 'Smoothie' },
-        { value: 'kombucha', label: 'Kombucha' },
-      ];
-    }
-    default: {
-      return [];
-    }
-  }
-};
+const optionsByCategory = new Map<string, SelectOption[]>(
+  Object.entries({
+    fruits: [
+      { value: 'apple', label: 'Apple' },
+      { value: 'banana', label: 'Banana' },
+      { value: 'orange', label: 'Orange' },
+      { value: 'mango', label: 'Mango' },
+      { value: 'grape', label: 'Grape' },
+      { value: 'pear', label: 'Pear' },
+    ],
+    vegetables: [
+      { value: 'carrot', label: 'Carrot' },
+      { value: 'broccoli', label: 'Broccoli' },
+      { value: 'spinach', label: 'Spinach' },
+      { value: 'potato', label: 'Potato' },
+      { value: 'onion', label: 'Onion' },
+      { value: 'pepper', label: 'Pepper' },
+    ],
+    grains: [
+      { value: 'rice', label: 'Rice' },
+      { value: 'wheat', label: 'Wheat' },
+      { value: 'oats', label: 'Oats' },
+      { value: 'barley', label: 'Barley' },
+      { value: 'quinoa', label: 'Quinoa' },
+      { value: 'millet', label: 'Millet' },
+    ],
+    dairy: [
+      { value: 'milk', label: 'Milk' },
+      { value: 'yogurt', label: 'Yogurt' },
+      { value: 'cheese', label: 'Cheese' },
+      { value: 'butter', label: 'Butter' },
+      { value: 'cream', label: 'Cream' },
+      { value: 'kefir', label: 'Kefir' },
+    ],
+    proteins: [
+      { value: 'chicken', label: 'Chicken' },
+      { value: 'fish', label: 'Fish' },
+      { value: 'beef', label: 'Beef' },
+      { value: 'tofu', label: 'Tofu' },
+      { value: 'lentils', label: 'Lentils' },
+      { value: 'eggs', label: 'Eggs' },
+    ],
+    beverages: [
+      { value: 'water', label: 'Water' },
+      { value: 'coffee', label: 'Coffee' },
+      { value: 'tea', label: 'Tea' },
+      { value: 'juice', label: 'Juice' },
+      { value: 'smoothie', label: 'Smoothie' },
+      { value: 'kombucha', label: 'Kombucha' },
+    ],
+  }),
+);
+
+const getOptions = (categoryValue: string): SelectOption[] => optionsByCategory.get(categoryValue) ?? [];
 
 const FormExample = () => {
   const form = useForm({

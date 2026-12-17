@@ -2,6 +2,9 @@ import type { AnyFormApi } from '@repo/forms';
 import type { ColumnDef, ColumnFiltersState, Row, Table } from '@tanstack/react-table';
 import type React from 'react';
 
+import type { DataTableFiltersProps } from './components/DataTableFilters';
+import type { DataTablePaginationProps } from './components/DataTablePagination';
+import type { DataTableToolbarProps } from './components/DataTableToolbar';
 import type { UrlStateStrategy } from './hooks/use-data-table';
 import type { RowAccumulator } from './utils/row-accumulator';
 
@@ -450,7 +453,7 @@ export interface DataTableState {
 
 // Component Props Types
 
-export type { RowAccumulator, RowAccumulatorResult } from './utils/row-accumulator';
+export type { RowAccumulator } from './utils/row-accumulator';
 
 export interface DataTableProps<TData extends DataTableData = DataTableData> {
   data: TData[];
@@ -736,43 +739,6 @@ export interface DataTableProps<TData extends DataTableData = DataTableData> {
   // Accessibility
   'aria-label'?: string;
   'aria-describedby'?: string;
-}
-
-export interface DataTableToolbarProps {
-  globalFilter: string;
-  onGlobalFilterChange: (value: string) => void;
-  onClearFilters: () => void;
-  onSaveView: (name: string) => void;
-  onLoadView: (viewId: string) => void;
-  views?: TableView[];
-  activeViewId?: string;
-  size?: string;
-  compact?: boolean;
-  /** Subtle in-flight indicator — must not unmount the table body. */
-  isFetching?: boolean;
-}
-
-export type DataTableFilterColumnType = 'text' | 'number' | 'date' | 'boolean' | 'select';
-
-export interface DataTableFiltersProps {
-  filters: TableFilter[];
-  onFiltersChange: (filters: TableFilter[]) => void;
-  onAddFilter: (filter: Omit<TableFilter, 'id'>) => void;
-  onRemoveFilter: (filterId: string) => void;
-  onClearFilters: () => void;
-  availableColumns: {
-    id: string;
-    label: string;
-    type: DataTableFilterColumnType;
-    options?: FacetedFilterOption[];
-  }[];
-}
-
-export interface DataTablePaginationProps {
-  /** Pagination state. When manualPagination is true, totalCount/totalPages come from rowCount/pageCount. */
-  pagination: TablePaginationState;
-  onPaginationChange: (pagination: TablePagination) => void;
-  pageSizeOptions?: number[];
 }
 
 // Hook Types

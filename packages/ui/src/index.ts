@@ -286,7 +286,6 @@ export type {
 export {
   DialogRegionContext,
   DialogShowFocus,
-  KnobCard,
   // oxlint-disable-next-line typescript/no-deprecated -- public deprecated alias of DialogContent kept for existing consumers
   KnobDialogContent,
   // oxlint-disable-next-line typescript/no-deprecated -- public deprecated alias of Panel kept for existing consumers
@@ -298,7 +297,7 @@ export {
   useDialogRegionContext,
   useIsInDialogRegion,
 } from './surfaces';
-export type { DialogRegionContextValue, KnobCardProps } from './surfaces';
+export type { DialogRegionContextValue } from './surfaces';
 export { SheetModal } from './SheetModal';
 export type { SheetModalProps } from './SheetModal';
 export {
@@ -658,7 +657,7 @@ export type { ToastProps, ToastViewportProps } from './Toast';
 
 // lucide hamburger icon — alias bare `Menu` explicitly. Tamagui Menu /
 // create-menu are unused leftovers and stay off the house barrel.
-export { MenuIcon as Menu, MenuIcon } from './icons/lucide';
+export { MenuIcon as Menu } from './icons/lucide';
 
 // Raw @tamagui/toast primitives for consumers that need the imperative
 // controller/state API or the unshadowed Toast compound (house Toast above

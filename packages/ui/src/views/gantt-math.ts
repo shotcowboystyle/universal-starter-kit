@@ -359,6 +359,27 @@ const dayLabel = (date: Date) => formatDayOfMonth(date);
 const monthDayLabel = (date: Date) => formatAbsoluteDate(date, { year: 'never' });
 const monthYearLabel = (date: Date) => formatMonthYear(date);
 
+/** The tick one day contributes at a zoom level, or undefined when it adds none. */
+const tickForDay = (
+  zoom: GanttZoom,
+  date: Date,
+  x: number,
+  isFirst: boolean,
+  weekStart: boolean,
+): GanttTick | undefined => {
+  const monthStart = date.getDate() === 1;
+  if (zoom === 'day') {
+    return { x, date, major: true, label: monthStart || isFirst ? monthDayLabel(date) : dayLabel(date) };
+  }
+  if (zoom === 'week') {
+    return { x, date, major: weekStart, label: weekStart ? monthDayLabel(date) : undefined };
+  }
+  if (monthStart || weekStart) {
+    return { x, date, major: monthStart, label: monthStart ? monthYearLabel(date) : undefined };
+  }
+  return undefined;
+};
+
 /**
  * Axis ticks for a range at a zoom level.
  *
@@ -378,33 +399,9 @@ export const generateTicks = (
   const totalDays = rangeDays(range);
   for (let i = 0; i < totalDays; i += 1) {
     const date = addDays(startOfDay(range.start), i);
-    const x = i * pxPerDay;
-    const weekStart = dayDiff(startOfWeek(date, firstDayOfWeek), date) === 0;
-    if (zoom === 'day') {
-      const monthEdge = date.getDate() === 1 || i === 0;
-      ticks.push({
-        x,
-        date,
-        major: true,
-        label: monthEdge ? monthDayLabel(date) : dayLabel(date),
-      });
-    } else if (zoom === 'week') {
-      ticks.push({
-        x,
-        date,
-        major: weekStart,
-        label: weekStart ? monthDayLabel(date) : undefined,
-      });
-    } else {
-      const monthStart = date.getDate() === 1;
-      if (monthStart || weekStart) {
-        ticks.push({
-          x,
-          date,
-          major: monthStart,
-          label: monthStart ? monthYearLabel(date) : undefined,
-        });
-      }
+    const tick = tickForDay(zoom, date, i * pxPerDay, i === 0, dayDiff(startOfWeek(date, firstDayOfWeek), date) === 0);
+    if (tick) {
+      ticks.push(tick);
     }
   }
   return ticks;
@@ -417,24 +414,28 @@ export const formatRangeLabel = (range: GanttRange): string => {
   return start === end ? start : `${start} – ${end}`;
 };
 
+/** First and last visible day of a half-open span, as short month/day labels. */
+const spanDayLabels = (span: { start: Date; end: Date }) => {
+  const { startEdge, endEdge } = normalizeSpanEdges(span);
+  const lastDay = addDays(endEdge, -1);
+  return {
+    startLabel: monthDayLabel(startEdge),
+    endLabel: monthDayLabel(lastDay.getTime() >= startEdge.getTime() ? lastDay : startEdge),
+  };
+};
+
 /**
  * Full accessible name for a task bar (Axiom 12):
  * "Design review, Mar 10 – Mar 12".
  */
 export const ganttTaskAccessibleLabel = (task: { title: string; start: Date; end: Date }): string => {
-  const { startEdge, endEdge } = normalizeSpanEdges(task);
-  const lastDay = addDays(endEdge, -1);
-  const startLabel = monthDayLabel(startEdge);
-  const endLabel = monthDayLabel(lastDay.getTime() >= startEdge.getTime() ? lastDay : startEdge);
+  const { startLabel, endLabel } = spanDayLabels(task);
   return startLabel === endLabel ? `${task.title}, ${startLabel}` : `${task.title}, ${startLabel} – ${endLabel}`;
 };
 
 /** Visible label for a live drag preview: "Mar 10 – Mar 12" (or one day). */
 export const formatSpanLabel = (span: GanttSpan): string => {
-  const { startEdge, endEdge } = normalizeSpanEdges(span);
-  const lastDay = addDays(endEdge, -1);
-  const startLabel = monthDayLabel(startEdge);
-  const endLabel = monthDayLabel(lastDay.getTime() >= startEdge.getTime() ? lastDay : startEdge);
+  const { startLabel, endLabel } = spanDayLabels(span);
   return startLabel === endLabel ? startLabel : `${startLabel} – ${endLabel}`;
 };
 

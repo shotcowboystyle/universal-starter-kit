@@ -80,78 +80,35 @@ const ChildTableFieldError = ({
   );
 };
 
-// oxlint-disable-next-line eslint/complexity -- the branches are prop defaults and the bare/labeled/form-bound layout variants
-export const ChildTable = <TRow extends DataTableData = DataTableData>(props: ChildTableProps<TRow>) => {
-  const {
-    name,
-    form,
-    validators,
-    value,
-    onChange,
-    columns,
-    defaultRow,
-    disabled,
-    readOnly,
-    skeleton,
-    compact,
-    minRows,
-    maxRows,
-    showRowNumbers = true,
-    showAddRow = true,
-    showDeleteRow = true,
-    label,
-    error,
-    helperText,
-    required,
-    id: idProp,
-    enableReorder: enableReorderProp,
-    rowDetail,
-    detailColumns,
-    isCellHidden,
-  } = useProps(props);
+interface ChildTableChromeProps {
+  table: ReactNode;
+  name?: string;
+  resolvedForm: AnyFormApi | undefined;
+  knobProps: ReturnType<typeof useFormField>['knobProps'];
+  id: string;
+  label?: ReactNode;
+  error?: string | boolean;
+  helperText?: string;
+  required?: boolean;
+  skeleton?: boolean;
+}
 
-  const { knobProps, id, resolvedForm } = useFormField({ form, id: idProp, compact });
+/** Wraps the bare table in its label / error / helper layout, when it has one. */
+// oxlint-disable-next-line typescript/promise-function-async -- returns a ReactNode; React 19's ReactNode union includes Promise
+const renderChildTableChrome = ({
+  table,
+  name,
+  resolvedForm,
+  knobProps,
+  id,
+  label,
+  error,
+  helperText,
+  required,
+  skeleton,
+}: ChildTableChromeProps) => {
   const formBound = !!resolvedForm && name !== undefined && name !== '';
   const hasLayout = Boolean(label ?? error ?? helperText ?? required);
-  const enableReorder = enableReorderProp ?? !(readOnly ?? disabled);
-
-  const emitChange = useCallback(
-    (rows: TRow[]) => {
-      // oxlint-disable-next-line anti-slop/no-runtime-typeof -- rows are consumer records; only rows carrying a numeric idx opt into renumbering
-      const next = rows.some((row) => typeof row.idx === 'number') ? renumberIdx(rows) : rows;
-      onChange?.(next);
-    },
-    [onChange],
-  );
-
-  // Generic JSX (`<TableInput<TRow> …/>`) breaks one-dev's source annotation
-  // transform; instantiate the type argument outside JSX instead.
-  const Input = TableInput<TRow>;
-
-  const table = (
-    <Input
-      name={name}
-      form={resolvedForm}
-      validators={validators}
-      required={required}
-      skeleton={skeleton}
-      data={value ?? []}
-      onChange={emitChange}
-      columns={columns ?? []}
-      defaultRow={defaultRow}
-      readOnly={readOnly ?? disabled}
-      minRows={minRows}
-      maxRows={maxRows}
-      showRowNumbers={showRowNumbers}
-      showAddRow={showAddRow && !readOnly && !disabled}
-      showDeleteRow={showDeleteRow && !readOnly && !disabled}
-      compact={compact}
-      enableReorder={enableReorder && !readOnly && !disabled}
-      rowDetail={rowDetail}
-      detailColumns={detailColumns}
-      isCellHidden={isCellHidden}
-    />
-  );
 
   if (!hasLayout && !formBound) {
     return table;
@@ -161,7 +118,7 @@ export const ChildTable = <TRow extends DataTableData = DataTableData>(props: Ch
   // carrying the FieldLayout id, so `<label htmlFor={id}>` resolves and the
   // tamagui Label auto-wires aria-labelledby onto it (a bare table can't
   // take the field id).
-  const hasLabel = Boolean(label);
+  const hasLabel = label !== undefined && label !== null && label !== false && label !== '';
   const control = hasLabel ? (
     <YStack
       width="100%"
@@ -199,4 +156,90 @@ export const ChildTable = <TRow extends DataTableData = DataTableData>(props: Ch
   }
 
   return renderLayout(error);
+};
+
+// oxlint-disable-next-line typescript/promise-function-async -- returns a ReactNode; React 19's ReactNode union includes Promise
+export const ChildTable = <TRow extends DataTableData = DataTableData>(props: ChildTableProps<TRow>) => {
+  const {
+    name,
+    form,
+    validators,
+    value,
+    onChange,
+    columns,
+    defaultRow,
+    disabled,
+    readOnly,
+    skeleton,
+    compact,
+    minRows,
+    maxRows,
+    showRowNumbers = true,
+    showAddRow = true,
+    showDeleteRow = true,
+    label,
+    error,
+    helperText,
+    required,
+    id: idProp,
+    enableReorder: enableReorderProp,
+    rowDetail,
+    detailColumns,
+    isCellHidden,
+  } = useProps(props);
+
+  const { knobProps, id, resolvedForm } = useFormField({ form, id: idProp, compact });
+  const enableReorder = enableReorderProp ?? !(readOnly ?? disabled);
+  const editable = !readOnly && !disabled;
+
+  const emitChange = useCallback(
+    (rows: TRow[]) => {
+      // oxlint-disable-next-line anti-slop/no-runtime-typeof -- rows are consumer records; only rows carrying a numeric idx opt into renumbering
+      const next = rows.some((row) => typeof row.idx === 'number') ? renumberIdx(rows) : rows;
+      onChange?.(next);
+    },
+    [onChange],
+  );
+
+  // Generic JSX (`<TableInput<TRow> …/>`) breaks one-dev's source annotation
+  // transform; instantiate the type argument outside JSX instead.
+  const Input = TableInput<TRow>;
+
+  const table = (
+    <Input
+      name={name}
+      form={resolvedForm}
+      validators={validators}
+      required={required}
+      skeleton={skeleton}
+      data={value ?? []}
+      onChange={emitChange}
+      columns={columns ?? []}
+      defaultRow={defaultRow}
+      readOnly={readOnly ?? disabled}
+      minRows={minRows}
+      maxRows={maxRows}
+      showRowNumbers={showRowNumbers}
+      showAddRow={showAddRow && editable}
+      showDeleteRow={showDeleteRow && editable}
+      compact={compact}
+      enableReorder={enableReorder && editable}
+      rowDetail={rowDetail}
+      detailColumns={detailColumns}
+      isCellHidden={isCellHidden}
+    />
+  );
+
+  return renderChildTableChrome({
+    table,
+    name,
+    resolvedForm,
+    knobProps,
+    id,
+    label,
+    error,
+    helperText,
+    required,
+    skeleton,
+  });
 };

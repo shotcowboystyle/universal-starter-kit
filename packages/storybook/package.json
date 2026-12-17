@@ -13,21 +13,25 @@
       "types": "./src/index.ts",
       "react-native": "./src/index.native.ts",
       "default": "./src/index.ts"
-    }
+    },
+    "./main": "./src/main.ts",
+    "./preview": "./src/preview.tsx"
   },
   "scripts": {
     "build": "tsgo --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@storybook/addon-ondevice-actions": "catalog:",
-    "react-cookie": "catalog:"
+    "@repo/i18n": "workspace:*",
+    "i18next": "catalog:",
+    "react-cookie": "catalog:",
+    "react-i18next": "catalog:"
   },
   "devDependencies": {
     "@repo/config": "workspace:*",
     "@repo/platform": "workspace:*",
-    "@repo/test-utils": "workspace:*",
     "@repo/theme": "workspace:*",
+    "@storybook/react-native-web-vite": "catalog:",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@typescript/native-preview": "catalog:",

@@ -12,7 +12,7 @@ Expo Router (file-based routing) app with React Native + Tamagui UI, TanStack Qu
 
 ## Key Files and Structure
 
-```
+```text
 apps/mobile/
 ├── app/                        # Expo Router file-based routes
 │   ├── _layout.tsx             # Root: GestureHandlerRootView → TamaguiProvider → QueryClientProvider → auth guard → Stack
@@ -177,7 +177,7 @@ Never use raw `fetch()` for authenticated endpoints.
 
 ### API clients
 
-```
+```text
 lib/api/board-api.ts   → boardApi.{getBoards, getBoardById, createBoard, updateBoard, deleteBoard, addBoardMember}
 lib/api/project-api.ts → projectApi.{getProjects, createProject, updateProject, deleteProject}
 lib/api/task-api.ts    → taskApi.{getTasks, getTaskById, createTask, updateTask, deleteTask, moveTask}

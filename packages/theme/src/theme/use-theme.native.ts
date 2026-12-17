@@ -3,30 +3,9 @@ import { useCallback, useState } from 'react';
 import { defaultKnobs } from './knobs';
 import type { Knobs } from './knobs';
 import { getPreset } from './shared';
+import { mergeKnobChanges } from './use-theme-shared';
 
-// ---------------------------------------------------------------------------
-// Scheme type (lives here since it's orthogonal to knobs)
-// ---------------------------------------------------------------------------
-
-export type ThemeScheme = 'system' | 'dark' | 'light';
-
-const knobKeysOf = (partial: Partial<Knobs>) =>
-  // SAFETY: a Partial<Knobs> only carries keys declared on Knobs.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.keys widens to string[]
-  Object.keys(partial) as (keyof Knobs)[];
-
-const mergeKnobChanges = (current: Knobs, partial: Partial<Knobs>) => {
-  let hasChanges = false;
-  const updated = { ...current };
-  for (const key of knobKeysOf(partial)) {
-    const newValue = partial[key];
-    if (newValue !== undefined && newValue !== current[key]) {
-      Object.assign(updated, { [key]: newValue });
-      hasChanges = true;
-    }
-  }
-  return { updated, hasChanges };
-};
+export type { ThemeScheme } from './use-theme-shared';
 
 // ---------------------------------------------------------------------------
 // useTheme hook — knob-aware (native variant uses local state only, no cookies)

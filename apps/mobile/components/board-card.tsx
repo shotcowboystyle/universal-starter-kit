@@ -2,11 +2,12 @@ import type { Board } from '@repo/store';
 import { Text, View, useTheme } from '@tamagui/core';
 import { ImpactFeedbackStyle, impactAsync } from 'expo-haptics';
 import { Link } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable } from 'react-native';
 
 import { BoardActions } from '@/components/board-actions';
+import { boardSummary } from '@/lib/board-summary';
 
 interface BoardCardProps {
   board: Board;
@@ -18,23 +19,7 @@ export const BoardCard = ({ board, showOwner }: BoardCardProps) => {
   const theme = useTheme();
   const [pressed, setPressed] = useState(false);
 
-  const projectNames = useMemo(
-    () => (board.projects?.length > 0 ? board.projects.map((p) => p.title).join(' / ') : '0'),
-    [board.projects],
-  );
-
-  const memberNames = useMemo(
-    () => (board.members?.length > 0 ? board.members.map((m) => m.name).join(', ') : ''),
-    [board.members],
-  );
-
-  const ownerName = useMemo(
-    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Board.owner is a string id or populated UserInfo
-    () => (typeof board.owner === 'string' ? board.owner : board.owner?.name || 'Unknown'),
-    [board.owner],
-  );
-
-  const hasDescription = board.description !== undefined && board.description !== '';
+  const { projects, members, owner, description } = boardSummary(board);
 
   const handlePressIn = useCallback(() => {
     setPressed(true);
@@ -92,7 +77,7 @@ export const BoardCard = ({ board, showOwner }: BoardCardProps) => {
           fontSize={14}
           color="$mutedForeground"
           numberOfLines={2}>
-          {hasDescription ? board.description : t('kanban.noDescription')}
+          {description ?? t('kanban.noDescription')}
         </Text>
 
         {/* Metadata — matches web CardContent layout */}
@@ -101,20 +86,20 @@ export const BoardCard = ({ board, showOwner }: BoardCardProps) => {
             <Text
               fontSize={14}
               color="$color">
-              {t('kanban.owner')}: {ownerName}
+              {t('kanban.owner')}: {owner}
             </Text>
           ) : null}
 
           <Text
             fontSize={14}
             color="$color">
-            {t('kanban.projects')}: {projectNames}
+            {t('kanban.projects')}: {projects}
           </Text>
 
           <Text
             fontSize={14}
             color="$color">
-            {t('kanban.members')}: {memberNames}
+            {t('kanban.members')}: {members}
           </Text>
         </View>
       </Pressable>

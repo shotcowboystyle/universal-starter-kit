@@ -1,18 +1,20 @@
 /**
- * Wrap-and-coalesce for child slots
- * that render into Views. Local copy of the reference remedy in
- * `packages/forms/src/Button/index.tsx` (table-primitives is Layer 1 — it
- * depends only on theme + tamagui, so the helper cannot be imported from
- * forms or components): runs of adjacent bare string/number children
- * coalesce into one concatenated label handed to the slot's own Text
- * wrapper; element children pass through untouched, order preserved.
+ * Text rides text (catalog arm) — the single wrap-and-coalesce helper for
+ * child slots that render into Views. Lives in table-primitives (the lowest
+ * layer) and is re-exported by forms/ui; markdown and forms Button import it
+ * directly. The singleton auto-wrap misses
+ * `{label}{cond ? suffix : ""}` (TWO string children), which web renders and
+ * native rejects ("Text strings must be rendered within a <Text> component"),
+ * silently dropping the label. Each run of adjacent bare string/number
+ * children coalesces into one concatenated label handed to the slot's own
+ * Text wrapper; element children pass through untouched, order preserved.
  */
 
 import type { ReactNode } from 'react';
 import { Children } from 'react';
 
 /** Bare string/number children are legal only inside Text. */
-export const isBareTextChild = (child: ReactNode): child is string | number =>
+export const isBareTextChild = (child: unknown): child is string | number =>
   typeof child === 'string' || typeof child === 'number';
 
 const coalesceBareTextRuns = (
@@ -50,13 +52,14 @@ export const wrapBareTextChildren = (
   children: ReactNode,
   renderLabel: (label: string, key?: string) => ReactNode,
 ): ReactNode => {
+  // oxlint-disable-next-line anti-slop/no-known-value-widening -- shared guard is exported with an `unknown` parameter; its signature must not change
   if (isBareTextChild(children)) {
     return renderLabel(String(children));
   }
   if (Array.isArray(children)) {
-    // oxlint-disable-next-line react/no-react-children -- Children.toArray flattens nested arrays, drops empty nodes and assigns the keys the returned array needs
+    // oxlint-disable-next-line react/no-react-children -- toArray flattens nested arrays and assigns the keys the label runs rely on
     const flattened = Children.toArray(children);
-    if (flattened.some((child) => isBareTextChild(child))) {
+    if (flattened.some(isBareTextChild)) {
       return coalesceBareTextRuns(flattened, renderLabel);
     }
   }

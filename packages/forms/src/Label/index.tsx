@@ -1,5 +1,6 @@
 import { useResolvedKnobs } from '@repo/theme';
 import { createElement } from 'react';
+import type { ReactNode } from 'react';
 import type { FontSizeTokens, LabelProps as TamaguiLabelProps, SizeTokens } from 'tamagui';
 import { isWeb, Label as TamaguiLabel, YStack } from 'tamagui';
 
@@ -33,42 +34,82 @@ const visuallyHidden = {
   ...(isWeb ? { whiteSpace: 'nowrap' as const, borderWidth: 0 } : { opacity: 0 }),
 };
 
-export const Label = ({
-  size,
-  required,
-  requiredMarking: requiredMarkingProp,
-  hidden,
-  asPageHeading,
-  error,
-  disabled,
-  htmlFor,
-  children,
-  ...props
-}: LabelProps) => {
-  const { knobProps, disabledState } = useResolvedKnobs();
-  const markingCtx = useRequiredMarking();
-  const markMode: RequiredMarkMode =
-    requiredMarkingProp ?? markingCtx?.mode ?? mapHouseRequiredMarking(knobProps.requiredMarking);
-  const suffix = formatRequiredMarkSuffix(required, markMode);
-  const keepLabelReadable = Boolean(disabled) && disabledState.style !== 'dimWhole';
-  // SAFETY: `size` is a type-scale step here (the prop forbids control-height tokens), and the `$n` names SizeTokens and FontSizeTokens share are the ones that reach this point.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see the SAFETY note above
-  const typeSize = (size as FontSizeTokens | undefined) ?? knobProps.label.fontSize;
-  const hasTarget = htmlFor !== undefined && htmlFor !== '';
-  let cursor: 'not-allowed' | 'pointer' | 'default' = 'default';
+const labelCursor = (htmlFor: string | undefined, disabled = false) => {
   if (disabled) {
-    cursor = 'not-allowed';
-  } else if (hasTarget) {
-    cursor = 'pointer';
+    return 'not-allowed';
   }
-  const color = error ? formCommonColors.error : knobProps.textAccentColor;
-  const type = asPageHeading
+  return htmlFor !== undefined && htmlFor !== '' ? 'pointer' : 'default';
+};
+
+const useLabelMarkMode = (
+  requiredMarkingProp: RequiredMarkMode | undefined,
+  house: Parameters<typeof mapHouseRequiredMarking>[0],
+) => {
+  const markingCtx = useRequiredMarking();
+  return requiredMarkingProp ?? markingCtx?.mode ?? mapHouseRequiredMarking(house);
+};
+
+type LabelKnobs = ReturnType<typeof useResolvedKnobs>['knobProps'];
+
+const labelType = (knobProps: LabelKnobs, typeSize: FontSizeTokens, asPageHeading = false) =>
+  asPageHeading
     ? {
         ...knobProps.heading,
         fontSize: knobProps.pageTitle.size,
         lineHeight: knobProps.pageTitle.size,
       }
     : { fontSize: typeSize, lineHeight: typeSize };
+
+/** Disabled-but-readable labels keep full opacity; dim-whole ones take the assembly dim; hidden ones leave layout. */
+const labelStateProps = (
+  disabledState: ReturnType<typeof useResolvedKnobs>['disabledState'],
+  disabled = false,
+  hidden = false,
+) => {
+  const keepLabelReadable = disabled && disabledState.style !== 'dimWhole';
+  return {
+    opacity: keepLabelReadable ? 1 : undefined,
+    ...(disabled && !keepLabelReadable ? disabledState.assemblyKnobProps : undefined),
+    ...(hidden ? visuallyHidden : undefined),
+  };
+};
+
+/** Real <h1> wherever a DOM exists (web + happy-dom). Tamagui `tag` leaks as an attribute on RN-web. Native uses header role. */
+const PageHeadingWrap = ({ children }: { children: ReactNode }) => {
+  if (typeof document !== 'undefined') {
+    return createElement('h1', { style: { margin: 0, padding: 0 } }, children);
+  }
+  return (
+    <YStack
+      accessibilityRole="header"
+      margin={0}
+      padding={0}>
+      {children}
+    </YStack>
+  );
+};
+
+export const Label = (labelProps: LabelProps) => {
+  const {
+    size,
+    required,
+    requiredMarking: requiredMarkingProp,
+    hidden,
+    asPageHeading,
+    error,
+    disabled,
+    htmlFor,
+    // oxlint-disable-next-line typescript/no-unsafe-assignment -- tamagui types label `children` as any
+    children,
+    ...props
+  } = labelProps;
+  const { knobProps, disabledState } = useResolvedKnobs();
+  const markMode = useLabelMarkMode(requiredMarkingProp, knobProps.requiredMarking);
+  const suffix = formatRequiredMarkSuffix(required, markMode);
+  // SAFETY: `size` is a type-scale step here (the prop forbids control-height tokens), and the `$n` names SizeTokens and FontSizeTokens share are the ones that reach this point.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see the SAFETY note above
+  const typeSize = (size as FontSizeTokens | undefined) ?? knobProps.label.fontSize;
+  const color = error ? formCommonColors.error : knobProps.textAccentColor;
 
   const node = (
     <TamaguiLabel
@@ -78,16 +119,14 @@ export const Label = ({
       // getButtonSized and inflates line-height to control height.
       {...knobProps.body}
       {...knobProps.label}
-      {...type}
+      {...labelType(knobProps, typeSize, asPageHeading)}
       fontWeight="400"
       color={color}
-      cursor={cursor}
+      cursor={labelCursor(htmlFor, disabled)}
       display="flex"
       alignItems="flex-start"
       flexWrap="wrap"
-      opacity={keepLabelReadable ? 1 : undefined}
-      {...(disabled && !keepLabelReadable ? disabledState.assemblyKnobProps : undefined)}
-      {...(hidden ? visuallyHidden : undefined)}
+      {...labelStateProps(disabledState, disabled, hidden)}
       pressStyle={{ color }}
       hoverStyle={{ color }}
       focusStyle={{ color }}
@@ -97,20 +136,5 @@ export const Label = ({
     </TamaguiLabel>
   );
 
-  if (asPageHeading && !hidden) {
-    // Real <h1> wherever a DOM exists (web + happy-dom). Tamagui `tag`
-    // leaks as an attribute on RN-web. Native uses header role.
-    if (typeof document !== 'undefined') {
-      return createElement('h1', { style: { margin: 0, padding: 0 } }, node);
-    }
-    return (
-      <YStack
-        accessibilityRole="header"
-        margin={0}
-        padding={0}>
-        {node}
-      </YStack>
-    );
-  }
-  return node;
+  return asPageHeading && !hidden ? <PageHeadingWrap>{node}</PageHeadingWrap> : node;
 };

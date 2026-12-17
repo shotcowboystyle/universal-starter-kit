@@ -1,45 +1,166 @@
+import type { Board } from '@repo/store';
 import { Text, View, useTheme } from '@tamagui/core';
 import { Image } from 'expo-image';
 import { Link, Stack } from 'expo-router';
-import { useState, useMemo, useCallback } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView, Pressable } from 'react-native';
 
 import { BoardCard } from '@/components/board-card';
 import { useBoards } from '@/hooks/use-boards';
+import { BOARD_FILTERS, boardsViewState, visibleBoards } from '@/lib/board-view';
+import type { BoardFilter, BoardsViewState } from '@/lib/board-view';
 
-type FilterType = 'all' | 'my' | 'team';
+type Theme = ReturnType<typeof useTheme>;
 
-const FILTERS: FilterType[] = ['all', 'my', 'team'];
+interface FilterPillProps {
+  label: string;
+  selected: boolean;
+  theme: Theme;
+  onPress: () => void;
+}
+
+const pillStyle = (selected: boolean, theme: Theme) =>
+  selected
+    ? { backgroundColor: theme.primary.val, borderWidth: 0 }
+    : { backgroundColor: theme.card.val, borderWidth: 1, borderColor: theme.borderColor.val };
+
+const FilterPill = ({ label, selected, theme, onPress }: FilterPillProps) => (
+  <Pressable
+    style={{ flex: 1, alignItems: 'center', borderRadius: 6, paddingVertical: 8, ...pillStyle(selected, theme) }}
+    onPress={onPress}>
+    <Text
+      fontSize={14}
+      fontWeight="500"
+      color={selected ? '$primaryForeground' : '$mutedForeground'}>
+      {label}
+    </Text>
+  </Pressable>
+);
+
+const LoadingIndicator = () => (
+  <View
+    marginTop={32}
+    alignItems="center">
+    <View style={{ width: 36, height: 36 }}>
+      <Image
+        source="sf:progress.indicator"
+        style={{ width: 36, height: 36 }}
+        tintColor="gray"
+      />
+    </View>
+  </View>
+);
+
+const EmptyBoards = ({ message }: { message: string }) => (
+  <View
+    flex={1}
+    alignItems="center"
+    justifyContent="center"
+    gap={16}
+    paddingVertical={80}>
+    <Text
+      textAlign="center"
+      fontSize={18}
+      color="$mutedForeground">
+      {message}
+    </Text>
+  </View>
+);
+
+interface BoardSectionProps {
+  title: string;
+  description: string;
+  boards: Board[];
+  showOwner?: boolean;
+}
+
+const BoardSection = ({ title, description, boards, showOwner }: BoardSectionProps) => (
+  <View gap={12}>
+    <View gap={4}>
+      <Text
+        fontSize={24}
+        fontWeight="700"
+        color="$color">
+        {title}
+      </Text>
+      <Text
+        fontSize={14}
+        color="$mutedForeground">
+        {description}
+      </Text>
+    </View>
+    <View gap={12}>
+      {boards.map((board) => (
+        <BoardCard
+          key={board._id}
+          board={board}
+          showOwner={showOwner}
+        />
+      ))}
+    </View>
+  </View>
+);
+
+interface BoardSectionsProps {
+  myBoards: Board[];
+  teamBoards: Board[];
+}
+
+const BoardSections = ({ myBoards, teamBoards }: BoardSectionsProps) => {
+  const { t } = useTranslation();
+  return (
+    <View gap={24}>
+      {myBoards.length > 0 ? (
+        <BoardSection
+          title={t('kanban.myBoards')}
+          description={t('kanban.myBoardsDescription')}
+          boards={myBoards}
+        />
+      ) : null}
+      {teamBoards.length > 0 ? (
+        <BoardSection
+          title={t('kanban.teamBoards')}
+          description={t('kanban.teamBoardsDescription')}
+          boards={teamBoards}
+          showOwner
+        />
+      ) : null}
+    </View>
+  );
+};
+
+interface BoardsBodyProps extends BoardSectionsProps {
+  view: BoardsViewState;
+}
+
+const BoardsBody = ({ view, myBoards, teamBoards }: BoardsBodyProps) => {
+  const { t } = useTranslation();
+  if (view === 'loading') {
+    return <LoadingIndicator />;
+  }
+  if (view === 'empty') {
+    return <EmptyBoards message={t('kanban.noBoardsFound')} />;
+  }
+  return view === 'list' ? (
+    <BoardSections
+      myBoards={myBoards}
+      teamBoards={teamBoards}
+    />
+  ) : null;
+};
 
 const BoardsScreen = () => {
   const { t } = useTranslation();
   const theme = useTheme();
   const { data, isLoading, refetch, isRefetching } = useBoards();
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<FilterType>('all');
+  const [filter, setFilter] = useState<BoardFilter>('all');
 
-  const handleSearchChange = useCallback((text: string) => {
-    setSearch(text);
-  }, []);
+  const { myBoards, teamBoards } = visibleBoards(data, search, filter);
+  const view = boardsViewState({ isLoading, isRefetching, visibleCount: myBoards.length + teamBoards.length });
 
-  const filteredMyBoards = useMemo(
-    () => (data?.myBoards ?? []).filter((b) => b.title.toLowerCase().includes(search.toLowerCase())),
-    [data?.myBoards, search],
-  );
-
-  const filteredTeamBoards = useMemo(
-    () => (data?.teamBoards ?? []).filter((b) => b.title.toLowerCase().includes(search.toLowerCase())),
-    [data?.teamBoards, search],
-  );
-
-  const showMy = filter === 'all' || filter === 'my';
-  const showTeam = filter === 'all' || filter === 'team';
-  const myEmpty = !showMy || filteredMyBoards.length === 0;
-  const teamEmpty = !showTeam || filteredTeamBoards.length === 0;
-  const isEmpty = !isLoading && myEmpty && teamEmpty;
-
-  const filterLabels: Record<FilterType, string> = {
+  const filterLabels: Record<BoardFilter, string> = {
     all: t('kanban.allBoards'),
     my: t('kanban.myBoards'),
     team: t('kanban.teamBoards'),
@@ -63,10 +184,10 @@ const BoardsScreen = () => {
           headerSearchBarOptions: {
             placeholder: t('kanban.searchBoards'),
             onChangeText: (event) => {
-              handleSearchChange(event.nativeEvent.text);
+              setSearch(event.nativeEvent.text);
             },
             onCancelButtonPress: () => {
-              handleSearchChange('');
+              setSearch('');
             },
           },
         }}
@@ -104,121 +225,25 @@ const BoardsScreen = () => {
         <View
           flexDirection="row"
           gap={8}>
-          {FILTERS.map((f) => (
-            <Pressable
+          {BOARD_FILTERS.map((f) => (
+            <FilterPill
               key={f}
-              style={{
-                flex: 1,
-                alignItems: 'center',
-                borderRadius: 6,
-                paddingVertical: 8,
-                backgroundColor: f === filter ? theme.primary.val : theme.card.val,
-                borderWidth: f === filter ? 0 : 1,
-                borderColor: f === filter ? undefined : theme.borderColor.val,
-              }}
+              label={filterLabels[f]}
+              selected={f === filter}
+              theme={theme}
               onPress={() => {
                 setFilter(f);
-              }}>
-              <Text
-                fontSize={14}
-                fontWeight="500"
-                color={f === filter ? '$primaryForeground' : '$mutedForeground'}>
-                {filterLabels[f]}
-              </Text>
-            </Pressable>
+              }}
+            />
           ))}
         </View>
       </View>
 
-      {/* Loading State */}
-      {isLoading && !isRefetching ? (
-        <View
-          marginTop={32}
-          alignItems="center">
-          <View style={{ width: 36, height: 36 }}>
-            <Image
-              source="sf:progress.indicator"
-              style={{ width: 36, height: 36 }}
-              tintColor="gray"
-            />
-          </View>
-        </View>
-      ) : null}
-
-      {/* Board Sections */}
-      {!isLoading && !isEmpty ? (
-        <View gap={24}>
-          {showMy && filteredMyBoards.length > 0 ? (
-            <View gap={12}>
-              <View gap={4}>
-                <Text
-                  fontSize={24}
-                  fontWeight="700"
-                  color="$color">
-                  {t('kanban.myBoards')}
-                </Text>
-                <Text
-                  fontSize={14}
-                  color="$mutedForeground">
-                  {t('kanban.myBoardsDescription')}
-                </Text>
-              </View>
-              <View gap={12}>
-                {filteredMyBoards.map((board) => (
-                  <BoardCard
-                    key={board._id}
-                    board={board}
-                  />
-                ))}
-              </View>
-            </View>
-          ) : null}
-
-          {showTeam && filteredTeamBoards.length > 0 ? (
-            <View gap={12}>
-              <View gap={4}>
-                <Text
-                  fontSize={24}
-                  fontWeight="700"
-                  color="$color">
-                  {t('kanban.teamBoards')}
-                </Text>
-                <Text
-                  fontSize={14}
-                  color="$mutedForeground">
-                  {t('kanban.teamBoardsDescription')}
-                </Text>
-              </View>
-              <View gap={12}>
-                {filteredTeamBoards.map((board) => (
-                  <BoardCard
-                    key={board._id}
-                    board={board}
-                    showOwner
-                  />
-                ))}
-              </View>
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-
-      {/* Empty State */}
-      {!isLoading && isEmpty ? (
-        <View
-          flex={1}
-          alignItems="center"
-          justifyContent="center"
-          gap={16}
-          paddingVertical={80}>
-          <Text
-            textAlign="center"
-            fontSize={18}
-            color="$mutedForeground">
-            {t('kanban.noBoardsFound')}
-          </Text>
-        </View>
-      ) : null}
+      <BoardsBody
+        view={view}
+        myBoards={myBoards}
+        teamBoards={teamBoards}
+      />
     </ScrollView>
   );
 };

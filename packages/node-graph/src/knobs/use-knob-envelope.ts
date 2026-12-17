@@ -113,6 +113,53 @@ const mergeHostKnobs = (
   ...definedOnly(propKnobs ?? {}),
 });
 
+type SurfaceCtx = ReturnType<typeof SurfaceContext.useStyledContext>;
+
+/** What the hook reads from React context, gathered so `buildEnvelopeBody` can stay pure. */
+interface AmbientKnobInputs {
+  readonly knobs: Knobs;
+  readonly contextIntent: string | null;
+  readonly surfaceCtx: SurfaceCtx;
+  readonly themeName: string;
+  readonly prefersReducedMotion: boolean;
+  readonly builtVars: Readonly<Record<string, string>>;
+}
+
+const buildEnvelopeBody = (
+  options: UseKnobEnvelopeOptions | undefined,
+  ambient: AmbientKnobInputs,
+): KnobEnvelopeBody => ({
+  schemaVersion: knobEnvelopeSchemaVersion,
+  knobs: ambient.knobs,
+  presetName: options?.presetName,
+  intent: options?.intent === undefined ? ambient.contextIntent : options.intent,
+  surface: { size: ambient.surfaceCtx?.size ?? 'unset', density: ambient.surfaceCtx?.density ?? 'unset' },
+  scheme: ambient.themeName.startsWith('dark') ? 'dark' : 'light',
+  themeName: ambient.themeName,
+  prefersReducedMotion: ambient.prefersReducedMotion,
+  vars: options?.vars ?? ambient.builtVars,
+  fonts: options?.fonts ?? emptyFonts,
+  pixelRatio: hostPixelRatio(),
+});
+
+/** Keeps the envelope object stable until its identity changes, bumping `revision` when it does. */
+const useStableEnvelope = (body: KnobEnvelopeBody): KnobEnvelope => {
+  const identity = knobEnvelopeIdentity(body);
+  const state = useRef<{ identity: string; envelope: KnobEnvelope } | null>(null);
+  /* oxlint-disable react/refs -- render-time memo keyed on `identity`; see the comment below for why the write is pure */
+  if (!state.current || state.current.identity !== identity) {
+    // Derived from this render's own inputs, so the ref write is pure in the
+    // sense React cares about: a re-render with the same inputs produces the
+    // same envelope, identity included.
+    state.current = {
+      identity,
+      envelope: { ...body, revision: (state.current?.envelope.revision ?? 0) + 1 },
+    };
+  }
+  return state.current.envelope;
+  /* oxlint-enable react/refs */
+};
+
 /**
  * Build the envelope from the live knob stack.
  *
@@ -138,34 +185,13 @@ export const useKnobEnvelope = (options?: UseKnobEnvelopeOptions): KnobEnvelope 
   const chromeKnobs = useResolvedKnobs();
   const builtVars = useGraphCssVars(chromeKnobs, { pointer: options?.pointer });
 
-  const merged = mergeHostKnobs(presetCtx, options?.knobs);
-
-  const body: KnobEnvelopeBody = {
-    schemaVersion: knobEnvelopeSchemaVersion,
-    knobs: merged,
-    presetName: options?.presetName,
-    intent: options?.intent === undefined ? contextIntent : options.intent,
-    surface: { size: surfaceCtx?.size ?? 'unset', density: surfaceCtx?.density ?? 'unset' },
-    scheme: themeName.startsWith('dark') ? 'dark' : 'light',
+  const body = buildEnvelopeBody(options, {
+    knobs: mergeHostKnobs(presetCtx, options?.knobs),
+    contextIntent,
+    surfaceCtx,
     themeName,
     prefersReducedMotion,
-    vars: options?.vars ?? builtVars,
-    fonts: options?.fonts ?? emptyFonts,
-    pixelRatio: hostPixelRatio(),
-  };
-
-  const identity = knobEnvelopeIdentity(body);
-  const state = useRef<{ identity: string; envelope: KnobEnvelope } | null>(null);
-  /* oxlint-disable react/refs -- render-time memo keyed on `identity`; see the comment below for why the write is pure */
-  if (!state.current || state.current.identity !== identity) {
-    // Derived from this render's own inputs, so the ref write is pure in the
-    // sense React cares about: a re-render with the same inputs produces the
-    // same envelope, identity included.
-    state.current = {
-      identity,
-      envelope: { ...body, revision: (state.current?.envelope.revision ?? 0) + 1 },
-    };
-  }
-  return state.current.envelope;
-  /* oxlint-enable react/refs */
+    builtVars,
+  });
+  return useStableEnvelope(body);
 };

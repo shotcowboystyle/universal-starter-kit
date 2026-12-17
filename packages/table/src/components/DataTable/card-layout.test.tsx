@@ -142,8 +142,8 @@ describe('DataTable card layout', () => {
           onStateChange={vi.fn<() => void>()}
         />,
       );
-      const list = container.querySelector('[data-testid="data-table-list"]') as HTMLElement;
-      const row = container.querySelector('[data-testid="data-table-list-row"]') as HTMLElement;
+      const list = container.querySelector<HTMLElement>('[data-testid="data-table-list"]')!;
+      const row = container.querySelector<HTMLElement>('[data-testid="data-table-list-row"]')!;
       expect(list.dataset.listLayout).toBe('list');
       expect(row.dataset.listWrap).toBe('nowrap');
       expect(getComputedStyle(list).display).not.toBe('grid');

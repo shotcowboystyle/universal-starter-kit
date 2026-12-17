@@ -184,13 +184,13 @@ describe('DataTable row fills step off the fill the row rests on (MPO-408)', () 
   });
 
   describe('the roots hand a row no press fill of their own', () => {
-    it.each(['DataTableRoot.tsx', 'index.native.tsx'])('%s: getRowPressProps carries no pressStyle', (file) => {
+    it.each(['use-root-state.ts', 'native-model.tsx'])('%s: getRowPressProps carries no pressStyle', (file) => {
       const body = rowPressProps(read(file));
       expect(body).not.toBe('');
       expect(body).not.toMatch(/pressStyle/u);
     });
 
-    it.each(['DataTableRoot.tsx', 'index.native.tsx', 'DataTableVirtualized.tsx', 'DataTableDocumentList.tsx'])(
+    it.each(['grid-body.tsx', 'native-grid.tsx', 'DataTableVirtualized.tsx', 'DataTableDocumentList.tsx'])(
       '%s: every tableRowStateProps call says whether the row is pressable',
       (file) => {
         const calls = read(file).match(/tableRowStateProps\(\{[^}]*\}\)/gu) ?? [];

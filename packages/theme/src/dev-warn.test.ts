@@ -11,6 +11,7 @@ import {
   warnPlaceholderAsLabel,
   warnPositiveTabIndex,
   warnSelectTooFewOptions,
+  warnSizeRecipeEscape,
   warnTooltipOnDisabled,
 } from './dev-warn';
 
@@ -74,6 +75,23 @@ describe('devWarn catalog (blueprint §5)', () => {
     warnBareDisabled({ disabled: true, disabledReason: 'Needs approval' });
     expect(warnSpy).not.toHaveBeenCalled();
     warnBareDisabled({ disabled: true, skip: true });
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it('size-recipe-escape fires for a numeric height or padding without a reason', () => {
+    warnSizeRecipeEscape({ height: 40, component: 'Button', id: 'a' });
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('size-recipe-escape'));
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('component=Button'));
+    warnSpy.mockClear();
+    warnSizeRecipeEscape({ paddingHorizontal: 12, component: 'Input.Box', id: 'b' });
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('component=Input.Box'));
+  });
+
+  it('size-recipe-escape stays quiet with a reason, without numeric overrides, or in production', () => {
+    warnSizeRecipeEscape({ height: 40, sizeRecipeEscape: 'Pinned to a dial' });
+    warnSizeRecipeEscape({ height: '$4', paddingHorizontal: '$2' });
+    process.env.NODE_ENV = 'production';
+    warnSizeRecipeEscape({ height: 40, component: 'Button' });
     expect(warnSpy).not.toHaveBeenCalled();
   });
 

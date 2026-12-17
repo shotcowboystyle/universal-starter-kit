@@ -10,7 +10,7 @@ import { cliRoot, readProvenance } from './provenance';
 import type { MpoProvenance } from './provenance';
 
 /** The scaffold itself: POSIX sh, runs standalone. The TS commands only call it. */
-export const scaffoldScript = (): string => path.join(cliRoot(), 'scripts/scaffold.sh');
+const scaffoldScript = (): string => path.join(cliRoot(), 'scripts/scaffold.sh');
 
 export interface ScaffoldRequest {
   /** Path to a local clone or a git URL. */
@@ -18,7 +18,7 @@ export interface ScaffoldRequest {
   /** Commit, tag or branch. */
   ref: string;
   target: string;
-  /** Product apps derived from apps/one. */
+  /** Product apps derived from apps/web. */
   apps: string[];
   /** Singleton apps kept under apps/. */
   services: string[];
@@ -59,44 +59,48 @@ const reportKept = (stdout: string): void => {
   }
 };
 
-/** Run scaffold.sh and return the provenance it wrote. */
+const isSet = (value: string | undefined): value is string => value !== undefined && value !== '';
+
+/** The scaffold.sh argv for a request: repeated --app/--service, then the optional flags that are set. */
+export const scaffoldArgs = (request: ScaffoldRequest): string[] => [
+  scaffoldScript(),
+  ...request.apps.flatMap((app) => ['--app', app]),
+  ...request.services.flatMap((service) => ['--service', service]),
+  ...(isSet(request.mpoVersion) ? ['--mpo-version', request.mpoVersion] : []),
+  ...(request.into ? ['--into'] : []),
+  ...(isSet(request.sourceUrl) ? ['--source-url', request.sourceUrl] : []),
+  ...(isSet(request.name) ? ['--name', request.name] : []),
+  '--',
+  request.source,
+  request.ref,
+  request.target,
+];
+
 /** Provenance of a fresh scaffold: it always records the source commit. */
 export type ScaffoldProvenance = MpoProvenance & { source: NonNullable<MpoProvenance['source']> };
 
-export const runScaffold = async (request: ScaffoldRequest): Promise<ScaffoldProvenance> => {
-  await checkSourceAccess(request.source);
-  const args = [scaffoldScript()];
-  for (const app of request.apps) {
-    args.push('--app', app);
-  }
-  for (const service of request.services) {
-    args.push('--service', service);
-  }
-  if (request.mpoVersion !== undefined && request.mpoVersion !== '') {
-    args.push('--mpo-version', request.mpoVersion);
-  }
-  if (request.into) {
-    args.push('--into');
-  }
-  if (request.sourceUrl !== undefined && request.sourceUrl !== '') {
-    args.push('--source-url', request.sourceUrl);
-  }
-  if (request.name !== undefined && request.name !== '') {
-    args.push('--name', request.name);
-  }
-  args.push('--', request.source, request.ref, request.target);
-  let stdout = '';
+/** The last non-empty stderr line (what scaffold.sh reported), else the error's own message. */
+const scaffoldFailureDetail = (error: Error): string => {
+  const stderr = error instanceof SubprocessError ? error.stderr.trim() : '';
+  return (stderr.split('\n').findLast((line) => line !== '') ?? error.message).replace(/^scaffold: /u, '');
+};
+
+/** Run scaffold.sh and return what it printed. */
+const runScaffoldScript = async (request: ScaffoldRequest): Promise<string> => {
   try {
-    const result = await spawn('sh', args, {
+    const { stdout } = await spawn('sh', scaffoldArgs(request), {
       stdio: request.verbose ? 'inherit' : ['ignore', 'pipe', 'pipe'],
     });
-    ({ stdout } = result);
+    return stdout;
   } catch (error) {
-    const stderr = error instanceof SubprocessError ? error.stderr.trim() : '';
-    const message = error instanceof Error ? error.message : String(error);
-    const detail = stderr.split('\n').findLast((line) => line !== '') ?? message;
-    throw new ScaffoldError(detail.replace(/^scaffold: /u, ''), request);
+    throw new ScaffoldError(scaffoldFailureDetail(error instanceof Error ? error : new Error(String(error))), request);
   }
+};
+
+/** Run scaffold.sh and return the provenance it wrote. */
+export const runScaffold = async (request: ScaffoldRequest): Promise<ScaffoldProvenance> => {
+  await checkSourceAccess(request.source);
+  const stdout = await runScaffoldScript(request);
   if (request.into && !request.verbose) {
     reportKept(stdout);
   }

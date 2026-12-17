@@ -25,7 +25,7 @@
     "storybook": "storybook dev -p 6006",
     "storybook:build": "storybook build",
     "storybook:test": "start-server-and-test storybook http://127.0.0.1:6006 \"pnpm exec test-storybook\"",
-    "test": "vitest run"
+    "test": "vitest run --coverage"
   },
   "dependencies": {
     "@floating-ui/react": "catalog:",
@@ -41,9 +41,7 @@
     "@tamagui/font-inter": "catalog:",
     "@tamagui/get-token": "catalog:",
     "@tamagui/linear-gradient": "catalog:",
-    "@tamagui/logo": "catalog:",
     "@tamagui/lucide-icons-2": "catalog:",
-    "@tamagui/react-native-media-driver": "catalog:",
     "@tamagui/react-native-svg": "catalog:",
     "@tamagui/shorthands": "catalog:",
     "@tamagui/themes": "catalog:",
@@ -53,7 +51,6 @@
     "@tanstack/react-virtual": "^3.13.24",
     "d3-scale": "^4.0.2",
     "d3-shape": "^3.2.0",
-    "fast-xml-parser": "^5.7.2",
     "shiki": "^4.0.2",
     "tamagui": "catalog:"
   },
@@ -63,7 +60,8 @@
     "@repo/test-utils": "workspace:*",
     "@storybook/react-native": "catalog:",
     "@storybook/react-native-web-vite": "catalog:",
-    "@storybook/react-vite": "catalog:",
+    "@tamagui/config": "catalog:",
+    "@tanstack/hotkeys": "^0.4.3",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@types/d3-scale": "^4.0.9",

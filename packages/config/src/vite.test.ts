@@ -40,6 +40,19 @@ const runConfigResolved = (
   return fakeConfig.ssr.external;
 };
 
+interface SsrEnvironment {
+  resolve?: { alias?: { find: string; replacement: string }[] };
+}
+
+/** Runs the SSR alias plugin's `configResolved` against a fake SSR environment (`null` = no resolve config). */
+const resolveSsrEnvironment = (resolve: SsrEnvironment['resolve'] | null): SsrEnvironment => {
+  const plugin = findPlugin(createViteConfig({ one: true }), 'multiplatform-ssr-react-native-alias');
+  expect(plugin).toBeDefined();
+  const ssr: SsrEnvironment = resolve === null ? {} : { resolve };
+  (plugin!.configResolved as any)({ environments: { ssr } });
+  return ssr;
+};
+
 describe(createViteConfig, () => {
   beforeEach(() => {
     // Native fix registration is global and deduped — reset between tests.
@@ -177,6 +190,29 @@ describe(createViteConfig, () => {
       const hmr = { path: '/custom-hmr', clientPort: 9000 };
       const config = createViteConfig({ one: true, server: { hmr } });
       expect(config.server?.hmr).toStrictEqual(hmr);
+    });
+  });
+
+  describe('ssrReactNativeAlias', () => {
+    it('aliases react-native to react-native-web for the SSR environment', () => {
+      expect(resolveSsrEnvironment({}).resolve?.alias).toStrictEqual([
+        { find: 'react-native', replacement: 'react-native-web' },
+      ]);
+    });
+
+    it('keeps existing aliases and an existing react-native alias', () => {
+      const other = { find: 'x', replacement: 'y' };
+      const custom = { find: 'react-native', replacement: 'custom' };
+
+      expect(resolveSsrEnvironment({ alias: [other] }).resolve?.alias).toStrictEqual([
+        other,
+        { find: 'react-native', replacement: 'react-native-web' },
+      ]);
+      expect(resolveSsrEnvironment({ alias: [custom] }).resolve?.alias).toStrictEqual([custom]);
+    });
+
+    it('does nothing without an SSR resolve config', () => {
+      expect(resolveSsrEnvironment(null).resolve).toBeUndefined();
     });
   });
 

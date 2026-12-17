@@ -1,7 +1,7 @@
 import { MagnifyingGlassIcon } from '@phosphor-icons/react';
 import { ensureFocusVisibleRing, useAaSolidFill, useReadableTextOn, useResolvedKnobs } from '@repo/theme';
 import type { DeepKeys, DeepValue } from '@tanstack/form-core';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ComponentProps, ComponentRef, RefObject } from 'react';
 import { Pressable as RNPressable } from 'react-native';
 import { Text, View, XStack, YStack, isWeb, useProps } from 'tamagui';
@@ -13,6 +13,7 @@ import { Input as InputParts } from '../../InputParts';
 import { formCommonColors, formSelectedColors } from '../../shared/color-ramps';
 import { t } from '../../shared/t';
 import { useIsInTableCell } from '../../shared/table-cell-context';
+import { useStandaloneValue } from '../../shared/use-standalone-value';
 import { getFieldError, mergeFieldHandler, useFormField, useResolvedValidators } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
 import type { FieldComponentProps, Validator } from '../../types';
@@ -174,89 +175,92 @@ interface IconTriggerProps {
   handleClear: () => void;
 }
 
-const IconTrigger = ({
-  drawn,
-  displayValue,
-  placeholder,
-  open,
-  disabled,
-  hasError,
-  required,
-  id,
-  hasLabel,
-  showClear,
-  inTableCell,
-  sizeToken,
-  triggerInputRef,
-  suppressFocusOpenUntilRef,
-  setOpen,
-  setQuery,
-  handleClear,
-}: IconTriggerProps) => (
-  <View>
-    <InputParts
-      cursor="pointer"
-      onPress={
-        isWeb && !disabled
-          ? () => {
-              setOpen(true);
-            }
-          : undefined
-      }
-      size={sizeToken}>
-      <InputParts.Box
-        testID="icon-field"
-        theme={hasError ? 'error' : undefined}
-        disabled={disabled}
-        {...(disabled ? { opacity: 0.5, pointerEvents: 'none' } : undefined)}>
-        <InputParts.Icon adornment="leading">
-          {drawn ? (
-            <DrawnIcon
-              name={drawn}
-              size={16}
-            />
-          ) : (
-            <EmptyGlyphWell />
-          )}
-        </InputParts.Icon>
-        {!inTableCell && (
-          <InputParts.Area
-            ref={triggerInputRef}
-            id={id}
-            value={displayValue}
-            placeholder={placeholder}
-            fontFamily="$mono"
-            readOnly={!open}
-            disabled={disabled}
-            aria-expanded={open}
-            aria-haspopup="listbox"
-            aria-controls={open ? `${id ?? 'icon'}-listbox` : undefined}
-            aria-label={hasLabel ? undefined : t(DEFAULT_LABEL)}
-            aria-required={required === true ? true : undefined}
-            aria-invalid={hasError ? true : undefined}
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            onChangeText={open ? setQuery : undefined}
-            onFocus={() => {
-              if (!disabled && performance.now() > suppressFocusOpenUntilRef.current) {
+const IconTrigger = (props: IconTriggerProps) => {
+  const {
+    drawn,
+    displayValue,
+    placeholder,
+    open,
+    disabled,
+    hasError,
+    required,
+    id,
+    hasLabel,
+    showClear,
+    inTableCell,
+    sizeToken,
+    triggerInputRef,
+    suppressFocusOpenUntilRef,
+    setOpen,
+    setQuery,
+    handleClear,
+  } = props;
+  return (
+    <View>
+      <InputParts
+        cursor="pointer"
+        onPress={
+          isWeb && !disabled
+            ? () => {
                 setOpen(true);
               }
-            }}
-            onKeyDown={(e: IconKeyEvent) => {
-              openOnKey(e, open || disabled === true, setOpen);
-            }}
-          />
-        )}
-        <TrailingAdornment
-          showClear={showClear}
+            : undefined
+        }
+        size={sizeToken}>
+        <InputParts.Box
+          testID="icon-field"
+          theme={hasError ? 'error' : undefined}
           disabled={disabled}
-          handleClear={handleClear}
-        />
-      </InputParts.Box>
-    </InputParts>
-  </View>
-);
+          {...(disabled ? { opacity: 0.5, pointerEvents: 'none' } : undefined)}>
+          <InputParts.Icon adornment="leading">
+            {drawn ? (
+              <DrawnIcon
+                name={drawn}
+                size={16}
+              />
+            ) : (
+              <EmptyGlyphWell />
+            )}
+          </InputParts.Icon>
+          {!inTableCell && (
+            <InputParts.Area
+              ref={triggerInputRef}
+              id={id}
+              value={displayValue}
+              placeholder={placeholder}
+              fontFamily="$mono"
+              readOnly={!open}
+              disabled={disabled}
+              aria-expanded={open}
+              aria-haspopup="listbox"
+              aria-controls={open ? `${id ?? 'icon'}-listbox` : undefined}
+              aria-label={hasLabel ? undefined : t(DEFAULT_LABEL)}
+              aria-required={required === true ? true : undefined}
+              aria-invalid={hasError ? true : undefined}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              onChangeText={open ? setQuery : undefined}
+              onFocus={() => {
+                if (!disabled && performance.now() > suppressFocusOpenUntilRef.current) {
+                  setOpen(true);
+                }
+              }}
+              onKeyDown={(e: IconKeyEvent) => {
+                openOnKey(e, open || disabled === true, setOpen);
+              }}
+            />
+          )}
+          <TrailingAdornment
+            showClear={showClear}
+            disabled={disabled}
+            handleClear={handleClear}
+          />
+        </InputParts.Box>
+      </InputParts>
+    </View>
+  );
+};
 
 interface IconOptionProps {
   name: DrawnIconName;
@@ -369,48 +373,19 @@ const IconPanel = ({ id, matches, query, value, markFill, onMark, onPick }: Icon
   </YStack>
 );
 
-const IconControl = ({
-  value,
-  placeholder,
-  disabled,
-  readOnly,
-  hasError,
-  required,
-  id,
-  hasLabel,
-  a11yLabel,
-  helperText,
-  catalog,
-  onValueChange,
-  onBlurControl,
-}: {
-  value: string;
-  placeholder: string;
-  disabled?: boolean;
-  readOnly?: boolean;
-  hasError: boolean;
-  required?: boolean;
-  id?: string;
-  hasLabel?: boolean;
-  a11yLabel?: string;
-  helperText?: string;
-  catalog: readonly DrawnIconName[];
+interface IconPanelStateInput {
+  disabled: boolean | undefined;
+  readOnly: boolean | undefined;
+  onBlurControl: (() => void) | undefined;
   onValueChange: (value: string) => void;
-  onBlurControl?: () => void;
-}) => {
-  const inTableCell = useIsInTableCell();
-  const { knobProps } = useResolvedKnobs();
+}
+
+/** Open/query state of the icon picker and the pick/clear/open-change handlers. */
+const useIconPanelState = ({ disabled, readOnly, onBlurControl, onValueChange }: IconPanelStateInput) => {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const suppressFocusOpenUntilRef = useRef(0);
   const triggerInputRef = useRef<ComponentRef<typeof InputParts.Area>>(null);
-  const viewportGtSm = useViewportGtSm();
-  const shouldUseSheet = !isWeb || !(typeof window !== 'undefined' && viewportGtSm);
-  const drawn = isDrawnIconName(value) ? value : undefined;
-  const matches = useMemo(() => filterDrawnIcons(catalog, query), [catalog, query]);
-  // Ink that reads on the accent fill the selected cell carries.
-  const markFill = useAaSolidFill(formSelectedColors.mark);
-  const onMark = useReadableTextOn(markFill);
 
   const closePanel = useCallback(() => {
     // Focus restoration retries after 320ms in focusManagement.ts. Let that
@@ -454,6 +429,145 @@ const IconControl = ({
     [closePanel, disabled, readOnly],
   );
 
+  return {
+    open,
+    setOpen,
+    query,
+    setQuery,
+    suppressFocusOpenUntilRef,
+    triggerInputRef,
+    handlePick,
+    handleClear,
+    handleOpenChange,
+  };
+};
+
+const useShouldUseSheet = () => {
+  const viewportGtSm = useViewportGtSm();
+  return !isWeb || !(typeof window !== 'undefined' && viewportGtSm);
+};
+
+/** Search field shown in the native sheet header. */
+const IconSheetSearch = ({
+  sizeToken,
+  query,
+  setQuery,
+}: {
+  sizeToken: ComponentProps<typeof InputParts>['size'];
+  query: string;
+  setQuery: (query: string) => void;
+}) => (
+  <InputParts size={sizeToken}>
+    <InputParts.Box>
+      <InputParts.Icon adornment="leading">
+        <MagnifyingGlassIcon size={16} />
+      </InputParts.Icon>
+      <InputParts.Area
+        testID="icon-sheet-search"
+        value={query}
+        placeholder={t(SEARCH_ICONS_LABEL)}
+        accessibilityLabel={t(SEARCH_ICONS_LABEL)}
+        aria-label={t(SEARCH_ICONS_LABEL)}
+        fontFamily="$mono"
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="search"
+        onChangeText={setQuery}
+      />
+    </InputParts.Box>
+  </InputParts>
+);
+
+const NativeClearButton = ({ disabled, onClear }: { disabled: boolean | undefined; onClear: () => void }) => (
+  <InputParts.Button
+    testID="icon-clear-native"
+    aria-label={t(CLEAR_ICON_LABEL)}
+    accessibilityLabel={t(CLEAR_ICON_LABEL)}
+    disabled={disabled}
+    onPress={(e) => {
+      e.stopPropagation();
+      onClear();
+    }}>
+    <InputParts.Icon>
+      <DrawnIcon
+        name="x"
+        size={16}
+      />
+    </InputParts.Icon>
+  </InputParts.Button>
+);
+
+const useIconMatches = (catalog: readonly DrawnIconName[], query: string) => {
+  const matches = useMemo(() => filterDrawnIcons(catalog, query), [catalog, query]);
+  // Ink that reads on the accent fill the selected cell carries.
+  const markFill = useAaSolidFill(formSelectedColors.mark);
+  const onMark = useReadableTextOn(markFill);
+  return { matches, markFill, onMark };
+};
+
+const iconTriggerA11y = ({
+  a11yLabel,
+  value,
+  placeholder,
+  helperText,
+}: {
+  a11yLabel: string | undefined;
+  value: string;
+  placeholder: string;
+  helperText: string | undefined;
+}) => ({
+  label: a11yLabel === undefined || a11yLabel === '' ? t(DEFAULT_LABEL) : a11yLabel,
+  value: value === '' ? placeholder : value,
+  hint: helperText,
+});
+
+const IconControl = (props: {
+  value: string;
+  placeholder: string;
+  disabled?: boolean;
+  readOnly?: boolean;
+  hasError: boolean;
+  required?: boolean;
+  id?: string;
+  hasLabel?: boolean;
+  a11yLabel?: string;
+  helperText?: string;
+  catalog: readonly DrawnIconName[];
+  onValueChange: (value: string) => void;
+  onBlurControl?: () => void;
+}) => {
+  const {
+    value,
+    placeholder,
+    disabled,
+    readOnly,
+    hasError,
+    required,
+    id,
+    hasLabel,
+    a11yLabel,
+    helperText,
+    catalog,
+    onValueChange,
+    onBlurControl,
+  } = props;
+  const inTableCell = useIsInTableCell();
+  const { knobProps } = useResolvedKnobs();
+  const {
+    open,
+    setOpen,
+    query,
+    setQuery,
+    suppressFocusOpenUntilRef,
+    triggerInputRef,
+    handlePick,
+    handleClear,
+    handleOpenChange,
+  } = useIconPanelState({ disabled, readOnly, onBlurControl, onValueChange });
+  const shouldUseSheet = useShouldUseSheet();
+  const drawn = isDrawnIconName(value) ? value : undefined;
+  const { matches, markFill, onMark } = useIconMatches(catalog, query);
+
   if (readOnly) {
     return <ReadOnlyGlyph drawn={drawn} />;
   }
@@ -484,44 +598,18 @@ const IconControl = ({
   );
 
   const sheetSearchHeader = shouldUseSheet ? (
-    <InputParts size={knobProps.sizeToken}>
-      <InputParts.Box>
-        <InputParts.Icon adornment="leading">
-          <MagnifyingGlassIcon size={16} />
-        </InputParts.Icon>
-        <InputParts.Area
-          testID="icon-sheet-search"
-          value={query}
-          placeholder={t(SEARCH_ICONS_LABEL)}
-          accessibilityLabel={t(SEARCH_ICONS_LABEL)}
-          aria-label={t(SEARCH_ICONS_LABEL)}
-          fontFamily="$mono"
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="search"
-          onChangeText={setQuery}
-        />
-      </InputParts.Box>
-    </InputParts>
+    <IconSheetSearch
+      sizeToken={knobProps.sizeToken}
+      query={query}
+      setQuery={setQuery}
+    />
   ) : undefined;
   const nativeClear =
     !isWeb && showClear ? (
-      <InputParts.Button
-        testID="icon-clear-native"
-        aria-label={t(CLEAR_ICON_LABEL)}
-        accessibilityLabel={t(CLEAR_ICON_LABEL)}
+      <NativeClearButton
         disabled={disabled}
-        onPress={(e) => {
-          e.stopPropagation();
-          handleClear();
-        }}>
-        <InputParts.Icon>
-          <DrawnIcon
-            name="x"
-            size={16}
-          />
-        </InputParts.Icon>
-      </InputParts.Button>
+        onClear={handleClear}
+      />
     ) : undefined;
 
   return (
@@ -535,11 +623,7 @@ const IconControl = ({
       scrollable
       sizing="fill"
       widthMode="match-trigger"
-      triggerA11y={{
-        label: a11yLabel === undefined || a11yLabel === '' ? t(DEFAULT_LABEL) : a11yLabel,
-        value: value === '' ? placeholder : value,
-        hint: helperText,
-      }}>
+      triggerA11y={iconTriggerA11y({ a11yLabel, value, placeholder, helperText })}>
       <IconPanel
         id={id}
         matches={matches}
@@ -592,32 +676,14 @@ export const Icon = <
 
   const catalog = useMemo(() => resolveIconCatalog(icons ?? parseIconOptions(options)), [icons, options]);
 
-  const emitValueChange = useCallback(
-    (newValue: string) => {
-      onChange?.(newValue);
-      onValueChange?.(newValue);
-    },
-    [onChange, onValueChange],
-  );
-
   const { resolvedForm, knobProps, id } = useFormField({ form, id: idProp, compact });
   const resolvedValidators = useResolvedValidators(required, validators, label, name);
-  const [standaloneValue, setStandaloneValue] = useState<string>(() => controlledValue ?? String(defaultValue ?? ''));
-
-  useEffect(() => {
-    if (controlledValue !== undefined) {
-      // oxlint-disable-next-line react/set-state-in-effect -- keeps the uncontrolled fallback in step with the last controlled value
-      setStandaloneValue(controlledValue);
-    }
-  }, [controlledValue]);
-
-  const handleStandaloneChange = useCallback(
-    (newValue: string) => {
-      setStandaloneValue(newValue);
-      emitValueChange(newValue);
-    },
-    [emitValueChange],
-  );
+  const { standaloneValue, handleStandaloneChange, emitValueChange } = useStandaloneValue({
+    controlledValue,
+    initial: controlledValue ?? String(defaultValue ?? ''),
+    onChange,
+    onValueChange,
+  });
 
   const hasLabel = Boolean(label);
 

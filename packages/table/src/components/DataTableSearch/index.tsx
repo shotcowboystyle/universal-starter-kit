@@ -5,6 +5,7 @@ import type React from 'react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Separator, Text, View, XStack, YStack, isWeb } from 'tamagui';
 
+import { initialSearchOptions } from '../../hooks/use-table-search';
 import { t } from '../../shared/t';
 import { bidiIsolate } from '../../utils/with-interp';
 import { useDataTableState } from '../DataTable/data-table-state-context';
@@ -296,7 +297,138 @@ const searchMaxWidthForToken = (token: string): number => {
   return 400;
 };
 
-// oxlint-disable-next-line eslint/complexity -- the branches are prop defaults, optional callbacks and status rendering
+/** Web: pressing "/" outside any text field focuses the search box. */
+const useSlashFocusShortcut = (rootRef: React.RefObject<HTMLElement | null>, disabled: boolean) => {
+  useEffect(() => {
+    if (!isWeb || disabled) {
+      // oxlint-disable-next-line unicorn/no-useless-undefined -- the effect returns a cleanup on other paths; a bare return trips consistent-return
+      return undefined;
+    }
+    const onKey = (e: KeyboardEvent) => {
+      const hasModifier = e.metaKey || e.ctrlKey || e.altKey;
+      if (e.key !== '/' || hasModifier || e.isComposing) {
+        return;
+      }
+      if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable=true]')) {
+        return;
+      }
+      e.preventDefault();
+      const field = rootRef.current?.querySelector?.<HTMLElement>("[role='searchbox']");
+      field?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [disabled, rootRef]);
+};
+
+/** Reports the term to highlight (or '' to clear) after the debounce. */
+const useHighlightNotifier = (
+  onHighlightText: ((text: string) => void) | undefined,
+  term: string,
+  highlightResults: boolean,
+  invalid: boolean,
+) => {
+  useEffect(() => {
+    if (!onHighlightText) {
+      return;
+    }
+    if (highlightResults && term.trim() && !invalid) {
+      onHighlightText(term);
+    } else {
+      onHighlightText('');
+    }
+  }, [term, highlightResults, invalid, onHighlightText]);
+};
+
+const SearchStatus = ({
+  id,
+  invalid,
+  shown,
+  total,
+}: {
+  id: string;
+  invalid: boolean;
+  shown: number;
+  total: number;
+}) => {
+  const { knobProps } = useResolvedKnobs();
+  return (
+    <Text
+      id={id}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- tamagui Text is the cross-platform primitive (no native <output> on RN); role supplies the live-region semantics
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      {...knobProps.label}
+      color={invalid ? formCommonColors.error : formCommonColors.muted}
+      flexShrink={0}>
+      {invalid ? t('Invalid regex') : bidiIsolate(t('{{shown}} of {{total}}', { shown, total }))}
+    </Text>
+  );
+};
+
+/** Match modifiers on, highlighting off, or a column subset: the options button shows its active state. */
+const hasNonDefaultOptions = (options: SearchOptions, totalColumnCount: number) => {
+  const modifierOn = options.caseSensitive || options.wholeWord || options.regex;
+  return modifierOn || !options.highlightResults || options.columns.length !== totalColumnCount;
+};
+
+/** Compiles the debounced term, filters the rows, and reports the results to the consumer. */
+const useSearchResults = <T,>({
+  data,
+  searchOptions,
+  debouncedSearchTerm,
+  onSearchResults,
+}: {
+  data: T[];
+  searchOptions: SearchOptions;
+  debouncedSearchTerm: string;
+  onSearchResults: DataTableSearchProps<T>['onSearchResults'];
+}) => {
+  const compiled = useMemo(
+    () => compileSearchPattern({ ...searchOptions, searchTerm: debouncedSearchTerm }),
+    [searchOptions, debouncedSearchTerm],
+  );
+
+  const results = useMemo(() => {
+    if (!debouncedSearchTerm.trim()) {
+      return data;
+    }
+    if (compiled.invalid || !compiled.regex) {
+      return [];
+    }
+    return matchRows(data, searchOptions.columns, compiled.regex);
+  }, [data, debouncedSearchTerm, compiled, searchOptions.columns]);
+
+  useEffect(() => {
+    // oxlint-disable-next-line react-doctor/no-pass-data-to-parent -- onSearchResults is the public notify-after-debounce contract
+    onSearchResults?.(results, {
+      ...searchOptions,
+      searchTerm: debouncedSearchTerm,
+    });
+  }, [results, searchOptions, debouncedSearchTerm, onSearchResults]);
+
+  return { compiled, results };
+};
+
+/** The typed term, its debounced twin, and the search options, with the options updater. */
+const useSearchControls = (
+  columns: Parameters<typeof initialSearchOptions>[0],
+  defaultSearchColumns: string[] | undefined,
+) => {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
+  const [searchOptions, setSearchOptions] = useState<SearchOptions>(() =>
+    initialSearchOptions(columns, defaultSearchColumns),
+  );
+  const handleOptionsChange = (newOptions: Partial<SearchOptions>) => {
+    setSearchOptions((prev) => ({ ...prev, ...newOptions }));
+  };
+  return { searchTerm, setSearchTerm, debouncedSearchTerm, setDebouncedSearchTerm, searchOptions, handleOptionsChange };
+};
+
 export const DataTableSearch = <T = unknown,>(props: DataTableSearchProps<T>) => {
   const ctx = useDataTableState();
 
@@ -322,85 +454,18 @@ export const DataTableSearch = <T = unknown,>(props: DataTableSearchProps<T>) =>
   const resultsId = useId();
   const rootRef = useRef<HTMLElement | null>(null);
 
-  const [searchTerm, setSearchTerm] = useState('');
-  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
-  const [searchOptions, setSearchOptions] = useState<SearchOptions>({
-    searchTerm: '',
-    columns: defaultSearchColumns ?? columns.map((col) => col.accessorKey ?? col.id ?? ''),
-    caseSensitive: false,
-    wholeWord: false,
-    regex: false,
-    highlightResults: true,
-  });
+  const { searchTerm, setSearchTerm, debouncedSearchTerm, setDebouncedSearchTerm, searchOptions, handleOptionsChange } =
+    useSearchControls(columns, defaultSearchColumns);
 
-  const compiled = useMemo(
-    () => compileSearchPattern({ ...searchOptions, searchTerm: debouncedSearchTerm }),
-    [searchOptions, debouncedSearchTerm],
-  );
+  const { compiled, results } = useSearchResults({ data, searchOptions, debouncedSearchTerm, onSearchResults });
 
-  const results = useMemo(() => {
-    if (!debouncedSearchTerm.trim()) {
-      return data;
-    }
-    if (compiled.invalid || !compiled.regex) {
-      return [];
-    }
-    return matchRows(data, searchOptions.columns, compiled.regex);
-  }, [data, debouncedSearchTerm, compiled, searchOptions.columns]);
-
-  useEffect(() => {
-    // oxlint-disable-next-line react-doctor/no-pass-data-to-parent, react-doctor/no-pass-live-state-to-parent -- onSearchResults is the public notify-after-debounce contract
-    onSearchResults?.(results, {
-      ...searchOptions,
-      searchTerm: debouncedSearchTerm,
-    });
-  }, [results, searchOptions, debouncedSearchTerm, onSearchResults]);
-
-  useEffect(() => {
-    if (!onHighlightText) {
-      return;
-    }
-    if (searchOptions.highlightResults && debouncedSearchTerm.trim() && !compiled.invalid) {
-      // oxlint-disable-next-line react-doctor/no-pass-live-state-to-parent -- onHighlightText is the public notify-after-debounce contract
-      onHighlightText(debouncedSearchTerm);
-    } else {
-      onHighlightText('');
-    }
-  }, [debouncedSearchTerm, searchOptions.highlightResults, compiled.invalid, onHighlightText]);
-
-  useEffect(() => {
-    if (!isWeb || disabled) {
-      // oxlint-disable-next-line unicorn/no-useless-undefined -- the effect returns a cleanup on other paths; a bare return trips consistent-return
-      return undefined;
-    }
-    const onKey = (e: KeyboardEvent) => {
-      const hasModifier = e.metaKey || e.ctrlKey || e.altKey;
-      if (e.key !== '/' || hasModifier || e.isComposing) {
-        return;
-      }
-      if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable=true]')) {
-        return;
-      }
-      e.preventDefault();
-      const field = rootRef.current?.querySelector?.<HTMLElement>("[role='searchbox']");
-      field?.focus();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [disabled]);
-
-  const handleOptionsChange = (newOptions: Partial<SearchOptions>) => {
-    setSearchOptions((prev) => ({ ...prev, ...newOptions }));
-  };
+  useHighlightNotifier(onHighlightText, debouncedSearchTerm, searchOptions.highlightResults, compiled.invalid);
+  useSlashFocusShortcut(rootRef, disabled);
 
   const searchableColumns = columns.filter((col) => col.searchable !== false);
   const selectedColumnCount = searchOptions.columns.length;
   const totalColumnCount = searchableColumns.length;
-  const matchModifiersActive = searchOptions.caseSensitive || searchOptions.wholeWord || searchOptions.regex;
-  const optionsActive =
-    matchModifiersActive || !searchOptions.highlightResults || selectedColumnCount !== totalColumnCount;
+  const optionsActive = hasNonDefaultOptions(searchOptions, totalColumnCount);
   const isSearching = searchTerm !== debouncedSearchTerm;
   const showStatus = Boolean(debouncedSearchTerm.trim());
 
@@ -452,73 +517,56 @@ export const DataTableSearch = <T = unknown,>(props: DataTableSearchProps<T>) =>
       )}
 
       {showStatus ? (
-        <Text
+        <SearchStatus
           id={resultsId}
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- tamagui Text is the cross-platform primitive (no native <output> on RN); role supplies the live-region semantics
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          {...knobProps.label}
-          color={compiled.invalid ? formCommonColors.error : formCommonColors.muted}
-          flexShrink={0}>
-          {compiled.invalid
-            ? t('Invalid regex')
-            : bidiIsolate(
-                t('{{shown}} of {{total}}', {
-                  shown: results.length,
-                  total: data.length,
-                }),
-              )}
-        </Text>
+          invalid={compiled.invalid}
+          shown={results.length}
+          total={data.length}
+        />
       ) : null}
     </XStack>
   );
 };
 
-export interface HighlightOptions {
+interface HighlightOptions {
   searchTerm: string;
   caseSensitive?: boolean;
   wholeWord?: boolean;
   regex?: boolean;
-  highlightClassName?: string;
-  highlightStyle?: React.CSSProperties;
 }
 
-const highlightText = (text: string, options: HighlightOptions): React.ReactNode => {
-  const {
-    searchTerm,
-    caseSensitive = false,
-    wholeWord = false,
-    regex = false,
-    highlightClassName = 'search-highlight',
-  } = options;
+const HIGHLIGHT_CLASS_NAME = 'search-highlight';
 
-  if (!searchTerm.trim() || !text) {
-    return text;
+/** Global matcher for the term, or null when there is nothing to highlight. */
+const highlightPattern = ({ searchTerm, caseSensitive, wholeWord, regex }: HighlightOptions): RegExp | null => {
+  if (!searchTerm.trim()) {
+    return null;
   }
-
   const compiled = compileSearchPattern({
     searchTerm,
-    caseSensitive,
-    wholeWord,
-    regex,
+    caseSensitive: Boolean(caseSensitive),
+    wholeWord: Boolean(wholeWord),
+    regex: Boolean(regex),
   });
   if (!compiled.regex) {
-    return text;
+    return null;
   }
+  return new RegExp(compiled.regex.source, compiled.regex.flags.includes('i') ? 'gi' : 'g');
+};
 
-  const global = new RegExp(compiled.regex.source, compiled.regex.flags.includes('i') ? 'gi' : 'g');
+/** `text` split around each match, the matches wrapped in highlight Text. */
+const highlightSegments = (text: string, global: RegExp): React.ReactNode[] => {
   const parts: React.ReactNode[] = [];
   let last = 0;
   for (const match of text.matchAll(global)) {
-    const start = match.index ?? 0;
+    const start = match.index;
     if (start > last) {
       parts.push(text.slice(last, start));
     }
     parts.push(
       <Text
         key={`highlight-${start}`}
-        className={highlightClassName}
+        className={HIGHLIGHT_CLASS_NAME}
         backgroundColor="$yellow3"
         paddingHorizontal="$1"
         borderRadius="$1"
@@ -531,7 +579,12 @@ const highlightText = (text: string, options: HighlightOptions): React.ReactNode
   if (last < text.length) {
     parts.push(text.slice(last));
   }
-  return parts.length ? parts : text;
+  return parts;
+};
+
+const highlightText = (text: string, options: HighlightOptions): React.ReactNode => {
+  const global = highlightPattern(options);
+  return global && text ? highlightSegments(text, global) : text;
 };
 
 export interface UseFullTextSearchOptions<T = unknown> {
@@ -565,14 +618,9 @@ export const useFullTextSearch = <T = unknown,>({
 }: UseFullTextSearchOptions<T>): UseFullTextSearchReturn<T> => {
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
-  const [searchOptions, setSearchOptions] = useState<SearchOptions>({
-    searchTerm: '',
-    columns: defaultSearchColumns ?? columns.map((col) => col.accessorKey ?? col.id ?? ''),
-    caseSensitive: false,
-    wholeWord: false,
-    regex: false,
-    highlightResults: true,
-  });
+  const [searchOptions, setSearchOptions] = useState<SearchOptions>(() =>
+    initialSearchOptions(columns, defaultSearchColumns),
+  );
 
   useEffect(() => {
     const timer = setTimeout(() => {

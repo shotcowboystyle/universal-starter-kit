@@ -14,7 +14,15 @@ afterEach(() => {
 
 // Deliberately loses module scope, like Playwright page.evaluate.
 // oxlint-disable-next-line typescript/no-implied-eval, eslint/no-new-func, sonarjs/code-eval -- rebuilding the function from its source proves it is self-contained
-const audit = new Function(`return (${runConstraintAudit.toString()})()`) as typeof runConstraintAudit;
+const serialized = new Function(`return (${runConstraintAudit.toString()})()`) as typeof runConstraintAudit;
+
+// Every audit runs both ways: the in-module run is the one coverage sees, the
+// rebuilt run proves nothing leaked in from module scope, and they must agree.
+const audit = (): ReturnType<typeof runConstraintAudit> => {
+  const report = runConstraintAudit();
+  expect({ ...serialized(), timestamp: report.timestamp }).toStrictEqual(report);
+  return report;
+};
 
 const specimen = (style: string, attrs: Record<string, string> = {}) => {
   const el = document.createElement('div');

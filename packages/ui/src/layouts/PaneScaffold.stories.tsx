@@ -35,6 +35,32 @@ const PaneFill = ({ label, hint, muted }: { label: string; hint?: string; muted?
 
 const LIST_ITEMS = ['Inbox', 'Drafts', 'Sent', 'Archive'];
 
+const rowInk = (selected: boolean, onAccent: string | undefined) =>
+  selected && onAccent != null && onAccent !== '' ? onAccent : componentColors.text.primary;
+
+const DemoListRow = ({
+  label,
+  index,
+  selected,
+  onAccent,
+}: {
+  label: string;
+  index: number;
+  selected: boolean;
+  onAccent: string | undefined;
+}) => (
+  <YStack
+    {...stackRadiusProps(getGroupPosition(index, LIST_ITEMS.length), 0)}
+    padding="$3"
+    backgroundColor={selected ? '$accentBackground' : 'transparent'}>
+    <Text
+      fontWeight={selected ? '600' : '400'}
+      color={rowInk(selected, onAccent)}>
+      {label}
+    </Text>
+  </YStack>
+);
+
 const DemoList = ({ active = 0 }: { active?: number }) => {
   const onAccent = useReadableTextOn('$accentBackground');
   return (
@@ -42,24 +68,15 @@ const DemoList = ({ active = 0 }: { active?: number }) => {
       flex={1}
       height="100%"
       backgroundColor={componentColors.surface.background}>
-      {LIST_ITEMS.map((label, i) => {
-        const position = getGroupPosition(i, LIST_ITEMS.length);
-        const corners = stackRadiusProps(position, 0);
-        const selected = i === active;
-        return (
-          <YStack
-            key={label}
-            {...corners}
-            padding="$3"
-            backgroundColor={selected ? '$accentBackground' : 'transparent'}>
-            <Text
-              fontWeight={selected ? '600' : '400'}
-              color={selected && onAccent != null && onAccent !== '' ? onAccent : componentColors.text.primary}>
-              {label}
-            </Text>
-          </YStack>
-        );
-      })}
+      {LIST_ITEMS.map((label, i) => (
+        <DemoListRow
+          key={label}
+          label={label}
+          index={i}
+          selected={i === active}
+          onAccent={onAccent}
+        />
+      ))}
     </YStack>
   );
 };

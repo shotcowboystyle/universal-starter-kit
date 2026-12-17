@@ -6,7 +6,7 @@ export const PROVENANCE_FILE = '.mpo.json';
 /**
  * Pieces: additive fragment trees under templates/pieces/<piece>/ that an
  * ADOPTED project (`mpo adopt`) hand-copied and wants `mpo update` to keep
- * reconciling. A project from `mpo init` never needs them: apps/one already
+ * reconciling. A project from `mpo init` never needs them: apps/web already
  * ships tauri/ and webext/, and keycloak is a
  * `--service` selection of the real apps. Keep sorted: pieces are recorded
  * sorted in provenance and overlaid in this order.
@@ -31,7 +31,7 @@ export interface MpoProvenance {
   cliVersion: string;
   /** The monorepo commit the project was scaffolded from. */
   source?: { sha: string; url?: string };
-  /** Product apps derived from apps/one. */
+  /** Product apps derived from apps/web. */
   apps: string[];
   /** Singleton apps kept under apps/ (keycloak, storybook, ...). */
   services: string[];

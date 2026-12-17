@@ -19,7 +19,7 @@ const atoms = (el: HTMLElement, prefixes: string[]): string[] =>
 
 describe('page layouts named exports', () => {
   it('page.tsx and PageTemplates export named functions only', () => {
-    const page = readSibling('page.tsx');
+    const page = readSibling('Page.tsx');
     const templates = readSibling('PageTemplates.tsx');
     expect(page).toMatch(/export const Screen = /u);
     expect(page).toMatch(/export const PageHeader = /u);
@@ -34,7 +34,7 @@ describe('page layouts named exports', () => {
 
 describe('no Tint wrap', () => {
   it('page.tsx does not wrap Tint; NestedScale is the nest dialect', () => {
-    const src = readSibling('page.tsx');
+    const src = readSibling('Page.tsx');
     expect(src).not.toMatch(/from ["'][^"']*Tint["']/u);
     expect(src).not.toMatch(/<[Tt]int[\s/>]/u);
     expect(src).toMatch(/const NestedScale = /u);

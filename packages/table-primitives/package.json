@@ -16,11 +16,17 @@
     "./table-cell-context": {
       "types": "./src/table-cell-context.ts",
       "default": "./src/table-cell-context.ts"
+    },
+    "./story-grid": {
+      "types": "./src/story-grid.tsx",
+      "default": "./src/story-grid.tsx"
     }
   },
   "scripts": {
     "build": "tsgo --noEmit",
-    "test": "vitest run"
+    "storybook": "storybook dev -p 6006",
+    "storybook:build": "storybook build",
+    "test": "vitest run --coverage"
   },
   "dependencies": {
     "@repo/theme": "workspace:*",
@@ -28,7 +34,9 @@
   },
   "devDependencies": {
     "@repo/config": "workspace:*",
+    "@repo/storybook": "workspace:*",
     "@repo/test-utils": "workspace:*",
+    "@storybook/react-native-web-vite": "catalog:",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@types/react-dom": "catalog:",
@@ -38,6 +46,7 @@
     "happy-dom": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "storybook": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {

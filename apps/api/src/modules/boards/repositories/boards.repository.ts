@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import type { Model } from 'mongoose';
+import type { Model, UpdateQuery } from 'mongoose';
 import { Types } from 'mongoose';
 
 import type { UpdateBoardDto } from '../dto/update-boards.dto';
@@ -148,22 +148,20 @@ export class BoardRepository {
   }
 
   async addMember(boardId: string, ownerId: string, memberId: string): Promise<Board | null> {
-    return await this.boardModel
-      .findOneAndUpdate(
-        { _id: new Types.ObjectId(boardId), owner: new Types.ObjectId(ownerId) },
-        { $addToSet: { members: new Types.ObjectId(memberId) } },
-        { new: true },
-      )
-      .exec();
+    return await this.updateMembers(boardId, ownerId, { $addToSet: { members: new Types.ObjectId(memberId) } });
   }
 
   async removeMember(boardId: string, ownerId: string, memberId: string): Promise<Board | null> {
+    return await this.updateMembers(boardId, ownerId, { $pull: { members: new Types.ObjectId(memberId) } });
+  }
+
+  private async updateMembers(
+    boardId: string,
+    ownerId: string,
+    update: UpdateQuery<BoardDocument>,
+  ): Promise<Board | null> {
     return await this.boardModel
-      .findOneAndUpdate(
-        { _id: new Types.ObjectId(boardId), owner: new Types.ObjectId(ownerId) },
-        { $pull: { members: new Types.ObjectId(memberId) } },
-        { new: true },
-      )
+      .findOneAndUpdate({ _id: new Types.ObjectId(boardId), owner: new Types.ObjectId(ownerId) }, update, { new: true })
       .exec();
   }
 }

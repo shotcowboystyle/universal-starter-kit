@@ -19,6 +19,7 @@ import {
   monorepoCheckout,
   resolveSource,
   SourceAccessError,
+  sourceFromStamp,
 } from './source';
 
 const monorepo = fileURLToPath(new URL('../../..', import.meta.url)).replace(/\/$/u, '');
@@ -40,10 +41,29 @@ describe(resolveSource, () => {
 
   it("a CLI running inside the monorepo scaffolds from that checkout's HEAD", () => {
     expect(monorepoCheckout()).toBe(monorepo);
-    expect(existsSync(path.join(monorepo, 'apps/one/package.json'))).toBe(true);
+    expect(existsSync(path.join(monorepo, 'apps/web/package.json'))).toBe(true);
     const spec = resolveSource();
     expect(spec).toStrictEqual({ source: monorepo, ref: 'HEAD', origin: 'monorepo' });
     expect(resolveSource({ checkout: 'main' }).ref).toBe('main');
+  });
+
+  it('outside the monorepo: --checkout, then the stamped commit, then the version tag, then main', () => {
+    const url = 'https://example.com/mpo.git';
+    expect(sourceFromStamp({ url, sha: 'abc123' }, '7.11.0', 'dev')).toStrictEqual({
+      source: url,
+      ref: 'dev',
+      origin: 'flag',
+    });
+    expect(sourceFromStamp({ url, sha: 'abc123' }, '7.11.0')).toStrictEqual({
+      source: url,
+      ref: 'abc123',
+      origin: 'stamp',
+    });
+    const tagged = sourceFromStamp(undefined, '7.11.0');
+    expect(tagged).toMatchObject({ ref: 'v7.11.0', origin: 'tag' });
+    expect(tagged.source).toMatch(/universal-starter-kit/u);
+    expect(tagged.warning).toContain('v7.11.0');
+    expect(sourceFromStamp({ url })).toMatchObject({ source: url, ref: 'main', origin: 'tag' });
   });
 
   it('recognizes git urls', () => {

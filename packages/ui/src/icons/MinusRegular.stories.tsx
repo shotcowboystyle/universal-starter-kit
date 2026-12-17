@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { Paragraph, Theme, XStack, YStack } from 'tamagui';
 
+import { parseSize } from './icon-story-utils';
 import { MinusRegular } from './MinusRegular';
 
 const meta: Meta<typeof MinusRegular> = {
@@ -26,9 +27,6 @@ const meta: Meta<typeof MinusRegular> = {
 export default meta;
 
 type Story = StoryObj<typeof MinusRegular>;
-
-const parseSize = (size: number | string | undefined) =>
-  size !== undefined && /^\d+$/u.test(String(size)) ? Number(size) : size;
 
 export const Default: Story = {
   name: 'Main',

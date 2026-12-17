@@ -2,7 +2,7 @@
  * `mpo init`: a consumer project is the universal-starter-kit monorepo at one
  * commit, pruned. scripts/scaffold.sh does the work (clone or archive at
  * the ref, drop public/ and the singleton apps not asked for, rename
- * apps/one to each product app, rewrite workspace: ranges to semver); this
+ * apps/web to each product app, rewrite workspace: ranges to semver); this
  * command picks the commit, asks what to keep, and finishes the repo.
  */
 
@@ -30,7 +30,7 @@ export const SINGLETON_APPS = [
   'uxpin',
   'vocs',
 ] as const;
-export type SingletonApp = (typeof SINGLETON_APPS)[number];
+type SingletonApp = (typeof SINGLETON_APPS)[number];
 
 const SINGLETON_DESCRIPTIONS: Record<SingletonApp, string> = {
   ethereum: 'Hardhat chain + contracts',
@@ -44,7 +44,7 @@ const SINGLETON_DESCRIPTIONS: Record<SingletonApp, string> = {
 };
 
 export interface InitOptions {
-  /** Product apps besides the project name (each is a renamed apps/one). */
+  /** Product apps besides the project name (each is a renamed apps/web). */
   apps?: string[];
   /** Singleton apps to keep. */
   services?: string[];
@@ -68,7 +68,7 @@ const unique = (values: string[]): string[] => [...new Set(values)];
 
 const isSingletonApp = (service: string): service is SingletonApp => SINGLETON_APPS.some((known) => known === service);
 
-export const validateServices = (services: string[]): SingletonApp[] =>
+const validateServices = (services: string[]): SingletonApp[] =>
   unique(services)
     .toSorted()
     .map((service) => {
@@ -179,29 +179,32 @@ const installDependencies = async (targetDir: string, scaffoldCommitted: boolean
   }
 };
 
+/** The shell lines to run next, given how the project was scaffolded. */
+const nextStepCommands = (targetDir: string, options: InitOptions): string[] => {
+  const steps: [boolean, string][] = [
+    [!options.into, `cd ${path.basename(targetDir)}`],
+    [options.skipInstall === true, 'pnpm install'],
+    [
+      options.into === true || options.skipGit === true,
+      'git add -A && git commit -m "feat: scaffold from universal-starter-kit (mpo init)"',
+    ],
+    [true, 'pnpm dev        # web + native dev server'],
+  ];
+  return steps.filter(([applies]) => applies).map(([, command]) => command);
+};
+
 const printNextSteps = (targetDir: string, options: InitOptions): void => {
   console.log(`\n✅ Project created at ${targetDir}`);
   console.log('\nNext steps:');
-  if (!options.into) {
-    console.log(`  cd ${path.basename(targetDir)}`);
+  for (const command of nextStepCommands(targetDir, options)) {
+    console.log(`  ${command}`);
   }
-  if (options.skipInstall) {
-    console.log('  pnpm install');
-  }
-  if (options.into || options.skipGit) {
-    console.log('  git add -A && git commit -m "feat: scaffold from universal-starter-kit (mpo init)"');
-  }
-  console.log('  pnpm dev        # web + native dev server');
   console.log('\nLater: `mpo update` merges monorepo changes into the project without committing;');
   console.log('`mpo add-app <name>` adds another product app.');
 };
 
-export const init = async (nameArg: string | undefined, options: InitOptions = {}): Promise<void> => {
-  const interactive = !options.yes && process.stdout.isTTY;
-  const { targetDir, name } = await resolveTarget(nameArg, options, interactive);
-  const apps = unique([name, ...(options.apps ?? []).map(validateName)]);
-  const services = await resolveServices(options, interactive);
-
+/** A non-empty target is only scaffolded into with --into. */
+const requireEmptyTarget = (targetDir: string, options: InitOptions): void => {
   if (existsSync(targetDir) && readdirSync(targetDir).length > 0 && !options.into) {
     throw new Error(
       `Directory "${targetDir}" already exists and is not empty. ` +
@@ -209,15 +212,36 @@ export const init = async (nameArg: string | undefined, options: InitOptions = {
         '.updateignore), or pick another name.',
     );
   }
+};
 
-  const spec = resolveSource({ source: options.source, checkout: options.checkout });
+const announceScaffold = (spec: SourceSpec, targetDir: string, apps: string[], services: string[]): void => {
   if (spec.warning !== undefined && spec.warning !== '') {
     console.warn(`⚠️  ${spec.warning}`);
   }
-
   console.log(`\nScaffolding ${targetDir} from ${spec.source} @ ${spec.ref}`);
   console.log(`  apps      ${apps.join(', ')}`);
   console.log(`  services  ${services.length ? services.join(', ') : '(none)'}`);
+};
+
+const mpoVersionOf = (options: InitOptions): string | undefined =>
+  options.mpoVersion === undefined || options.mpoVersion === '' ? undefined : mpoRange(options.mpoVersion);
+
+/**
+ * A directory already inside a repository (--into, or nested in another
+ * project) is left for the owner to commit.
+ */
+const commitScaffoldUnlessInRepo = async (targetDir: string, sha: string, options: InitOptions): Promise<boolean> =>
+  !options.skipGit && !(await insideGitRepo(targetDir)) ? await commitScaffold(targetDir, sha) : false;
+
+export const init = async (nameArg: string | undefined, options: InitOptions = {}): Promise<void> => {
+  const interactive = !options.yes && process.stdout.isTTY;
+  const { targetDir, name } = await resolveTarget(nameArg, options, interactive);
+  const apps = unique([name, ...(options.apps ?? []).map(validateName)]);
+  const services = await resolveServices(options, interactive);
+  requireEmptyTarget(targetDir, options);
+
+  const spec = resolveSource({ source: options.source, checkout: options.checkout });
+  announceScaffold(spec, targetDir, apps, services);
 
   const provenance = await scaffoldWithFallback(spec, {
     source: spec.source,
@@ -225,18 +249,14 @@ export const init = async (nameArg: string | undefined, options: InitOptions = {
     target: targetDir,
     apps,
     services,
-    mpoVersion:
-      options.mpoVersion === undefined || options.mpoVersion === '' ? undefined : mpoRange(options.mpoVersion),
+    mpoVersion: mpoVersionOf(options),
     into: options.into,
     verbose: options.verbose,
   });
   const { sha } = provenance.source;
   console.log(`  source    ${sha}`);
 
-  // A directory already inside a repository (--into, or nested in another
-  // project) is left for the owner to commit.
-  const scaffoldCommitted =
-    !options.skipGit && !(await insideGitRepo(targetDir)) ? await commitScaffold(targetDir, sha) : false;
+  const scaffoldCommitted = await commitScaffoldUnlessInRepo(targetDir, sha, options);
 
   if (options.skipInstall) {
     console.log('Skipped pnpm install (--skip-install).');

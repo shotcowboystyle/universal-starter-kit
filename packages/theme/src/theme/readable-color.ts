@@ -40,6 +40,11 @@ const useThemeValues = (): ThemeValues => useTamaguiTheme();
 
 const isFilled = (value: string | undefined): value is string => value !== undefined && value !== '';
 
+/** The hex form of a color value, or `null` when it is absent or cannot be parsed. */
+const hexOf = (value: string | undefined): string | null => (isFilled(value) ? normalizeToHex(value) : null);
+
+const isParseable = (value: string | undefined): value is string => hexOf(value) !== null;
+
 const resolveTokenValue = (theme: ThemeValues, token: string): string | undefined => {
   const key = token.startsWith('$') ? token.slice(1) : token;
   const val = theme[key]?.val;
@@ -52,6 +57,15 @@ const splitKey = (key: string): (string | undefined)[] =>
 
 const resolveRamp = (theme: ThemeValues, count: number): (string | undefined)[] =>
   Array.from({ length: count }, (_, index) => resolveTokenValue(theme, `accent${index + 1}`));
+
+const readableTextOn = (fill?: string, paper?: string, ink?: string): string | undefined => {
+  const colors = [fill, paper, ink];
+  if (!colors.every(isParseable)) {
+    return undefined;
+  }
+  const [parsedFill, parsedPaper, parsedInk] = colors;
+  return holdInkFloor(parsedFill, pickReadableForeground(parsedFill, parsedPaper, parsedInk));
+};
 
 /**
  * Readable text/glyph color to sit ON `fill` (a token like "$accentBackground"
@@ -67,15 +81,7 @@ export const useReadableTextOn = (fillInput: string | undefined): string | undef
   const fill = fillInput?.startsWith('$') ? resolveTokenValue(theme, fillInput) : fillInput;
   const paper = resolveTokenValue(theme, 'color1');
   const ink = resolveTokenValue(theme, 'color12');
-  return useMemo((): string | undefined => {
-    if (!isFilled(fill) || !isFilled(paper) || !isFilled(ink)) {
-      return undefined;
-    }
-    if (normalizeToHex(fill) === null || normalizeToHex(paper) === null || normalizeToHex(ink) === null) {
-      return undefined;
-    }
-    return holdInkFloor(fill, pickReadableForeground(fill, paper, ink));
-  }, [fill, paper, ink]);
+  return useMemo(() => readableTextOn(fill, paper, ink), [fill, paper, ink]);
 };
 
 /**
@@ -128,6 +134,34 @@ export const useLegibleInkOn = (fillInput: string | undefined, preferred: string
   }, [fill, preferred, preferredValue, paper, ink]);
 };
 
+/** Lowest of the step's contrasts against both page surfaces; 0 when the step cannot be parsed. */
+const surfaceContrast = (step: string | undefined, l1: number, l2: number): number => {
+  const hex = hexOf(step);
+  if (hex === null) {
+    return 0;
+  }
+  const stepLum = relativeLuminance(hex);
+  return Math.min(contrastRatio(stepLum, l1), contrastRatio(stepLum, l2));
+};
+
+/** Most chromatic passing step = the lowest contrast that still clears AA (accent steps get paler as contrast climbs). */
+const mostChromaticPassingStep = (steps: (string | undefined)[], l1: number, l2: number): string | undefined =>
+  steps
+    .flatMap((step) => {
+      const min = surfaceContrast(step, l1, l2);
+      return isFilled(step) && min >= aaTextContrastRatio ? [{ step, min }] : [];
+    })
+    .toSorted((a, b) => a.min - b.min)[0]?.step;
+
+const accentOnSurface = (c1: string | undefined, c2: string | undefined, ink: string, stepsKey: string): string => {
+  const bg1 = hexOf(c1);
+  const bg2 = hexOf(c2);
+  if (bg1 === null || bg2 === null) {
+    return ink;
+  }
+  return mostChromaticPassingStep(splitKey(stepsKey), relativeLuminance(bg1), relativeLuminance(bg2)) ?? ink;
+};
+
 /**
  * Accent-hued text/link color readable on the page surfaces (color1/color2).
  * Scans the theme's own accent ramp for the most chromatic step that clears
@@ -141,32 +175,7 @@ export const useAccentOnSurface = (): string => {
   const c2 = resolveTokenValue(theme, 'color2');
   const ink = resolveTokenValue(theme, 'color12') ?? '$color12';
   const stepsKey = resolveRamp(theme, 12).join('|');
-  return useMemo(() => {
-    const bg1 = isFilled(c1) ? normalizeToHex(c1) : null;
-    const bg2 = isFilled(c2) ? normalizeToHex(c2) : null;
-    if (bg1 === null || bg2 === null) {
-      return ink;
-    }
-    const l1 = relativeLuminance(bg1);
-    const l2 = relativeLuminance(bg2);
-    let best: string | undefined;
-    let bestMin = Number.POSITIVE_INFINITY;
-    for (const step of splitKey(stepsKey)) {
-      const hex = isFilled(step) ? normalizeToHex(step) : null;
-      if (!isFilled(step) || hex === null) {
-        continue;
-      }
-      const stepLum = relativeLuminance(hex);
-      const min = Math.min(contrastRatio(stepLum, l1), contrastRatio(stepLum, l2));
-      // Most chromatic passing step = the lowest contrast that still clears AA
-      // (accent steps get paler/whiter as contrast climbs).
-      if (min >= aaTextContrastRatio && min < bestMin) {
-        bestMin = min;
-        best = step;
-      }
-    }
-    return best ?? ink;
-  }, [c1, c2, ink, stepsKey]);
+  return useMemo(() => accentOnSurface(c1, c2, ink, stepsKey), [c1, c2, ink, stepsKey]);
 };
 
 /**
@@ -261,6 +270,39 @@ const bestAnchorContrast = (fill: string, paperLum: number, inkLum: number): num
   return Math.max(contrastRatio(fillLum, paperLum), contrastRatio(fillLum, inkLum));
 };
 
+interface AnchorLuminances {
+  paper: number;
+  ink: number;
+}
+
+const anchorLuminances = (paper: string | undefined, ink: string | undefined): AnchorLuminances | undefined => {
+  const paperHex = hexOf(paper);
+  const inkHex = hexOf(ink);
+  return paperHex === null || inkHex === null
+    ? undefined
+    : { paper: relativeLuminance(paperHex), ink: relativeLuminance(inkHex) };
+};
+
+const clearsFloor = (value: string | undefined, anchors: AnchorLuminances, floor: number): value is string =>
+  isFilled(value) && bestAnchorContrast(value, anchors.paper, anchors.ink) >= floor;
+
+/** The solid whose luminance is closest to the preferred fill (ties keep the first) among those clearing the floor. */
+const nearestPassingSolid = (
+  solids: ResolveAaSolidFillInput['solids'],
+  anchors: AnchorLuminances,
+  floor: number,
+  preferredLum: number | undefined,
+): string | undefined =>
+  solids
+    .flatMap(({ token, value }) => {
+      const hex = clearsFloor(value, anchors, floor) ? normalizeToHex(value) : null;
+      if (hex === null) {
+        return [];
+      }
+      return [{ token, dist: preferredLum === undefined ? 0 : Math.abs(relativeLuminance(hex) - preferredLum) }];
+    })
+    .toSorted((a, b) => a.dist - b.dist)[0]?.token;
+
 /**
  * Pick an accent solid that can carry AA text (paper or ink ≥ 4.5).
  *
@@ -280,34 +322,16 @@ export const resolveAaSolidFill = ({
   ink,
   floor = aaTextContrastRatio,
 }: ResolveAaSolidFillInput): string => {
-  const paperHex = isFilled(paper) ? normalizeToHex(paper) : null;
-  const inkHex = isFilled(ink) ? normalizeToHex(ink) : null;
-  if (paperHex === null || inkHex === null) {
+  const anchors = anchorLuminances(paper, ink);
+  if (anchors === undefined) {
     return preferred.token;
   }
-  const paperLum = relativeLuminance(paperHex);
-  const inkLum = relativeLuminance(inkHex);
-
-  if (isFilled(preferred.value) && bestAnchorContrast(preferred.value, paperLum, inkLum) >= floor) {
+  if (clearsFloor(preferred.value, anchors, floor)) {
     return preferred.token;
   }
-
-  const preferredHex = isFilled(preferred.value) ? normalizeToHex(preferred.value) : null;
+  const preferredHex = hexOf(preferred.value);
   const preferredLum = preferredHex === null ? undefined : relativeLuminance(preferredHex);
-  let bestToken: string | undefined;
-  let bestDist = Number.POSITIVE_INFINITY;
-  for (const { token, value } of solids) {
-    const hex = isFilled(value) && bestAnchorContrast(value, paperLum, inkLum) >= floor ? normalizeToHex(value) : null;
-    if (hex === null) {
-      continue;
-    }
-    const dist = preferredLum === undefined ? 0 : Math.abs(relativeLuminance(hex) - preferredLum);
-    if (dist < bestDist) {
-      bestDist = dist;
-      bestToken = token;
-    }
-  }
-  return bestToken ?? preferred.token;
+  return nearestPassingSolid(solids, anchors, floor, preferredLum) ?? preferred.token;
 };
 
 /**

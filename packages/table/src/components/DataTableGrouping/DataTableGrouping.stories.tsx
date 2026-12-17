@@ -4,6 +4,8 @@ import { formatCurrency } from '@repo/theme';
 import React from 'react';
 import { Card, Text, XStack, YStack } from 'tamagui';
 
+import { seededRandom } from '../story-fixtures/seeded-random';
+
 import { DataTableGrouping } from './index';
 import type { AggregationConfig, GroupedData, GroupingConfig } from './index';
 
@@ -518,26 +520,6 @@ export const WithGroupingControls = () => {
       </Card>
     </YStack>
   );
-};
-
-/**
- * Seeded PRNG (mulberry32). The aggregate rows this story renders (Total
- * Revenue, Item Count) are derived from the fixture, so `Math.random()` made
- * the shot differ on every capture and flapped the visual baseline. Seeding
- * keeps the whole surface under pixel comparison.
- */
-const seededRandom = (seed: number) => {
-  let state = seed;
-  return () => {
-    // oxlint-disable-next-line eslint/no-bitwise, unicorn/prefer-math-trunc -- mulberry32 needs int32 wraparound; Math.trunc does not wrap
-    state = (state + 0x6d_2b_79_f5) | 0;
-    // oxlint-disable-next-line eslint/no-bitwise -- mulberry32 is defined in 32-bit integer ops
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    // oxlint-disable-next-line eslint/no-bitwise -- mulberry32 is defined in 32-bit integer ops
-    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
-    // oxlint-disable-next-line eslint/no-bitwise -- mulberry32 is defined in 32-bit integer ops
-    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
-  };
 };
 
 // Generate larger dataset

@@ -74,6 +74,154 @@ const usePortInternals = (id: string, ports: readonly GraphNodePort[] | undefine
   }, [id, ports, updateNodeInternals]);
 };
 
+type NodeKnobProps = ReturnType<typeof useGraphNodeKnobs>['knobProps'];
+
+const NodeHeader = ({
+  title,
+  selected,
+  knobProps,
+}: {
+  readonly title: string;
+  readonly selected: boolean;
+  readonly knobProps: NodeKnobProps;
+}) => (
+  <XStack
+    {...knobProps.gap}
+    alignItems="center"
+    justifyContent="space-between">
+    {/*
+      `label` ALONE, and deliberately not `{...knobProps.heading}` before
+      it. Measured in the MPO-191 knob fuzz: `label` carries
+      `fontFamily: bodyFontValue` (resolveKnobs.ts:648-652) and `heading`
+      carries the heading family, so spreading heading first and label
+      second made the title paint the BODY face while the source read as if
+      it painted the heading one. The rendered result was right — design §11
+      declares this ink honors `bodyFont` — but only by spread order, and a
+      reorder would have flipped a documented law silently. One fragment,
+      one law. `GraphNode.test.tsx` pins that `headingFont` does not move it.
+    */}
+    <SizableText
+      {...knobProps.label}
+      numberOfLines={1}
+      data-graph-node-title="">
+      {title}
+    </SizableText>
+    {selected ? <YStack data-graph-node-selected="" /> : null}
+  </XStack>
+);
+
+const NodeSubtitle = ({
+  subtitle,
+  fade,
+  knobProps,
+}: {
+  readonly subtitle: string | undefined;
+  readonly fade: number;
+  readonly knobProps: NodeKnobProps;
+}) =>
+  subtitle === undefined || subtitle === '' ? null : (
+    <SizableText
+      {...knobProps.body}
+      {...knobProps.label}
+      numberOfLines={2}
+      // 0.75 is the subtitle's own de-emphasis in detail; overview
+      // multiplies it to zero rather than replacing it, so the two laws
+      // compose instead of one silently overriding the other.
+      opacity={0.75 * fade}>
+      {subtitle}
+    </SizableText>
+  );
+
+interface PortRowProps {
+  readonly port: GraphNodePort;
+  readonly spacingPx: number;
+  readonly gutterPx: number;
+  readonly knobProps: NodeKnobProps;
+  readonly renderPort: GraphNodeProps['renderPort'];
+}
+
+const PortRow = ({ port, spacingPx, gutterPx, knobProps, renderPort }: PortRowProps) => {
+  const isRight = port.side === 'right';
+  return (
+    <XStack
+      data-graph-node-port-row={port.id}
+      data-graph-node-port-side={port.side}
+      height={spacingPx}
+      alignItems="center"
+      justifyContent={isRight ? 'flex-end' : 'flex-start'}
+      // Each row is the containing block for ITS OWN port. React Flow
+      // places a handle at `top: 50%` of the nearest positioned
+      // ancestor, so with only the frame positioned every left port on
+      // a six-port node lands on the same pixel — seen in the Crowded
+      // story before this line existed. Per-row makes the pitch real.
+      position="relative"
+      // The row is where the port's painted disc overhangs the frame.
+      overflow="visible">
+      {renderPort?.(port)}
+      <SizableText
+        {...knobProps.body}
+        {...knobProps.label}
+        numberOfLines={1}
+        paddingLeft={isRight ? 0 : gutterPx}
+        paddingRight={isRight ? gutterPx : 0}>
+        {port.label ?? port.id}
+      </SizableText>
+    </XStack>
+  );
+};
+
+interface NodePortsProps extends Omit<PortRowProps, 'port'> {
+  readonly ports: readonly GraphNodePort[] | undefined;
+  readonly fade: number;
+  readonly overview: boolean;
+}
+
+const NodePorts = ({ ports, fade, overview, ...row }: NodePortsProps) =>
+  ports === undefined || ports.length === 0 ? null : (
+    <YStack
+      data-graph-node-ports=""
+      gap={0}
+      opacity={fade}
+      // An invisible 44 px press target is a trap. The ports stay MOUNTED
+      // (the box depends on them) but stop taking a pointer while nothing
+      // is drawn there for the user to aim at.
+      pointerEvents={overview ? 'none' : 'auto'}>
+      {ports.map((port) => (
+        <PortRow
+          key={port.id}
+          port={port}
+          {...row}
+        />
+      ))}
+    </YStack>
+  );
+
+/**
+ * Wrapped, and the wrapper is present in BOTH modes. Rendering
+ * `{children}` bare and switching it off in overview is what the previous
+ * version did, and an unmount collapses the box — which is the one thing
+ * design §5 forbids, because React Flow's observer then reports a new
+ * height and every edge attached to this node moves.
+ */
+const NodeChildren = ({
+  children,
+  fade,
+  overview,
+}: {
+  readonly children: ReactNode;
+  readonly fade: number;
+  readonly overview: boolean;
+}) =>
+  // oxlint-disable-next-line typescript/strict-boolean-expressions -- ReactNode truthiness is the intended test: nothing to wrap means no wrapper
+  children ? (
+    <YStack
+      data-graph-node-children=""
+      opacity={fade}
+      pointerEvents={overview ? 'none' : 'auto'}>
+      {children}
+    </YStack>
+  ) : null;
+
 export const GraphNode = ({
   id,
   title,
@@ -145,98 +293,30 @@ export const GraphNode = ({
       overflow="visible"
       opacity={dragging ? 0.85 : 1}
       transition={knobProps.transition}>
-      <XStack
-        {...knobProps.gap}
-        alignItems="center"
-        justifyContent="space-between">
-        {/*
-          `label` ALONE, and deliberately not `{...knobProps.heading}` before
-          it. Measured in the MPO-191 knob fuzz: `label` carries
-          `fontFamily: bodyFontValue` (resolveKnobs.ts:648-652) and `heading`
-          carries the heading family, so spreading heading first and label
-          second made the title paint the BODY face while the source read as if
-          it painted the heading one. The rendered result was right — design §11
-          declares this ink honors `bodyFont` — but only by spread order, and a
-          reorder would have flipped a documented law silently. One fragment,
-          one law. `GraphNode.test.tsx` pins that `headingFont` does not move it.
-        */}
-        <SizableText
-          {...knobProps.label}
-          numberOfLines={1}
-          data-graph-node-title="">
-          {title}
-        </SizableText>
-        {selected ? <YStack data-graph-node-selected="" /> : null}
-      </XStack>
-
-      {subtitle !== undefined && subtitle !== '' ? (
-        <SizableText
-          {...knobProps.body}
-          {...knobProps.label}
-          numberOfLines={2}
-          // 0.75 is the subtitle's own de-emphasis in detail; overview
-          // multiplies it to zero rather than replacing it, so the two laws
-          // compose instead of one silently overriding the other.
-          opacity={0.75 * fade}>
-          {subtitle}
-        </SizableText>
-      ) : null}
-
-      {ports !== undefined && ports.length > 0 ? (
-        <YStack
-          data-graph-node-ports=""
-          gap={0}
-          opacity={fade}
-          // An invisible 44 px press target is a trap. The ports stay MOUNTED
-          // (the box depends on them) but stop taking a pointer while nothing
-          // is drawn there for the user to aim at.
-          pointerEvents={overview ? 'none' : 'auto'}>
-          {ports.map((port) => (
-            <XStack
-              key={port.id}
-              data-graph-node-port-row={port.id}
-              data-graph-node-port-side={port.side}
-              height={portSpacingPx}
-              alignItems="center"
-              justifyContent={port.side === 'right' ? 'flex-end' : 'flex-start'}
-              // Each row is the containing block for ITS OWN port. React Flow
-              // places a handle at `top: 50%` of the nearest positioned
-              // ancestor, so with only the frame positioned every left port on
-              // a six-port node lands on the same pixel — seen in the Crowded
-              // story before this line existed. Per-row makes the pitch real.
-              position="relative"
-              // The row is where the port's painted disc overhangs the frame.
-              overflow="visible">
-              {renderPort?.(port)}
-              <SizableText
-                {...knobProps.body}
-                {...knobProps.label}
-                numberOfLines={1}
-                paddingLeft={port.side === 'right' ? 0 : portGutterPx}
-                paddingRight={port.side === 'right' ? portGutterPx : 0}>
-                {port.label ?? port.id}
-              </SizableText>
-            </XStack>
-          ))}
-        </YStack>
-      ) : null}
-
-      {/*
-        Wrapped, and the wrapper is present in BOTH modes. Rendering
-        `{children}` bare and switching it off in overview is what the previous
-        version did, and an unmount collapses the box — which is the one thing
-        design §5 forbids, because React Flow's observer then reports a new
-        height and every edge attached to this node moves.
-      */}
-      {/* oxlint-disable-next-line typescript/strict-boolean-expressions -- ReactNode truthiness is the intended test: nothing to wrap means no wrapper */}
-      {children ? (
-        <YStack
-          data-graph-node-children=""
-          opacity={fade}
-          pointerEvents={overview ? 'none' : 'auto'}>
-          {children}
-        </YStack>
-      ) : null}
+      <NodeHeader
+        title={title}
+        selected={selected}
+        knobProps={knobProps}
+      />
+      <NodeSubtitle
+        subtitle={subtitle}
+        fade={fade}
+        knobProps={knobProps}
+      />
+      <NodePorts
+        ports={ports}
+        fade={fade}
+        overview={overview}
+        spacingPx={portSpacingPx}
+        gutterPx={portGutterPx}
+        knobProps={knobProps}
+        renderPort={renderPort}
+      />
+      <NodeChildren
+        fade={fade}
+        overview={overview}>
+        {children}
+      </NodeChildren>
     </YStack>
   );
 };

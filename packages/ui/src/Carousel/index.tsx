@@ -10,7 +10,7 @@
 import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
 import { zIndex } from '@repo/forms';
 import { MIN_PRESS_TARGET, pressTargetHitSlop, pressTargetStyle, useResolvedKnobs } from '@repo/theme';
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { ComponentProps, KeyboardEvent, ReactNode, RefObject } from 'react';
 import { useState, useRef, useCallback, useEffect, Children } from 'react';
 import type { ViewStyle } from 'react-native';
 import type { GetProps, ScrollView as TamaguiScrollView, TamaguiElement } from 'tamagui';
@@ -83,13 +83,10 @@ const spaceTokenPx = (token: string): number | undefined => {
   return space[token]?.val;
 };
 
-const isTypingTarget = (target: EventTarget | null): boolean => {
-  if (!(target instanceof HTMLElement)) {
-    return false;
-  }
-  const tag = target.tagName;
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
-};
+const TYPING_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
+
+const isTypingTarget = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement && (TYPING_TAGS.has(target.tagName) || target.isContentEditable);
 
 // ── Styled components ─────────────────────────────────────────
 
@@ -155,70 +152,191 @@ const DotsWrapper = styled(View, {
   alignItems: 'center',
 });
 
+// ── Arrow ─────────────────────────────────────────────────────
+
+const getArrowGeometry = (size: number, pointy: boolean) => {
+  // Press-floor target around the painted circle; the edge inset shifts so
+  // the circle still sits 8px from the container edge (clamped ≥0 so the
+  // enlarged target never hangs off the stage).
+  const targetSize = Math.max(size, MIN_PRESS_TARGET);
+  return {
+    size,
+    targetSize,
+    edgeInset: Math.max(0, 8 - Math.round((targetSize - size) / 2)),
+    hitSlop: pressTargetHitSlop(size),
+    // Arrows are R-BINARY (spec Carousel anatomy): square in the radius `none`
+    // world, a full circle at every other value. The fixed 1000 arc was
+    // knob-dead — an undeclared knob-immune shape the old geometric sweep
+    // silently read as an identity circle.
+    radius: pointy ? 0 : 1000,
+  };
+};
+
+const arrowInteractionProps = (
+  enabled: boolean,
+  onPress: () => void,
+  setHovered: (hovered: boolean) => void,
+  setPressed: (pressed: boolean) => void,
+) => ({
+  onPress: enabled ? onPress : undefined,
+  // Keyboard floor (Axiom 12): div[role=button] gets no native
+  // focus or Enter/Space activation — supply both. Ring is CSS on
+  // the visual, not this hit box and not the viewport.
+  tabIndex: enabled ? 0 : -1,
+  onKeyDown: (e: KeyboardEvent) => {
+    if ((e.key === 'Enter' || e.key === ' ') && enabled) {
+      e.preventDefault();
+      onPress();
+    }
+  },
+  onHoverIn: () => {
+    if (enabled) {
+      setHovered(true);
+    }
+  },
+  onHoverOut: () => {
+    setHovered(false);
+  },
+  onPressIn: () => {
+    if (enabled) {
+      setPressed(true);
+    }
+  },
+  onPressOut: () => {
+    setPressed(false);
+  },
+});
+
+interface CarouselArrowProps {
+  side: 'prev' | 'next';
+  physicalSide: 'left' | 'right';
+  enabled: boolean;
+  label: string;
+  Glyph: typeof CaretLeftIcon;
+  onPress: () => void;
+  geometry: ReturnType<typeof getArrowGeometry>;
+  knobs: ReturnType<typeof useResolvedKnobs>;
+}
+
+const CarouselArrow = ({ side, physicalSide, enabled, label, Glyph, onPress, geometry, knobs }: CarouselArrowProps) => {
+  const { knobProps, control, disabledState } = knobs;
+  const [hovered, setHovered] = useState(false);
+  const [pressed, setPressed] = useState(false);
+  const { onPress: pressHandler, ...interaction } = arrowInteractionProps(enabled, onPress, setHovered, setPressed);
+  return (
+    <ArrowButton
+      {...{ [physicalSide]: geometry.edgeInset }}
+      className="mp-carousel-arrow"
+      disabled={!enabled}
+      {...pressTargetStyle()}
+      width={geometry.targetSize}
+      height={geometry.targetSize}
+      hitSlop={geometry.hitSlop}
+      transition={knobProps.transition}
+      {...(enabled ? undefined : disabledState.chromeKnobProps)}
+      onPress={pressHandler}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View is a cross-platform pressable, not a DOM <button>; role plus the keyboard handler below carry the semantics
+      role="button"
+      aria-label={label}
+      aria-disabled={!enabled || undefined}
+      data-carousel-arrow={side}
+      {...interaction}>
+      <ArrowVisual
+        className="mp-carousel-arrow-visual"
+        width={geometry.size}
+        height={geometry.size}
+        {...knobProps.surface}
+        {...(hovered ? control.hoverKnobProps : undefined)}
+        {...(pressed && enabled ? control.pressKnobProps : undefined)}
+        // Surface is SF-CONTROL; radius stays R-BINARY (after the spread).
+        borderRadius={geometry.radius}
+        transition={knobProps.transition}
+        data-carousel-arrow-visual={side}>
+        <Glyph {...knobProps.controlIcon} />
+      </ArrowVisual>
+    </ArrowButton>
+  );
+};
+
+interface CarouselArrowsProps {
+  canGoPrev: boolean;
+  canGoNext: boolean;
+  goPrev: () => void;
+  goNext: () => void;
+  geometry: CarouselArrowProps['geometry'];
+  knobs: CarouselArrowProps['knobs'];
+}
+
+const CarouselArrows = ({ canGoPrev, canGoNext, goPrev, goNext, geometry, knobs }: CarouselArrowsProps) => {
+  const { t } = useTranslation();
+  // In RTL the slide track flows right-to-left, so "previous" lives on the
+  // physical right and "next" on the physical left. Both the anchoring side
+  // and the glyph mirror together (glyph swap keyed on useDirection — the
+  // one mechanism for directional chrome): each edge button keeps pointing
+  // outward, toward the slide it navigates to. Semantics (labels, disabled)
+  // stay bound to the prev/next action, not the physical side.
+  const isRTL = useDirection() === 'rtl';
+  return (
+    <>
+      <CarouselArrow
+        side="prev"
+        physicalSide={isRTL ? 'right' : 'left'}
+        enabled={canGoPrev}
+        label={t('Previous slide')}
+        Glyph={isRTL ? CaretRightIcon : CaretLeftIcon}
+        onPress={goPrev}
+        geometry={geometry}
+        knobs={knobs}
+      />
+      <CarouselArrow
+        side="next"
+        physicalSide={isRTL ? 'left' : 'right'}
+        enabled={canGoNext}
+        label={t('Next slide')}
+        Glyph={isRTL ? CaretLeftIcon : CaretRightIcon}
+        onPress={goNext}
+        geometry={geometry}
+        knobs={knobs}
+      />
+    </>
+  );
+};
+
 // ── Carousel Component ────────────────────────────────────────
 
 const slideStyle = { scrollSnapAlign: 'start' };
 
-// oxlint-disable-next-line react-doctor/no-giant-component, eslint/complexity -- one cohesive controller (paging, autoplay, RTL, arrows, dots) sharing refs and state; splitting would only thread them through props
-export const Carousel = ({
-  children,
-  showArrows = true,
-  showDots = true,
-  autoPlay = 0,
-  loop = false,
-  gap: gapProp,
-  onSlideChange,
-  initialSlide = 0,
-}: CarouselProps) => {
-  const { t } = useTranslation();
-  const { knobProps, control, disabledState } = useResolvedKnobs({
-    component: 'Carousel',
-  });
-  ensureCarouselArrowRing();
-  // Inter-slide gap follows the space knob fragment (SP-GAP); an explicit
-  // `gap` prop ejects. Arrow chrome follows the size-recipe fragments
-  // (visual height/icon), not a parallel sizeRecipeForToken call.
-  // Press target stays floored at 44 (MIN_PRESS_TARGET vs visual).
-  const gap = gapProp ?? knobProps.gap.gap;
-  // Scroll-offset math needs the gap in px — the slide pitch is
-  // slideWidth + gap. Space tokens resolve the way DotIndicator's do.
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- `gap` is a public number | token-string prop; there is no I/O boundary to parse at
-  const gapPx = typeof gap === 'number' ? gap : (spaceTokenPx(gap) ?? 0);
-  const arrowSize = knobProps.control.height;
-  // Arrows are R-BINARY (spec Carousel anatomy): square in the radius `none`
-  // world, a full circle at every other value. The fixed 1000 arc was
-  // knob-dead — an undeclared knob-immune shape the old geometric sweep
-  // silently read as an identity circle.
-  const arrowRadius = knobProps.pointy ? 0 : 1000;
-  // Press-floor target around the painted circle; the edge inset shifts so
-  // the circle still sits 8px from the container edge (clamped ≥0 so the
-  // enlarged target never hangs off the stage).
-  const arrowTargetSize = Math.max(arrowSize, MIN_PRESS_TARGET);
-  const arrowEdgeInset = Math.max(0, 8 - Math.round((arrowTargetSize - arrowSize) / 2));
-  const arrowHitSlop = pressTargetHitSlop(arrowSize);
-  const [activeIndex, setActiveIndex] = useState(initialSlide);
-  const trackRef = useRef<TamaguiScrollView | null>(null);
-  const hoverPauseRef = useRef(false);
-  const rootRef = useRef<TamaguiElement | null>(null);
-  // oxlint-disable-next-line react/no-react-children -- counts slides across fragments/arrays the same way Children.map indexes them
-  const slideCount = Children.count(children);
-  // SLIDE-VIEWPORT-WIDTH: slides size from the MEASURED scroll viewport,
-  // so the measurement is state (slides re-render on measure/resize). On web a
-  // slide's `width="100%"` resolves against the track's CONTENT size, not the
-  // clipping viewport — N fixed-width slides inflate to N×W each and slides
-  // 2..N land beyond max scroll while the dots animate at nothing.
-  const [slideWidth, setSlideWidth] = useState(0);
-  const autoPlayRef = useRef<ReturnType<typeof setInterval> | null>(null);
+const clampSlideIndex = (index: number, slideCount: number, loop: boolean) => {
+  if (!loop) {
+    return Math.max(0, Math.min(index, slideCount - 1));
+  }
+  if (index >= slideCount) {
+    return 0;
+  }
+  return index < 0 ? slideCount - 1 : index;
+};
 
-  // knobProps.transition resolves to undefined at animation "none" (incl.
-  // prefers-reduced-motion) — slide snaps must jump instead of smooth-scroll.
-  // GOV.UK / WCAG C39: programmatic paging uses behavior auto; no momentum
-  // coast. Do not re-read the media query here — the knob already carries it.
-  const animateSnaps = Boolean(knobProps.transition);
-  // Defeat inherited `scroll-behavior: smooth` when the knob is off.
-  const trackStyle: WebTrackStyle = animateSnaps
-    ? { scrollSnapType: 'x mandatory' }
-    : { scrollSnapType: 'x mandatory', scrollBehavior: 'auto' };
+/** Paging state: active index, programmatic snaps and scroll-synced index (pitch = slideWidth + gap). */
+const useCarouselPaging = ({
+  trackRef,
+  slideCount,
+  slideWidth,
+  gapPx,
+  loop,
+  animateSnaps,
+  initialSlide,
+  onSlideChange,
+}: {
+  trackRef: RefObject<TamaguiScrollView | null>;
+  slideCount: number;
+  slideWidth: number;
+  gapPx: number;
+  loop: boolean;
+  animateSnaps: boolean;
+  initialSlide: number;
+  onSlideChange: CarouselProps['onSlideChange'];
+}) => {
+  const [activeIndex, setActiveIndex] = useState(initialSlide);
   const scrollToSlide = useCallback(
     (index: number) => {
       if (!trackRef.current) {
@@ -230,22 +348,12 @@ export const Carousel = ({
       const offset = index * (slideWidth + gapPx);
       trackRef.current.scrollTo({ x: offset, animated: animateSnaps });
     },
-    [slideCount, slideWidth, gapPx, animateSnaps],
+    [trackRef, slideCount, slideWidth, gapPx, animateSnaps],
   );
 
   const goToSlide = useCallback(
     (index: number) => {
-      let targetIndex = index;
-      if (loop) {
-        if (index < 0) {
-          targetIndex = slideCount - 1;
-        }
-        if (index >= slideCount) {
-          targetIndex = 0;
-        }
-      } else {
-        targetIndex = Math.max(0, Math.min(index, slideCount - 1));
-      }
+      const targetIndex = clampSlideIndex(index, slideCount, loop);
       setActiveIndex(targetIndex);
       scrollToSlide(targetIndex);
       onSlideChange?.(targetIndex);
@@ -276,33 +384,6 @@ export const Carousel = ({
     [activeIndex, slideCount, onSlideChange, slideWidth, gapPx],
   );
 
-  // Auto-play is A-CONTINUOUS: stop at animation none / PRM (Carousel
-  // invariant). Manual paging still works; it just jumps. Embla Autoplay +
-  // W3C APG: pause while hovered or while focus is inside the carousel.
-  useEffect(() => {
-    if (autoPlay > 0 && animateSnaps) {
-      autoPlayRef.current = setInterval(() => {
-        if (hoverPauseRef.current) {
-          return;
-        }
-        const root = rootRef.current;
-        if (isWeb && typeof document !== 'undefined' && root instanceof HTMLElement) {
-          const active = document.activeElement;
-          if (active != null && root.contains(active)) {
-            return;
-          }
-        }
-        goNext();
-      }, autoPlay);
-    }
-    return () => {
-      if (autoPlayRef.current != null) {
-        clearInterval(autoPlayRef.current);
-      }
-    };
-    // oxlint-disable-next-line react-doctor/prefer-use-effect-event -- goNext must re-arm the interval so each tick pages from the current slide
-  }, [autoPlay, goNext, animateSnaps]);
-
   // Anchor the active slide whenever geometry changes: the first measure
   // (which also lands `initialSlide` — activeIndex starts there), a resize
   // re-measure, or a gap change. Index offsets are only valid at the pitch
@@ -317,117 +398,207 @@ export const Carousel = ({
     }
     const index = Math.max(0, Math.min(activeIndexRef.current, slideCount - 1));
     trackRef.current.scrollTo({ x: index * (slideWidth + gapPx), animated: false });
-  }, [slideWidth, gapPx, slideCount]);
+  }, [trackRef, slideWidth, gapPx, slideCount]);
 
-  const canGoPrev = loop || activeIndex > 0;
-  const canGoNext = loop || activeIndex < slideCount - 1;
-  const [hoverSide, setHoverSide] = useState<'prev' | 'next' | null>(null);
-  const [pressSide, setPressSide] = useState<'prev' | 'next' | null>(null);
+  return { activeIndex, goToSlide, goNext, goPrev, handleScroll };
+};
 
-  // In RTL the slide track flows right-to-left, so "previous" lives on the
-  // physical right and "next" on the physical left. Both the anchoring side
-  // and the glyph mirror together (glyph swap keyed on useDirection — the
-  // one mechanism for directional chrome): each edge button keeps pointing
-  // outward, toward the slide it navigates to. Semantics (labels, disabled)
-  // stay bound to the prev/next action, not the physical side.
-  const isRTL = useDirection() === 'rtl';
-  const prevSide = isRTL ? ('right' as const) : ('left' as const);
-  const nextSide = isRTL ? ('left' as const) : ('right' as const);
-  const PrevGlyph = isRTL ? CaretRightIcon : CaretLeftIcon;
-  const NextGlyph = isRTL ? CaretLeftIcon : CaretRightIcon;
+const isFocusInside = (root: TamaguiElement | null) =>
+  isWeb && typeof document !== 'undefined' && root instanceof HTMLElement && root.contains(document.activeElement);
 
-  // Embla keyboard plugin / Polaris Pagination previousKeys+nextKeys / APG:
-  // arrows page the strip; Home/End jump the ends. Logical (RTL swaps the
-  // painted sides, not the keys).
-  const handleRegionKeyDown = useCallback(
+// Auto-play is A-CONTINUOUS: stop at animation none / PRM (Carousel
+// invariant). Manual paging still works; it just jumps. Embla Autoplay +
+// W3C APG: pause while hovered or while focus is inside the carousel.
+const useAutoPlay = (
+  autoPlay: number,
+  animateSnaps: boolean,
+  goNext: () => void,
+  hoverPauseRef: RefObject<boolean>,
+  rootRef: RefObject<TamaguiElement | null>,
+) => {
+  // oxlint-disable-next-line react-doctor/effect-needs-cleanup -- the returned cleanup clears the interval whenever one was armed
+  useEffect(() => {
+    const timer =
+      autoPlay > 0 && animateSnaps
+        ? setInterval(() => {
+            if (hoverPauseRef.current || isFocusInside(rootRef.current)) {
+              return;
+            }
+            goNext();
+          }, autoPlay)
+        : null;
+    return () => {
+      if (timer !== null) {
+        clearInterval(timer);
+      }
+    };
+  }, [autoPlay, goNext, animateSnaps, hoverPauseRef, rootRef]);
+};
+
+// Embla keyboard plugin / Polaris Pagination previousKeys+nextKeys / APG:
+// arrows page the strip; Home/End jump the ends. Logical (RTL swaps the
+// painted sides, not the keys).
+const useRegionKeyDown = (
+  goPrev: () => void,
+  goNext: () => void,
+  goToSlide: (index: number) => void,
+  slideCount: number,
+) =>
+  useCallback(
     (e: KeyboardEvent) => {
       if (isTypingTarget(e.target)) {
         return;
       }
-      if (e.key === 'ArrowLeft') {
+      const actions = new Map<string, () => void>([
+        ['ArrowLeft', goPrev],
+        ['ArrowRight', goNext],
+        [
+          'Home',
+          () => {
+            goToSlide(0);
+          },
+        ],
+        [
+          'End',
+          () => {
+            goToSlide(slideCount - 1);
+          },
+        ],
+      ]);
+      const action = actions.get(e.key);
+      if (action) {
         e.preventDefault();
-        goPrev();
-      } else if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        goNext();
-      } else if (e.key === 'Home') {
-        e.preventDefault();
-        goToSlide(0);
-      } else if (e.key === 'End') {
-        e.preventDefault();
-        goToSlide(slideCount - 1);
+        action();
       }
     },
     [goPrev, goNext, goToSlide, slideCount],
   );
 
-  const renderArrow = (
-    side: 'prev' | 'next',
-    physicalSide: 'left' | 'right',
-    enabled: boolean,
-    label: string,
-    Glyph: typeof CaretLeftIcon,
-    onPress: () => void,
-  ) => (
-    <ArrowButton
-      {...{ [physicalSide]: arrowEdgeInset }}
-      className="mp-carousel-arrow"
-      disabled={!enabled}
-      {...pressTargetStyle()}
-      width={arrowTargetSize}
-      height={arrowTargetSize}
-      hitSlop={arrowHitSlop}
-      transition={knobProps.transition}
-      {...(enabled ? undefined : disabledState.chromeKnobProps)}
-      onPress={enabled ? onPress : undefined}
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View is a cross-platform pressable, not a DOM <button>; role plus the keyboard handler below carry the semantics
-      role="button"
-      aria-label={label}
-      aria-disabled={!enabled || undefined}
-      // Keyboard floor (Axiom 12): div[role=button] gets no native
-      // focus or Enter/Space activation — supply both. Ring is CSS on
-      // the visual, not this hit box and not the viewport.
-      tabIndex={enabled ? 0 : -1}
-      data-carousel-arrow={side}
-      {...{
-        onKeyDown: (e: KeyboardEvent) => {
-          if ((e.key === 'Enter' || e.key === ' ') && enabled) {
-            e.preventDefault();
-            onPress();
-          }
-        },
-        onHoverIn: () => {
-          if (enabled) {
-            setHoverSide(side);
-          }
-        },
-        onHoverOut: () => {
-          setHoverSide((current) => (current === side ? null : current));
-        },
-        onPressIn: () => {
-          if (enabled) {
-            setPressSide(side);
-          }
-        },
-        onPressOut: () => {
-          setPressSide((current) => (current === side ? null : current));
-        },
-      }}>
-      <ArrowVisual
-        className="mp-carousel-arrow-visual"
-        width={arrowSize}
-        height={arrowSize}
-        {...knobProps.surface}
-        {...(hoverSide === side ? control.hoverKnobProps : undefined)}
-        {...(pressSide === side && enabled ? control.pressKnobProps : undefined)}
-        // Surface is SF-CONTROL; radius stays R-BINARY (after the spread).
-        borderRadius={arrowRadius}
-        transition={knobProps.transition}
-        data-carousel-arrow-visual={side}>
-        <Glyph {...knobProps.controlIcon} />
-      </ArrowVisual>
-    </ArrowButton>
-  );
+const CarouselSlides = ({
+  children,
+  slideWidth,
+  slideCount,
+}: {
+  children: ReactNode;
+  slideWidth: number;
+  slideCount: number;
+}) => {
+  const { t } = useTranslation();
+  // oxlint-disable-next-line react/no-react-children -- Children.map flattens fragments/arrays so each slide gets its own snap target
+  return Children.map(children, (child, index) => (
+    <CarouselSlide
+      // oxlint-disable-next-line react-doctor/no-array-index-as-key -- slides are anonymous children with no id; order is the identity
+      key={index}
+      // Measured-viewport width, never a percentage; slides
+      // stay content-sized only for the pre-measure frame.
+      width={slideWidth > 0 ? slideWidth : undefined}
+      style={slideStyle}
+      aria-roledescription="slide"
+      aria-label={withInterp(t('Slide {{number}} of {{total}}'), {
+        number: index + 1,
+        total: slideCount,
+      })}
+      data-carousel-slide={index}>
+      {child}
+    </CarouselSlide>
+  ));
+};
+
+const useCarouselRefs = () => ({
+  trackRef: useRef<TamaguiScrollView | null>(null),
+  hoverPauseRef: useRef(false),
+  rootRef: useRef<TamaguiElement | null>(null),
+});
+
+// Scroll-offset math needs the gap in px — the slide pitch is slideWidth + gap.
+// Space tokens resolve the way DotIndicator's do.
+// oxlint-disable-next-line anti-slop/no-runtime-typeof -- `gap` is a public number | token-string prop; there is no I/O boundary to parse at
+const gapToPx = (gap: number | string): number => (typeof gap === 'number' ? gap : (spaceTokenPx(gap) ?? 0));
+
+// Defeat inherited `scroll-behavior: smooth` when the knob is off.
+const trackStyleFor = (animateSnaps: boolean): WebTrackStyle =>
+  animateSnaps ? { scrollSnapType: 'x mandatory' } : { scrollSnapType: 'x mandatory', scrollBehavior: 'auto' };
+
+const CarouselDots = ({
+  slideCount,
+  activeIndex,
+  goToSlide,
+  paddingVertical,
+  transition,
+}: {
+  slideCount: number;
+  activeIndex: number;
+  goToSlide: (index: number) => void;
+  paddingVertical: ComponentProps<typeof DotsWrapper>['paddingVertical'];
+  transition: ComponentProps<typeof DotIndicator>['transition'];
+}) => (
+  <DotsWrapper paddingVertical={paddingVertical}>
+    <DotIndicator
+      total={slideCount}
+      activeIndex={activeIndex}
+      onChange={goToSlide}
+      transition={transition}
+    />
+  </DotsWrapper>
+);
+
+export const Carousel = (props: CarouselProps) => {
+  const {
+    children,
+    showArrows = true,
+    showDots = true,
+    autoPlay = 0,
+    loop = false,
+    gap: gapProp,
+    onSlideChange,
+    initialSlide = 0,
+  } = props;
+  const { t } = useTranslation();
+  const knobs = useResolvedKnobs({
+    component: 'Carousel',
+  });
+  const { knobProps } = knobs;
+  ensureCarouselArrowRing();
+  // Inter-slide gap follows the space knob fragment (SP-GAP); an explicit
+  // `gap` prop ejects. Arrow chrome follows the size-recipe fragments
+  // (visual height/icon), not a parallel sizeRecipeForToken call.
+  // Press target stays floored at 44 (MIN_PRESS_TARGET vs visual).
+  const gap = gapProp ?? knobProps.gap.gap;
+  const gapPx = gapToPx(gap);
+  const arrowGeometry = getArrowGeometry(knobProps.control.height, knobProps.pointy);
+  const { trackRef, hoverPauseRef, rootRef } = useCarouselRefs();
+  // oxlint-disable-next-line react/no-react-children -- counts slides across fragments/arrays the same way Children.map indexes them
+  const slideCount = Children.count(children);
+  // SLIDE-VIEWPORT-WIDTH: slides size from the MEASURED scroll viewport,
+  // so the measurement is state (slides re-render on measure/resize). On web a
+  // slide's `width="100%"` resolves against the track's CONTENT size, not the
+  // clipping viewport — N fixed-width slides inflate to N×W each and slides
+  // 2..N land beyond max scroll while the dots animate at nothing.
+  const [slideWidth, setSlideWidth] = useState(0);
+
+  // knobProps.transition resolves to undefined at animation "none" (incl.
+  // prefers-reduced-motion) — slide snaps must jump instead of smooth-scroll.
+  // GOV.UK / WCAG C39: programmatic paging uses behavior auto; no momentum
+  // coast. Do not re-read the media query here — the knob already carries it.
+  const animateSnaps = Boolean(knobProps.transition);
+  const trackStyle = trackStyleFor(animateSnaps);
+  const { activeIndex, goToSlide, goNext, goPrev, handleScroll } = useCarouselPaging({
+    trackRef,
+    slideCount,
+    slideWidth,
+    gapPx,
+    loop,
+    animateSnaps,
+    initialSlide,
+    onSlideChange,
+  });
+  useAutoPlay(autoPlay, animateSnaps, goNext, hoverPauseRef, rootRef);
+
+  const canGoPrev = loop || activeIndex > 0;
+  const canGoNext = loop || activeIndex < slideCount - 1;
+
+  const handleRegionKeyDown = useRegionKeyDown(goPrev, goNext, goToSlide, slideCount);
+  const multiple = slideCount > 1;
 
   return (
     <View
@@ -476,47 +647,35 @@ export const Carousel = ({
             focusVisibleStyle={{ outlineWidth: 0, outlineStyle: 'none' }}
             {...{ dataSet: { carouselTrack: 'true' } }}>
             <XStack {...(gapProp == null ? knobProps.gap : { gap: gapProp })}>
-              {/* oxlint-disable-next-line react/no-react-children -- Children.map flattens fragments/arrays so each slide gets its own snap target */}
-              {Children.map(children, (child, index) => (
-                <CarouselSlide
-                  // oxlint-disable-next-line react-doctor/no-array-index-as-key -- slides are anonymous children with no id; order is the identity
-                  key={index}
-                  // Measured-viewport width, never a percentage; slides
-                  // stay content-sized only for the pre-measure frame.
-                  width={slideWidth > 0 ? slideWidth : undefined}
-                  style={slideStyle}
-                  aria-roledescription="slide"
-                  aria-label={withInterp(t('Slide {{number}} of {{total}}'), {
-                    number: index + 1,
-                    total: slideCount,
-                  })}
-                  data-carousel-slide={index}>
-                  {child}
-                </CarouselSlide>
-              ))}
+              <CarouselSlides
+                slideWidth={slideWidth}
+                slideCount={slideCount}>
+                {children}
+              </CarouselSlides>
             </XStack>
           </ScrollView>
         </CarouselContainer>
 
-        {showArrows && slideCount > 1 && (
-          <>
-            {/* oxlint-disable-next-line react/refs -- renderArrow only wires goPrev into press handlers; the refs it reaches are read on events, never during render */}
-            {renderArrow('prev', prevSide, canGoPrev, t('Previous slide'), PrevGlyph, goPrev)}
-            {/* oxlint-disable-next-line react/refs -- see prev arrow above */}
-            {renderArrow('next', nextSide, canGoNext, t('Next slide'), NextGlyph, goNext)}
-          </>
+        {showArrows && multiple && (
+          <CarouselArrows
+            canGoPrev={canGoPrev}
+            canGoNext={canGoNext}
+            goPrev={goPrev}
+            goNext={goNext}
+            geometry={arrowGeometry}
+            knobs={knobs}
+          />
         )}
       </CarouselStage>
 
-      {showDots && slideCount > 1 && (
-        <DotsWrapper paddingVertical={knobProps.gap.gap}>
-          <DotIndicator
-            total={slideCount}
-            activeIndex={activeIndex}
-            onChange={goToSlide}
-            transition={knobProps.transition}
-          />
-        </DotsWrapper>
+      {showDots && multiple && (
+        <CarouselDots
+          slideCount={slideCount}
+          activeIndex={activeIndex}
+          goToSlide={goToSlide}
+          paddingVertical={knobProps.gap.gap}
+          transition={knobProps.transition}
+        />
       )}
     </View>
   );

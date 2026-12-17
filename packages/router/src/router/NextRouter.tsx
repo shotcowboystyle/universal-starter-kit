@@ -11,6 +11,8 @@ import {
 import { hrefToString } from '../types';
 import type { Href, InputRouteParams, InputRouteParamsBlank, LinkComponent, Router } from '../types';
 
+import { applyParamsPatch } from './search-params';
+
 const noop = (): void => {
   // intentionally empty
 };
@@ -41,15 +43,7 @@ export const useRouter = (): Router => {
     },
     canDismiss: () => false,
     setParams: <T extends string = ''>(params?: T extends '' ? InputRouteParamsBlank : InputRouteParams<T>) => {
-      const next = new URLSearchParams(searchParams.toString());
-      for (const [key, value] of Object.entries(params ?? {})) {
-        if (value === undefined || value === null) {
-          next.delete(key);
-        } else {
-          next.set(key, value);
-        }
-      }
-      const query = next.toString();
+      const query = applyParamsPatch(new URLSearchParams(searchParams.toString()), params).toString();
       router.replace(query ? `${pathname}?${query}` : pathname);
     },
     subscribe: (listener) => {

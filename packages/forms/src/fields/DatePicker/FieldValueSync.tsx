@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 import { coerceToDate } from './utils';
 
@@ -49,4 +49,21 @@ export const FieldValueSync = ({ value, onSync }: { value: unknown; onSync: (val
     onSync(value);
   }, [value, onSync]);
   return null;
+};
+
+/**
+ * Date display state seeded from `value ?? defaultValue` that follows the
+ * controlled `value` prop (standalone mode) when it changes.
+ */
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- untyped form/controlled value; coerceToDate is the boundary parser
+export const useControlledDate = (controlledValue: unknown, defaultValue: unknown) => {
+  const [date, setDate] = useState<Date | null>(() => coerceToDate(controlledValue ?? defaultValue));
+  useEffect(() => {
+    if (controlledValue === undefined) {
+      return;
+    }
+    // oxlint-disable-next-line react/set-state-in-effect -- adopts the controlled `value` prop into display state
+    setDate(coerceToDate(controlledValue));
+  }, [controlledValue]);
+  return [date, setDate] as const;
 };

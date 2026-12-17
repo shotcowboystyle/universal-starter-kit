@@ -51,6 +51,22 @@ export const meterFillRatio = (value: number | null | undefined, min: number, ma
   return Math.max(0, Math.min(1, (value - min) / (max - min)));
 };
 
+/** `optimum` below the low mark: values at or under `lo` are good, past `hi` is critical. */
+const zoneWhenLowIsGood = (value: number, lo: number, hi: number): MeterZone => {
+  if (value <= lo) {
+    return 'ok';
+  }
+  return value <= hi ? 'warn' : 'critical';
+};
+
+/** `optimum` above the high mark: values at or over `hi` are good, under `lo` is critical. */
+const zoneWhenHighIsGood = (value: number, lo: number, hi: number): MeterZone => {
+  if (value >= hi) {
+    return 'ok';
+  }
+  return value >= lo ? 'warn' : 'critical';
+};
+
 /**
  * HTML <meter> regions. No `low`/`high`/`optimum` → always ok (undeclared
  * never wears a verdict). `optimum` names the good end so battery inverts
@@ -72,27 +88,12 @@ export const resolveMeterZone = (opts: {
   const hi = high ?? max;
   const opt = optimum ?? (min + max) / 2;
   if (opt < lo) {
-    if (value <= lo) {
-      return 'ok';
-    }
-    if (value <= hi) {
-      return 'warn';
-    }
-    return 'critical';
+    return zoneWhenLowIsGood(value, lo, hi);
   }
   if (opt > hi) {
-    if (value >= hi) {
-      return 'ok';
-    }
-    if (value >= lo) {
-      return 'warn';
-    }
-    return 'critical';
+    return zoneWhenHighIsGood(value, lo, hi);
   }
-  if (value >= lo && value <= hi) {
-    return 'ok';
-  }
-  return 'warn';
+  return value >= lo && value <= hi ? 'ok' : 'warn';
 };
 
 export const formatMeterValue = (opts: {

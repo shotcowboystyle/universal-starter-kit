@@ -71,7 +71,7 @@ describe('filterUtils', () => {
       const consoleSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const result = serializeFilters([circularRef]);
       expect(result).toBe('[]');
-      expect(consoleSpy).toHaveBeenCalledWith();
+      expect(consoleSpy).toHaveBeenCalledWith('Failed to serialize filters:', expect.any(TypeError));
       consoleSpy.mockRestore();
     });
   });
@@ -100,7 +100,7 @@ describe('filterUtils', () => {
       const consoleSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const result = deserializeFilters('invalid json');
       expect(result).toStrictEqual([]);
-      expect(consoleSpy).toHaveBeenCalledWith();
+      expect(consoleSpy).toHaveBeenCalledWith('Failed to deserialize filters:', expect.any(SyntaxError));
       consoleSpy.mockRestore();
     });
 

@@ -30,6 +30,9 @@ import {
 } from '../views/kanban-dnd';
 import type { KanbanKeyboardDrag } from '../views/kanban-dnd';
 
+import { isActivationKey, sessionKeyAction, shouldLiftOnKey, sortableHandleId } from './sortable-keys';
+import type { SessionKeyAction } from './sortable-keys';
+
 type AnnounceType = Parameters<typeof describeDragState>[0] | 'cancel';
 
 export type SortableMode = 'keyboard' | 'pointer';
@@ -74,19 +77,39 @@ export const useSortableDragging = (itemId: string) => {
   return sourceId === itemId;
 };
 
-export const useSortableRows = <T>({
-  items,
-  getId,
-  getLabel,
-  canReorder,
-  onChange,
-  enabled,
-  containerRef,
-  rowSelector = DEFAULT_ROW_SELECTOR,
-}: UseSortableRowsOptions<T>) => {
+interface RowKeyEvent {
+  key: string;
+  preventDefault: () => void;
+}
+interface PointerDownEvent {
+  pointerType?: string;
+  clientY: number;
+  pointerId?: number;
+  preventDefault?: () => void;
+}
+interface MeasuredRows {
+  items: { index: number; start: number; size: number }[];
+  size: number;
+}
+
+const DEFAULT_ROW_SIZE = 44;
+
+/** Stable ids / labels and the list snapshot the kanban DnD helpers read. */
+const useSortableIds = <T>(
+  items: T[],
+  getId: (item: T, index: number) => string,
+  getLabel: (item: T, index: number) => string,
+) => {
+  const board = useMemo(() => listBoardSnapshot(items.length), [items.length]);
+  const ids = useMemo(() => items.map((item, i) => getId(item, i)), [items, getId]);
+  const labels = useMemo(() => items.map((item, i) => getLabel(item, i)), [items, getLabel]);
+  return { board, ids, labels };
+};
+
+/** Lift-session state: the React state, a ref mirror for event handlers, and the live-region text. */
+const useSessionState = <T>(items: T[]) => {
   const [session, setSession] = useState<SortableSession | null>(null);
   const [announcement, setAnnouncement] = useState('');
-  const [focusedIndex, setFocusedIndex] = useState(0);
   const sessionRef = useRef<SortableSession | null>(null);
   const itemsRef = useRef(items);
   useLayoutEffect(() => {
@@ -94,17 +117,31 @@ export const useSortableRows = <T>({
     itemsRef.current = items;
   });
 
-  const board = useMemo(() => listBoardSnapshot(items.length), [items.length]);
+  /** Sets (or clears) the session in state and in the ref handlers read synchronously. */
+  const commitSession = useCallback((next: SortableSession | null) => {
+    setSession(next);
+    sessionRef.current = next;
+  }, []);
 
-  const ids = useMemo(() => items.map((item, i) => getId(item, i)), [items, getId]);
-  const labels = useMemo(() => items.map((item, i) => getLabel(item, i)), [items, getLabel]);
+  return { session, announcement, setAnnouncement, sessionRef, itemsRef, commitSession };
+};
+
+interface SessionActionsArgs<T> {
+  options: UseSortableRowsOptions<T>;
+  board: ReturnType<typeof listBoardSnapshot>;
+  ids: string[];
+  labels: string[];
+  state: ReturnType<typeof useSessionState<T>>;
+}
+
+/** Lift / move / drop / cancel, each announced to the live region. */
+const useSessionActions = <T>({ options, board, ids, labels, state }: SessionActionsArgs<T>) => {
+  const { items, canReorder, onChange, enabled, containerRef } = options;
+  const { setAnnouncement, sessionRef, itemsRef, commitSession } = state;
 
   const rowEnabled = useCallback(
     (index: number) => {
-      if (!enabled) {
-        return false;
-      }
-      if (index < 0 || index >= items.length) {
+      if (!enabled || index < 0 || index >= items.length) {
         return false;
       }
       return canReorder ? canReorder(items[index], index) : true;
@@ -114,17 +151,13 @@ export const useSortableRows = <T>({
 
   const announce = useCallback(
     (type: AnnounceType, drag: KanbanKeyboardDrag, label: string) => {
-      if (type === 'cancel') {
-        setAnnouncement(
-          formatListAnnouncement(describeCancel(drag, board, label), {
-            sourcePosition: drag.sourceIndex + 1,
-          }),
-        );
-        return;
-      }
-      setAnnouncement(formatListAnnouncement(describeDragState(type, drag, board, label)));
+      const text =
+        type === 'cancel'
+          ? formatListAnnouncement(describeCancel(drag, board, label), { sourcePosition: drag.sourceIndex + 1 })
+          : formatListAnnouncement(describeDragState(type, drag, board, label));
+      setAnnouncement(text);
     },
-    [board],
+    [board, setAnnouncement],
   );
 
   const toDrag = useCallback(
@@ -138,11 +171,7 @@ export const useSortableRows = <T>({
 
   const focusRow = useCallback(
     (id: string) => {
-      const root = containerRef.current;
-      if (!root) {
-        return;
-      }
-      const el = root.querySelector(`[data-sortable-row="${id}"], [data-child-row-id="${id}"]`);
+      const el = containerRef.current?.querySelector(`[data-sortable-row="${id}"], [data-child-row-id="${id}"]`);
       if (el instanceof HTMLElement) {
         el.focus();
       }
@@ -152,10 +181,7 @@ export const useSortableRows = <T>({
 
   const liftAt = useCallback(
     (index: number, mode: SortableMode) => {
-      if (!rowEnabled(index)) {
-        return false;
-      }
-      const kb = keyboardLift(board, LIST_COLUMN_ID, index);
+      const kb = rowEnabled(index) ? keyboardLift(board, LIST_COLUMN_ID, index) : null;
       if (!kb) {
         return false;
       }
@@ -165,14 +191,13 @@ export const useSortableRows = <T>({
         targetIndex: kb.target.index,
         id: ids[index],
         label: labels[index],
-        size: 44,
+        size: DEFAULT_ROW_SIZE,
       };
-      setSession(next);
-      sessionRef.current = next;
+      commitSession(next);
       announce('lift', kb, next.label);
       return true;
     },
-    [announce, board, ids, labels, rowEnabled],
+    [announce, board, ids, labels, rowEnabled, commitSession],
   );
 
   const moveSession = useCallback(
@@ -186,13 +211,11 @@ export const useSortableRows = <T>({
       if (moved === drag) {
         return true;
       }
-      const next = { ...current, targetIndex: moved.target.index };
-      setSession(next);
-      sessionRef.current = next;
+      commitSession({ ...current, targetIndex: moved.target.index });
       announce('move', moved, current.label);
       return true;
     },
-    [announce, board, toDrag],
+    [announce, board, toDrag, sessionRef, commitSession],
   );
 
   const dropSession = useCallback(() => {
@@ -203,8 +226,7 @@ export const useSortableRows = <T>({
     const drag = toDrag(current);
     const result = resolveDrop(drag);
     announce('drop', drag, current.label);
-    setSession(null);
-    sessionRef.current = null;
+    commitSession(null);
     if (result.commit) {
       onChange?.(applyReorder(itemsRef.current, result.from.index, result.to.index));
     }
@@ -212,7 +234,7 @@ export const useSortableRows = <T>({
       focusRow(current.id);
     });
     return true;
-  }, [announce, focusRow, onChange, toDrag]);
+  }, [announce, focusRow, onChange, toDrag, sessionRef, itemsRef, commitSession]);
 
   const cancelSession = useCallback(() => {
     const { current } = sessionRef;
@@ -220,269 +242,311 @@ export const useSortableRows = <T>({
       return false;
     }
     announce('cancel', toDrag(current), current.label);
-    setSession(null);
-    sessionRef.current = null;
+    commitSession(null);
     requestAnimationFrame(() => {
       focusRow(current.id);
     });
     return true;
-  }, [announce, focusRow, toDrag]);
+  }, [announce, focusRow, toDrag, sessionRef, commitSession]);
 
-  const onRowKeyDown = useCallback(
-    (index: number, e: { key: string; preventDefault: () => void }) => {
-      if (!enabled) {
-        return;
-      }
-      if (sessionRef.current) {
-        return;
-      }
-      if (e.key === ' ') {
-        e.preventDefault();
-        liftAt(index, 'keyboard');
-      }
-    },
-    [enabled, liftAt],
-  );
+  return { rowEnabled, announce, toDrag, liftAt, moveSession, dropSession, cancelSession };
+};
 
-  const onHandleKeyDown = useCallback(
-    (index: number, e: { key: string; preventDefault: () => void }) => {
-      if (!enabled) {
-        return;
-      }
-      if (sessionRef.current) {
-        return;
-      }
-      if (e.key === ' ' || e.key === 'Enter') {
-        e.preventDefault();
-        liftAt(index, 'keyboard');
-      }
-    },
-    [enabled, liftAt],
-  );
+type SessionActions = ReturnType<typeof useSessionActions>;
+
+/** Row / handle key handlers plus the window-level key layer that drives an active session. */
+const useSortableKeyboard = ({
+  enabled,
+  ids,
+  sessionRef,
+  actions,
+}: {
+  enabled: boolean;
+  ids: string[];
+  sessionRef: RefObject<SortableSession | null>;
+  actions: SessionActions;
+}) => {
+  const { liftAt, moveSession, dropSession, cancelSession } = actions;
+
+  const onRowKeyDown = (index: number, e: RowKeyEvent) => {
+    if (shouldLiftOnKey(enabled, sessionRef.current !== null, e.key, [' '])) {
+      e.preventDefault();
+      liftAt(index, 'keyboard');
+    }
+  };
+
+  const onHandleKeyDown = (index: number, e: RowKeyEvent) => {
+    if (shouldLiftOnKey(enabled, sessionRef.current !== null, e.key, [' ', 'Enter'])) {
+      e.preventDefault();
+      liftAt(index, 'keyboard');
+    }
+  };
 
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') {
       return noopCleanup;
     }
+    const runners: Record<SessionKeyAction, () => boolean> = {
+      cancel: cancelSession,
+      down: () => moveSession('down'),
+      up: () => moveSession('up'),
+      drop: dropSession,
+    };
+    const onSessionKey = (e: KeyboardEvent) => {
+      const action = sessionKeyAction(e.key);
+      if (action) {
+        e.preventDefault();
+        e.stopPropagation();
+        runners[action]();
+      }
+    };
+    const onIdleKey = (e: KeyboardEvent) => {
+      const handleId = isActivationKey(e.key) ? sortableHandleId(e.target) : null;
+      const index = handleId === null ? -1 : ids.indexOf(handleId);
+      if (index !== -1) {
+        e.preventDefault();
+        liftAt(index, 'keyboard');
+      }
+    };
     const onKey = (e: KeyboardEvent) => {
-      const { current } = sessionRef;
-      if (current) {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          e.stopPropagation();
-          cancelSession();
-          return;
-        }
-        if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          e.stopPropagation();
-          moveSession('down');
-          return;
-        }
-        if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          e.stopPropagation();
-          moveSession('up');
-          return;
-        }
-        if (e.key === ' ' || e.key === 'Enter') {
-          e.preventDefault();
-          e.stopPropagation();
-          dropSession();
-        }
-        return;
+      if (sessionRef.current) {
+        onSessionKey(e);
+      } else {
+        onIdleKey(e);
       }
-      if (e.key !== ' ' && e.key !== 'Enter') {
-        return;
-      }
-      const { target } = e;
-      const handle = target instanceof HTMLElement ? target.closest<HTMLElement>('[data-sortable-handle]') : null;
-      if (!handle) {
-        return;
-      }
-      const id = handle.dataset.sortableHandle;
-      const index = ids.indexOf(id ?? '');
-      if (index === -1) {
-        return;
-      }
-      e.preventDefault();
-      liftAt(index, 'keyboard');
     };
     window.addEventListener('keydown', onKey, true);
     return () => {
       window.removeEventListener('keydown', onKey, true);
     };
-  }, [cancelSession, dropSession, enabled, ids, liftAt, moveSession]);
+  }, [cancelSession, dropSession, enabled, ids, liftAt, moveSession, sessionRef]);
 
-  const measure = useCallback(() => {
-    const root = containerRef.current;
-    if (!root) {
-      return { items: [], size: 44 };
+  return { onRowKeyDown, onHandleKeyDown };
+};
+
+/** Row rects relative to the container's scroll origin. */
+const measureRows = (root: HTMLElement | null, rowSelector: string): MeasuredRows => {
+  if (!root) {
+    return { items: [], size: DEFAULT_ROW_SIZE };
+  }
+  const { top } = root.getBoundingClientRect();
+  const rows = [...root.querySelectorAll(rowSelector)].map((el, index) => {
+    const r = el.getBoundingClientRect();
+    return { index, start: r.top - top + root.scrollTop, size: r.height };
+  });
+  return { items: rows, size: rows[0]?.size ?? DEFAULT_ROW_SIZE };
+};
+
+/** Pointer-space Y inside the container's scrolled content. */
+const localYIn = (root: HTMLElement | null, clientY: number): number =>
+  root ? clientY - root.getBoundingClientRect().top + root.scrollTop : 0;
+
+/** Scrolls the container while the pointer rides its top/bottom edge. */
+const autoScrollContainer = (root: HTMLElement, clientY: number) => {
+  const rect = root.getBoundingClientRect();
+  const vel = autoScrollVelocity({
+    pos: clientY,
+    start: rect.top,
+    end: rect.bottom,
+    edge: AUTO_SCROLL_EDGE_PX,
+    maxSpeed: AUTO_SCROLL_MAX_SPEED,
+  });
+  if (vel) {
+    root.scrollTop += vel;
+  }
+};
+
+interface PointerDragHandlers {
+  pointerType: string | undefined;
+  lift: () => void;
+  track: (ev: PointerEvent) => void;
+  drop: () => boolean;
+  cancel: () => boolean;
+}
+
+/** Wires one pointer gesture: lifts at once for a mouse, after a long-press for touch, until release. */
+const trackPointerDrag = ({ pointerType = 'mouse', lift, track, drop, cancel }: PointerDragHandlers) => {
+  let lifted = false;
+  let hold: ReturnType<typeof setTimeout> | null = null;
+  const liftOnce = () => {
+    if (!lifted) {
+      lifted = true;
+      lift();
     }
-    const els = [...root.querySelectorAll(rowSelector)];
-    const { top } = root.getBoundingClientRect();
-    const rows = els.map((el, index) => {
-      const r = el.getBoundingClientRect();
-      return {
-        index,
-        start: r.top - top + root.scrollTop,
-        size: r.height,
-      };
-    });
-    return { items: rows, size: rows[0]?.size ?? 44 };
-  }, [containerRef, rowSelector]);
+  };
 
-  const onHandlePointerDown = useCallback(
-    (index: number, e: { pointerType?: string; clientY: number; pointerId?: number; preventDefault?: () => void }) => {
-      if (!enabled || !rowEnabled(index)) {
-        return;
-      }
-      e.preventDefault?.();
-      const pointerType = e.pointerType ?? 'mouse';
-      let lifted = false;
-      let hold: ReturnType<typeof setTimeout> | null = null;
+  const listeners = new AbortController();
+  const finish = (end: () => boolean) => {
+    if (hold != null) {
+      clearTimeout(hold);
+    }
+    listeners.abort();
+    if (lifted) {
+      end();
+    }
+  };
 
-      const liftPointer = (clientY: number) => {
-        if (lifted) {
-          return;
-        }
-        lifted = true;
-        const { items: measured, size } = measure();
-        if (!liftAt(index, 'pointer')) {
-          return;
-        }
-        const { current } = sessionRef;
-        if (current) {
-          const sized = { ...current, size };
-          setSession(sized);
-          sessionRef.current = sized;
-        }
-        const localY = (() => {
-          const root = containerRef.current;
-          if (!root) {
-            return 0;
-          }
-          return clientY - root.getBoundingClientRect().top + root.scrollTop;
-        })();
-        const target = insertionIndexForY({
-          localY,
-          items: measured,
-          sourceIndex: index,
-          count: itemsRef.current.length,
-          size,
-        });
-        const next = sessionRef.current;
-        if (next && target !== next.targetIndex) {
-          const moved = { ...next, targetIndex: target };
-          setSession(moved);
-          sessionRef.current = moved;
-          announce('move', toDrag(moved), moved.label);
-        }
-      };
-
-      const onMove = (ev: PointerEvent) => {
-        if (!lifted) {
-          return;
-        }
-        const root = containerRef.current;
-        if (!root) {
-          return;
-        }
-        const rect = root.getBoundingClientRect();
-        const vel = autoScrollVelocity({
-          pos: ev.clientY,
-          start: rect.top,
-          end: rect.bottom,
-          edge: AUTO_SCROLL_EDGE_PX,
-          maxSpeed: AUTO_SCROLL_MAX_SPEED,
-        });
-        if (vel) {
-          root.scrollTop += vel;
-        }
-        const { items: measured, size } = measure();
-        const localY = ev.clientY - rect.top + root.scrollTop;
-        const { current } = sessionRef;
-        if (!current) {
-          return;
-        }
-        const target = insertionIndexForY({
-          localY,
-          items: measured,
-          sourceIndex: current.sourceIndex,
-          count: itemsRef.current.length,
-          size,
-        });
-        if (target === current.targetIndex) {
-          return;
-        }
-        const moved = { ...current, targetIndex: target };
-        setSession(moved);
-        sessionRef.current = moved;
-        announce('move', toDrag(moved), moved.label);
-      };
-
-      const listeners = new AbortController();
-
-      const teardown = () => {
-        if (hold != null) {
-          clearTimeout(hold);
-        }
-        listeners.abort();
-      };
-
-      const onUp = () => {
-        teardown();
-        if (lifted) {
-          dropSession();
-        }
-      };
-      const onCancel = () => {
-        teardown();
-        if (lifted) {
-          cancelSession();
-        }
-      };
-
-      window.addEventListener('pointermove', onMove, { signal: listeners.signal });
-      window.addEventListener('pointerup', onUp, { signal: listeners.signal });
-      window.addEventListener('pointercancel', onCancel, { signal: listeners.signal });
-
-      if (pointerType === 'mouse') {
-        liftPointer(e.clientY);
-      } else {
-        hold = setTimeout(() => {
-          liftPointer(e.clientY);
-        }, TOUCH_LONG_PRESS_MS);
+  const { signal } = listeners;
+  window.addEventListener(
+    'pointermove',
+    (ev) => {
+      if (lifted) {
+        track(ev);
       }
     },
-    [announce, cancelSession, containerRef, dropSession, enabled, liftAt, measure, rowEnabled, toDrag],
+    { signal },
+  );
+  window.addEventListener(
+    'pointerup',
+    () => {
+      finish(drop);
+    },
+    { signal },
+  );
+  window.addEventListener(
+    'pointercancel',
+    () => {
+      finish(cancel);
+    },
+    { signal },
+  );
+
+  if (pointerType === 'mouse') {
+    liftOnce();
+  } else {
+    hold = setTimeout(liftOnce, TOUCH_LONG_PRESS_MS);
+  }
+};
+
+/** Pointer (mouse / touch long-press) dragging over the same session machinery. */
+const useSortablePointer = <T>({
+  options,
+  enabled,
+  state,
+  actions,
+}: {
+  options: UseSortableRowsOptions<T>;
+  enabled: boolean;
+  state: ReturnType<typeof useSessionState<T>>;
+  actions: SessionActions;
+}) => {
+  const { containerRef, rowSelector = DEFAULT_ROW_SELECTOR } = options;
+  const { session, sessionRef, itemsRef, commitSession } = state;
+  const { rowEnabled, announce, toDrag, liftAt, dropSession, cancelSession } = actions;
+
+  const measure = useCallback(() => measureRows(containerRef.current, rowSelector), [containerRef, rowSelector]);
+
+  const targetFor = useCallback(
+    (clientY: number, sourceIndex: number, { items: measured, size }: MeasuredRows) =>
+      insertionIndexForY({
+        localY: localYIn(containerRef.current, clientY),
+        items: measured,
+        sourceIndex,
+        count: itemsRef.current.length,
+        size,
+      }),
+    [containerRef, itemsRef],
+  );
+
+  /** Moves the drop gap to `target` (announced) when it differs from the session's. */
+  const retarget = useCallback(
+    (target: number) => {
+      const { current } = sessionRef;
+      if (!current || target === current.targetIndex) {
+        return;
+      }
+      const moved = { ...current, targetIndex: target };
+      commitSession(moved);
+      announce('move', toDrag(moved), moved.label);
+    },
+    [announce, commitSession, sessionRef, toDrag],
+  );
+
+  const liftPointer = useCallback(
+    (index: number, clientY: number) => {
+      const measured = measure();
+      if (!liftAt(index, 'pointer')) {
+        return;
+      }
+      const { current } = sessionRef;
+      if (current) {
+        commitSession({ ...current, size: measured.size });
+      }
+      retarget(targetFor(clientY, index, measured));
+    },
+    [commitSession, liftAt, measure, retarget, sessionRef, targetFor],
+  );
+
+  const trackPointer = useCallback(
+    (ev: PointerEvent) => {
+      const root = containerRef.current;
+      const { current } = sessionRef;
+      if (!root || !current) {
+        return;
+      }
+      autoScrollContainer(root, ev.clientY);
+      retarget(targetFor(ev.clientY, current.sourceIndex, measure()));
+    },
+    [containerRef, measure, retarget, sessionRef, targetFor],
+  );
+
+  const onHandlePointerDown = useCallback(
+    (index: number, e: PointerDownEvent) => {
+      if (enabled && rowEnabled(index)) {
+        e.preventDefault?.();
+        trackPointerDrag({
+          pointerType: e.pointerType,
+          lift: () => {
+            liftPointer(index, e.clientY);
+          },
+          track: trackPointer,
+          drop: dropSession,
+          cancel: cancelSession,
+        });
+      }
+    },
+    [cancelSession, dropSession, enabled, liftPointer, rowEnabled, trackPointer],
   );
 
   const translateForIndex = useCallback(
-    (index: number) => {
-      const current = session;
-      if (!current) {
-        return 0;
-      }
-      return siblingOffset({
-        index,
-        sourceIndex: current.sourceIndex,
-        gapIndex: current.targetIndex,
-        size: current.size,
-      });
-    },
+    (index: number) =>
+      session
+        ? siblingOffset({
+            index,
+            sourceIndex: session.sourceIndex,
+            gapIndex: session.targetIndex,
+            size: session.size,
+          })
+        : 0,
     [session],
   );
 
+  return { onHandlePointerDown, translateForIndex };
+};
+
+export const useSortableRows = <T>(options: UseSortableRowsOptions<T>) => {
+  const { items, getId, getLabel, enabled } = options;
+  const [focusedIndex, setFocusedIndex] = useState(0);
+  const { board, ids, labels } = useSortableIds(items, getId, getLabel);
+  const state = useSessionState(items);
+  const actions = useSessionActions({ options, board, ids, labels, state });
+  const { onRowKeyDown, onHandleKeyDown } = useSortableKeyboard({
+    enabled,
+    ids,
+    sessionRef: state.sessionRef,
+    actions,
+  });
+  const { onHandlePointerDown, translateForIndex } = useSortablePointer({ options, enabled, state, actions });
+
   return {
-    session,
-    announcement,
+    session: state.session,
+    announcement: state.announcement,
     focusedIndex,
     setFocusedIndex,
-    rowEnabled,
+    rowEnabled: actions.rowEnabled,
     ids,
     labels,
-    liftAt,
+    liftAt: actions.liftAt,
     onRowKeyDown,
     onHandleKeyDown,
     onHandlePointerDown,

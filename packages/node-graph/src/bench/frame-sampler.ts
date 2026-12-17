@@ -259,6 +259,24 @@ export const createFrameSampler = (options: FrameSamplerOptions = {}): FrameSamp
   };
 };
 
+const TRANSLATE_REGEX = /translate\((?<x>[-\d.]+)px,\s*(?<y>[-\d.]+)px\)/u;
+
+/** One node's contribution to the signature; y is weighted so a swap of x and y is not invisible. */
+const translateWeight = (transform: string): number => {
+  const match = TRANSLATE_REGEX.exec(transform);
+  return match ? Number(match.groups?.x) + Number(match.groups?.y) * 3 : 0;
+};
+
+export const sumTranslate = (nodes: Iterable<HTMLElement>): number => {
+  let total = 0;
+  for (const node of nodes) {
+    total += translateWeight(node.style.transform);
+  }
+  return total;
+};
+
+const viewportTransform = (viewport: HTMLElement | null): string => viewport?.style.transform ?? 'none';
+
 /**
  * The real probe, built from selectors the caller supplies.
  *
@@ -278,15 +296,7 @@ export const createDomTransformProbe =
     const root = selectors.root ?? globalThis.document;
     const viewport = root.querySelector<HTMLElement>(selectors.viewport);
     const nodes = root.querySelectorAll<HTMLElement>(selectors.node);
-    let total = 0;
-    for (const node of nodes) {
-      const match = /translate\((?<x>[-\d.]+)px,\s*(?<y>[-\d.]+)px\)/u.exec(node.style.transform ?? '');
-      if (!match) {
-        continue;
-      }
-      total += Number(match.groups?.x) + Number(match.groups?.y) * 3;
-    }
-    return `${viewport?.style.transform ?? 'none'}|${nodes.length}|${Math.round(total)}`;
+    return `${viewportTransform(viewport)}|${nodes.length}|${Math.round(sumTranslate(nodes))}`;
   };
 
 /**

@@ -13,7 +13,7 @@ const MOD = isMac ? '⌘' : 'Ctrl+';
 const SHIFT = isMac ? '⇧' : 'Shift+';
 const ALT = isMac ? '⌥' : 'Alt+';
 
-export const shortcut = (label: string, keys?: string): string => {
+const shortcut = (label: string, keys?: string): string => {
   if (keys === undefined || keys === '') {
     return label;
   }

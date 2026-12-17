@@ -24,6 +24,8 @@ import type { SuggestionKeyDownProps, SuggestionProps } from '@tiptap/suggestion
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 
+import { popupPlacement } from './popup-placement';
+
 // ===========================================================================
 // Chrome (resolved theme + knob values, no raw fallbacks)
 // ===========================================================================
@@ -160,9 +162,22 @@ const iconTileBaseStyle: CSSProperties = {
   flexShrink: 0,
 };
 
+const hasText = (text: string | undefined): text is string => text !== undefined && text !== '';
+
+/** Arrow keys move the highlight by this many rows (wrapping at both ends). */
+const SELECTION_STEPS = new Map([
+  ['ArrowUp', -1],
+  ['ArrowDown', 1],
+]);
+
+/** Keys that pick the highlighted row. */
+const PICK_KEYS = new Set(['Enter', 'Tab']);
+
+const MENU_MAX_HEIGHT = 320;
+
 /** Avatar (mentions) or icon tile in the row's leading slot */
 const RowLeading = ({ row, chrome }: { row: SuggestionRow; chrome: SuggestionChrome }) => {
-  if (row.avatarUrl !== undefined && row.avatarUrl !== '') {
+  if (hasText(row.avatarUrl)) {
     return (
       // oxlint-disable-next-line next/no-img-element, react-doctor/nextjs-no-img-element -- framework-agnostic DOM portal, not a Next.js page
       <img
@@ -172,14 +187,15 @@ const RowLeading = ({ row, chrome }: { row: SuggestionRow; chrome: SuggestionChr
       />
     );
   }
-  if (row.icon === undefined || row.icon === null) {
+  const icon = row.icon ?? null;
+  if (icon === null) {
     return null;
   }
   return (
     <span
       aria-hidden="true"
       style={{ ...iconTileBaseStyle, background: chrome.iconTileBackground, color: chrome.titleColor }}>
-      {row.icon}
+      {icon}
     </span>
   );
 };
@@ -216,19 +232,16 @@ export const SuggestionList = forwardRef<SuggestionListRef, SuggestionListProps>
         if (rows.length === 0) {
           return false;
         }
-        if (event.key === 'ArrowUp') {
-          setSelectedIndex((i) => (i + rows.length - 1) % rows.length);
+        const step = SELECTION_STEPS.get(event.key);
+        if (step !== undefined) {
+          setSelectedIndex((i) => (i + step + rows.length) % rows.length);
           return true;
         }
-        if (event.key === 'ArrowDown') {
-          setSelectedIndex((i) => (i + 1) % rows.length);
-          return true;
+        if (!PICK_KEYS.has(event.key)) {
+          return false;
         }
-        if (event.key === 'Enter' || event.key === 'Tab') {
-          selectItem(selectedIndex);
-          return true;
-        }
-        return false;
+        selectItem(selectedIndex);
+        return true;
       },
     }));
 
@@ -302,7 +315,7 @@ export const SuggestionList = forwardRef<SuggestionListRef, SuggestionListProps>
                 }}>
                 {row.title}
               </span>
-              {row.description !== undefined && row.description !== '' ? (
+              {hasText(row.description) ? (
                 <span style={{ fontSize: '11px', color: chrome.descriptionColor }}>{row.description}</span>
               ) : null}
             </span>
@@ -352,11 +365,14 @@ const createPopup = (editorDom: HTMLElement, motionMs: number): PopupHandle => {
       if (!rect) {
         return;
       }
-      const menuHeight = Math.min(popup.offsetHeight || 320, 320);
-      const below = rect.bottom + 4;
-      const flip = below + menuHeight > window.innerHeight && rect.top - menuHeight - 4 > 0;
-      popup.style.left = `${Math.min(rect.left, Math.max(8, window.innerWidth - popup.offsetWidth - 8))}px`;
-      popup.style.top = flip ? `${rect.top - menuHeight - 4}px` : `${below}px`;
+      const placement = popupPlacement({
+        rect,
+        menuHeight: Math.min(popup.offsetHeight || MENU_MAX_HEIGHT, MENU_MAX_HEIGHT),
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        popupWidth: popup.offsetWidth,
+      });
+      popup.style.left = `${placement.left}px`;
+      popup.style.top = `${placement.top}px`;
     },
     destroy: (immediate = false) => {
       if (immediate || motionMs === 0) {

@@ -7,7 +7,7 @@ universal-starter-kit One app. Three vite builds cover the three JS worlds
 `runWebextPrepare` writes the manifest and the dev-mode HMR scaffolding
 into a loadable staging dir:
 
-```
+```text
 <stagingDir>/manifest.json
 <stagingDir>/dist/views/<view>/index.html   (popup/options/sidepanel/…)
 <stagingDir>/dist/background/index.mjs      (service worker / bg script)

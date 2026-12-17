@@ -1,38 +1,24 @@
-import { useTouchSurface, formatAbsoluteDate, useResolvedKnobs } from '@repo/theme';
+import { useTouchSurface, formatAbsoluteDate } from '@repo/theme';
 import type { DeepKeys, DeepValue } from '@tanstack/form-core';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
-import { Separator, View, useMedia, useProps } from 'tamagui';
+import { Separator, View } from 'tamagui';
 import type { Popover, SizeTokens } from 'tamagui';
 
-import { Field, FieldLayout } from '../../FieldLayout';
-import type { FormFieldProps } from '../../FieldLayout';
+import { FieldLayout } from '../../FieldLayout';
+import type { TanstackFieldProps } from '../../form-field-props';
 import { Input as InputParts } from '../../InputParts';
 import { t } from '../../shared/t';
-import {
-  getFieldError,
-  getFieldHeight,
-  mergeFieldHandler,
-  useFormField,
-  useResolvedValidators,
-} from '../../shared/utils';
+import { useBoundField } from '../../shared/use-bound-field';
+import { getFieldHeight } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
-import type { FieldComponentProps, Validator } from '../../types';
+import type { Validator } from '../../types';
 
 import { FieldValueSync } from './FieldValueSync';
-import {
-  CalendarDays,
-  CalendarHeader,
-  CalendarPanelFrame,
-  DatePickerInputTrigger,
-  DatePickerPopoverShell,
-  CalendarViewSwitcher,
-  isSameDay,
-  useCalendarData,
-  useDateNavigation,
-  yearPageSize,
-} from './parts';
-import type { ViewMode } from './parts';
+import { MonthPanel, useDualCalendarLayout } from './month-panel';
+import type { CalendarData } from './parts';
+import { CalendarDays, DatePickerInputTrigger, DatePickerPopoverShell, isSameDay, useDateNavigation } from './parts';
+import { PickerFieldShell } from './PickerFieldShell';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -45,38 +31,31 @@ export type MultiDatePickerProps<
   TFieldValidator extends Validator<DeepValue<TParentData, TName>> = undefined,
   TFormValidator extends Validator<TParentData> = undefined,
   TData extends DeepValue<TParentData, TName> = DeepValue<TParentData, TName>,
-> = Omit<
-  FormFieldProps<TParentData, TName, TFieldValidator, TFormValidator, TData>,
-  'children' | 'field' | 'onChange'
-> &
-  Partial<
-    Omit<FieldComponentProps<TParentData, TName, TFieldValidator, TFormValidator, TData>, 'children' | 'validators'>
-  > & {
-    validators?: Parameters<typeof useResolvedValidators>[1];
-    placeholder?: string;
-    minDate?: Date;
-    maxDate?: Date;
-    disabled?: boolean;
-    readOnly?: boolean;
-    /** Max number of dates that can be selected. Defaults to 5. */
-    limit?: number;
-    /** Controlled value for standalone (no form/name) usage */
-    value?: Date[];
-    /** Standalone change callback — fires on each toggle/clear */
-    onChange?: (value: Date[]) => void;
-    inputProps?: Omit<ComponentProps<typeof InputParts.Area>, 'value' | 'onChangeText' | 'ref'>;
-    /** When true, renders a skeleton placeholder instead of the multi-date picker */
-    skeleton?: boolean;
-    /** When true, applies compact density (tighter layout gaps; control size unchanged) */
-    compact?: boolean;
-  };
+> = TanstackFieldProps<TParentData, TName, TFieldValidator, TFormValidator, TData> & {
+  placeholder?: string;
+  minDate?: Date;
+  maxDate?: Date;
+  disabled?: boolean;
+  readOnly?: boolean;
+  /** Max number of dates that can be selected. Defaults to 5. */
+  limit?: number;
+  /** Controlled value for standalone (no form/name) usage */
+  value?: Date[];
+  /** Standalone change callback — fires on each toggle/clear */
+  onChange?: (value: Date[]) => void;
+  inputProps?: Omit<ComponentProps<typeof InputParts.Area>, 'value' | 'onChangeText' | 'ref'>;
+  /** When true, renders a skeleton placeholder instead of the multi-date picker */
+  skeleton?: boolean;
+  /** When true, applies compact density (tighter layout gaps; control size unchanged) */
+  compact?: boolean;
+};
 
 // ---------------------------------------------------------------------------
 // MultiDayGrid — day cells with toggle selection
 // ---------------------------------------------------------------------------
 
 interface MultiDayGridProps {
-  calendarData: ReturnType<typeof useCalendarData>;
+  calendarData: CalendarData;
   selectedDates: Date[];
   onToggleDate: (date: Date) => void;
   minDate?: Date;
@@ -133,52 +112,30 @@ const SingleCalendar = ({
   selectionCapped,
   showPrev = true,
   showNext = true,
-}: SingleCalendarProps) => {
-  const [viewMode, setViewMode] = useState<ViewMode>('day');
-  const calendarData = useCalendarData(displayDate);
-  const [yearPageStart, setYearPageStart] = useState(() => calendarData.year - (calendarData.year % yearPageSize));
-
-  return (
-    <CalendarViewSwitcher
-      calendarData={calendarData}
-      displayDate={displayDate}
-      onSetDisplayDate={onSetDisplayDate}
-      viewMode={viewMode}
-      setViewMode={setViewMode}
-      yearPageStart={yearPageStart}
-      setYearPageStart={setYearPageStart}>
-      <CalendarPanelFrame>
-        <CalendarHeader
-          year={calendarData.year}
-          monthName={calendarData.monthName}
-          onPrevMonth={() => {
-            onNavigateMonth(-1);
-          }}
-          onNextMonth={() => {
-            onNavigateMonth(1);
-          }}
-          showPrev={showPrev}
-          showNext={showNext}
-          onYearPress={() => {
-            setYearPageStart(calendarData.year - (calendarData.year % yearPageSize));
-            setViewMode('year');
-          }}
-          onMonthPress={() => {
-            setViewMode('month');
-          }}
-        />
-        <MultiDayGrid
-          calendarData={calendarData}
-          selectedDates={selectedDates}
-          onToggleDate={onToggleDate}
-          minDate={minDate}
-          maxDate={maxDate}
-          selectionCapped={selectionCapped}
-        />
-      </CalendarPanelFrame>
-    </CalendarViewSwitcher>
-  );
-};
+}: SingleCalendarProps) => (
+  <MonthPanel
+    displayDate={displayDate}
+    onSetDisplayDate={onSetDisplayDate}
+    onPrevMonth={() => {
+      onNavigateMonth(-1);
+    }}
+    onNextMonth={() => {
+      onNavigateMonth(1);
+    }}
+    showPrev={showPrev}
+    showNext={showNext}>
+    {(calendarData) => (
+      <MultiDayGrid
+        calendarData={calendarData}
+        selectedDates={selectedDates}
+        onToggleDate={onToggleDate}
+        minDate={minDate}
+        maxDate={maxDate}
+        selectionCapped={selectionCapped}
+      />
+    )}
+  </MonthPanel>
+);
 
 // ---------------------------------------------------------------------------
 // DualCalendarBody — side-by-side or single calendar depending on screen
@@ -205,34 +162,11 @@ const DualCalendarBody = ({
   maxDate,
   selectionCapped,
 }: DualCalendarBodyProps) => {
-  const { knobProps } = useResolvedKnobs();
-  // v5 `sm` = minWidth 640 (`gtSm` died with the v5 media map):
-  // dual-calendar layout exactly when the panel floats (OVERLAY_BREAKPOINT).
-  const { sm: fullWidthMode } = useMedia();
-
-  const prevMonthDate = useMemo(() => {
-    const date = new Date(displayDate);
-    date.setDate(1);
-    date.setMonth(date.getMonth() - 1);
-    return date;
-  }, [displayDate]);
-
-  const handleNavigate = useCallback(
-    (months: number) => {
-      navigateMonth(months < 0 ? 'prev' : 'next');
-    },
-    [navigateMonth],
-  );
-
-  const handleSetDisplayForPrev = useCallback(
-    (date: Date) => {
-      const next = new Date(date);
-      next.setDate(1);
-      next.setMonth(next.getMonth() + 1);
-      setDisplayDate(next);
-    },
-    [setDisplayDate],
-  );
+  const { knobProps, fullWidthMode, prevMonthDate, handleNavigate, handleSetDisplayForPrev } = useDualCalendarLayout({
+    displayDate,
+    setDisplayDate,
+    navigateMonth,
+  });
 
   if (!fullWidthMode) {
     return (
@@ -320,35 +254,23 @@ export const MultiDatePicker = <
   props: MultiDatePickerProps<TParentData, TName, TFieldValidator, TFormValidator, TData>,
 ) => {
   const hydrationTouch = useTouchSurface();
+  const bound = useBoundField(props, isEmptyDates);
   const {
     defaultValue,
     value: valueProp,
     onChange,
-    form,
     placeholder = t('Select dates'),
     minDate,
     maxDate,
     disabled,
     readOnly,
     limit = 5,
-    mode,
-    name,
-    preserveValue,
-    validators,
     label,
-    labelProps,
-    error: errorProp,
-    helperText,
     required,
     size,
-    onBlur: _onBlur,
-    skeleton,
-    compact,
-    id: idProp,
-  } = useProps(props);
-
-  const { resolvedForm, knobProps, id } = useFormField({ form, id: idProp, compact });
-  const resolvedValidators = useResolvedValidators(required, validators, label, name, isEmptyDates);
+    knobProps,
+    id,
+  } = bound;
   // SAFETY: knobProps.sizeToken is always one of the size token names
   const resolvedSize = (size ?? knobProps.sizeToken) as SizeTokens;
   const visualHeight = getFieldHeight(resolvedSize, 1, hydrationTouch);
@@ -510,88 +432,34 @@ export const MultiDatePicker = <
     );
   };
 
-  // Render skeleton placeholder (after all hooks)
-  if (skeleton) {
-    return (
-      <FieldLayout
-        id={id}
-        label={label}
-        size={size}
-        knobProps={knobProps}>
-        <InputParts size={resolvedSize}>
-          <Skeleton
-            variant="rounded"
-            width="100%"
-            height={visualHeight}
-            data-multidate-skeleton=""
-          />
-        </InputParts>
-      </FieldLayout>
-    );
-  }
-
-  if (resolvedForm == null || name == null || name === '') {
-    return (
-      <FieldLayout
-        id={id}
-        label={label}
-        labelProps={labelProps}
-        error={errorProp}
-        helperText={helperText}
-        required={required}
-        size={size}
-        knobProps={knobProps}
-        // FieldLayout owns the dimWhole assembly dim (keepLabel pins
-        // the sibling label/helper readable) — it needs the disabled state.
-        disabled={disabled}>
-        <InputParts size={size ?? knobProps.sizeToken}>
-          {renderPopover(Boolean(errorProp), undefined, onChange)}
-        </InputParts>
-      </FieldLayout>
-    );
-  }
-
   return (
-    <Field
-      defaultValue={defaultValue}
-      form={resolvedForm}
-      mode={mode}
-      name={name}
-      preserveValue={preserveValue}
-      validators={resolvedValidators}>
-      {(field) => {
-        const resolvedError = getFieldError(field, errorProp);
-
-        return (
-          <>
-            {/* Form branch displays from `selectedDates` — keep it synced to
-                the live field value (late seeds / programmatic updates). */}
-            <FieldValueSync
-              value={field.state.value}
-              onSync={adoptExternalValue}
+    <PickerFieldShell<Date[]>
+      bound={bound}
+      inputSize={resolvedSize}
+      renderSkeleton={() => (
+        <FieldLayout
+          id={id}
+          label={label}
+          size={size}
+          knobProps={knobProps}>
+          <InputParts size={resolvedSize}>
+            <Skeleton
+              variant="rounded"
+              width="100%"
+              height={visualHeight}
+              data-multidate-skeleton=""
             />
-            <FieldLayout
-              id={id}
-              label={label}
-              labelProps={labelProps}
-              error={resolvedError}
-              helperText={helperText}
-              required={required}
-              size={size}
-              knobProps={knobProps}
-              // See standalone branch — FieldLayout carries dimWhole.
-              disabled={disabled}>
-              <InputParts size={size ?? knobProps.sizeToken}>
-                {renderPopover(
-                  Boolean(resolvedError),
-                  mergeFieldHandler(field, 'handleBlur', _onBlur),
-                  mergeFieldHandler(field, 'handleChange'),
-                )}
-              </InputParts>
-            </FieldLayout>
-          </>
-        );
-      }}
-    </Field>
+          </InputParts>
+        </FieldLayout>
+      )}
+      standaloneChange={onChange}
+      renderSync={(value) => (
+        <FieldValueSync
+          value={value}
+          onSync={adoptExternalValue}
+        />
+      )}
+      renderControl={renderPopover}
+    />
   );
 };

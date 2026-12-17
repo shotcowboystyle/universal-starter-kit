@@ -8,7 +8,7 @@ on:
 
 jobs:
   lint-and-check:
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -40,11 +40,8 @@ jobs:
       - name: Lint GitHub Actions
         uses: raven-actions/actionlint@v2
 
-      - name: Knip
-        run: pnpm knip
-
   secrets-scan:
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -58,7 +55,7 @@ jobs:
           GITLEAKS_CONFIG: .config/gitleaks.toml
 
   build-and-test:
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-latest
     needs: [lint-and-check]
     environment: development
     steps:
@@ -87,7 +84,16 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           NODE_ENV: ${{ vars.NODE_ENV }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
-        run: pnpm test
+        run: pnpm test --continue
+
+      # Fallow's CRAP scores read the merged vitest coverage, so it runs after the tests.
+      - name: Merge Coverage
+        if: ${{ !cancelled() }}
+        run: pnpm coverage:merge
+
+      - name: Fallow
+        if: ${{ !cancelled() }}
+        run: pnpm fallow
 
       - name: Upload coverage reports to Codecov
         uses: codecov/codecov-action@v5

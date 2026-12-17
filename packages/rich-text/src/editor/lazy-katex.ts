@@ -64,8 +64,3 @@ export const mountKatexHtml = (container: HTMLElement, html: string): void => {
   }
   container.replaceChildren(...[...doc.body.childNodes].map((node) => document.importNode(node, true)));
 };
-
-/** Test seam: reset the cached library promise */
-export const resetKatexForTesting = (): void => {
-  katexPromise = null;
-};

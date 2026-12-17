@@ -112,14 +112,18 @@ export const hexToRgb = (hex: string): { r: number; g: number; b: number } | nul
   return { r: parsed.r, g: parsed.g, b: parsed.b };
 };
 
-export const rgbToHsv = (r: number, g: number, b: number) => {
+/** Channels scaled to 0-1 plus their max, min and spread: the shared first step of RGB to HSV/HSL. */
+export const rgbExtent = (r: number, g: number, b: number) => {
   const r1 = r / 255;
   const g1 = g / 255;
   const b1 = b / 255;
-
   const max = Math.max(r1, g1, b1);
   const min = Math.min(r1, g1, b1);
-  const d = max - min;
+  return { r1, g1, b1, max, min, d: max - min };
+};
+
+export const rgbToHsv = (r: number, g: number, b: number) => {
+  const { r1, g1, b1, max, d } = rgbExtent(r, g, b);
 
   let h = 0;
   const s = max === 0 ? 0 : (d / max) * 100;

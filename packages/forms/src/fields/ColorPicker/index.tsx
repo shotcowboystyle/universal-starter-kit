@@ -11,11 +11,12 @@ import { Field, FieldLayout } from '../../FieldLayout';
 import type { FormFieldProps } from '../../FieldLayout';
 import { Input as InputParts } from '../../InputParts';
 import { t } from '../../shared/t';
+import { useStandaloneValue } from '../../shared/use-standalone-value';
 import { getFieldError, mergeFieldHandler, useFormField, useResolvedValidators } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
 import type { FieldComponentProps, Validator } from '../../types';
 
-import { hexAlphaByte, hexToHsv, hexToRgb, hsvToHex, normalizeHex, parseHex, rgbToHex } from './color';
+import { hexAlphaByte, hexToHsv, hexToRgb, hsvToHex, normalizeHex, parseHex, rgbExtent, rgbToHex } from './color';
 import {
   AlphaStrip,
   CHIP_PX,
@@ -105,37 +106,31 @@ const useThemePresetColors = (): string[] => {
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
-const rgbToHsl = (r: number, g: number, b: number) => {
-  const r1 = r / 255;
-  const g1 = g / 255;
-  const b1 = b / 255;
-  const max = Math.max(r1, g1, b1);
-  const min = Math.min(r1, g1, b1);
-  const d = max - min;
-  let h = 0;
-  let s = 0;
-  const l = (max + min) / 2;
-
-  if (d !== 0) {
-    s = d / (1 - Math.abs(2 * l - 1));
-    switch (max) {
-      case r1: {
-        h = ((g1 - b1) / d + (g1 < b1 ? 6 : 0)) * 60;
-        break;
-      }
-      case g1: {
-        h = ((b1 - r1) / d + 2) * 60;
-        break;
-      }
-      default: {
-        h = ((r1 - g1) / d + 4) * 60;
-        break;
-      }
+/** Hue in degrees (0–360) from the channel extent; the dominant channel picks the sector. */
+const hueFromExtent = ({ r1, g1, b1, max, d }: ReturnType<typeof rgbExtent>): number => {
+  switch (max) {
+    case r1: {
+      return ((g1 - b1) / d + (g1 < b1 ? 6 : 0)) * 60;
+    }
+    case g1: {
+      return ((b1 - r1) / d + 2) * 60;
+    }
+    default: {
+      return ((r1 - g1) / d + 4) * 60;
     }
   }
+};
 
+const rgbToHsl = (r: number, g: number, b: number) => {
+  const extent = rgbExtent(r, g, b);
+  const { max, min, d } = extent;
+  const l = (max + min) / 2;
+  if (d === 0) {
+    return { h: 0, s: 0, l: Math.round(l * 100) };
+  }
+  const s = d / (1 - Math.abs(2 * l - 1));
   return {
-    h: Math.round(h),
+    h: Math.round(hueFromExtent(extent)),
     s: Math.round(s * 100),
     l: Math.round(l * 100),
   };
@@ -330,68 +325,139 @@ const panelSizeMap = new Map([
 const unrecognizedColorError = (format: ColorFormat): string =>
   t('Color must be a recognized {{format}} value', { format: format.toUpperCase() });
 
-const ColorBody = ({
-  hue,
-  saturation,
-  value,
-  alpha,
-  selectedColor,
-  showAlpha,
-  presetColors,
-  onChangeHue,
-  onChangeSV,
-  onChangeAlpha,
-  onHexInput,
-  onSelectPreset,
-}: ColorBodyProps) => {
-  const { knobProps } = useResolvedKnobs({ compact: true });
-  const panelSize = panelSizeMap.get(knobProps.size) ?? 192;
-  const previewSize = SWATCH_PX.get(knobProps.size) ?? 24;
+type EyeDropperCtor = new () => { open: () => Promise<{ sRGBHex: string }> };
+
+const hasEyeDropperApi = (): boolean => typeof window !== 'undefined' && 'EyeDropper' in window;
+
+/** Open the browser EyeDropper; resolves null when unsupported or the user cancels. */
+const pickWithEyeDropper = async (): Promise<string | null> => {
+  if (typeof window === 'undefined' || !('EyeDropper' in window)) {
+    return null;
+  }
+  try {
+    // SAFETY: `'EyeDropper' in window` was checked above; the DOM lib does not type the EyeDropper API yet
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see the SAFETY note above
+    const { EyeDropper } = window as Window & { EyeDropper: EyeDropperCtor };
+    const result = await new EyeDropper().open();
+    return result.sRGBHex.toUpperCase();
+  } catch {
+    // user cancelled
+    return null;
+  }
+};
+
+/** Parse typed hex text into the committed hex plus an alpha byte when 8 digits were typed. */
+const parseHexDraft = (text: string): { hex: string; alpha: number | undefined } | null => {
+  const normalized = text.startsWith('#') ? text : `#${text}`;
+  const parsed = parseHex(normalized);
+  if (!parsed) {
+    return null;
+  }
+  const hasAlphaByte = normalized.slice(1).length === 8;
+  return { hex: rgbToHex(parsed.r, parsed.g, parsed.b), alpha: hasAlphaByte ? parsed.alpha : undefined };
+};
+
+/** The hex text box draft: mirrors the committed color unless the user is mid-edit. */
+const useHexDraft = (selectedColor: string, onHexInput: ColorBodyProps['onHexInput']) => {
   const [hexInputValue, setHexInputValue] = useState(selectedColor);
   const [hexEditing, setHexEditing] = useState(false);
+  // oxlint-disable-next-line react-doctor/no-derived-state-effect -- mirrors the committed color into the draft once editing stops
   useEffect(() => {
     // Don't rewrite the field while the user is typing — a partial entry like
     // "#112" would commit as a 3-digit hex and clobber the rest of the input.
     if (hexEditing) {
       return;
     }
-    // oxlint-disable-next-line react/set-state-in-effect, react-doctor/no-chain-state-updates -- mirrors the committed color into the hex draft only once the user stops editing
+    // oxlint-disable-next-line react/set-state-in-effect, react-doctor/no-chain-state-updates, react-doctor/no-derived-state -- mirrors the committed color into the hex draft only once the user stops editing
     setHexInputValue(selectedColor);
   }, [selectedColor, hexEditing]);
 
   const handleHexChange = useCallback(
     (text: string) => {
       setHexInputValue(text);
-      const normalized = text.startsWith('#') ? text : `#${text}`;
-      const parsed = parseHex(normalized);
-      if (!parsed) {
-        return;
+      const draft = parseHexDraft(text);
+      if (draft) {
+        onHexInput(draft.hex, draft.alpha);
       }
-      const digits = normalized.startsWith('#') ? normalized.slice(1) : normalized;
-      const hasAlphaByte = digits.length === 8;
-      onHexInput(rgbToHex(parsed.r, parsed.g, parsed.b), hasAlphaByte ? parsed.alpha : undefined);
     },
     [onHexInput],
   );
+  return { hexInputValue, setHexEditing, handleHexChange };
+};
+
+const ColorBodyPickers = ({
+  hue,
+  saturation,
+  value,
+  alpha,
+  showAlpha,
+  panelSize,
+  onChangeHue,
+  onChangeSV,
+  onChangeAlpha,
+}: Pick<
+  ColorBodyProps,
+  'hue' | 'saturation' | 'value' | 'alpha' | 'showAlpha' | 'onChangeHue' | 'onChangeSV' | 'onChangeAlpha'
+> & { panelSize: number }) => {
+  const { knobProps } = useResolvedKnobs({ compact: true });
+  return (
+    <XStack
+      {...knobProps.gap}
+      alignItems="stretch">
+      <SaturationPanel
+        hue={hue}
+        saturation={saturation}
+        value={value}
+        onChangeSV={onChangeSV}
+        size={panelSize}
+      />
+      <HueStrip
+        hue={hue}
+        onChangeHue={onChangeHue}
+        height={panelSize}
+        orientation="vertical"
+      />
+      {showAlpha && (
+        <AlphaStrip
+          hue={hue}
+          saturation={saturation}
+          value={value}
+          alpha={alpha}
+          onChangeAlpha={onChangeAlpha}
+          height={panelSize}
+          orientation="vertical"
+        />
+      )}
+    </XStack>
+  );
+};
+
+const ColorBody = (props: ColorBodyProps) => {
+  const {
+    hue,
+    saturation,
+    value,
+    alpha,
+    selectedColor,
+    showAlpha,
+    presetColors,
+    onChangeHue,
+    onChangeSV,
+    onChangeAlpha,
+    onHexInput,
+    onSelectPreset,
+  } = props;
+  const { knobProps } = useResolvedKnobs({ compact: true });
+  const panelSize = panelSizeMap.get(knobProps.size) ?? 192;
+  const previewSize = SWATCH_PX.get(knobProps.size) ?? 24;
+  const { hexInputValue, setHexEditing, handleHexChange } = useHexDraft(selectedColor, onHexInput);
 
   const handleEyeDropper = useCallback(async () => {
-    if (typeof window !== 'undefined' && 'EyeDropper' in window) {
-      try {
-        // SAFETY: `'EyeDropper' in window` was checked above; the DOM lib does not type the EyeDropper API yet
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see the SAFETY note above
-        const { EyeDropper } = window as Window & {
-          EyeDropper: new () => { open: () => Promise<{ sRGBHex: string }> };
-        };
-        const eyeDropper = new EyeDropper();
-        const result = await eyeDropper.open();
-        onHexInput(result.sRGBHex.toUpperCase());
-      } catch {
-        // user cancelled
-      }
+    const picked = await pickWithEyeDropper();
+    if (picked !== null) {
+      onHexInput(picked);
     }
   }, [onHexInput]);
-
-  const hasEyeDropper = typeof window !== 'undefined' && 'EyeDropper' in window;
 
   return (
     <YStack
@@ -399,34 +465,17 @@ const ColorBody = ({
       {...knobProps.panelPadding}
       data-testid="color-picker-panel"
       data-dismiss-class="compose">
-      <XStack
-        {...knobProps.gap}
-        alignItems="stretch">
-        <SaturationPanel
-          hue={hue}
-          saturation={saturation}
-          value={value}
-          onChangeSV={onChangeSV}
-          size={panelSize}
-        />
-        <HueStrip
-          hue={hue}
-          onChangeHue={onChangeHue}
-          height={panelSize}
-          orientation="vertical"
-        />
-        {showAlpha && (
-          <AlphaStrip
-            hue={hue}
-            saturation={saturation}
-            value={value}
-            alpha={alpha}
-            onChangeAlpha={onChangeAlpha}
-            height={panelSize}
-            orientation="vertical"
-          />
-        )}
-      </XStack>
+      <ColorBodyPickers
+        hue={hue}
+        saturation={saturation}
+        value={value}
+        alpha={alpha}
+        showAlpha={showAlpha}
+        panelSize={panelSize}
+        onChangeHue={onChangeHue}
+        onChangeSV={onChangeSV}
+        onChangeAlpha={onChangeAlpha}
+      />
 
       <PresetSwatches
         presetColors={presetColors}
@@ -468,7 +517,7 @@ const ColorBody = ({
             />
           </InputParts.Box>
         </InputParts>
-        {hasEyeDropper && (
+        {hasEyeDropperApi() && (
           <Button
             size={knobProps.sizeToken}
             chromeless
@@ -518,66 +567,43 @@ const describedByFor = (id: string | undefined, helperText: string | undefined, 
   return ids.length > 0 ? ids.join(' ') : undefined;
 };
 
-const ColorPickerControl = ({
+const CLOSING_PANEL_SELECTOR = '[data-testid="floating-panel-viewport"]';
+
+/** Focus can still be parked on a control inside the closing panel while it animates out. */
+const isInClosingPanel = (active: Element): boolean =>
+  active instanceof HTMLElement && !!active.closest(CLOSING_PANEL_SELECTOR);
+
+const isFocusLost = (active: Element | null): boolean =>
+  !active || active === document.body || isInClosingPanel(active);
+
+const refocusTriggerIfFocusLost = (trigger: TamaguiElement | null): void => {
+  if (isFocusLost(document.activeElement) && trigger instanceof HTMLElement) {
+    trigger.querySelector('input')?.focus();
+  }
+};
+
+/** Picker state: committed color, HSV and alpha, adopting the controlled `value` prop. */
+const useColorPickerState = ({
   value,
   format,
   showAlpha,
-  presetColors,
-  placeholder,
-  disabled,
-  readOnly,
-  inputProps,
-  hasError,
-  required,
-  id,
-  hasLabel,
-  a11yLabel,
-  helperText,
   onValueChange,
-  onBlurControl,
-}: ColorPickerControlProps) => {
-  const { knobProps } = useResolvedKnobs();
-  const [open, setOpen] = useState(false);
+}: Pick<ColorPickerControlProps, 'value' | 'format' | 'showAlpha' | 'onValueChange'>) => {
   const parsedInitial = parseColorValue(value, format);
   const initialColor = parsedInitial.hex;
   const [selectedColor, setSelectedColor] = useState<string>(initialColor);
   const [hsv, setHsv] = useState(() => hexToHsv(initialColor || '#000000'));
   const [alpha, setAlpha] = useState(parsedInitial.alpha);
-  const popoverRef = useRef<Popover>(null);
-  const triggerRef = useRef<TamaguiElement>(null);
-
-  // Return focus to the trigger when the panel closes (Escape / outside click),
-  // so keyboard users are not dropped back to the top of the document.
-  const restoreTriggerFocus = useCallback(() => {
-    if (!isWeb || typeof document === 'undefined') {
-      return;
-    }
-    requestAnimationFrame(() => {
-      const active = document.activeElement;
-      // Focus can still be parked on a control inside the closing panel while
-      // it animates out — treat that the same as focus already being lost.
-      const inClosingPanel =
-        active instanceof HTMLElement && !!active.closest('[data-testid="floating-panel-viewport"]');
-      if (active && active !== document.body && !inClosingPanel) {
-        return;
-      }
-      if (triggerRef.current instanceof HTMLElement) {
-        triggerRef.current.querySelector('input')?.focus();
-      }
-    });
-  }, []);
 
   useEffect(() => {
     const parsed = parseColorValue(value, format);
     if (parsed.hex !== selectedColor) {
-      // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- adopts the controlled `value` prop into picker state; local edits must not round-trip through it
       setSelectedColor(parsed.hex);
       if (parsed.hex) {
         setHsv(hexToHsv(parsed.hex));
       }
     }
     if (parsed.alpha !== alpha) {
-      // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- see setSelectedColor above
       setAlpha(parsed.alpha);
     }
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- sync only on prop changes; re-running on local selectedColor/alpha edits would snap lossy (hsl) picks back to the parsed prop
@@ -610,9 +636,8 @@ const ColorPickerControl = ({
   const handleHexInput = useCallback(
     (hex: string, nextAlpha?: number) => {
       const normalized = normalizeHex(hex);
-      const newHsv = hexToHsv(normalized);
       const resolvedAlpha = nextAlpha ?? alpha;
-      setHsv(newHsv);
+      setHsv(hexToHsv(normalized));
       setSelectedColor(normalized);
       if (nextAlpha !== undefined) {
         setAlpha(nextAlpha);
@@ -649,48 +674,97 @@ const ColorPickerControl = ({
     [format, onValueChange, selectedColor, showAlpha],
   );
 
-  const colorContent = (
-    <ColorBody
-      hue={hsv.h}
-      saturation={hsv.s}
-      value={hsv.v}
-      alpha={alpha}
-      selectedColor={selectedColor}
-      showAlpha={showAlpha}
-      presetColors={presetColors}
-      onChangeHue={handleChangeHue}
-      onChangeSV={handleChangeSV}
-      onChangeAlpha={handleAlphaChange}
-      onHexInput={handleHexInput}
-      onSelectPreset={handleSelectPreset}
-    />
+  return {
+    selectedColor,
+    hsv,
+    alpha,
+    handleChangeHue,
+    handleChangeSV,
+    handleHexInput,
+    handleSelectPreset,
+    handleClear,
+    handleAlphaChange,
+  };
+};
+
+const ReadOnlyColorControl = ({
+  displayValue,
+  placeholder,
+  required,
+  hasError,
+}: Pick<ColorPickerControlProps, 'placeholder' | 'required' | 'hasError'> & { displayValue: string }) => {
+  const { knobProps } = useResolvedKnobs();
+  const chipPx = CHIP_PX.get(knobProps.size) ?? 18;
+  return (
+    <InputParts.Box theme={hasError ? 'error' : undefined}>
+      <View
+        paddingInlineStart="$2"
+        alignSelf="center">
+        <View
+          width={chipPx}
+          height={chipPx}
+          borderRadius={binaryRadius(knobProps.pointy, chipPx)}
+          borderWidth={1}
+          borderColor="$color10"
+          backgroundColor={displayValue || 'transparent'}
+        />
+      </View>
+      <InputParts.Area
+        value={displayValue}
+        readOnly
+        placeholder={placeholder}
+        aria-readonly="true"
+        aria-required={required ?? undefined}
+        aria-invalid={hasError || undefined}
+      />
+    </InputParts.Box>
   );
+};
+
+const ColorPickerControl = (props: ColorPickerControlProps) => {
+  const {
+    value,
+    format,
+    showAlpha,
+    presetColors,
+    placeholder,
+    disabled,
+    readOnly,
+    inputProps,
+    hasError,
+    required,
+    id,
+    hasLabel,
+    a11yLabel,
+    helperText,
+    onValueChange,
+    onBlurControl,
+  } = props;
+  const [open, setOpen] = useState(false);
+  const state = useColorPickerState({ value, format, showAlpha, onValueChange });
+  const { selectedColor } = state;
+  const popoverRef = useRef<Popover>(null);
+  const triggerRef = useRef<TamaguiElement>(null);
+
+  // Return focus to the trigger when the panel closes (Escape / outside click),
+  // so keyboard users are not dropped back to the top of the document.
+  const restoreTriggerFocus = useCallback(() => {
+    if (!isWeb || typeof document === 'undefined') {
+      return;
+    }
+    requestAnimationFrame(() => {
+      refocusTriggerIfFocusLost(triggerRef.current);
+    });
+  }, []);
 
   if (readOnly) {
-    const displayValue = value || selectedColor || placeholder;
     return (
-      <InputParts.Box theme={hasError ? 'error' : undefined}>
-        <View
-          paddingInlineStart="$2"
-          alignSelf="center">
-          <View
-            width={CHIP_PX.get(knobProps.size) ?? 18}
-            height={CHIP_PX.get(knobProps.size) ?? 18}
-            borderRadius={binaryRadius(knobProps.pointy, CHIP_PX.get(knobProps.size) ?? 18)}
-            borderWidth={1}
-            borderColor="$color10"
-            backgroundColor={displayValue || 'transparent'}
-          />
-        </View>
-        <InputParts.Area
-          value={displayValue}
-          readOnly
-          placeholder={placeholder}
-          aria-readonly="true"
-          aria-required={required ?? undefined}
-          aria-invalid={hasError || undefined}
-        />
-      </InputParts.Box>
+      <ReadOnlyColorControl
+        displayValue={value || selectedColor || placeholder}
+        placeholder={placeholder}
+        required={required}
+        hasError={hasError}
+      />
     );
   }
 
@@ -722,7 +796,7 @@ const ColorPickerControl = ({
           value={value || selectedColor}
           placeholder={placeholder}
           disabled={disabled}
-          onReset={handleClear}
+          onReset={state.handleClear}
           onButtonPress={() => {
             if (!disabled) {
               setOpen(true);
@@ -739,8 +813,76 @@ const ColorPickerControl = ({
           inputProps={inputProps}
         />
       }>
-      {colorContent}
+      <ColorBody
+        hue={state.hsv.h}
+        saturation={state.hsv.s}
+        value={state.hsv.v}
+        alpha={state.alpha}
+        selectedColor={selectedColor}
+        showAlpha={showAlpha}
+        presetColors={presetColors}
+        onChangeHue={state.handleChangeHue}
+        onChangeSV={state.handleChangeSV}
+        onChangeAlpha={state.handleAlphaChange}
+        onHexInput={state.handleHexInput}
+        onSelectPreset={state.handleSelectPreset}
+      />
     </ColorPickerPopoverShell>
+  );
+};
+
+type FieldLayoutProps = ComponentProps<typeof FieldLayout>;
+type LayoutKnobProps = NonNullable<FieldLayoutProps['knobProps']>;
+
+interface ColorFieldViewProps {
+  layout: Pick<FieldLayoutProps, 'id' | 'label' | 'labelProps' | 'helperText' | 'required' | 'size' | 'disabled'> & {
+    knobProps: LayoutKnobProps;
+  };
+  control: Pick<
+    ColorPickerControlProps,
+    'format' | 'showAlpha' | 'presetColors' | 'placeholder' | 'disabled' | 'readOnly' | 'inputProps'
+  >;
+  value: string;
+  error: FieldLayoutProps['error'];
+  onLayoutBlur: FieldLayoutProps['onBlur'];
+  onValueChange: (value: string) => void;
+  onBlurControl: () => void;
+}
+
+/** Layout + control shared by the standalone and form-bound ColorPicker. */
+const ColorFieldView = ({
+  layout,
+  control,
+  value,
+  error,
+  onLayoutBlur,
+  onValueChange,
+  onBlurControl,
+}: ColorFieldViewProps) => {
+  const parsed = parseColorValue(value, control.format);
+  const formatError = value.trim() && !parsed.isValid ? unrecognizedColorError(control.format) : undefined;
+  const { label } = layout;
+  return (
+    <FieldLayout
+      {...layout}
+      error={error ?? formatError}
+      onBlur={onLayoutBlur}>
+      <InputParts size={layout.size ?? layout.knobProps.sizeToken}>
+        <ColorPickerControl
+          {...control}
+          value={value}
+          hasError={Boolean(error) || formatError !== undefined}
+          required={layout.required}
+          id={layout.id}
+          hasLabel={Boolean(label)}
+          // oxlint-disable-next-line anti-slop/no-runtime-typeof -- label is a ReactNode; only a plain string can serve as the native announcement
+          a11yLabel={typeof label === 'string' ? label : undefined}
+          helperText={layout.helperText}
+          onValueChange={onValueChange}
+          onBlurControl={onBlurControl}
+        />
+      </InputParts>
+    </FieldLayout>
   );
 };
 
@@ -790,41 +932,19 @@ export const ColorPicker = <
   const themePresets = useThemePresetColors();
   const presetColors = presetColorsProp ?? themePresets;
 
-  // Canonical `onChange` and the alias `onValueChange` both fire from a
-  // single emit per change (same reconciliation as Switch).
-  const emitValueChange = useCallback(
-    (newValue: string) => {
-      onChange?.(newValue);
-      onValueChange?.(newValue);
-    },
-    [onChange, onValueChange],
-  );
-
   const { resolvedForm, knobProps, id } = useFormField({ form, id: idProp, compact });
   const resolvedValidators = useResolvedValidators(required, validators, label, name);
-  const [standaloneValue, setStandaloneValue] = useState<string>(() => {
-    // SAFETY: a ColorPicker field stores its serialized color string, or nothing before a pick
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see the SAFETY note above
-    const seed = controlledValue ?? (defaultValue as string | undefined);
-    return seed ?? '';
+  // SAFETY: a ColorPicker field stores its serialized color string, or nothing before a pick
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see the SAFETY note above
+  const seed = controlledValue ?? (defaultValue as string | undefined);
+  // Canonical `onChange` and the alias `onValueChange` both fire from a
+  // single emit per change (same reconciliation as Switch).
+  const { standaloneValue, handleStandaloneChange, emitValueChange } = useStandaloneValue({
+    controlledValue,
+    initial: seed ?? '',
+    onChange,
+    onValueChange,
   });
-
-  // Sync internal state when controlled value changes
-  useEffect(() => {
-    if (controlledValue !== undefined) {
-      // oxlint-disable-next-line react/set-state-in-effect -- adopts the controlled `value` prop into display state
-      setStandaloneValue(controlledValue);
-    }
-  }, [controlledValue]);
-
-  // Combined handler for standalone mode
-  const handleStandaloneChange = useCallback(
-    (newValue: string) => {
-      setStandaloneValue(newValue);
-      emitValueChange(newValue);
-    },
-    [emitValueChange],
-  );
 
   // Render skeleton placeholder
   if (skeleton) {
@@ -853,52 +973,24 @@ export const ColorPicker = <
     );
   }
 
-  if (!resolvedForm || name === undefined || name === '') {
-    const effectiveValue = controlledValue ?? standaloneValue;
-    const parsedStandalone = parseColorValue(effectiveValue, _format);
-    const standaloneFormatError =
-      effectiveValue.trim() && !parsedStandalone.isValid ? unrecognizedColorError(_format) : undefined;
+  const layout = { id, label, labelProps, helperText, required, size, knobProps, disabled };
+  const control = { format: _format, showAlpha, presetColors, placeholder, disabled, readOnly, inputProps };
 
+  if (!resolvedForm || name === undefined || name === '') {
     return (
-      <FieldLayout
-        id={id}
-        label={label}
-        labelProps={labelProps}
-        error={errorProp ?? standaloneFormatError}
-        helperText={helperText}
-        required={required}
-        size={size}
-        knobProps={knobProps}
-        onBlur={onBlur}
-        // FieldLayout owns the dimWhole assembly dim (keepLabel pins
-        // the sibling label/helper readable) — it needs the disabled state.
-        disabled={disabled}>
-        <InputParts size={size ?? knobProps.sizeToken}>
-          <ColorPickerControl
-            value={effectiveValue}
-            format={_format}
-            showAlpha={showAlpha}
-            presetColors={presetColors}
-            placeholder={placeholder}
-            disabled={disabled}
-            readOnly={readOnly}
-            inputProps={inputProps}
-            hasError={Boolean(errorProp) || standaloneFormatError !== undefined}
-            id={id}
-            hasLabel={Boolean(label)}
-            // oxlint-disable-next-line anti-slop/no-runtime-typeof -- label is a ReactNode; only a plain string can serve as the native announcement
-            a11yLabel={typeof label === 'string' ? label : undefined}
-            helperText={helperText}
-            onValueChange={handleStandaloneChange}
-            required={required}
-            onBlurControl={() => {
-              // SAFETY: a panel close has no DOM FocusEvent; FieldLayout blur handlers never read the event
-              // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see the SAFETY note above
-              onBlur?.(undefined as never);
-            }}
-          />
-        </InputParts>
-      </FieldLayout>
+      <ColorFieldView
+        layout={layout}
+        control={control}
+        value={controlledValue ?? standaloneValue}
+        error={errorProp}
+        onLayoutBlur={onBlur}
+        onValueChange={handleStandaloneChange}
+        onBlurControl={() => {
+          // SAFETY: a panel close has no DOM FocusEvent; FieldLayout blur handlers never read the event
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see the SAFETY note above
+          onBlur?.(undefined as never);
+        }}
+      />
     );
   }
 
@@ -910,58 +1002,25 @@ export const ColorPicker = <
       name={name}
       preserveValue={preserveValue}
       validators={resolvedValidators}>
-      {(field) => {
-        const resolvedError = getFieldError(field, errorProp);
-        // SAFETY: a ColorPicker field stores its serialized color string, or nothing before a pick
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see the SAFETY note above
-        const fieldValue = (field.state.value as string | undefined) ?? '';
-        const parsedField = parseColorValue(fieldValue, _format);
-        const fieldFormatError =
-          fieldValue.trim() && !parsedField.isValid ? unrecognizedColorError(_format) : undefined;
-
-        return (
-          <FieldLayout
-            id={id}
-            label={label}
-            labelProps={labelProps}
-            error={resolvedError ?? fieldFormatError}
-            helperText={helperText}
-            required={required}
-            size={size}
-            knobProps={knobProps}
-            onBlur={mergeFieldHandler(field, 'handleBlur', onBlur)}
-            // See standalone branch — FieldLayout carries dimWhole.
-            disabled={disabled}>
-            <InputParts size={size ?? knobProps.sizeToken}>
-              <ColorPickerControl
-                value={fieldValue}
-                format={_format}
-                showAlpha={showAlpha}
-                presetColors={presetColors}
-                placeholder={placeholder}
-                disabled={disabled}
-                readOnly={readOnly}
-                inputProps={inputProps}
-                hasError={Boolean(resolvedError) || fieldFormatError !== undefined}
-                id={id}
-                hasLabel={Boolean(label)}
-                // oxlint-disable-next-line anti-slop/no-runtime-typeof -- label is a ReactNode; only a plain string can serve as the native announcement
-                a11yLabel={typeof label === 'string' ? label : undefined}
-                helperText={helperText}
-                onValueChange={(newValue) => {
-                  // SAFETY: the picker only emits serialized color strings, which is this field's value type
-                  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- TData is a deferred generic; the picker only emits strings
-                  field.handleChange(newValue as TData);
-                  // Form mode also notifies user callbacks (family norm).
-                  emitValueChange(newValue);
-                }}
-                required={required}
-                onBlurControl={mergeFieldHandler(field, 'handleBlur', onBlur)}
-              />
-            </InputParts>
-          </FieldLayout>
-        );
-      }}
+      {(field) => (
+        <ColorFieldView
+          layout={layout}
+          control={control}
+          // SAFETY: a ColorPicker field stores its serialized color string, or nothing before a pick
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see the SAFETY note above
+          value={(field.state.value as string | undefined) ?? ''}
+          error={getFieldError(field, errorProp)}
+          onLayoutBlur={mergeFieldHandler(field, 'handleBlur', onBlur)}
+          onValueChange={(newValue) => {
+            // SAFETY: the picker only emits serialized color strings, which is this field's value type
+            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- TData is a deferred generic; the picker only emits strings
+            field.handleChange(newValue as TData);
+            // Form mode also notifies user callbacks (family norm).
+            emitValueChange(newValue);
+          }}
+          onBlurControl={mergeFieldHandler(field, 'handleBlur', onBlur)}
+        />
+      )}
     </Field>
   );
 };

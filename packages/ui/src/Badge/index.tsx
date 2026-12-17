@@ -238,19 +238,43 @@ const BadgeIndicatorNode = ({
 
 // ── Badge Component ───────────────────────────────────────────
 
-export const Badge = ({
-  children,
-  count,
-  max = 99,
-  showZero = false,
-  dot = false,
-  color = 'red',
-  position = 'top-right',
-  offset = NO_OFFSET,
-  visible = true,
-  compact,
-  accessibilityLabel,
-}: BadgeProps) => {
+const resolveBadgeView = ({
+  max,
+  dot,
+  standalone,
+  geometry,
+  ...state
+}: Parameters<typeof resolveBadgeState>[0] & {
+  standalone: boolean;
+  geometry: BadgeGeometry;
+}) => {
+  const { effectiveCount, overflowCount, shouldShow } = resolveBadgeState({ ...state, max, dot });
+  const overflowed = overflowCount !== undefined;
+  const painted = dot ? geometry.dot : geometry.capsule;
+  return {
+    shouldShow,
+    displayValue: overflowed ? `${normalizeMax(max)}+` : effectiveCount,
+    overflowLabel: overflowed ? String(overflowCount) : undefined,
+    painted,
+    // Material/Ant overlay: hang 50% off the corner. Standalone CounterLabel sits in flow.
+    overlap: standalone ? 0 : painted / 2,
+  };
+};
+
+export const Badge = (props: BadgeProps) => {
+  const {
+    children,
+    count,
+    max = 99,
+    showZero = false,
+    dot = false,
+    color = 'red',
+    position = 'top-right',
+    offset = NO_OFFSET,
+    visible = true,
+    compact,
+    accessibilityLabel,
+  } = props;
   const { t } = useTranslation();
   const isRTL = useDirection() === 'rtl';
   const { knobProps } = useResolvedKnobs({ component: 'Badge', compact });
@@ -258,23 +282,17 @@ export const Badge = ({
   const geometry = badgeGeometryMap.get(knobProps.sizeToken) ?? DEFAULT_GEOMETRY;
   // Degrade — hide counts/badges when a parent AsyncBoundary failed.
   const asyncCtx = useAsyncBoundary();
-  const cap = normalizeMax(max);
   const standalone = children == null;
-  const { effectiveCount, overflowCount, shouldShow } = resolveBadgeState({
+  const { shouldShow, displayValue, overflowLabel, painted, overlap } = resolveBadgeView({
     count,
     max,
     dot,
     showZero,
     visible,
     hideBadges: asyncCtx?.hideBadges === true,
+    standalone,
+    geometry,
   });
-  const overflowed = overflowCount !== undefined;
-  const displayValue = overflowed ? `${cap}+` : effectiveCount;
-  const painted = dot ? geometry.dot : geometry.capsule;
-  // Material/Ant overlay: hang 50% off the corner. Standalone CounterLabel sits in flow.
-  const overlap = standalone ? 0 : painted / 2;
-
-  const overflowLabel = overflowed ? String(overflowCount) : undefined;
   const a11yLabel = accessibilityLabel ?? (dot ? t('New activity') : overflowLabel);
 
   if (!shouldShow) {

@@ -80,32 +80,40 @@ const geoJsonPoint = JSON.stringify({
  * `{"lat","lng"}` parses as JSON but is not GeoJSON, so Leaflet adds nothing.
  * A FeatureCollection with a Point is what a GeoJSON reader can read back.
  */
-const geoJsonReads = (value: string): { lat: number; lng: number } | null => {
-  let parsed: unknown;
+interface GeoJsonFeature {
+  geometry?: { type?: unknown; coordinates?: unknown } | null;
+}
+
+interface GeoJsonDoc {
+  type?: unknown;
+  features?: unknown;
+}
+
+const parseJsonOrNull = (value: string): GeoJsonDoc | null => {
   try {
-    parsed = JSON.parse(value);
+    const parsed: GeoJsonDoc | null = JSON.parse(value);
+    return parsed;
   } catch {
     // Safe to continue: Leaflet's loader treats unparseable text as an empty field.
     return null;
   }
-  if (!(parsed instanceof Object) || !('type' in parsed) || !('features' in parsed)) {
-    return null;
-  }
-  if (parsed.type !== 'FeatureCollection' || !Array.isArray(parsed.features)) {
-    return null;
-  }
-  const features: readonly unknown[] = parsed.features;
-  for (const feature of features) {
-    const geometry = feature instanceof Object && 'geometry' in feature ? feature.geometry : null;
-    const isPoint = geometry instanceof Object && 'type' in geometry && geometry.type === 'Point';
-    const coordinates =
-      isPoint && 'coordinates' in geometry && Array.isArray(geometry.coordinates) ? geometry.coordinates : null;
-    if (coordinates !== null) {
-      const pair: readonly unknown[] = coordinates;
-      const [lng, lat] = pair;
-      if (isFiniteNumber(lng) && isFiniteNumber(lat)) {
-        return { lat, lng };
-      }
+};
+
+/** The `features` of a FeatureCollection, or an empty list for anything else. */
+const featuresOf = (doc: GeoJsonDoc | null): GeoJsonFeature[] =>
+  doc?.type === 'FeatureCollection' && Array.isArray(doc.features) ? doc.features : [];
+
+/** The [lng, lat] pair of a Point feature, or an empty list for any other shape. */
+const pointPairOf = (feature: GeoJsonFeature | null): unknown[] => {
+  const geometry = feature?.geometry;
+  return geometry?.type === 'Point' && Array.isArray(geometry.coordinates) ? geometry.coordinates : [];
+};
+
+const geoJsonReads = (value: string): { lat: number; lng: number } | null => {
+  for (const feature of featuresOf(parseJsonOrNull(value))) {
+    const [lng, lat] = pointPairOf(feature);
+    if (isFiniteNumber(lng) && isFiniteNumber(lat)) {
+      return { lat, lng };
     }
   }
   return null;

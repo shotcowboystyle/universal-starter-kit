@@ -1,4 +1,3 @@
-import { useCallback } from 'react';
 import { Image as TamaguiImage } from 'tamagui';
 
 import { ImageFrame } from './ImageFrame';
@@ -15,78 +14,101 @@ import type { ImageProps } from './types';
 
 export type { ImageProps } from './types';
 
-export const Image = ({
-  alt = '',
+type WebMediaProps = Pick<
+  ImageProps,
+  | 'alt'
+  | 'crossOrigin'
+  | 'decoding'
+  | 'objectPosition'
+  | 'onLoadEnd'
+  | 'onLoadStart'
+  | 'onProgress'
+  | 'referrerPolicy'
+  | 'sizes'
+  | 'srcSet'
+  | 'priority'
+> & {
+  loading: ImageProps['loading'];
+  src: string | undefined;
+  onError: ReturnType<typeof useImageStatus>['handleError'];
+  onLoad: ReturnType<typeof useImageStatus>['handleLoad'];
+  mediaProps: ReturnType<typeof mediaFillProps>;
+};
+
+const WebMedia = ({ priority, loading, onError, onLoad, mediaProps, ...imgProps }: WebMediaProps) => {
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, anti-slop/no-known-value-widening -- handlers are RN-shaped (ImageProps) but the underlying <img>/RN Image events differ; no shared event type exists to key this by
+  const loadHandlers: Record<string, unknown> = { onError, onLoad };
+  return (
+    <TamaguiImage
+      {...imgProps}
+      fetchPriority={priority ? 'high' : undefined}
+      loading={priority ? 'eager' : (loading ?? 'lazy')}
+      {...loadHandlers}
+      {...mediaProps}
+    />
+  );
+};
+
+/** React Native-only props the web <img> has no use for. */
+const withoutNativeOnly = ({
   blurRadius: _blurRadius,
   capInsets: _capInsets,
-  crossOrigin,
   defaultSource: _defaultSource,
   fadeDuration: _fadeDuration,
   loadingIndicatorSource: _loadingIndicatorSource,
-  objectFit: objectFitProp,
-  objectPosition,
-  onError,
-  onLoad,
-  onLoadEnd,
-  onLoadStart,
   onPartialLoad: _onPartialLoad,
-  onProgress,
   progressiveRenderingEnabled: _progressiveRenderingEnabled,
-  referrerPolicy,
   resizeMethod: _resizeMethod,
-  // oxlint-disable-next-line typescript/no-deprecated -- `source` is still a supported input (RN-style assets); useResolvedImageSource normalizes it with `src`
-  source: sourceProp,
-  src,
-  srcSet,
   svg: _svg,
   tintColor: _tintColor,
-  fill = false,
-  sizes,
-  loading: loadingProp,
-  priority,
-  placeholder = 'empty',
-  placeholderSrc,
-  fallback,
-  framed,
-  size,
-  compact = false,
-  groupPosition,
-  groupOrientation,
-  decoding = 'async',
-  onPress,
-  disabled,
-  width,
-  height,
-  aspectRatio,
-  borderRadius,
-  ...props
-}: ImageProps) => {
+  ...rest
+}: ImageProps) => rest;
+
+export const Image = (allProps: ImageProps) => {
+  const {
+    alt = '',
+    crossOrigin,
+    objectFit: objectFitProp,
+    objectPosition,
+    onError,
+    onLoad,
+    onLoadEnd,
+    onLoadStart,
+    onProgress,
+    referrerPolicy,
+    // oxlint-disable-next-line typescript/no-deprecated -- `source` is still a supported input (RN-style assets); useResolvedImageSource normalizes it with `src`
+    source: sourceProp,
+    src,
+    srcSet,
+    fill = false,
+    sizes,
+    loading: loadingProp,
+    priority,
+    placeholder = 'empty',
+    placeholderSrc,
+    fallback,
+    framed,
+    size,
+    compact = false,
+    groupPosition,
+    groupOrientation,
+    decoding = 'async',
+    onPress,
+    disabled,
+    width,
+    height,
+    aspectRatio,
+    borderRadius,
+    ...rest
+  } = allProps;
+  const props = withoutNativeOnly(rest);
   const { source, resolvedSrc } = useResolvedImageSource(sourceProp, src);
   const hasSource = Boolean(resolvedSrc) || isNumber(source);
   const thumbnail = hasThumbnailSize(size);
   const isFramed = framed ?? thumbnail;
   const objectFit = resolveObjectFit(objectFitProp, fill || thumbnail);
-  const loading = priority ? 'eager' : (loadingProp ?? 'lazy');
 
-  const [status, setStatus] = useImageStatus(hasSource, resolvedSrc);
-
-  const handleLoad = useCallback(
-    (event?: Parameters<NonNullable<ImageProps['onLoad']>>[0]) => {
-      setStatus('loaded');
-      onLoad?.(event);
-    },
-    [onLoad, setStatus],
-  );
-  const handleError = useCallback(
-    (error: Parameters<NonNullable<ImageProps['onError']>>[0]) => {
-      setStatus('error');
-      onError?.(error);
-    },
-    [onError, setStatus],
-  );
-
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, anti-slop/no-known-value-widening -- handlers are RN-shaped (ImageProps) but the underlying <img>/RN Image events differ; no shared event type exists to key this by
-  const loadHandlers: Record<string, unknown> = { onError: handleError, onLoad: handleLoad };
+  const { status, handleLoad, handleError } = useImageStatus(hasSource, resolvedSrc, { onLoad, onError });
 
   if (isEmptyImage({ hasSource, isFramed, fallback, fill, size })) {
     return null;
@@ -116,15 +138,15 @@ export const Image = ({
       fallback={fallback}
       {...props}>
       {hasSource && status !== 'error' ? (
-        <TamaguiImage
+        <WebMedia
           alt={alt}
           crossOrigin={crossOrigin}
           decoding={decoding}
-          fetchPriority={priority ? 'high' : undefined}
-          loading={loading}
-
+          priority={priority}
+          loading={loadingProp}
           objectPosition={objectPosition}
-          {...loadHandlers}
+          onError={handleError}
+          onLoad={handleLoad}
           onLoadEnd={onLoadEnd}
           onLoadStart={onLoadStart}
           onProgress={onProgress}
@@ -132,7 +154,7 @@ export const Image = ({
           sizes={sizes}
           src={resolvedSrc}
           srcSet={srcSet}
-          {...mediaFillProps({
+          mediaProps={mediaFillProps({
             fill,
             thumbnail,
             width,

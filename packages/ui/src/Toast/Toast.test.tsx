@@ -915,6 +915,38 @@ describe('Toast density moves padX and gap on the host', () => {
   });
 });
 
+const themeValue = (theme: Record<string, string> | undefined, token: string | undefined) => theme?.[token ?? ''] ?? '';
+
+/** Renders one toast on `scheme` and measures its action label against the frame it is painted on. */
+const paintedActionContrast = (intent: (typeof TOAST_INTENTS)[number], scheme: (typeof CONTRAST_SCHEMES)[number]) => {
+  renderWithProviders(
+    <ContrastScheme scheme={scheme}>
+      <AccentInkProbe />
+      <Toast
+        title="Archived"
+        intent={intent}
+        action={{ label: ACTION, onPress: () => {} }}
+        onDismiss={() => {}}
+      />
+    </ContrastScheme>,
+  );
+  // Non-accent intents ride their hue sub-theme; accent stays on base.
+  const theme = houseThemes[intent === 'accent' ? scheme : `${scheme}_${intent}`];
+  const groundToken = restAtom(screen.getByTestId('toast'), '_bg-');
+  const inkToken = restAtom(screen.getByText(ACTION), '_col-');
+  const ground = themeValue(theme, groundToken);
+  const ink = intent === 'accent' ? readAccentInk() : themeValue(theme, inkToken);
+  const where = `${scheme} ${intent}: ${inkToken ?? '?'} on ${groundToken ?? '?'}`;
+  expect(ground, `${where} -- the toast frame paints no resting fill`).toBeTruthy();
+  expect(ink, `${where} -- the action label emits no resting ink`).toBeTruthy();
+  const alpha = restOpacity(screen.getByLabelText(ACTION));
+  return measureContrast({
+    foreground: paintedInk(ink, ground, alpha),
+    background: ground,
+    label: `${where} at rest opacity ${alpha}`,
+  });
+};
+
 describe('Toast action label weight and contrast (TEXT NODE)', () => {
   afterEach(resetToastState);
 
@@ -946,32 +978,7 @@ describe('Toast action label weight and contrast (TEXT NODE)', () => {
 
   it.each(TOAST_INTENTS)('%s action label clears the AA floor AS PAINTED, in light and dark', (intent) => {
     for (const scheme of CONTRAST_SCHEMES) {
-      renderWithProviders(
-        <ContrastScheme scheme={scheme}>
-          <AccentInkProbe />
-          <Toast
-            title="Archived"
-            intent={intent}
-            action={{ label: ACTION, onPress: () => {} }}
-            onDismiss={() => {}}
-          />
-        </ContrastScheme>,
-      );
-      // Non-accent intents ride their hue sub-theme; accent stays on base.
-      const theme = houseThemes[intent === 'accent' ? scheme : `${scheme}_${intent}`];
-      const groundToken = restAtom(screen.getByTestId('toast'), '_bg-');
-      const inkToken = restAtom(screen.getByText(ACTION), '_col-');
-      const ground = theme?.[groundToken ?? ''] ?? '';
-      const ink = intent === 'accent' ? readAccentInk() : (theme?.[inkToken ?? ''] ?? '');
-      const where = `${scheme} ${intent}: ${inkToken ?? '?'} on ${groundToken ?? '?'}`;
-      expect(ground, `${where} -- the toast frame paints no resting fill`).toBeTruthy();
-      expect(ink, `${where} -- the action label emits no resting ink`).toBeTruthy();
-      const alpha = restOpacity(screen.getByLabelText(ACTION));
-      const report = measureContrast({
-        foreground: paintedInk(ink, ground, alpha),
-        background: ground,
-        label: `${where} at rest opacity ${alpha}`,
-      });
+      const report = paintedActionContrast(intent, scheme);
       expect(report.ratio, report.label).toBeGreaterThanOrEqual(aaTextContrastRatio);
       cleanup();
     }

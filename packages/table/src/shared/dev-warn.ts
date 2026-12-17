@@ -11,14 +11,14 @@
 
 import type { DataTableProps } from '../types';
 
-export type TableDevWarnCode =
+type TableDevWarnCode =
   /**
    * A column declares a width (`width` or TanStack `size`) that the resolved
    * `columnLayout` discards before it reaches the cell box.
    */
   'column-width-ignored';
 
-export interface TableDevWarnDetail {
+interface TableDevWarnDetail {
   component?: string;
   id?: string;
   columns?: string;
@@ -31,7 +31,7 @@ const seen = new Set<string>();
 const isDev = (): boolean => process.env.NODE_ENV !== 'production';
 
 /** Emit a once-per-key console warning in non-production builds. */
-export const tableDevWarn = (code: TableDevWarnCode, detail: TableDevWarnDetail = {}): void => {
+const tableDevWarn = (code: TableDevWarnCode, detail: TableDevWarnDetail = {}): void => {
   if (!isDev()) {
     return;
   }

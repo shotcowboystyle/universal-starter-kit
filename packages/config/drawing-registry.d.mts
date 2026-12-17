@@ -3,6 +3,7 @@ export const DRAWING_CLASS: string;
 export const CHROME_ALLOW_CLASS: string;
 export const DRAWING_PRAGMA: RegExp;
 
+export function parseMembers(text: string): string[];
 export function defaultSpecPath(cwd?: string): string;
 export function readDrawingRegistry(specPath?: string): {
   specPath: string;

@@ -70,6 +70,7 @@ describe('native DatetimePicker ownership', () => {
     const result = renderWithProviders(
       <DatetimePicker
         onChange={onChange}
+        // oxlint-disable-next-line typescript/no-deprecated -- covers the deprecated alias on purpose
         onValueChange={onValueChange}
       />,
     );
@@ -125,6 +126,7 @@ describe('native DatetimePicker ownership', () => {
       <DatetimePicker
         value={null}
         onChange={onChange}
+        // oxlint-disable-next-line typescript/no-deprecated -- covers the deprecated alias on purpose
         onValueChange={onValueChange}
       />,
     );
@@ -133,6 +135,7 @@ describe('native DatetimePicker ownership', () => {
       <DatetimePicker
         value={picked}
         onChange={onChange}
+        // oxlint-disable-next-line typescript/no-deprecated -- covers the deprecated alias on purpose
         onValueChange={onValueChange}
       />,
     );

@@ -11,8 +11,7 @@ import { useId, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { SizeTokens } from 'tamagui';
 
-// oxlint-disable-next-line import/no-cycle -- Form consumes shared helpers and shared needs Form context; splitting the context out would move exported modules
-import { useFormContext, useFormValidate } from '../Form';
+import { useFormContext, useFormValidate } from '../Form/form-context';
 import { remapValidatorsForTiming, resolveEffectiveValidateOn } from '../Form/validate-on';
 import type { AnyFormApi, SimpleFieldApi } from '../types';
 
@@ -159,6 +158,12 @@ export const getFieldError = <TValue>(
   const fieldError = field.state.meta.errors.length ? String(field.state.meta.errors[0]) : undefined;
   return propError ?? fieldError;
 };
+
+/** True when a ReactNode would actually render something (React drops null/undefined/booleans/empty string). */
+export const hasContent = (node: ReactNode): boolean => node != null && node !== false && node !== '' && node !== 0;
+
+export const hasErrorValue = (error: string | boolean | undefined): boolean =>
+  error !== undefined && error !== false && error !== '';
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- generic emptiness predicate: receives any field value, by design
 const defaultIsEmpty = (v: unknown) => v == null || v === '';

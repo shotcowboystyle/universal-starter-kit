@@ -252,4 +252,3 @@ export const TaskCard = ({ task, isOverlay = false, onUpdate, isDragEnabled = fa
   );
 };
 
-export default TaskCard;

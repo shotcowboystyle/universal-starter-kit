@@ -158,91 +158,90 @@ export type StepperProps<
     compact?: boolean;
   };
 
-const StepperSpinButton = ({
-  kind,
-  disabled,
-  atBound,
-  seamWidth,
-  stacked,
-  seam,
-  onPressIn,
-  onPressOut,
-  onActivate,
-  onBoundPress,
-  children,
-}: {
-  kind: 'increment' | 'decrement';
+const seamProps = (seam: SpinSeam | undefined, seamWidth: number) => {
+  const startWidth = seam === 'start' ? seamWidth : 0;
+  const endWidth = seam === 'end' ? seamWidth : 0;
+  if (isWeb) {
+    return {
+      style: {
+        borderInlineEndWidth: endWidth,
+        borderInlineStartWidth: startWidth,
+        borderInlineEndStyle: 'solid',
+        borderInlineStartStyle: 'solid',
+      },
+    } as const;
+  }
+  return { borderEndWidth: endWidth, borderStartWidth: startWidth } as const;
+};
+
+interface SpinButtonFaceProps {
   disabled: boolean;
-  atBound: boolean;
+  blocked: boolean;
+  pressed: boolean;
+  seam: SpinSeam | undefined;
   seamWidth: number;
-  stacked?: boolean;
-  seam?: SpinSeam;
-  onPressIn: () => void;
-  onPressOut: () => void;
-  onActivate: () => void;
-  onBoundPress: () => void;
   children: ReactNode;
-}) => {
+}
+
+const SpinButtonFace = ({ disabled, blocked, pressed, seam, seamWidth, children }: SpinButtonFaceProps) => (
+  <InputParts.Button
+    tabIndex={-1}
+    disabled={disabled}
+    aria-hidden
+    importantForAccessibility="no-hide-descendants"
+    pointerEvents="none"
+    cursor={blocked ? 'not-allowed' : 'pointer'}
+    opacity={blocked ? 0.4 : 1}
+    backgroundColor={pressed && !blocked ? formButtonColors.background.active : 'transparent'}
+    height="100%"
+    alignSelf="stretch"
+    borderBottomWidth={seam === 'bottom' ? seamWidth : 0}
+    {...seamProps(seam, seamWidth)}
+    borderColor={formInputColors.border.base}
+    focusStyle={noButtonRing}
+    focusVisibleStyle={noButtonRing}
+    hoverStyle={disabled ? { backgroundColor: 'transparent' } : undefined}>
+    {children}
+  </InputParts.Button>
+);
+
+interface SpinHitTargetProps {
+  kind: 'increment' | 'decrement';
+  blocked: boolean;
+  disabled: boolean;
+  stacked: boolean | undefined;
+  seamWidth: number;
+  start: () => void;
+  stop: () => void;
+  children: ReactNode;
+}
+
+// Keep the press target mounted when a step reaches its bound. Tamagui
+// suppresses aria-disabled presses; the wrapper owns attempted-step feedback.
+const SpinHitTarget = ({ kind, blocked, disabled, stacked, seamWidth, start, stop, children }: SpinHitTargetProps) => {
   const label = kind === 'increment' ? t('Increase') : t('Decrease');
-  const [pressed, setPressed] = useState(false);
-  const blocked = disabled || atBound;
-  const button = (
-    <InputParts.Button
-      tabIndex={-1}
-      disabled={disabled}
-      aria-hidden
-      importantForAccessibility="no-hide-descendants"
-      pointerEvents="none"
-      cursor={blocked ? 'not-allowed' : 'pointer'}
-      opacity={blocked ? 0.4 : 1}
-      backgroundColor={pressed && !blocked ? formButtonColors.background.active : 'transparent'}
-      height="100%"
-      alignSelf="stretch"
-      borderBottomWidth={seam === 'bottom' ? seamWidth : 0}
-      {...(isWeb
-        ? {
-            style: {
-              borderInlineEndWidth: seam === 'end' ? seamWidth : 0,
-              borderInlineStartWidth: seam === 'start' ? seamWidth : 0,
-              borderInlineEndStyle: 'solid',
-              borderInlineStartStyle: 'solid',
-            },
-          }
-        : {
-            borderEndWidth: seam === 'end' ? seamWidth : 0,
-            borderStartWidth: seam === 'start' ? seamWidth : 0,
-          })}
-      borderColor={formInputColors.border.base}
-      focusStyle={noButtonRing}
-      focusVisibleStyle={noButtonRing}
-      hoverStyle={disabled ? { backgroundColor: 'transparent' } : undefined}>
-      {children}
-    </InputParts.Button>
-  );
-  const start = () => {
-    if (disabled) {
-      return;
-    }
-    setPressed(true);
-    onActivate();
-    if (atBound) {
-      onBoundPress();
-    } else {
-      onPressIn();
-    }
-  };
-  const stop = () => {
-    setPressed(false);
-    onPressOut();
-  };
   const hitStyle = {
     display: 'flex' as const,
     height: stacked ? ('50%' as const) : ('100%' as const),
     flex: stacked ? 1 : undefined,
   };
-  // Keep the press target mounted when a step reaches its bound. Tamagui
-  // suppresses aria-disabled presses; the wrapper owns attempted-step feedback.
-  return isWeb ? (
+  if (!isWeb) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled: blocked }}
+        // An explicit false overrides accessibilityState in React Native.
+        disabled={disabled || undefined}
+        onPressIn={start}
+        onPressOut={stop}
+        hitSlop={{ top: seamWidth, bottom: seamWidth }}
+        style={hitStyle}>
+        {children}
+      </Pressable>
+    );
+  }
+  return (
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- deliberately not a tab stop (tabIndex -1); keyboard users step via the spinbutton's arrow keys, and detail === 0 clicks cover assistive-tech activation
     <div
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a real <button> would nest inside InputParts.Button's own interactive content and add UA button chrome
@@ -269,21 +268,69 @@ const StepperSpinButton = ({
         start();
         stop();
       }}>
-      {button}
+      {children}
     </div>
-  ) : (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: blocked }}
-      // An explicit false overrides accessibilityState in React Native.
-      disabled={disabled || undefined}
-      onPressIn={start}
-      onPressOut={stop}
-      hitSlop={{ top: seamWidth, bottom: seamWidth }}
-      style={hitStyle}>
-      {button}
-    </Pressable>
+  );
+};
+
+const StepperSpinButton = (props: {
+  kind: 'increment' | 'decrement';
+  disabled: boolean;
+  atBound: boolean;
+  seamWidth: number;
+  stacked?: boolean;
+  seam?: SpinSeam;
+  onPressIn: () => void;
+  onPressOut: () => void;
+  onActivate: () => void;
+  onBoundPress: () => void;
+  children: ReactNode;
+}) => {
+  const {
+    kind,
+    disabled,
+    atBound,
+    seamWidth,
+    stacked,
+    seam,
+    onPressIn,
+    onPressOut,
+    onActivate,
+    onBoundPress,
+    children,
+  } = props;
+  const [pressed, setPressed] = useState(false);
+  const blocked = disabled || atBound;
+  const start = () => {
+    if (disabled) {
+      return;
+    }
+    setPressed(true);
+    onActivate();
+    (atBound ? onBoundPress : onPressIn)();
+  };
+  const stop = () => {
+    setPressed(false);
+    onPressOut();
+  };
+  return (
+    <SpinHitTarget
+      kind={kind}
+      blocked={blocked}
+      disabled={disabled}
+      stacked={stacked}
+      seamWidth={seamWidth}
+      start={start}
+      stop={stop}>
+      <SpinButtonFace
+        disabled={disabled}
+        blocked={blocked}
+        pressed={pressed}
+        seam={seam}
+        seamWidth={seamWidth}>
+        {children}
+      </SpinButtonFace>
+    </SpinHitTarget>
   );
 };
 
@@ -512,6 +559,12 @@ const StepperSpinControl = ({
   );
 };
 
+/** The seam is drawn on the edge of the column that faces the field. */
+const spinSeamWidths = (edge: 'start' | 'end', seamWidth: number) => ({
+  start: edge === 'end' ? seamWidth : 0,
+  end: edge === 'start' ? seamWidth : 0,
+});
+
 const StepperSpinColumn = ({
   edge,
   seamWidth,
@@ -522,27 +575,27 @@ const StepperSpinColumn = ({
   seamWidth: number;
   controlSize: SizeTokens | undefined;
   children: ReactNode;
-}) => (
-  <View
-    flexDirection="column"
-    alignSelf="stretch"
-    flexShrink={0}
-    width={controlSize}
-    {...(isWeb
-      ? {
-          borderInlineStartWidth: edge === 'end' ? seamWidth : 0,
-          borderInlineEndWidth: edge === 'start' ? seamWidth : 0,
-          borderInlineStartStyle: 'solid',
-          borderInlineEndStyle: 'solid',
-        }
-      : {
-          borderStartWidth: edge === 'end' ? seamWidth : 0,
-          borderEndWidth: edge === 'start' ? seamWidth : 0,
-        })}
-    borderColor={formInputColors.border.base}>
-    {children}
-  </View>
-);
+}) => {
+  const seam = spinSeamWidths(edge, seamWidth);
+  return (
+    <View
+      flexDirection="column"
+      alignSelf="stretch"
+      flexShrink={0}
+      width={controlSize}
+      {...(isWeb
+        ? {
+            borderInlineStartWidth: seam.start,
+            borderInlineEndWidth: seam.end,
+            borderInlineStartStyle: 'solid',
+            borderInlineEndStyle: 'solid',
+          }
+        : { borderStartWidth: seam.start, borderEndWidth: seam.end })}
+      borderColor={formInputColors.border.base}>
+      {children}
+    </View>
+  );
+};
 
 /** T-VALUE: the glyph is part of the amount, never dimmed by textAccent. */
 const StepperAffixGlyph = ({
@@ -616,81 +669,88 @@ interface StepperAreaProps {
   onFocus: (() => void) | undefined;
 }
 
-const StepperArea = ({
-  areaRef,
-  id,
-  inputValue,
-  placeholder,
-  precision,
-  disabled,
-  readOnly,
-  required,
-  hasLabel,
-  hasError,
-  currentValue,
-  boundsLo,
-  boundsHi,
-  live,
-  valueFlash,
-  hasAffix,
-  motion,
-  inputProps,
-  onChangeText,
-  onStepperKeyDown,
-  onBlur,
-  onFocus,
-}: StepperAreaProps) => (
-  <InputParts.Area
-    ref={areaRef}
-    id={id}
-    value={inputValue}
-    placeholder={placeholder}
-    keyboardType={precision > 0 ? 'decimal-pad' : 'numeric'}
-    inputMode={precision > 0 ? 'decimal' : 'numeric'}
-    autoComplete="off"
-    disabled={disabled}
-    readOnly={!!readOnly}
-    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui Input renders the <input>; the explicit spinbutton role (with aria-value*) is what lets assistive tech announce stepping
-    role="spinbutton"
-    aria-valuenow={currentValue ?? undefined}
-    aria-valuemin={boundsLo}
-    aria-valuemax={boundsHi}
+const areaA11yProps = (props: StepperAreaProps) => {
+  const { currentValue, boundsLo, boundsHi, hasLabel, required, hasError, readOnly } = props;
+  return {
+    'aria-valuenow': currentValue ?? undefined,
+    'aria-valuemin': boundsLo,
+    'aria-valuemax': boundsHi,
     // Labeled: the sibling Label wires `aria-labelledby` onto this id
     // itself — naming it here too doubles the spoken name.
-    aria-label={hasLabel ? undefined : t('Number')}
-    aria-required={required ? true : undefined}
-    aria-invalid={hasError ? true : undefined}
-    aria-readonly={readOnly ? true : undefined}
-    data-stepper-value
-    data-stepper-live={live ? 'true' : undefined}
-    data-stepper-flash={valueFlash ? 'true' : undefined}
-    onChangeText={readOnly ? undefined : onChangeText}
-    textAlign={hasAffix ? 'right' : 'center'}
-    opacity={motion.opacity}
-    // Native value tween intentionally disabled: Tamagui's RN
-    // animation driver crashes Hermes ("Cannot add new property
-    // '_tracking'") when animating a text input. Web keeps the CSS tween.
-    {...inputProps}
-    {...(isWeb
-      ? {
-          style: {
-            ...webInputStyle(inputProps?.style),
-            transition: motion.transition,
-            opacity: motion.opacity,
-          },
-        }
-      : undefined)}
-    onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
-      inputProps?.onKeyDown?.(event);
-      if (event.defaultPrevented) {
-        return;
+    'aria-label': hasLabel ? undefined : t('Number'),
+    'aria-required': required ? true : undefined,
+    'aria-invalid': hasError ? true : undefined,
+    'aria-readonly': readOnly ? true : undefined,
+  };
+};
+
+const areaMotionProps = ({ motion, inputProps }: StepperAreaProps) =>
+  isWeb
+    ? {
+        style: {
+          ...webInputStyle(inputProps?.style),
+          transition: motion.transition,
+          opacity: motion.opacity,
+        },
       }
-      onStepperKeyDown(event);
-    }}
-    onBlur={onBlur}
-    {...(onFocus ? { onFocus } : undefined)}
-  />
-);
+    : undefined;
+
+const StepperArea = (props: StepperAreaProps) => {
+  const {
+    areaRef,
+    id,
+    inputValue,
+    placeholder,
+    precision,
+    disabled,
+    readOnly,
+    live,
+    valueFlash,
+    hasAffix,
+    motion,
+    inputProps,
+    onChangeText,
+    onStepperKeyDown,
+    onBlur,
+    onFocus,
+  } = props;
+  return (
+    <InputParts.Area
+      ref={areaRef}
+      id={id}
+      value={inputValue}
+      placeholder={placeholder}
+      keyboardType={precision > 0 ? 'decimal-pad' : 'numeric'}
+      inputMode={precision > 0 ? 'decimal' : 'numeric'}
+      autoComplete="off"
+      disabled={disabled}
+      readOnly={!!readOnly}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui Input renders the <input>; the explicit spinbutton role (with aria-value*) is what lets assistive tech announce stepping
+      role="spinbutton"
+      {...areaA11yProps(props)}
+      data-stepper-value
+      data-stepper-live={live ? 'true' : undefined}
+      data-stepper-flash={valueFlash ? 'true' : undefined}
+      onChangeText={readOnly ? undefined : onChangeText}
+      textAlign={hasAffix ? 'right' : 'center'}
+      opacity={motion.opacity}
+      // Native value tween intentionally disabled: Tamagui's RN
+      // animation driver crashes Hermes ("Cannot add new property
+      // '_tracking'") when animating a text input. Web keeps the CSS tween.
+      {...inputProps}
+      {...areaMotionProps(props)}
+      onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
+        inputProps?.onKeyDown?.(event);
+        if (event.defaultPrevented) {
+          return;
+        }
+        onStepperKeyDown(event);
+      }}
+      onBlur={onBlur}
+      {...(onFocus ? { onFocus } : undefined)}
+    />
+  );
+};
 
 /** Bound-hit caption ("Minimum reached") that self-clears after a short delay. */
 const useBoundCaption = () => {
@@ -822,44 +882,111 @@ interface StepperNumberRowProps {
   onFocusHandler: (() => void) | undefined;
 }
 
-const StepperNumberRow = ({
-  id,
-  inputValue,
-  placeholder,
-  precision,
-  disabled,
-  readOnly,
-  required,
-  hasLabel,
-  hasError,
-  parseValue,
-  boundsLo,
-  boundsHi,
-  placement,
-  showButtons,
-  knobProps,
-  controlSize,
-  iconPx,
-  glyphColor,
-  repeatIncrement,
-  repeatDecrement,
-  focusArea,
-  showBoundCaption,
-  areaRef,
-  valueFlash,
-  repeatingRef,
-  typingRef,
-  motionTransition,
-  inputProps,
-  affix,
-  hydrationTouch,
-  handleInputChange,
-  handleStepperKeyDown,
-  clearBoundCaption,
+interface StepperBoxProps {
+  controlSize: SizeTokens | undefined;
+  disabled: boolean | undefined;
+  placement: StepperNumberRowProps['placement'];
+  showSpin: boolean;
+  affix: StepperNumberRowProps['affix'];
+  affixGlyph: ReactNode;
+  area: ReactNode;
+  decrementButton: ReactElement;
+  incrementButton: ReactElement;
+  spinColumn: (edge: 'start' | 'end') => ReactElement;
+}
+
+// Ring rides Input.Box so +/− sit inside the perceived boundary.
+const StepperBox = (props: StepperBoxProps) => {
+  const { controlSize, disabled, placement, showSpin, affix, affixGlyph, area } = props;
+  const { decrementButton, incrementButton, spinColumn } = props;
+  // oxlint-disable-next-line typescript/promise-function-async -- ReactNode includes Promise in React 19 types; this renders synchronously
+  const spin = (render: () => ReactNode) => (showSpin ? render() : null);
+  // oxlint-disable-next-line typescript/promise-function-async -- ReactNode includes Promise in React 19 types; this renders synchronously
+  const glyphAt = (position: 'leading' | 'trailing') => (affix?.position === position ? affixGlyph : null);
+  return (
+    <InputParts.Box
+      size={controlSize}
+      disabled={disabled}
+      data-stepper="true"
+      data-stepper-control="true"
+      data-stepper-placement={placement}
+      {...(showSpin
+        ? {
+            paddingHorizontal: 0,
+            sizeRecipeEscape: 'LC-81 stepper segments reach the compound frame edges',
+          }
+        : undefined)}>
+      {spin(() => spinBefore(placement, decrementButton, spinColumn))}
+      {glyphAt('leading')}
+      {area}
+      {glyphAt('trailing')}
+      {spin(() => spinAfter(placement, incrementButton, spinColumn))}
+    </InputParts.Box>
+  );
+};
+
+/** Wheel handler wrapper, web only. */
+// oxlint-disable-next-line typescript/promise-function-async -- ReactNode includes Promise in React 19 types; this renders synchronously
+const WheelWrap = ({
+  enabled,
   wheelProps,
-  onBlurHandler,
-  onFocusHandler,
-}: StepperNumberRowProps) => {
+  children,
+}: {
+  enabled: boolean;
+  wheelProps: StepperNumberRowProps['wheelProps'];
+  children: ReactNode;
+}) => {
+  if (!(isWeb && enabled)) {
+    return children;
+  }
+  return (
+    <div
+      {...wheelProps}
+      style={{ minWidth: 0, width: '100%' }}>
+      {children}
+    </div>
+  );
+};
+
+const StepperNumberRow = (props: StepperNumberRowProps) => {
+  const {
+    id,
+    inputValue,
+    placeholder,
+    precision,
+    disabled,
+    readOnly,
+    required,
+    hasLabel,
+    hasError,
+    parseValue,
+    boundsLo,
+    boundsHi,
+    placement,
+    showButtons,
+    knobProps,
+    controlSize,
+    iconPx,
+    glyphColor,
+    repeatIncrement,
+    repeatDecrement,
+    focusArea,
+    showBoundCaption,
+    areaRef,
+    valueFlash,
+    repeatingRef,
+    typingRef,
+    motionTransition,
+    inputProps,
+    affix,
+    hydrationTouch,
+    handleInputChange,
+    handleStepperKeyDown,
+    clearBoundCaption,
+    wheelProps,
+    onBlurHandler,
+    onFocusHandler,
+  } = props;
   const currentValue = parseValue(inputValue);
   const atMin = atLowerBound(currentValue, boundsLo);
   const atMax = atUpperBound(currentValue, boundsHi);
@@ -947,49 +1074,33 @@ const StepperNumberRow = ({
     />
   );
 
-  const affixGlyph =
-    affix === undefined ? null : (
-      <StepperAffixGlyph
-        glyph={affix.glyph}
-        knobProps={knobProps}
+  return (
+    <WheelWrap
+      enabled={!disabled && !readOnly}
+      wheelProps={wheelProps}>
+      <StepperBox
         controlSize={controlSize}
-        touch={hydrationTouch}
+        disabled={disabled}
+        placement={placement}
+        showSpin={showSpin}
+        affix={affix}
+        affixGlyph={
+          affix === undefined ? null : (
+            <StepperAffixGlyph
+              glyph={affix.glyph}
+              knobProps={knobProps}
+              controlSize={controlSize}
+              touch={hydrationTouch}
+            />
+          )
+        }
+        area={area}
+        decrementButton={decrementButton}
+        incrementButton={incrementButton}
+        spinColumn={spinColumn}
       />
-    );
-
-  // Ring rides Input.Box so +/− sit inside the perceived boundary.
-  const box = (
-    <InputParts.Box
-      size={controlSize}
-      disabled={disabled}
-      data-stepper="true"
-      data-stepper-control="true"
-      data-stepper-placement={placement}
-      {...(showSpin
-        ? {
-            paddingHorizontal: 0,
-            sizeRecipeEscape: 'LC-81 stepper segments reach the compound frame edges',
-          }
-        : undefined)}>
-      {showSpin ? spinBefore(placement, decrementButton, spinColumn) : null}
-      {affix?.position === 'leading' ? affixGlyph : null}
-      {area}
-      {affix?.position === 'trailing' ? affixGlyph : null}
-      {showSpin ? spinAfter(placement, incrementButton, spinColumn) : null}
-    </InputParts.Box>
+    </WheelWrap>
   );
-
-  // Wrap with wheel handler on web
-  if (isWeb && !disabled && !readOnly) {
-    return (
-      <div
-        {...wheelProps}
-        style={{ minWidth: 0, width: '100%' }}>
-        {box}
-      </div>
-    );
-  }
-  return box;
 };
 
 interface StepperEngineInput {
@@ -1007,6 +1118,198 @@ interface StepperEngineInput {
   onChange: ((value: number | null) => void) | undefined;
   motionTransition: KnobProps['transition'];
 }
+
+/**
+ * Discrete +/- taps tween the value chrome; hold-repeat / typing stay live.
+ * Opacity (not transform) — Tamagui Input owns transform internally on web.
+ */
+const useDiscretePulse = (
+  motionTransition: KnobProps['transition'],
+  repeatingRef: RefObject<boolean>,
+  typingRef: RefObject<boolean>,
+) => {
+  const [valueFlash, setValueFlash] = useState(false);
+  const pulseDiscreteStep = useCallback(() => {
+    if (repeatingRef.current || typingRef.current) {
+      return;
+    }
+    // No tween when the animation knob resolves to none.
+    if (motionTransition === undefined || motionTransition === '') {
+      return;
+    }
+    setValueFlash(true);
+    // Hold the dipped opacity long enough for the CSS transition to paint
+    // intermediates (quick = 100ms).
+    setTimeout(() => {
+      setValueFlash(false);
+    }, 90);
+  }, [motionTransition, repeatingRef, typingRef]);
+  return { valueFlash, pulseDiscreteStep };
+};
+
+/** Which bound caption a step in `delta` direction hits, or null when it can move. */
+const boundCaptionFor = (
+  current: number | null,
+  delta: number,
+  boundsLo: number | undefined,
+  boundsHi: number | undefined,
+): 'min' | 'max' | null => {
+  if (current === null) {
+    return null;
+  }
+  if (delta < 0 && boundsLo !== undefined && current <= boundsLo) {
+    return 'min';
+  }
+  if (delta > 0 && boundsHi !== undefined && current >= boundsHi) {
+    return 'max';
+  }
+  return null;
+};
+
+interface StepDeltaInput {
+  disabled: boolean | undefined;
+  readOnly: boolean | undefined;
+  parseValue: (value: string) => number | null;
+  inputValue: string;
+  commitNumber: (next: number | null, pulse?: boolean) => void;
+  boundsLo: number | undefined;
+  boundsHi: number | undefined;
+  showBoundCaption: (kind: 'min' | 'max') => void;
+}
+
+const useStepDelta = ({
+  disabled,
+  readOnly,
+  parseValue,
+  inputValue,
+  commitNumber,
+  boundsLo,
+  boundsHi,
+  showBoundCaption,
+}: StepDeltaInput) =>
+  useCallback(
+    (delta: number) => {
+      if (disabled || readOnly) {
+        return;
+      }
+      const current = parseValue(inputValue);
+      const blocked = boundCaptionFor(current, delta, boundsLo, boundsHi);
+      if (blocked !== null) {
+        showBoundCaption(blocked);
+        return;
+      }
+      commitNumber((current ?? 0) + delta, true);
+    },
+    [disabled, readOnly, parseValue, inputValue, commitNumber, boundsLo, boundsHi, showBoundCaption],
+  );
+
+interface StepperKeyHandlerInput {
+  disabled: boolean | undefined;
+  readOnly: boolean | undefined;
+  step: number;
+  applyDelta: (delta: number) => void;
+  boundsLo: number | undefined;
+  boundsHi: number | undefined;
+  commitNumber: (next: number | null, pulse?: boolean) => void;
+}
+
+const useStepperKeyHandler = ({
+  disabled,
+  readOnly,
+  step,
+  applyDelta,
+  boundsLo,
+  boundsHi,
+  commitNumber,
+}: StepperKeyHandlerInput) =>
+  useCallback(
+    (event: StepperKeyEvent) => {
+      if (disabled || readOnly) {
+        return;
+      }
+      const action = stepperKeyAction(event.key, event.shiftKey, step);
+      if (action === undefined) {
+        return;
+      }
+      if (action.kind === 'delta') {
+        event.preventDefault();
+        applyDelta(action.delta);
+        return;
+      }
+      const bound = action.kind === 'lower' ? boundsLo : boundsHi;
+      if (bound !== undefined) {
+        event.preventDefault();
+        commitNumber(bound, true);
+      }
+    },
+    [disabled, readOnly, step, applyDelta, boundsLo, boundsHi, commitNumber],
+  );
+
+const useAreaFocus = () => {
+  const areaRef = useRef<TamaguiElement>(null);
+  const focusArea = useCallback(() => {
+    areaRef.current?.focus?.();
+  }, []);
+  return { areaRef, focusArea };
+};
+
+interface StepRepeatInput {
+  applyDelta: (delta: number) => void;
+  step: number;
+  repeatingRef: RefObject<boolean>;
+  inputValue: string;
+  parseValue: (value: string) => number | null;
+  boundsLo: number | undefined;
+  boundsHi: number | undefined;
+  locked: boolean;
+}
+
+/** +/- steppers plus their hold-to-repeat drivers, stopped when a bound is reached or the control locks. */
+const useStepRepeat = ({
+  applyDelta,
+  step,
+  repeatingRef,
+  inputValue,
+  parseValue,
+  boundsLo,
+  boundsHi,
+  locked,
+}: StepRepeatInput) => {
+  const incrementRef = useRef<(() => void) | null>(null);
+  const decrementRef = useRef<(() => void) | null>(null);
+  const repeatIncrement = useRepeatAction(() => {
+    incrementRef.current?.();
+  }, repeatingRef);
+  const repeatDecrement = useRepeatAction(() => {
+    decrementRef.current?.();
+  }, repeatingRef);
+
+  const { stop: stopIncrement } = repeatIncrement;
+  const { stop: stopDecrement } = repeatDecrement;
+  useEffect(() => {
+    const current = parseValue(inputValue);
+    if (locked || atUpperBound(current, boundsHi)) {
+      stopIncrement();
+    }
+    if (locked || atLowerBound(current, boundsLo)) {
+      stopDecrement();
+    }
+  }, [inputValue, parseValue, boundsLo, boundsHi, locked, stopIncrement, stopDecrement]);
+
+  const increment = useCallback(() => {
+    applyDelta(step);
+  }, [applyDelta, step]);
+  const decrement = useCallback(() => {
+    applyDelta(-step);
+  }, [applyDelta, step]);
+
+  useLayoutEffect(() => {
+    incrementRef.current = increment;
+    decrementRef.current = decrement;
+  });
+
+  return { increment, decrement, repeatIncrement, repeatDecrement };
+};
 
 /** The stepper's editing state: text value, stepping, hold-repeat, keyboard and wheel input. */
 const useStepperEngine = ({
@@ -1032,42 +1335,12 @@ const useStepperEngine = ({
     }
     return '';
   });
-  // Discrete +/- taps tween the value chrome; hold-repeat / typing stay live.
-  // Opacity (not transform) — Tamagui Input owns transform internally on web.
-  const [valueFlash, setValueFlash] = useState(false);
   const { boundCaption, clearBoundCaption, showBoundCaption } = useBoundCaption();
   const repeatingRef = useRef(false);
   const typingRef = useRef(false);
-  const incrementRef = useRef<(() => void) | null>(null);
-  const decrementRef = useRef<(() => void) | null>(null);
-  const areaRef = useRef<TamaguiElement>(null);
+  const { areaRef, focusArea } = useAreaFocus();
 
-  const focusArea = useCallback(() => {
-    areaRef.current?.focus?.();
-  }, []);
-
-  const pulseDiscreteStep = useCallback(() => {
-    if (repeatingRef.current || typingRef.current) {
-      return;
-    }
-    // No tween when the animation knob resolves to none.
-    if (motionTransition === undefined || motionTransition === '') {
-      return;
-    }
-    setValueFlash(true);
-    // Hold the dipped opacity long enough for the CSS transition to paint
-    // intermediates (quick = 100ms).
-    setTimeout(() => {
-      setValueFlash(false);
-    }, 90);
-  }, [motionTransition]);
-
-  const repeatIncrement = useRepeatAction(() => {
-    incrementRef.current?.();
-  }, repeatingRef);
-  const repeatDecrement = useRepeatAction(() => {
-    decrementRef.current?.();
-  }, repeatingRef);
+  const { valueFlash, pulseDiscreteStep } = useDiscretePulse(motionTransition, repeatingRef, typingRef);
 
   const { formatValue, parseValue, clampValue, boundsLo, boundsHi } = useStepperNumbers({
     precision,
@@ -1095,49 +1368,26 @@ const useStepperEngine = ({
     [clampValue, formatValue, inputValue, hasName, onChange, pulseDiscreteStep, clearBoundCaption],
   );
 
-  const applyDelta = useCallback(
-    (delta: number) => {
-      if (disabled || readOnly) {
-        return;
-      }
-      const current = parseValue(inputValue);
-      const from = current ?? 0;
-      if (current !== null && delta < 0 && boundsLo !== undefined && from <= boundsLo) {
-        showBoundCaption('min');
-        return;
-      }
-      if (current !== null && delta > 0 && boundsHi !== undefined && from >= boundsHi) {
-        showBoundCaption('max');
-        return;
-      }
-      commitNumber(from + delta, true);
-    },
-    [disabled, readOnly, parseValue, inputValue, commitNumber, boundsLo, boundsHi, showBoundCaption],
-  );
+  const applyDelta = useStepDelta({
+    disabled,
+    readOnly,
+    parseValue,
+    inputValue,
+    commitNumber,
+    boundsLo,
+    boundsHi,
+    showBoundCaption,
+  });
 
-  const { stop: stopIncrement } = repeatIncrement;
-  const { stop: stopDecrement } = repeatDecrement;
-  useEffect(() => {
-    const current = parseValue(inputValue);
-    const locked = disabled === true || readOnly === true;
-    if (locked || atUpperBound(current, boundsHi)) {
-      stopIncrement();
-    }
-    if (locked || atLowerBound(current, boundsLo)) {
-      stopDecrement();
-    }
-  }, [inputValue, parseValue, boundsLo, boundsHi, disabled, readOnly, stopIncrement, stopDecrement]);
-
-  const increment = useCallback(() => {
-    applyDelta(step);
-  }, [applyDelta, step]);
-  const decrement = useCallback(() => {
-    applyDelta(-step);
-  }, [applyDelta, step]);
-
-  useLayoutEffect(() => {
-    incrementRef.current = increment;
-    decrementRef.current = decrement;
+  const { increment, decrement, repeatIncrement, repeatDecrement } = useStepRepeat({
+    applyDelta,
+    step,
+    repeatingRef,
+    inputValue,
+    parseValue,
+    boundsLo,
+    boundsHi,
+    locked: disabled === true || readOnly === true,
   });
 
   useEffect(() => {
@@ -1156,28 +1406,15 @@ const useStepperEngine = ({
     readOnly,
   });
 
-  const handleStepperKeyDown = useCallback(
-    (event: StepperKeyEvent) => {
-      if (disabled || readOnly) {
-        return;
-      }
-      const action = stepperKeyAction(event.key, event.shiftKey, step);
-      if (action === undefined) {
-        return;
-      }
-      if (action.kind === 'delta') {
-        event.preventDefault();
-        applyDelta(action.delta);
-        return;
-      }
-      const bound = action.kind === 'lower' ? boundsLo : boundsHi;
-      if (bound !== undefined) {
-        event.preventDefault();
-        commitNumber(bound, true);
-      }
-    },
-    [disabled, readOnly, step, applyDelta, boundsLo, boundsHi, commitNumber],
-  );
+  const handleStepperKeyDown = useStepperKeyHandler({
+    disabled,
+    readOnly,
+    step,
+    applyDelta,
+    boundsLo,
+    boundsHi,
+    commitNumber,
+  });
 
   // Handle input change
   const handleInputChange = useCallback(
@@ -1226,6 +1463,39 @@ const useStepperEngine = ({
   };
 };
 
+const hasLabelContent = (label: ReactNode) => label != null && label !== false && label !== '' && label !== 0;
+
+const StepperSkeleton = ({ controlSize, hasLabel }: { controlSize: SizeTokens | undefined; hasLabel: boolean }) => (
+  <InputParts size={controlSize}>
+    {hasLabel ? (
+      <Skeleton
+        variant="text"
+        width="30%"
+      />
+    ) : null}
+    <Skeleton
+      variant="rounded"
+      width="100%"
+      height={controlSize}
+    />
+  </InputParts>
+);
+
+interface StandaloneStepperProps {
+  layout: Omit<ComponentProps<typeof FieldLayout>, 'children'>;
+  controlSize: SizeTokens | undefined;
+  renderNumberRow: StepperFieldRendererProps['renderNumberRow'];
+  onCommit: () => void;
+}
+
+const StandaloneStepper = ({ layout, controlSize, renderNumberRow, onCommit }: StandaloneStepperProps) => (
+  // FieldLayout owns the dimWhole assembly dim (keepLabel pins the sibling
+  // label/helper readable) — it needs the disabled state.
+  <FieldLayout {...layout}>
+    <InputParts size={controlSize}>{renderNumberRow(onCommit, undefined, hasErrorValue(layout.error))}</InputParts>
+  </FieldLayout>
+);
+
 export const Stepper = (props: StepperProps) => {
   const hydrationTouch = useTouchSurface();
   const {
@@ -1267,7 +1537,7 @@ export const Stepper = (props: StepperProps) => {
   const resolvedValidators = useResolvedValidators(required, validators, label, name);
   const motionTransition = knobProps.transition;
   const controlSize = size ?? knobProps.sizeToken;
-  const hasLabel = label != null && label !== false && label !== '' && label !== 0;
+  const hasLabel = hasLabelContent(label);
   // +/- glyphs are control-internal icons: the recipe's icon channel.
   const iconPx = sizeRecipeForToken(String(controlSize)).iconSize;
   const glyphColor = useGlyphColor();
@@ -1314,88 +1584,77 @@ export const Stepper = (props: StepperProps) => {
 
   const renderNumberRow = (onBlurHandler?: () => void, onFocusHandler?: () => void, hasError = false) => (
     <StepperNumberRow
-      id={id}
-      inputValue={inputValue}
-      placeholder={placeholder}
-      precision={precision}
-      disabled={disabled}
-      readOnly={readOnly}
-      required={required}
-      hasLabel={hasLabel}
-      hasError={hasError}
-      parseValue={parseValue}
-      boundsLo={boundsLo}
-      boundsHi={boundsHi}
-      placement={placement}
-      showButtons={showButtons}
-      knobProps={knobProps}
-      controlSize={controlSize}
-      iconPx={iconPx}
-      glyphColor={glyphColor}
-      repeatIncrement={repeatIncrement}
-      repeatDecrement={repeatDecrement}
-      focusArea={focusArea}
-      showBoundCaption={showBoundCaption}
-      areaRef={areaRef}
-      valueFlash={valueFlash}
-      repeatingRef={repeatingRef}
-      typingRef={typingRef}
-      motionTransition={motionTransition}
-      inputProps={inputProps}
       affix={affix}
-      hydrationTouch={hydrationTouch}
+      areaRef={areaRef}
+      boundsHi={boundsHi}
+      boundsLo={boundsLo}
+      clearBoundCaption={clearBoundCaption}
+      controlSize={controlSize}
+      disabled={disabled}
+      focusArea={focusArea}
+      glyphColor={glyphColor}
       handleInputChange={handleInputChange}
       handleStepperKeyDown={handleStepperKeyDown}
-      clearBoundCaption={clearBoundCaption}
-      wheelProps={wheelProps}
+      hasError={hasError}
+      hasLabel={hasLabel}
+      hydrationTouch={hydrationTouch}
+      iconPx={iconPx}
+      id={id}
+      inputProps={inputProps}
+      inputValue={inputValue}
+      knobProps={knobProps}
+      motionTransition={motionTransition}
       onBlurHandler={onBlurHandler}
       onFocusHandler={onFocusHandler}
+      parseValue={parseValue}
+      placeholder={placeholder}
+      placement={placement}
+      precision={precision}
+      readOnly={readOnly}
+      repeatDecrement={repeatDecrement}
+      repeatIncrement={repeatIncrement}
+      repeatingRef={repeatingRef}
+      required={required}
+      showBoundCaption={showBoundCaption}
+      showButtons={showButtons}
+      typingRef={typingRef}
+      valueFlash={valueFlash}
+      wheelProps={wheelProps}
     />
   );
 
-  // Render skeleton placeholder
   if (skeleton) {
     return (
-      <InputParts size={controlSize}>
-        {hasLabel ? (
-          <Skeleton
-            variant="text"
-            width="30%"
-          />
-        ) : null}
-        <Skeleton
-          variant="rounded"
-          width="100%"
-          height={controlSize}
-        />
-      </InputParts>
+      <StepperSkeleton
+        controlSize={controlSize}
+        hasLabel={hasLabel}
+      />
     );
   }
 
   if (resolvedForm === undefined || name === undefined || name === '') {
-    const commitStandalone = () => {
-      const clamped = clampValue(parseValue(inputValue));
-      setInputValue(formatValue(clamped));
-      onChange?.(clamped);
-    };
     return (
-      <FieldLayout
-        id={id}
-        label={label}
-        labelProps={labelProps}
-        error={errorProp}
-        helperText={boundCaption ?? helperText}
-        required={required}
-        size={size}
-        knobProps={knobProps}
-        onBlur={onBlur}
-        // FieldLayout owns the dimWhole assembly dim (keepLabel pins
-        // the sibling label/helper readable) — it needs the disabled state.
-        disabled={disabled}>
-        <InputParts size={controlSize}>
-          {renderNumberRow(commitStandalone, undefined, hasErrorValue(errorProp))}
-        </InputParts>
-      </FieldLayout>
+      <StandaloneStepper
+        layout={{
+          id,
+          label,
+          labelProps,
+          error: errorProp,
+          helperText: boundCaption ?? helperText,
+          required,
+          size,
+          knobProps,
+          onBlur,
+          disabled,
+        }}
+        controlSize={controlSize}
+        renderNumberRow={renderNumberRow}
+        onCommit={() => {
+          const clamped = clampValue(parseValue(inputValue));
+          setInputValue(formatValue(clamped));
+          onChange?.(clamped);
+        }}
+      />
     );
   }
 

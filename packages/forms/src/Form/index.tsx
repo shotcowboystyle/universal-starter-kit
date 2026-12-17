@@ -1,78 +1,38 @@
 import { useUrlState } from '@repo/router';
 import { Preset, useResolvedKnobs } from '@repo/theme';
 import { useForm, useSelector } from '@tanstack/react-form';
-import type { AnyFormApi, FormApi, FormOptions } from '@tanstack/react-form';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { AnyFormApi, FormOptions } from '@tanstack/react-form';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, SyntheticEvent } from 'react';
 import { Form as TamaguiForm, XStack, YStack, isWeb } from 'tamagui';
 import type { TamaguiElement, FormProps as TamaguiFormProps } from 'tamagui';
 
-// oxlint-disable-next-line import/no-cycle -- Form renders the save bar and the bar reads the form context; splitting the context out would move exported modules
 import { ContextualSaveBar } from '../ContextualSaveBar';
 import type { ContextualSaveBarProps } from '../ContextualSaveBar';
 import { ErrorSummary, collectFormFieldErrors } from '../ErrorSummary';
 import type { ErrorSummaryItem } from '../ErrorSummary';
 import { RequiredMarkingContext, mapHouseRequiredMarking } from '../required-marking';
 
+import { FormContext, FormSaveModeContext, FormValidateContext } from './form-context';
+import type { FormApiFor, FormSaveModeContextValue } from './form-context';
 import { getFormSubmission } from './submission-controller';
-import { resolveEffectiveValidateOn } from './validate-on';
 import type { FormValidateOn } from './validate-on';
 
+export {
+  FormContext,
+  useFormContext,
+  FormValidateContext,
+  useFormValidate,
+  FormSaveModeContext,
+  useFormSaveMode,
+  useEffectiveValidateOn,
+} from './form-context';
+export type { FormValidateContextValue, FormSaveMode, FormSaveModeContextValue } from './form-context';
 export type { FormValidateOn } from './validate-on';
 export { resolveEffectiveValidateOn, remapValidatorsForTiming, type EffectiveValidateOn } from './validate-on';
 
-// oxlint-disable-next-line typescript/no-explicit-any -- FormApi carries 11 validator type parameters that differ per form; `any` is the only argument that accepts them all
-type FormApiFor<TFormData> = FormApi<TFormData, any, any, any, any, any, any, any, any, any, any, any>;
-
 // oxlint-disable-next-line typescript/no-explicit-any -- same 11 per-form validator type parameters as FormApiFor
 type FormOptionsFor<TFormData> = FormOptions<TFormData, any, any, any, any, any, any, any, any, any, any, any>;
-
-// oxlint-disable-next-line react-doctor/only-export-components -- the context is part of the Form public API and must live beside the provider
-export const FormContext = createContext<AnyFormApi | undefined>(undefined);
-
-/**
- * The enclosing form. Outside a `<Form>` the value is `undefined` at runtime
- * (callers such as `useFormField` fall back to an explicit `form` prop).
- */
-// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- the default shape of a form's values when the caller names none
-type DefaultFormValues = Record<string, unknown>;
-
-export const useFormContext = <TParentData = DefaultFormValues,>(): FormApiFor<TParentData> =>
-  // SAFETY: every field and action rendered inside a <Form> sees the form it provides; callers outside one pass an explicit `form` and never read this value.
-  // oxlint-disable-next-line typescript/no-non-null-assertion -- see the SAFETY note above
-  useContext(FormContext)!;
-
-export interface FormValidateContextValue {
-  validateOn: FormValidateOn;
-  /** True after ≥1 submit attempt (upgrades `"submit"` → blur-then-change). */
-  hasSubmitted: boolean;
-}
-
-const defaultValidateContext: FormValidateContextValue = {
-  validateOn: 'submit',
-  hasSubmitted: false,
-};
-
-// oxlint-disable-next-line react-doctor/only-export-components -- the context is part of the Form public API and must live beside the provider
-export const FormValidateContext = createContext<FormValidateContextValue>(defaultValidateContext);
-
-export const useFormValidate = (): FormValidateContextValue => useContext(FormValidateContext);
-
-export type FormSaveMode = 'embedded' | 'declarative';
-
-export interface FormSaveModeContextValue {
-  mode: FormSaveMode;
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a committed field value can be of any field type; the consumer owns the interpretation
-  onAutoCommit?: (name: string, value: unknown) => void;
-}
-
-const defaultSaveMode: FormSaveModeContextValue = { mode: 'embedded' };
-
-/** Declarative forms stage text/checkbox/radio; switches auto-commit. */
-// oxlint-disable-next-line react-doctor/only-export-components -- the context is part of the Form public API and must live beside the provider
-export const FormSaveModeContext = createContext<FormSaveModeContextValue>(defaultSaveMode);
-
-export const useFormSaveMode = (): FormSaveModeContextValue => useContext(FormSaveModeContext);
 
 export interface FormProps<TFormData, _TFormValidator = unknown> extends Omit<TamaguiFormProps, 'onSubmit'> {
   children: ReactNode;
@@ -164,25 +124,100 @@ const noopCleanup = () => {
 const saveBarPropsFor = (saveBar: FormProps<object>['saveBar']): ContextualSaveBarProps =>
   saveBar === true || saveBar === false || saveBar === undefined ? {} : saveBar;
 
-export const Form = <TFormData extends object>({
-  children,
+/** Mirror form state into the URL while `syncWithUrl` is on. */
+const useUrlSync = <TFormData extends object>(
+  form: FormApiFor<TFormData>,
+  syncWithUrl: boolean,
+  setUrlState: (values: TFormData) => void,
+) => {
+  useEffect(() => {
+    if (!syncWithUrl) {
+      return noopCleanup;
+    }
+
+    const subscription = form.store.subscribe(() => {
+      const { values } = form.store.state;
+      setUrlState(values);
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [form, syncWithUrl, setUrlState]);
+};
+
+/** Capture the native form element for ErrorSummary focus targeting (web). */
+const useFormElement = () => {
+  const [formElement, setFormElement] = useState<HTMLElement | null>(null);
+  const setFormRef = useCallback((node: TamaguiElement | null) => {
+    if (!isWeb || !(node instanceof HTMLElement)) {
+      setFormElement(null);
+      return;
+    }
+    setFormElement(node.tagName === 'FORM' ? node : (node.querySelector<HTMLElement>('form') ?? node));
+  }, []);
+  return { formElement, setFormRef };
+};
+
+/**
+ * House `formAutofocus`: default off (a11y). Only focus first control when knob is on.
+ * `children` is deliberately a dependency: fields mount with the children, and the
+ * first control can only be focused once it exists.
+ */
+const useFormAutofocus = (enabled: boolean, formElement: HTMLElement | null, children: ReactNode) => {
+  const didAutofocusRef = useRef(false);
+  useEffect(() => {
+    if (!enabled || !isWeb || didAutofocusRef.current) {
+      return;
+    }
+    const first = formElement?.querySelector<HTMLElement>(
+      'input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled])',
+    );
+    if (!first) {
+      return;
+    }
+    first.focus();
+    didAutofocusRef.current = true;
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- re-run when children change so the first control is found once it mounts
+  }, [enabled, children, formElement]);
+};
+
+/** Submit through the controller, ignoring a second fire while a submission is in flight. */
+const useSubmitHandler = (form: AnyFormApi) =>
+  useMemo(
+    () => (e?: SyntheticEvent) => {
+      e?.preventDefault();
+      e?.stopPropagation();
+      // Guard against double-fire while a submission is already in flight
+      if (form.state.isSubmitting) {
+        return;
+      }
+      // Trigger Tanstack Form's handleSubmit which calls our onSubmit callback
+      void getFormSubmission(form).submit();
+    },
+    [form],
+  );
+
+/** Declarative save mode (and the bar's own props) when `saveBar` is on, embedded otherwise. */
+const useSaveMode = (saveBar: FormProps<object>['saveBar']) => {
+  const saveBarProps = saveBarPropsFor(saveBar);
+  const hasSaveBar = saveBar !== undefined && saveBar !== false;
+  const { onAutoCommit } = saveBarProps;
+  const saveMode = useMemo<FormSaveModeContextValue>(
+    () => ({ mode: hasSaveBar ? 'declarative' : 'embedded', onAutoCommit }),
+    [hasSaveBar, onAutoCommit],
+  );
+  return { saveBarProps, hasSaveBar, saveMode };
+};
+
+/** The form instance: the provided one, or one built from `formOptions` seeded from the URL when asked. */
+const useFormModel = <TFormData extends object>({
   form: providedForm,
   formOptions,
   onSubmit,
   syncWithUrl = false,
   urlDebounceMs = 500,
-  submitText: _submitText,
-  showErrorSummary = true,
-  errorSummaryTitle,
-  validateOn = 'submit',
-  compact,
-  saveBar,
-  ...tamaguiFormProps
-}: FormProps<TFormData>) => {
-  const { knobProps } = useResolvedKnobs(compact === undefined ? undefined : { compact });
-  const requiredMarkMode = mapHouseRequiredMarking(knobProps.requiredMarking);
-  const formAutofocusOn = knobProps.formAutofocus === 'on';
-
+}: Pick<FormProps<TFormData>, 'form' | 'formOptions' | 'onSubmit' | 'syncWithUrl' | 'urlDebounceMs'>) => {
   // Get URL state — always call the hook, only use its values when syncWithUrl is true
   const [urlState, setUrlState] = useUrlState<TFormData>(
     // SAFETY: an empty object is only a placeholder default; it is read back only when syncWithUrl is true, and then the router deserializes URL params against these defaults.
@@ -198,9 +233,6 @@ export const Form = <TFormData extends object>({
   useEffect(() => {
     onSubmitRef.current = onSubmit;
   }, [onSubmit]);
-
-  const [formElement, setFormElement] = useState<HTMLElement | null>(null);
-  const didAutofocusRef = useRef(false);
 
   // Create form with URL state as default values.
   // Pass a minimal empty config when providedForm is given so the inner form is a no-op.
@@ -224,71 +256,117 @@ export const Form = <TFormData extends object>({
   );
 
   const form = providedForm ?? defaultForm;
+  useUrlSync(form, syncWithUrl, setUrlState);
+  return form;
+};
 
-  // Sync form state to URL when enabled
-  useEffect(() => {
-    if (!syncWithUrl) {
-      return noopCleanup;
-    }
+type FormLayoutProps = Pick<
+  FormProps<object>,
+  'children' | 'showErrorSummary' | 'errorSummaryTitle' | 'compact' | 'validateOn'
+> & {
+  form: AnyFormApi;
+  formElement: HTMLElement | null;
+  hasSaveBar: boolean;
+  saveBarProps: ContextualSaveBarProps | undefined;
+  tamaguiFormProps: Omit<TamaguiFormProps, 'onSubmit'>;
+  knobProps: ReturnType<typeof useResolvedKnobs>['knobProps'];
+  onSubmit: () => void;
+  setFormRef: ReturnType<typeof useFormElement>['setFormRef'];
+};
 
-    const subscription = form.store.subscribe(() => {
-      const { values } = form.store.state;
-      setUrlState(values);
-    });
+const FormLayout = ({
+  children,
+  form,
+  formElement,
+  showErrorSummary = true,
+  errorSummaryTitle,
+  compact,
+  hasSaveBar,
+  saveBarProps,
+  tamaguiFormProps,
+  knobProps,
+  onSubmit,
+  setFormRef,
+}: FormLayoutProps) => (
+  <TamaguiForm
+    ref={setFormRef}
+    onSubmit={onSubmit}
+    {...tamaguiFormProps}>
+    <YStack
+      data-mpo-form-layout=""
+      data-gap={knobProps.gap.gap}
+      data-density={knobProps.density}
+      data-size={knobProps.size}
+      data-nested={compact ? 'true' : undefined}
+      width="100%"
+      minWidth={0}
+      {...knobProps.gap}
+      {...(tamaguiFormProps.flex == null ? {} : { flex: tamaguiFormProps.flex })}>
+      {showErrorSummary ? (
+        <AutoErrorSummary
+          form={form}
+          title={errorSummaryTitle}
+          formElement={formElement}
+        />
+      ) : null}
+      {children}
+      {hasSaveBar ? <ContextualSaveBar {...saveBarProps} /> : null}
+    </YStack>
+  </TamaguiForm>
+);
 
-    return () => {
-      subscription.unsubscribe();
-    };
-  }, [form, syncWithUrl, setUrlState]);
+/** Separates the Form's own props from what passes through to the Tamagui form element. */
+const splitFormProps = <TFormData extends object>({
+  children,
+  form,
+  formOptions,
+  onSubmit,
+  syncWithUrl,
+  urlDebounceMs,
+  submitText: _submitText,
+  showErrorSummary,
+  errorSummaryTitle,
+  validateOn = 'submit',
+  compact,
+  saveBar,
+  ...tamaguiFormProps
+}: FormProps<TFormData>) => ({
+  children,
+  form,
+  formOptions,
+  onSubmit,
+  syncWithUrl,
+  urlDebounceMs,
+  showErrorSummary,
+  errorSummaryTitle,
+  validateOn,
+  compact,
+  saveBar,
+  tamaguiFormProps,
+});
 
-  const handleSubmit = useMemo(
-    () => (e?: SyntheticEvent) => {
-      e?.preventDefault();
-      e?.stopPropagation();
-      // Guard against double-fire while a submission is already in flight
-      if (form.state.isSubmitting) {
-        return;
-      }
-      // Trigger Tanstack Form's handleSubmit which calls our onSubmit callback
-      void getFormSubmission(form).submit();
-    },
-    [form],
-  );
-
-  // Capture the native form element for ErrorSummary focus targeting (web).
-  const setFormRef = useCallback((node: TamaguiElement | null) => {
-    if (!isWeb || !(node instanceof HTMLElement)) {
-      setFormElement(null);
-      return;
-    }
-    setFormElement(node.tagName === 'FORM' ? node : (node.querySelector<HTMLElement>('form') ?? node));
-  }, []);
-
-  // House `formAutofocus`: default off (a11y). Only focus first control when knob is on.
-  // `children` is deliberately a dependency: fields mount with the children, and the
-  // first control can only be focused once it exists.
-  useEffect(() => {
-    if (!formAutofocusOn || !isWeb || didAutofocusRef.current) {
-      return;
-    }
-    const first = formElement?.querySelector<HTMLElement>(
-      'input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled])',
-    );
-    if (!first) {
-      return;
-    }
-    first.focus();
-    didAutofocusRef.current = true;
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- re-run when children change so the first control is found once it mounts
-  }, [formAutofocusOn, children, formElement]);
-
-  const saveBarProps = saveBarPropsFor(saveBar);
-  const hasSaveBar = saveBar !== undefined && saveBar !== false;
-  const { onAutoCommit } = saveBarProps;
-  const saveMode = useMemo<FormSaveModeContextValue>(
-    () => ({ mode: hasSaveBar ? 'declarative' : 'embedded', onAutoCommit }),
-    [hasSaveBar, onAutoCommit],
-  );
+export const Form = <TFormData extends object>(props: FormProps<TFormData>) => {
+  const {
+    children,
+    form: providedForm,
+    formOptions,
+    onSubmit,
+    syncWithUrl,
+    urlDebounceMs,
+    showErrorSummary,
+    errorSummaryTitle,
+    validateOn,
+    compact,
+    saveBar,
+    tamaguiFormProps,
+  } = splitFormProps(props);
+  const { knobProps } = useResolvedKnobs(compact === undefined ? undefined : { compact });
+  const requiredMarkMode = mapHouseRequiredMarking(knobProps.requiredMarking);
+  const { formElement, setFormRef } = useFormElement();
+  const form = useFormModel({ form: providedForm, formOptions, onSubmit, syncWithUrl, urlDebounceMs });
+  const handleSubmit = useSubmitHandler(form);
+  useFormAutofocus(knobProps.formAutofocus === 'on', formElement, children);
+  const { saveBarProps, hasSaveBar, saveMode } = useSaveMode(saveBar);
   const requiredMarking = useMemo(() => ({ mode: requiredMarkMode }), [requiredMarkMode]);
 
   const formNode = (
@@ -298,31 +376,20 @@ export const Form = <TFormData extends object>({
           <FormValidateProvider
             form={form}
             validateOn={validateOn}>
-            <TamaguiForm
-              ref={setFormRef}
+            <FormLayout
+              form={form}
+              formElement={formElement}
+              showErrorSummary={showErrorSummary}
+              errorSummaryTitle={errorSummaryTitle}
+              compact={compact}
+              hasSaveBar={hasSaveBar}
+              saveBarProps={saveBarProps}
+              tamaguiFormProps={tamaguiFormProps}
+              knobProps={knobProps}
               onSubmit={handleSubmit}
-              {...tamaguiFormProps}>
-              <YStack
-                data-mpo-form-layout=""
-                data-gap={knobProps.gap.gap}
-                data-density={knobProps.density}
-                data-size={knobProps.size}
-                data-nested={compact ? 'true' : undefined}
-                width="100%"
-                minWidth={0}
-                {...knobProps.gap}
-                {...(tamaguiFormProps.flex == null ? {} : { flex: tamaguiFormProps.flex })}>
-                {showErrorSummary ? (
-                  <AutoErrorSummary
-                    form={form}
-                    title={errorSummaryTitle}
-                    formElement={formElement}
-                  />
-                ) : null}
-                {children}
-                {hasSaveBar ? <ContextualSaveBar {...saveBarProps} /> : null}
-              </YStack>
-            </TamaguiForm>
+              setFormRef={setFormRef}>
+              {children}
+            </FormLayout>
           </FormValidateProvider>
         </RequiredMarkingContext.Provider>
       </FormSaveModeContext.Provider>
@@ -360,13 +427,4 @@ export const FormActions = ({ children, gap }: FormActionsProps) => {
       {children}
     </XStack>
   );
-};
-
-/**
- * Effective timing for the current FormValidate context.
- * @internal
- */
-export const useEffectiveValidateOn = () => {
-  const { validateOn, hasSubmitted } = useFormValidate();
-  return resolveEffectiveValidateOn(validateOn, hasSubmitted);
 };

@@ -516,7 +516,7 @@ describe('Table Primitives', () => {
           </Table.Cell>
         </Table.Row>,
       ]);
-      const inner = container.querySelector('tbody table') as HTMLElement;
+      const inner = container.querySelector<HTMLElement>('tbody table')!;
       expect(inner.querySelector<HTMLElement>('thead tr')?.dataset.tableZebra).toBeUndefined();
       expect(stripes(inner)).toStrictEqual(['even', 'odd']);
     });

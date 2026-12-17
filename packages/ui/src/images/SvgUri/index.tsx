@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { getVariable, useTheme } from 'tamagui';
 
 import { isString } from '../Image/shared';
@@ -58,17 +59,17 @@ const parseSvg = (text: string, { width, height, preserveAspectRatio, accessibil
   return svgEl;
 };
 
-export const SvgUri = ({
-  uri,
-  width,
-  height,
-  preserveAspectRatio,
-  onError,
-  onLoad,
-  fallback,
-  accessibilityLabel,
-}: SvgUriProps) => {
-  const containerRef = useRef<HTMLDivElement>(null);
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- caught values are unknown by language definition; this is the narrowing boundary
+const isAbortError = (error: unknown): boolean => error instanceof Error && error.name === 'AbortError';
+
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- caught values are unknown by language definition; this is the narrowing boundary
+const toError = (error: unknown): Error => (error instanceof Error ? error : new Error(String(error)));
+
+/** Fetches and injects the SVG into `containerRef`; returns whether the last load failed. */
+const useSvgLoader = (
+  containerRef: RefObject<HTMLDivElement | null>,
+  { uri, width, height, preserveAspectRatio, accessibilityLabel, onLoad, onError }: SvgUriProps,
+) => {
   const [hasError, setHasError] = useState(false);
 
   const emitLoad = useEffectEvent(() => {
@@ -90,11 +91,10 @@ export const SvgUri = ({
         setHasError(false);
         emitLoad();
       } catch (error: unknown) {
-        if (error instanceof Error && error.name === 'AbortError') {
-          return;
+        if (!isAbortError(error)) {
+          setHasError(true);
+          emitError(toError(error));
         }
-        setHasError(true);
-        emitError(error instanceof Error ? error : new Error(String(error)));
       }
     };
 
@@ -105,7 +105,15 @@ export const SvgUri = ({
     return () => {
       controller.abort();
     };
-  }, [uri, width, height, preserveAspectRatio, accessibilityLabel]);
+  }, [containerRef, uri, width, height, preserveAspectRatio, accessibilityLabel]);
+
+  return hasError;
+};
+
+export const SvgUri = (props: SvgUriProps) => {
+  const { uri, width, height, fallback } = props;
+  const containerRef = useRef<HTMLDivElement>(null);
+  const hasError = useSvgLoader(containerRef, props);
 
   const color: unknown = getVariable(useTheme().color);
 

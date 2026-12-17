@@ -8,7 +8,6 @@
  * LC-71: selected = fill; keyboard ring rides the row when it is the tab stop.
  */
 
-import { Checkbox } from '@repo/forms';
 import { TableCellContext } from '@repo/table-primitives';
 import { getGroupPosition, hairline, stackRadiusProps, useResolvedKnobs } from '@repo/theme';
 import { EmptyState } from '@repo/ui';
@@ -18,15 +17,15 @@ import { useTranslation } from 'react-i18next';
 import { View, XStack, YStack } from 'tamagui';
 
 import type { DataTableData } from '../../types';
-import { withInterp } from '../../utils/with-interp';
 
 import { dataTableChrome, rowIntentProps } from './data-table-chrome';
 import type { CardCell, CardRow } from './DataTableMobileCards';
 import { partitionDocumentListCells } from './document-list-slots';
 import { tableRowStateProps } from './row-state-chrome';
+import { RowSelectCheckbox } from './RowSelectCheckbox';
 
 /** Subject cell: explicit title role, else first non-action / non-`_` column. */
-export const pickDocumentListTitleCell = <TCell extends CardCell>(visibleCells: TCell[]): TCell | undefined => {
+const pickDocumentListTitleCell = <TCell extends CardCell>(visibleCells: TCell[]): TCell | undefined => {
   const titled = visibleCells.find((cell) => cell.column.columnDef.meta?.role === 'title');
   if (titled !== undefined) {
     return titled;
@@ -118,23 +117,12 @@ export const DataTableDocumentList = <TData extends DataTableData, TRow extends 
             {...getRowPressProps?.(row, index, 'row')}
             {...rowIntentProps(rowData)}>
             {enableRowSelection && (
-              <Checkbox
-                checked={row.getIsSelected()}
-                onChange={(checked) => {
-                  if (disabled) {
-                    return;
-                  }
-                  row.toggleSelected?.(checked !== false);
-                }}
+              <RowSelectCheckbox
+                row={row}
+                index={index}
                 disabled={disabled}
-                checkboxProps={{
-                  'aria-label':
-                    selectRowLabel?.(row, index) ??
-                    withInterp(t('Select row {{row}}', { row: index + 1 }), {
-                      row: index + 1,
-                    }),
-                }}
                 compact={compact}
+                selectRowLabel={selectRowLabel}
               />
             )}
             <YStack
@@ -217,7 +205,6 @@ export const DataTableDocumentList = <TData extends DataTableData, TRow extends 
       renderCellContent,
       rowPad,
       selectRowLabel,
-      t,
       tableRows.length,
       tableZebraOn,
     ],

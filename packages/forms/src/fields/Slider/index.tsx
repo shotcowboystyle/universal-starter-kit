@@ -15,20 +15,21 @@ import type { BorderRadius } from '@repo/theme';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ComponentProps, Dispatch, KeyboardEvent, ReactNode, RefObject, SetStateAction } from 'react';
 import { Slider as TamaguiSlider, Paragraph, View, XStack, isWeb, styled, useTheme } from 'tamagui';
-import type { LabelProps, SizeTokens, SliderProps as TamaguiSliderProps } from 'tamagui';
+import type { SizeTokens, SliderProps as TamaguiSliderProps } from 'tamagui';
 
+import type { BaseFieldProps } from '../../BoundFieldLayout';
 import { Field, FieldLayout, useFieldA11y, useFieldDescribedBy } from '../../FieldLayout';
 import { formCommonColors, formControlColors, formSelectedColors } from '../../shared/color-ramps';
 import { t } from '../../shared/t';
 import {
   getElevationWrapperProps,
   getFieldError,
+  hasErrorValue,
   mergeFieldHandler,
   useFormField,
   useResolvedValidators,
 } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
-import type { AnyFormApi } from '../../types';
 import { hasElevationProp, isNumber, isString, themeTokenValue } from '../field-helpers';
 
 import {
@@ -134,19 +135,7 @@ const valuesEqual = (a: number[] | undefined, b: number[] | undefined) => {
   return a.every((v, i) => v === b[i]);
 };
 
-export interface SliderProps {
-  name?: string;
-  form?: AnyFormApi;
-  validators?: Parameters<typeof useResolvedValidators>[1];
-  label?: ReactNode;
-  labelProps?: Omit<LabelProps, 'htmlFor' | 'ref'>;
-  helperText?: string;
-  error?: string | boolean;
-  required?: boolean;
-  disabled?: boolean;
-  readOnly?: boolean;
-  size?: SizeTokens;
-  id?: string;
+export interface SliderProps extends BaseFieldProps {
   value?: number[];
   defaultValue?: number[];
   /**
@@ -212,10 +201,6 @@ const rangePositionLabel = (thumbIndex: number, count: number): string => {
 };
 
 const hasText = (value: string | undefined): value is string => value !== undefined && value !== '';
-
-/** An error prop is set when it is a non-empty message or `true`. */
-const isErrorValue = (value: string | boolean | undefined): boolean =>
-  value !== undefined && value !== false && value !== '';
 
 /**
  * Per-thumb accessible names (values are announced via the aria-valuenow the
@@ -669,52 +654,21 @@ const adjustedValues = ({
  * (track click, keyboard, controlled value change). Drag and first paint stay
  * transition-off so the handle never lags the pointer or wiggles on mount.
  */
-const SliderControl = ({
-  id,
-  sliderValue,
-  controlled,
-  min,
-  max,
-  step,
-  disabled,
-  readOnly,
-  required,
-  hasError,
-  hasLabel,
-  labelText,
-  'aria-label': ariaLabel,
-  size,
-  sizeToken,
-  outlined,
-  borderRadius,
-  transitionToken,
-  elevationWrapperProps,
-  sliderProps,
-  onChangeValues,
-  onBlur,
-}: SliderControlProps) => {
-  const describedBy = useFieldDescribedBy();
-  const { disabledState } = useResolvedKnobs();
-  if (isWeb) {
-    ensureKeyboardModalityTracking();
-  }
-  const { thumbFocusRing, fillLiteral, thumbColor } = useSliderFill(hasError);
-  const session = useJumpSession();
-  const { animateJump, sessionRef, ignoreJumpUntilRef, armJump } = session;
-  const [kbThumb, setKbThumb] = useState<number | null>(null);
-  const [displayValues, setDisplayValues] = useState<number[]>(sliderValue);
-  const paintedRef = useRef(false);
-  const prevValueRef = useRef(sliderValue);
+interface SliderJumpSetup {
+  min: number;
+  max: number;
+  step: number;
+  transitionToken: string;
+  sliderValue: number[];
+  sliderProps: SliderProps['sliderProps'];
+}
 
-  // Rail, fill and thumb are one BINARY member — 0 at
-  // none, the part's own height/2 at every other stop. Tracks square
-  // with their thumbs.
-  const radiusStop = radiusStopFromToken(borderRadius);
-  const railRadius = resolveRadiusClass('BINARY', radiusStop, { heightPx: TRACK_HEIGHT });
-
-  // Native jump tween rides transform (FLIP) — the RN driver cannot animate
-  // the thumb's `left` percent (see ./jump-motion.ts). Web keeps the css
-  // transition session below untouched.
+/**
+ * Native jump tween rides transform (FLIP) — the RN driver cannot animate the
+ * thumb's `left` percent (see ./jump-motion.ts). Web keeps the css transition
+ * session untouched.
+ */
+const useSliderMotion = ({ min, max, step, transitionToken, sliderValue, sliderProps }: SliderJumpSetup) => {
   const trackWidthRef = useRef(0);
   // RENDERED thumb diameter — the same number tamagui's internal x-offset
   // resolves to after measuring itself (the `circular` variant renders the
@@ -740,14 +694,55 @@ const SliderControl = ({
   useEffect(() => {
     jumpMotionRef.current = jumpMotion;
   });
+  return { trackWidthRef, thumbSize, jumpMotionEnabled, jumpMotion, jumpMotionRef };
+};
 
-  // ── Native accessibility (VoiceOver) ────────────────────────────────────
-  // The web path names/values the thumbs via aria-*; on native the slider was
-  // absent from the accessibility tree entirely. Each thumb becomes an
-  // "adjustable" element with label/value/hint and increment/decrement
-  // actions mapped to step changes. All state below is native-only: web never
-  // updates it, so the web render path stays byte-identical.
-  const fieldA11y = useFieldA11y();
+interface A11yAdjustTargetInput {
+  locked: boolean;
+  a11yValues: number[] | null;
+  committed: number[];
+  thumbIndex: number;
+  direction: 1 | -1;
+  step: number;
+  min: number;
+  max: number;
+  minStepsBetweenThumbs: number;
+}
+
+/** Values after a VoiceOver increment/decrement on one thumb, or null when locked or already at the limit. */
+const a11yAdjustTarget = ({ locked, a11yValues, committed, ...rest }: A11yAdjustTargetInput) =>
+  locked ? null : adjustedValues({ current: a11yValues ?? committed, ...rest });
+
+interface SliderNativeA11yInput {
+  sliderValue: number[];
+  disabled: boolean | undefined;
+  readOnly: boolean | undefined;
+  step: number;
+  min: number;
+  max: number;
+  minStepsBetweenThumbs: number;
+  jumpMotion: SliderJumpMotion;
+  onChangeValues: ((values: number[]) => void) | undefined;
+}
+
+/**
+ * Native accessibility (VoiceOver). The web path names/values the thumbs via
+ * aria-*; on native the slider was absent from the accessibility tree
+ * entirely. Each thumb becomes an "adjustable" element with label/value/hint
+ * and increment/decrement actions mapped to step changes. All state is
+ * native-only: web never updates it, so the web render path stays byte-identical.
+ */
+const useSliderNativeA11y = ({
+  sliderValue,
+  disabled,
+  readOnly,
+  step,
+  min,
+  max,
+  minStepsBetweenThumbs,
+  jumpMotion,
+  onChangeValues,
+}: SliderNativeA11yInput) => {
   /**
    * VoiceOver-driven values. Tamagui is uncontrolled (`defaultValue` only),
    * so an a11y action moves the thumb by temporarily passing `value` — while
@@ -760,18 +755,16 @@ const SliderControl = ({
   const currentValuesRef = useRef(sliderValue);
 
   const handleA11yAdjust = (thumbIndex: number, direction: 1 | -1) => {
-    if (disabled || readOnly) {
-      return;
-    }
-    const current = a11yValues ?? currentValuesRef.current;
-    const nextValues = adjustedValues({
-      current,
+    const nextValues = a11yAdjustTarget({
+      locked: Boolean(disabled) || Boolean(readOnly),
+      a11yValues,
+      committed: currentValuesRef.current,
       thumbIndex,
       direction,
       step,
       min,
       max,
-      minStepsBetweenThumbs: sliderProps?.minStepsBetweenThumbs ?? 0,
+      minStepsBetweenThumbs,
     });
     if (nextValues === null) {
       return;
@@ -783,20 +776,32 @@ const SliderControl = ({
     onChangeValues?.(nextValues);
   };
 
-  const eventProps = useSliderEventProps({
-    disabled,
-    readOnly,
-    sliderProps,
-    a11yValues,
-    setA11yValues,
-    setNativeValues,
-    setDisplayValues,
-    setKbThumb,
-    jumpMotion,
-    session,
-    currentValuesRef,
-    onChangeValues,
-  });
+  return { a11yValues, setA11yValues, nativeValues, setNativeValues, currentValuesRef, handleA11yAdjust };
+};
+
+interface ExternalValueSyncInput {
+  sliderValue: number[];
+  setDisplayValues: Dispatch<SetStateAction<number[]>>;
+  setNativeValues: Dispatch<SetStateAction<number[]>>;
+  setA11yValues: Dispatch<SetStateAction<number[] | null>>;
+  currentValuesRef: RefObject<number[]>;
+  jumpMotionRef: RefObject<SliderJumpMotion>;
+  session: JumpSession;
+}
+
+/** Adopt a genuine external value change, and animate controlled/external jumps (first paint and drag sync do not). */
+const useExternalValueSync = ({
+  sliderValue,
+  setDisplayValues,
+  setNativeValues,
+  setA11yValues,
+  currentValuesRef,
+  jumpMotionRef,
+  session,
+}: ExternalValueSyncInput) => {
+  const { sessionRef, ignoreJumpUntilRef, armJump } = session;
+  const paintedRef = useRef(false);
+  const prevValueRef = useRef(sliderValue);
 
   // A genuine external value change adopts the new value as the displayed one
   // and releases any VoiceOver-held override (native only). Adjusted during
@@ -811,7 +816,6 @@ const SliderControl = ({
     }
   }
 
-  // Controlled / external value jumps animate; first paint and drag sync do not.
   useEffect(() => {
     const prev = prevValueRef.current;
     prevValueRef.current = sliderValue;
@@ -831,75 +835,221 @@ const SliderControl = ({
     if (sessionRef.current === 'drag') {
       return;
     }
-    // oxlint-disable-next-line react/purity -- Date.now() runs inside an effect, not during render
     if (Date.now() < ignoreJumpUntilRef.current) {
       return;
     }
     armJump();
   }, [sliderValue, armJump, sessionRef, ignoreJumpUntilRef, jumpMotionRef, currentValuesRef, paintedRef, prevValueRef]);
+};
 
-  const motionTransition = animateJump ? transitionToken : undefined;
+interface SliderThumbShared {
+  id: string;
+  describedBy: string | undefined;
+  sliderValue: number[];
+  ariaLabel: string | undefined;
+  labelText: string | undefined;
+  hasLabel: boolean;
+  a11yValues: number[] | null;
+  nativeValues: number[];
+  min: number;
+  max: number;
+  disabled: boolean | undefined;
+  handleA11yAdjust: (thumbIndex: number, direction: 1 | -1) => void;
+  jumpMotion: SliderJumpMotion;
+  jumpMotionEnabled: boolean;
+  transitionProp: string;
+  thumbSize: number;
+  thumbRadius: ComponentProps<typeof SliderThumbPart>['thumbRadius'];
+  elevated: boolean;
+  elevationWrapperProps: SliderControlProps['elevationWrapperProps'];
+  thumbFill: string;
+  kbThumb: number | null;
+  thumbFocusRing: Parameters<typeof buildThumbRingProps>[0]['thumbFocusRing'];
+  setKbThumb: Dispatch<SetStateAction<number | null>>;
+  fieldA11y: ReturnType<typeof useFieldA11y>;
+}
+
+/** One thumb: accessible names (web aria + native adjustable), motion props and the keyboard ring. */
+const SliderThumbAt = ({ thumbIndex, shared }: { thumbIndex: number; shared: SliderThumbShared }) => {
+  const { id, describedBy, sliderValue, ariaLabel, labelText, hasLabel, a11yValues, nativeValues, min, max } = shared;
+  const { disabled, handleA11yAdjust, jumpMotion, jumpMotionEnabled, transitionProp, fieldA11y } = shared;
+  const thumbLabel = thumbAccessibleLabel({
+    thumbIndex,
+    count: sliderValue.length,
+    ariaLabel,
+    labelText,
+    hasLabel,
+  });
+  const thumbA11y = {
+    'aria-label': thumbLabel,
+    'aria-labelledby': !hasText(thumbLabel) && hasLabel ? `${id}-label` : undefined,
+    'aria-describedby': describedBy,
+  };
+  const nativeThumbA11y = nativeThumbA11yProps({
+    label: thumbLabel ?? fieldA11y?.label ?? t('Slider'),
+    hint: fieldA11y?.description,
+    min,
+    max,
+    now: (a11yValues ?? nativeValues)[thumbIndex] ?? sliderValue[thumbIndex] ?? min,
+    disabled,
+    onAdjust: (direction) => {
+      handleA11yAdjust(thumbIndex, direction);
+    },
+  });
+  // Web: string transition session (css driver tweens `left`).
+  // Native: per-property transform transition + FLIP `x` override.
+  const thumbMotionProps = jumpMotionEnabled
+    ? jumpMotion.getThumbMotionProps(thumbIndex)
+    : { transition: transitionProp };
+  return (
+    <SliderThumbPart
+      thumbIndex={thumbIndex}
+      thumbSize={shared.thumbSize}
+      thumbRadius={shared.thumbRadius}
+      elevated={shared.elevated}
+      elevationWrapperProps={shared.elevationWrapperProps}
+      thumbProps={{
+        ...buildThumbRingProps({
+          thumbFill: shared.thumbFill,
+          thumbIndex,
+          kbThumb: shared.kbThumb,
+          thumbFocusRing: shared.thumbFocusRing,
+          setKbThumb: shared.setKbThumb,
+        }),
+        ...thumbMotionProps,
+        ...thumbA11y,
+        ...nativeThumbA11y,
+      }}
+    />
+  );
+};
+
+/** Theme-derived chrome: described-by wiring, disabled treatment, fill/thumb colors and the field a11y context. */
+const useSliderChrome = (hasError = false) => {
+  const describedBy = useFieldDescribedBy();
+  const { disabledState } = useResolvedKnobs();
+  if (isWeb) {
+    ensureKeyboardModalityTracking();
+  }
+  const fill = useSliderFill(hasError);
+  const fieldA11y = useFieldA11y();
+  return { describedBy, disabledState, fieldA11y, ...fill };
+};
+
+/** Value state of the slider: display/native/a11y mirrors, jump session and motion, and the event props that feed them. */
+const useSliderValues = (props: SliderControlProps) => {
+  const { sliderValue, disabled, readOnly, step, min, max, transitionToken, sliderProps, onChangeValues } = props;
+  const session = useJumpSession();
+  const [kbThumb, setKbThumb] = useState<number | null>(null);
+  const [displayValues, setDisplayValues] = useState<number[]>(sliderValue);
+  const motion = useSliderMotion({ min, max, step, transitionToken, sliderValue, sliderProps });
+  const { jumpMotion, jumpMotionRef } = motion;
+  const native = useSliderNativeA11y({
+    sliderValue,
+    disabled,
+    readOnly,
+    step,
+    min,
+    max,
+    minStepsBetweenThumbs: sliderProps?.minStepsBetweenThumbs ?? 0,
+    jumpMotion,
+    onChangeValues,
+  });
+  const { a11yValues, setA11yValues, setNativeValues, currentValuesRef } = native;
+  const eventProps = useSliderEventProps({
+    disabled,
+    readOnly,
+    sliderProps,
+    a11yValues,
+    setA11yValues,
+    setNativeValues,
+    setDisplayValues,
+    setKbThumb,
+    jumpMotion,
+    session,
+    currentValuesRef,
+    onChangeValues,
+  });
+  useExternalValueSync({
+    sliderValue,
+    setDisplayValues,
+    setNativeValues,
+    setA11yValues,
+    currentValuesRef,
+    jumpMotionRef,
+    session,
+  });
+  return { session, kbThumb, setKbThumb, displayValues, eventProps, ...motion, ...native };
+};
+
+const SliderControl = (componentProps: SliderControlProps) => {
+  const {
+    id,
+    sliderValue,
+    controlled,
+    min,
+    max,
+    step,
+    disabled,
+    readOnly,
+    required,
+    hasError,
+    hasLabel,
+    labelText,
+    'aria-label': ariaLabel,
+    size,
+    sizeToken,
+    outlined,
+    borderRadius,
+    transitionToken,
+    elevationWrapperProps,
+    sliderProps,
+    onBlur,
+  } = componentProps;
+  const { describedBy, disabledState, fieldA11y, thumbFocusRing, fillLiteral, thumbColor } = useSliderChrome(hasError);
+  const values = useSliderValues(componentProps);
+  const { session, kbThumb, setKbThumb, displayValues, eventProps, trackWidthRef, thumbSize } = values;
+  const { jumpMotionEnabled, jumpMotion, a11yValues, nativeValues, handleA11yAdjust } = values;
+
+  // Rail, fill and thumb are one BINARY member — 0 at
+  // none, the part's own height/2 at every other stop. Tracks square
+  // with their thumbs.
+  const radiusStop = radiusStopFromToken(borderRadius);
+  const railRadius = resolveRadiusClass('BINARY', radiusStop, { heightPx: TRACK_HEIGHT });
+
+  const transitionProp = (session.animateJump ? transitionToken : undefined) ?? 'none';
   const thumbRadius = resolveRadiusClass('BINARY', radiusStop, {
     heightPx: thumbSize,
   });
-
-  // `"none"` (not omitted): Tamagui styled defaults / animateOnly can leave a
-  // residual tween if the prop is absent after a jump session. This string
-  // session drives web thumbs + TrackActive; native thumbs use jumpMotion
-  // (TrackActive edges are layout props the RN driver cannot animate, so the
-  // fill snaps on native — the gliding thumb is the perceptual anchor).
-  const transitionProp = motionTransition ?? 'none';
-
   const hitHeight = size ?? sizeToken;
   const thumbFill = thumbColor ?? formControlColors.thumb.base;
   const elevated = hasElevationProp(elevationWrapperProps);
 
-  const renderThumb = (thumbIndex: number) => {
-    const thumbLabel = thumbAccessibleLabel({
-      thumbIndex,
-      count: sliderValue.length,
-      ariaLabel,
-      labelText,
-      hasLabel: hasLabel === true,
-    });
-    const thumbA11y = {
-      'aria-label': thumbLabel,
-      'aria-labelledby': !hasText(thumbLabel) && hasLabel ? `${id}-label` : undefined,
-      'aria-describedby': describedBy,
-    };
-    const thumbValueNow = (a11yValues ?? nativeValues)[thumbIndex] ?? sliderValue[thumbIndex] ?? min;
-    const nativeThumbA11y = nativeThumbA11yProps({
-      label: thumbLabel ?? fieldA11y?.label ?? t('Slider'),
-      hint: fieldA11y?.description,
-      min,
-      max,
-      now: thumbValueNow,
-      disabled,
-      onAdjust: (direction) => {
-        handleA11yAdjust(thumbIndex, direction);
-      },
-    });
-    // Web: string transition session (css driver tweens `left`).
-    // Native: per-property transform transition + FLIP `x` override.
-    const thumbMotionProps = jumpMotionEnabled
-      ? jumpMotion.getThumbMotionProps(thumbIndex)
-      : { transition: transitionProp };
-    return (
-      <SliderThumbPart
-        key={thumbIndex}
-        thumbIndex={thumbIndex}
-        thumbSize={thumbSize}
-        thumbRadius={thumbRadius}
-        elevated={elevated && isWeb}
-        elevationWrapperProps={elevationWrapperProps}
-        thumbProps={{
-          ...buildThumbRingProps({ thumbFill, thumbIndex, kbThumb, thumbFocusRing, setKbThumb }),
-          ...thumbMotionProps,
-          ...thumbA11y,
-          ...nativeThumbA11y,
-        }}
-      />
-    );
+  const thumbShared: SliderThumbShared = {
+    id,
+    describedBy,
+    sliderValue,
+    ariaLabel,
+    labelText,
+    hasLabel: hasLabel === true,
+    a11yValues,
+    nativeValues,
+    min,
+    max,
+    disabled,
+    handleA11yAdjust,
+    jumpMotion,
+    jumpMotionEnabled,
+    transitionProp,
+    thumbSize,
+    thumbRadius,
+    elevated: elevated && isWeb,
+    elevationWrapperProps,
+    thumbFill,
+    kbThumb,
+    thumbFocusRing,
+    setKbThumb,
+    fieldA11y,
   };
 
   return (
@@ -956,8 +1106,13 @@ const SliderControl = ({
               transitionProp={transitionProp}
             />
           </SliderRail>
-          {/* oxlint-disable-next-line react/refs -- renderThumb only hands handlers to the thumbs; the refs they read are touched when a handler runs, never during render */}
-          {sliderValue.map((_thumbValue, thumbIndex) => renderThumb(thumbIndex))}
+          {sliderValue.map((_thumbValue, thumbIndex) => (
+            <SliderThumbAt
+              key={thumbIndex}
+              thumbIndex={thumbIndex}
+              shared={thumbShared}
+            />
+          ))}
         </TamaguiSlider>
       </View>
       <SliderOutput
@@ -969,33 +1124,34 @@ const SliderControl = ({
   );
 };
 
-export const Slider = ({
-  name,
-  form: formProp,
-  validators,
-  label,
-  labelProps,
-  helperText,
-  error,
-  required,
-  disabled,
-  readOnly,
-  size,
-  id: idProp,
-  value,
-  defaultValue,
-  onChange,
-  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated alias is still honored
-  onValueChange,
-  onBlur,
-  min = 0,
-  max = 100,
-  step = 1,
-  sliderProps,
-  skeleton,
-  compact,
-  'aria-label': ariaLabel,
-}: SliderProps) => {
+export const Slider = (props: SliderProps) => {
+  const {
+    name,
+    form: formProp,
+    validators,
+    label,
+    labelProps,
+    helperText,
+    error,
+    required,
+    disabled,
+    readOnly,
+    size,
+    id: idProp,
+    value,
+    defaultValue,
+    onChange,
+    // oxlint-disable-next-line typescript/no-deprecated -- the deprecated alias is still honored
+    onValueChange,
+    onBlur,
+    min = 0,
+    max = 100,
+    step = 1,
+    sliderProps,
+    skeleton,
+    compact,
+    'aria-label': ariaLabel,
+  } = props;
   // Canonical `onChange` and the alias `onValueChange` both fire from the
   // single emit site below (same reconciliation as Switch).
   const handleValueChange = (values: number[]) => {
@@ -1083,7 +1239,7 @@ export const Slider = ({
         size={size}
         knobProps={knobProps}
         disabled={disabled}>
-        {control(value ?? defaultValue ?? [min], value !== undefined, undefined, onBlur, isErrorValue(error))}
+        {control(value ?? defaultValue ?? [min], value !== undefined, undefined, onBlur, hasErrorValue(error))}
       </FieldLayout>
     );
   }
@@ -1125,7 +1281,7 @@ export const Slider = ({
                 field.handleChange((values.length > 1 ? values : values[0]) as never);
               },
               mergeFieldHandler(field, 'handleBlur', onBlur),
-              isErrorValue(resolvedError),
+              hasErrorValue(resolvedError),
             )}
           </FieldLayout>
         );

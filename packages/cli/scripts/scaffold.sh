@@ -3,7 +3,7 @@
 #
 # The consumer project IS the monorepo at one commit, pruned: the published
 # packages under public/ go (they come back from the registry), the singleton
-# apps not asked for go, and apps/one (the One platform app) is renamed to each
+# apps not asked for go, and apps/web (the template app) is renamed to each
 # product app. `mpo init` and `mpo update` call this script; it also runs on its
 # own with nothing but git, node and a POSIX shell.
 #
@@ -14,7 +14,7 @@
 #   target   directory to write; must not exist or be empty (see --into)
 #
 # Options:
-#   --app <name>          product app derived from apps/one (repeatable)
+#   --app <name>          product app derived from apps/web (repeatable)
 #   --service <name>      singleton app under apps/ to keep (repeatable):
 #                         ethereum keycloak solana storybook
 #                         storybook-expo sui uxpin vocs
@@ -94,6 +94,8 @@ PROJECT_NAME=""
 SOURCE=""
 REF=""
 TARGET=""
+# The app each product app is copied from (apps/$TEMPLATE_APP).
+TEMPLATE_APP=web
 PRUNE="public agent-os .changeset docs deploy typedoc.json .gitlab-ci.yml"
 TAB="$(printf '\t')"
 
@@ -102,14 +104,14 @@ while [ $# -gt 0 ]; do
     --app)
         [ $# -ge 2 ] || die "--app needs a name"
         valid_name "$2" || die "app name \"$2\" must be lowercase letters, digits and hyphens, starting with a letter"
-        [ "$2" != one ] || die "the product app cannot be named one (that is the monorepo's One app)"
+        [ "$2" != "$TEMPLATE_APP" ] || die "the product app cannot be named $TEMPLATE_APP (that is the monorepo's template app)"
         APPS="$APPS $2"
         shift 2
         ;;
     --service)
         [ $# -ge 2 ] || die "--service needs a name"
         valid_name "$2" || die "service name \"$2\" must be lowercase letters, digits and hyphens"
-        [ "$2" != one ] || die "one is the product app, not a service (use --app)"
+        [ "$2" != "$TEMPLATE_APP" ] || die "$TEMPLATE_APP is the product app, not a service (use --app)"
         SERVICES="$SERVICES $2"
         shift 2
         ;;
@@ -205,8 +207,8 @@ else
     [ -n "$SOURCE_URL" ] || SOURCE_URL="$SOURCE"
 fi
 
-git -C "$REPO" rev-parse --verify --quiet "$SHA:apps/one/package.json" >/dev/null ||
-    die "$SOURCE at $REF has no apps/one: not the universal-starter-kit monorepo"
+git -C "$REPO" rev-parse --verify --quiet "$SHA:apps/$TEMPLATE_APP/package.json" >/dev/null ||
+    die "$SOURCE at $REF has no apps/$TEMPLATE_APP: not the universal-starter-kit monorepo"
 
 if [ -z "$MPO_VERSION" ]; then
     MPO_VERSION="^$(git -C "$REPO" show "$SHA:packages/cli/package.json" | sed -n 's/^  "version": "\([^"]*\)".*/\1/p' | head -n 1)"
@@ -241,7 +243,7 @@ for _entry in $(git -C "$REPO" ls-tree --name-only "$SHA"); do
 done
 for _entry in $(git -C "$REPO" ls-tree --name-only "$SHA" apps/); do
     _name="${_entry#apps/}"
-    case " one $SERVICES " in
+    case " $TEMPLATE_APP $SERVICES " in
     *" $_name "*)
         PATHS="$PATHS $_entry"
         continue
@@ -328,53 +330,55 @@ fi
 # features/) points at the first product app; the root files that need more
 # than a rename are handled below.
 if [ -n "$FIRST_APP" ]; then
-    for _file in $(grep_files "$TREE" -e '@platform/one' -e 'apps/one' -e 'features/one'); do
+    for _file in $(grep_files "$TREE" -e "@platform/$TEMPLATE_APP" -e "apps/$TEMPLATE_APP" -e "features/$TEMPLATE_APP"); do
         case "$_file" in
-        "$TREE/apps/one/"* | "$TREE/features/one/"* | "$TREE/.gitignore" | "$TREE/Makefile" | "$TREE/package.json" | "$TREE/.vscode/"*) continue ;;
+        "$TREE/apps/$TEMPLATE_APP/"* | "$TREE/features/$TEMPLATE_APP/"* | "$TREE/.gitignore" | "$TREE/Makefile" | "$TREE/package.json" | "$TREE/.vscode/"*) continue ;;
         esac
-        sed_file "$_file" "s|@platform/one|@app/$FIRST_APP|g
-s|apps/one\\([^-a-zA-Z0-9_]\\)|apps/$FIRST_APP\\1|g
-s|apps/one\$|apps/$FIRST_APP|g
-s|features/one\\([^-a-zA-Z0-9_]\\)|features/$FIRST_APP\\1|g
-s|features/one\$|features/$FIRST_APP|g"
+        sed_file "$_file" "s|@platform/$TEMPLATE_APP|@app/$FIRST_APP|g
+s|apps/$TEMPLATE_APP\\([^-a-zA-Z0-9_]\\)|apps/$FIRST_APP\\1|g
+s|apps/$TEMPLATE_APP\$|apps/$FIRST_APP|g
+s|features/$TEMPLATE_APP\\([^-a-zA-Z0-9_]\\)|features/$FIRST_APP\\1|g
+s|features/$TEMPLATE_APP\$|features/$FIRST_APP|g"
     done
 fi
 
-# ── 3. apps/one becomes each product app ─────────────────────────────────
+# ── 3. apps/$TEMPLATE_APP becomes each product app ─────────────────────────────────
 
 for _app in $APPS; do
     [ ! -e "$TREE/apps/$_app" ] || die "apps/$_app already exists in the source tree; pick another product name"
-    cp -R "$TREE/apps/one" "$TREE/apps/$_app"
+    cp -R "$TREE/apps/$TEMPLATE_APP" "$TREE/apps/$_app"
     # A feature module of that name already satisfies the app/features twin
     # (features/pokemon is the One app's own pokemon feature). The index
     # routes import features/<app>/screen, so a module without one gets
     # features/one's.
-    if [ -d "$TREE/features/one" ]; then
+    if [ -d "$TREE/features/$TEMPLATE_APP" ]; then
         if [ ! -e "$TREE/features/$_app" ]; then
-            cp -R "$TREE/features/one" "$TREE/features/$_app"
+            cp -R "$TREE/features/$TEMPLATE_APP" "$TREE/features/$_app"
         elif [ ! -e "$TREE/features/$_app/screen.tsx" ]; then
-            cp "$TREE/features/one/screen.tsx" "$TREE/features/$_app/screen.tsx"
+            cp "$TREE/features/$TEMPLATE_APP/screen.tsx" "$TREE/features/$_app/screen.tsx"
         fi
     fi
     _pascal="$(pascal_case "$_app")"
     _appid="$(printf '%s' "$_app" | tr -d '-')"
-    _script="s|@platform/one|@app/$_app|g
-s|apps/one\\([^-a-zA-Z0-9_]\\)|apps/$_app\\1|g
-s|apps/one\$|apps/$_app|g
-s|features/one\\([^-a-zA-Z0-9_]\\)|features/$_app\\1|g
-s|features/one\$|features/$_app|g
+    _script="s|@platform/$TEMPLATE_APP|@app/$_app|g
+s|apps/$TEMPLATE_APP\\([^-a-zA-Z0-9_]\\)|apps/$_app\\1|g
+s|apps/$TEMPLATE_APP\$|apps/$_app|g
+s|features/$TEMPLATE_APP\\([^-a-zA-Z0-9_]\\)|features/$_app\\1|g
+s|features/$TEMPLATE_APP\$|features/$_app|g
 s|one\\.multiplatform\\.app|com.$_appid.app|g
 s|multiplatform-one|$_app|g
 s|Multiplatform One|$_pascal|g
 s|\"multiplatform\\.one\"|\"$_app\"|g"
     for _dir in "$TREE/apps/$_app" "$TREE/features/$_app"; do
         [ -d "$_dir" ] || continue
-        for _file in $(grep_files "$_dir" -e '@platform/one' -e 'apps/one' -e 'features/one' -e 'one\.multiplatform\.app' -e 'multiplatform-one' -e 'Multiplatform One' -e '"multiplatform\.one"'); do
+        for _file in $(grep_files "$_dir" -e "@platform/$TEMPLATE_APP" -e "apps/$TEMPLATE_APP" -e "features/$TEMPLATE_APP" -e 'one\.multiplatform\.app' -e 'multiplatform-one' -e 'Multiplatform One' -e '"multiplatform\.one"'); do
             sed_file "$_file" "$_script"
         done
     done
+    # Each copy needs its own workspace name.
+    sed_file "$TREE/apps/$_app/package.json" "s|\"name\": *\"$TEMPLATE_APP\"|\"name\": \"@app/$_app\"|"
 done
-rm -rf "$TREE/apps/one" "$TREE/features/one"
+rm -rf "$TREE/apps/$TEMPLATE_APP" "$TREE/features/$TEMPLATE_APP"
 
 # ── 4. root wiring: Makefile, .gitignore, .env, .vscode, package.json ─────
 
@@ -440,12 +444,12 @@ if [ -f "$TREE/Makefile" ]; then
 fi
 
 if [ -f "$TREE/.gitignore" ]; then
-    awk -v apps="$APPS" '
+    awk -v apps="$APPS" -v template="apps/$TEMPLATE_APP" '
     BEGIN { napps = split(apps, app, " ") }
-    /apps\/one(\/|$| )/ {
+    index($0, template "/") || $0 == template || index($0, template " ") {
         for (i = 1; i <= napps; i++) {
             line = $0
-            gsub(/apps\/one/, "apps/" app[i], line)
+            gsub(template, "apps/" app[i], line)
             print line
         }
         next
@@ -457,7 +461,7 @@ fi
 # .env.example sections are headed "# <app>"; a removed app takes its section
 # (header through the next blank line) with it. keycloak also owns postgres.
 ENV_SECTIONS="$REMOVED_APPS"
-[ -z "$APPS" ] && [ -d "$TREE/apps" ] && ENV_SECTIONS="$ENV_SECTIONS one"
+[ -z "$APPS" ] && [ -d "$TREE/apps" ] && ENV_SECTIONS="$ENV_SECTIONS $TEMPLATE_APP"
 case " $REMOVED_APPS " in
 *" keycloak "*) ENV_SECTIONS="$ENV_SECTIONS postgres" ;;
 esac

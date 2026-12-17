@@ -2,22 +2,20 @@ import { useResolvedKnobs, warnCancelDisabled } from '@repo/theme';
 import type { KnobProps } from '@repo/theme';
 import { useSelector } from '@tanstack/react-store';
 import { useCallback, useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
+import type { ReactNode } from 'react';
 import { AnimatePresence, Text, XStack, isWeb } from 'tamagui';
 
-// oxlint-disable-next-line import/no-cycle -- Form renders the save bar, so any forms import that reaches Form closes the loop; splitting the context out would move exported modules
 import { Button } from '../Button';
 import { collectFormFieldErrors } from '../ErrorSummary';
-// oxlint-disable-next-line import/no-cycle -- Form renders the save bar, so any forms import that reaches Form closes the loop; splitting the context out would move exported modules
-import { useFormContext } from '../Form';
+import { useFormContext } from '../Form/form-context';
+import type { DefaultFormValues, FormApiFor } from '../Form/form-context';
 import { getFormSubmission } from '../Form/submission-controller';
 import { formCommonColors } from '../shared/color-ramps';
 import { t } from '../shared/t';
-// oxlint-disable-next-line import/no-cycle -- Form renders the save bar, so any forms import that reaches Form closes the loop; splitting the context out would move exported modules
 import { getElevationWrapperProps } from '../shared/utils';
 import { zIndex } from '../shared/z-index';
 import { Spinner } from '../Spinner';
 
-// oxlint-disable-next-line import/no-cycle -- Form renders the save bar, so any forms import that reaches Form closes the loop; splitting the context out would move exported modules
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 import { useUnsavedChangesGuard } from './use-unsaved-changes-guard';
 import type { UseNavigationBlocker } from './use-unsaved-changes-guard';
@@ -145,19 +143,227 @@ const restoreFocusToForm = () => {
   formEl?.focus?.();
 };
 
-/*
- * Complexity note: one dock whose layout flips between the single-row status
- * and the stacked failure view, plus the save/discard/route-leave wiring that
- * shares the same form snapshot; splitting it would thread that state through props.
- */
-// oxlint-disable-next-line eslint/complexity -- see the complexity note above
+type SaveBarForm = FormApiFor<DefaultFormValues>;
+type SaveBarSubmission = ReturnType<typeof getFormSubmission>;
+
+/** Submit, then adopt the saved values as the new baseline; failures stay on the page. */
+const saveForm = async (
+  form: SaveBarForm,
+  submission: SaveBarSubmission,
+  onSaved: ContextualSaveBarProps['onSaved'],
+) => {
+  try {
+    if ((await submission.submit()) !== 'success') {
+      return;
+    }
+    if (fieldErrorCount(form.store.state.fieldMeta) > 0) {
+      return;
+    }
+    const { values } = form.store.state;
+    form.update({ defaultValues: values });
+    form.reset(values);
+    onSaved?.(values);
+    restoreFocusToForm();
+  } catch (error) {
+    submission.reportError(error);
+  }
+};
+
+/** Cmd/Ctrl+S saves while the bar is on screen. */
+const useSaveShortcut = (active: boolean, onSave: () => void) => {
+  const onSaveShortcut = useEffectEvent(onSave);
+  useEffect(() => {
+    if (!active || typeof document === 'undefined') {
+      // oxlint-disable-next-line unicorn/no-useless-undefined -- the effect returns a cleanup on other paths; a bare return trips consistent-return
+      return undefined;
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        onSaveShortcut();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [active]);
+};
+
+type Blocker = ReturnType<typeof useUnsavedChangesGuard>;
+
+/** Discard commit / keep-editing, which also resolve a pending route-leave block. */
+const useDiscardHandlers = (
+  form: SaveBarForm,
+  submission: SaveBarSubmission,
+  blocker: Blocker,
+  setDiscardOpen: (open: boolean) => void,
+) => {
+  const handleDiscardCommit = useCallback(() => {
+    submission.clearError();
+    form.reset();
+    setDiscardOpen(false);
+    if (blocker.state === 'blocked') {
+      blocker.proceed();
+    }
+    restoreFocusToForm();
+  }, [blocker, form, setDiscardOpen, submission]);
+
+  const handleKeepEditing = useCallback(() => {
+    setDiscardOpen(false);
+    if (blocker.state === 'blocked') {
+      blocker.reset();
+    }
+  }, [blocker, setDiscardOpen]);
+  return { handleDiscardCommit, handleKeepEditing };
+};
+
+interface SaveBarViewProps {
+  copy: StatusCopy;
+  knobProps: KnobProps;
+  elevation: ReturnType<typeof useResolvedKnobs>['elevation'];
+  children: ReactNode;
+}
+
+/** The docked frame: single-row status, flipping to a stacked view on failure. */
+const SaveBarDock = ({ copy, knobProps, elevation, children }: SaveBarViewProps) => {
+  const padX = knobProps.panelPadding.padding;
+  const { borderWidth } = knobProps.borderRadius;
+  const elevationProps = getElevationWrapperProps(knobProps, elevation);
+  const { className: smoothClass, rest: smoothRest } = containerRadiusRest(knobProps);
+  const { transition } = knobProps;
+  const motionStyle = transition === undefined ? undefined : { y: 12, opacity: 0 };
+  return (
+    <XStack
+      data-mp-contextual-savebar=""
+      data-mp-savebar-dock="bottom"
+      data-mp-savebar-radius-class="CONTAINER-CAP"
+      data-mp-savebar-top-radius={String(knobProps.containerRadius.borderRadius)}
+      data-mp-savebar-bottom-radius="0"
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui XStack is the cross-platform primitive (no <section> on RN); role supplies the landmark
+      role="region"
+      aria-label={t('Unsaved changes')}
+      // Tamagui maps sticky to absolute on native; keep the dock in flow there.
+      position={isWeb ? 'sticky' : 'relative'}
+      bottom={isWeb ? 0 : undefined}
+      width="100%"
+      zIndex={zIndex.sheet}
+      flexDirection={copy.failed ? 'column' : 'row'}
+      alignItems={copy.failed ? 'stretch' : 'center'}
+      paddingTop="$2.5"
+      paddingHorizontal={padX}
+      paddingBottom="$2.5"
+      backgroundColor="$color1"
+      borderStyle="solid"
+      borderTopWidth={borderWidth}
+      borderTopColor="$borderColor"
+      borderLeftWidth={0}
+      borderRightWidth={0}
+      borderBottomWidth={0}
+      {...smoothRest}
+      className={smoothClass}
+      {...knobProps.gap}
+      transition={transition}
+      enterStyle={motionStyle}
+      exitStyle={motionStyle}
+      {...elevationProps}
+      {...barRadius(knobProps)}
+      style={{
+        ...(isWeb ? { paddingBottom: 'calc(10px + env(safe-area-inset-bottom, 0px))' } : undefined),
+        ...elevationProps.style,
+      }}>
+      {children}
+    </XStack>
+  );
+};
+
+const SaveBarStatus = ({ copy, knobProps }: Pick<SaveBarViewProps, 'copy' | 'knobProps'>) => {
+  const failedWrapStyle = isWeb && copy.failed ? { style: { overflowWrap: 'anywhere' as const } } : {};
+  return (
+    <XStack
+      flex={copy.failed ? undefined : 1}
+      minWidth={0}
+      alignItems="baseline"
+      gap="$2">
+      <Text
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui Text renders on native too, where there is no <output>; role supplies the live region
+        role="status"
+        {...knobProps.body}
+        fontSize="$4"
+        lineHeight="$4"
+        color={copy.failed ? formCommonColors.error : '$color'}
+        flexShrink={1}
+        numberOfLines={copy.failed ? undefined : 1}
+        ellipsizeMode={copy.failed ? undefined : 'tail'}
+        {...failedWrapStyle}>
+        {copy.text}
+      </Text>
+      {copy.qualifier === undefined ? null : (
+        <Text
+          {...knobProps.body}
+          fontSize="$4"
+          lineHeight="$4"
+          color={knobProps.textAccentColor}
+          flexShrink={0}>
+          {copy.qualifier}
+        </Text>
+      )}
+    </XStack>
+  );
+};
+
+interface SaveBarActionsProps {
+  knobProps: KnobProps;
+  failed: boolean;
+  discardDisabled: boolean;
+  isSubmitting: boolean;
+  onDiscard: () => void;
+  onSave: () => void;
+}
+
+const SaveBarActions = ({
+  knobProps,
+  failed,
+  discardDisabled,
+  isSubmitting,
+  onDiscard,
+  onSave,
+}: SaveBarActionsProps) => (
+  <XStack
+    data-mp-savebar-actions=""
+    alignItems="center"
+    {...knobProps.gap}
+    alignSelf={failed ? 'flex-end' : undefined}
+    flexShrink={0}>
+    <Button
+      outlined
+      size="$4"
+      data-mp-savebar-discard=""
+      data-mp-cancel-disabled-ignored={discardDisabled ? 'true' : undefined}
+      onPress={onDiscard}>
+      {t('Discard')}
+    </Button>
+    <Button
+      theme="active"
+      outlined={knobProps.outlined}
+      actionRole="primary"
+      size="$4"
+      icon={isSubmitting ? <Spinner size="small" /> : undefined}
+      disabled={isSubmitting || undefined}
+      disabledReason={isSubmitting ? t('Saving') : undefined}
+      data-mp-savebar-save=""
+      onPress={onSave}>
+      {t('Save')}
+    </Button>
+  </XStack>
+);
+
 export const ContextualSaveBar = ({
   forceVisible = false,
   discardDisabled = false,
   useBlocker,
   onSaved,
   message,
-  // oxlint-disable-next-line sonarjs/cognitive-complexity -- see the complexity note above
 }: ContextualSaveBarProps) => {
   const form = useFormContext();
   const { knobProps, elevation } = useResolvedKnobs();
@@ -180,67 +386,21 @@ export const ContextualSaveBar = ({
     warnCancelDisabled({ disabled: discardDisabled, component: 'ContextualSaveBar' });
   }, [discardDisabled]);
 
+  const { isSubmitting } = snap;
   const handleSave = useCallback(async () => {
-    if (snap.isSubmitting) {
+    if (isSubmitting) {
       return;
     }
-    try {
-      if ((await submission.submit()) !== 'success') {
-        return;
-      }
-      if (fieldErrorCount(form.store.state.fieldMeta) > 0) {
-        return;
-      }
-      const { values } = form.store.state;
-      form.update({ defaultValues: values });
-      form.reset(values);
-      onSaved?.(values);
-      restoreFocusToForm();
-    } catch (error) {
-      submission.reportError(error);
-    }
-  }, [form, onSaved, snap.isSubmitting, submission]);
-
-  const handleDiscardCommit = useCallback(() => {
-    submission.clearError();
-    form.reset();
-    setDiscardOpen(false);
-    if (blocker.state === 'blocked') {
-      blocker.proceed();
-    }
-    restoreFocusToForm();
-  }, [blocker, form, submission]);
-
-  const handleKeepEditing = useCallback(() => {
-    setDiscardOpen(false);
-    if (blocker.state === 'blocked') {
-      blocker.reset();
-    }
-  }, [blocker]);
-
-  const onSaveShortcut = useEffectEvent(() => {
+    await saveForm(form, submission, onSaved);
+  }, [form, onSaved, isSubmitting, submission]);
+  const { handleDiscardCommit, handleKeepEditing } = useDiscardHandlers(form, submission, blocker, setDiscardOpen);
+  const save = () => {
     void handleSave();
-  });
-
-  useEffect(() => {
-    if (!visible || typeof document === 'undefined') {
-      // oxlint-disable-next-line unicorn/no-useless-undefined -- the effect returns a cleanup on other paths; a bare return trips consistent-return
-      return undefined;
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
-        event.preventDefault();
-        onSaveShortcut();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [visible]);
+  };
+  useSaveShortcut(visible, save);
 
   const copy = statusCopy({
-    isSubmitting: snap.isSubmitting,
+    isSubmitting,
     saveError,
     errorCount: fieldErrorCount(snap.fieldMeta),
     submissionAttempts: snap.submissionAttempts,
@@ -248,119 +408,30 @@ export const ContextualSaveBar = ({
     override: message,
   });
 
-  const padX = knobProps.panelPadding.padding;
-  const { borderWidth } = knobProps.borderRadius;
-  const elevationProps = getElevationWrapperProps(knobProps, elevation);
-  const { className: smoothClass, rest: smoothRest } = containerRadiusRest(knobProps);
-  const topRadius = knobProps.containerRadius.borderRadius;
-  const { transition } = knobProps;
-  const motionStyle = transition === undefined ? undefined : { y: 12, opacity: 0 };
-  const failedWrapStyle = isWeb && copy.failed ? { style: { overflowWrap: 'anywhere' as const } } : {};
-
   return (
     <>
       <AnimatePresence>
         {visible ? (
-          <XStack
+          <SaveBarDock
             key="contextual-savebar"
-            data-mp-contextual-savebar=""
-            data-mp-savebar-dock="bottom"
-            data-mp-savebar-radius-class="CONTAINER-CAP"
-            data-mp-savebar-top-radius={String(topRadius)}
-            data-mp-savebar-bottom-radius="0"
-            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui XStack is the cross-platform primitive (no <section> on RN); role supplies the landmark
-            role="region"
-            aria-label={t('Unsaved changes')}
-            // Tamagui maps sticky to absolute on native; keep the dock in flow there.
-            position={isWeb ? 'sticky' : 'relative'}
-            bottom={isWeb ? 0 : undefined}
-            width="100%"
-            zIndex={zIndex.sheet}
-            flexDirection={copy.failed ? 'column' : 'row'}
-            alignItems={copy.failed ? 'stretch' : 'center'}
-            paddingTop="$2.5"
-            paddingHorizontal={padX}
-            paddingBottom="$2.5"
-            backgroundColor="$color1"
-            borderStyle="solid"
-            borderTopWidth={borderWidth}
-            borderTopColor="$borderColor"
-            borderLeftWidth={0}
-            borderRightWidth={0}
-            borderBottomWidth={0}
-            {...smoothRest}
-            className={smoothClass}
-            {...knobProps.gap}
-            transition={transition}
-            enterStyle={motionStyle}
-            exitStyle={motionStyle}
-            {...elevationProps}
-            {...barRadius(knobProps)}
-            style={{
-              ...(isWeb ? { paddingBottom: 'calc(10px + env(safe-area-inset-bottom, 0px))' } : undefined),
-              ...elevationProps.style,
-            }}>
-            <XStack
-              flex={copy.failed ? undefined : 1}
-              minWidth={0}
-              alignItems="baseline"
-              gap="$2">
-              <Text
-                // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui Text renders on native too, where there is no <output>; role supplies the live region
-                role="status"
-                {...knobProps.body}
-                fontSize="$4"
-                lineHeight="$4"
-                color={copy.failed ? formCommonColors.error : '$color'}
-                flexShrink={1}
-                numberOfLines={copy.failed ? undefined : 1}
-                ellipsizeMode={copy.failed ? undefined : 'tail'}
-                {...failedWrapStyle}>
-                {copy.text}
-              </Text>
-              {copy.qualifier === undefined ? null : (
-                <Text
-                  {...knobProps.body}
-                  fontSize="$4"
-                  lineHeight="$4"
-                  color={knobProps.textAccentColor}
-                  flexShrink={0}>
-                  {copy.qualifier}
-                </Text>
-              )}
-            </XStack>
-            <XStack
-              data-mp-savebar-actions=""
-              alignItems="center"
-              {...knobProps.gap}
-              alignSelf={copy.failed ? 'flex-end' : undefined}
-              flexShrink={0}>
-              <Button
-                outlined
-                size="$4"
-                data-mp-savebar-discard=""
-                data-mp-cancel-disabled-ignored={discardDisabled ? 'true' : undefined}
-                onPress={() => {
-                  setDiscardOpen(true);
-                }}>
-                {t('Discard')}
-              </Button>
-              <Button
-                theme="active"
-                outlined={knobProps.outlined}
-                actionRole="primary"
-                size="$4"
-                icon={snap.isSubmitting ? <Spinner size="small" /> : undefined}
-                disabled={snap.isSubmitting || undefined}
-                disabledReason={snap.isSubmitting ? t('Saving') : undefined}
-                data-mp-savebar-save=""
-                onPress={() => {
-                  void handleSave();
-                }}>
-                {t('Save')}
-              </Button>
-            </XStack>
-          </XStack>
+            copy={copy}
+            knobProps={knobProps}
+            elevation={elevation}>
+            <SaveBarStatus
+              copy={copy}
+              knobProps={knobProps}
+            />
+            <SaveBarActions
+              knobProps={knobProps}
+              failed={copy.failed}
+              discardDisabled={discardDisabled}
+              isSubmitting={isSubmitting}
+              onDiscard={() => {
+                setDiscardOpen(true);
+              }}
+              onSave={save}
+            />
+          </SaveBarDock>
         ) : null}
       </AnimatePresence>
       <UnsavedChangesDialog

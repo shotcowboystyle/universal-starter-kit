@@ -10,6 +10,7 @@ import { ActivityIndicator, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { useAuth } from '@/hooks/use-auth';
+import { authRedirectTarget } from '@/lib/auth-redirect';
 import { queryClient } from '@/lib/query-client';
 import { tamaguiConfig } from '@/lib/tamagui/tamagui.config';
 import { applyThemePreference, loadThemePreference } from '@/lib/theme';
@@ -41,12 +42,9 @@ const RootLayoutNav = () => {
       return;
     }
 
-    const inAuthGroup = segments[0] === '(auth)';
-
-    if (!session && !inAuthGroup) {
-      router.replace('/(auth)/login');
-    } else if (session && inAuthGroup) {
-      router.replace('/(tabs)');
+    const target = authRedirectTarget({ hasSession: Boolean(session), inAuthGroup: segments[0] === '(auth)' });
+    if (target !== null) {
+      router.replace(target);
     }
   }, [session, segments, isLoading, isNavigationReady, router]);
 

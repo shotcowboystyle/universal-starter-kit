@@ -20,8 +20,8 @@ const SELECTED_TEXT_COLOR = '$colorHover';
 type TriggerSelection = Parameters<NonNullable<ComponentProps<typeof Combobox>['trigger']>>[0];
 
 const triggerLabel = (selected: TriggerSelection): string => {
-  const label = Array.isArray(selected) ? selected[0]?.label : selected?.label;
-  return label === undefined || label === '' ? 'Pick an author' : label;
+  const label = [selected].flat()[0]?.label ?? '';
+  return label === '' ? 'Pick an author' : label;
 };
 
 const renderAuthorTrigger = (selected: TriggerSelection) => (

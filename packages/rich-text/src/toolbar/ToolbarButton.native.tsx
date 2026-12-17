@@ -38,6 +38,37 @@ export interface ToolbarDropdownButtonProps {
 }
 
 // ===========================================================================
+// Shared chrome
+// ===========================================================================
+
+/** Props override the context; the context fills what the caller leaves out. */
+interface ChromeOverrides {
+  size?: SizeTokens;
+  compact?: boolean;
+  disabled?: boolean;
+}
+
+const useToolbarChrome = ({ size: sizeProp, compact: compactProp, disabled }: ChromeOverrides) => {
+  const ctx = RichEditorContext.useStyledContext();
+  return {
+    // SAFETY: the context size is a FontSizeTokens key; Tamagui font and size scales share their keys.
+    size: sizeProp ?? (ctx.size as SizeTokens),
+    compact: compactProp ?? ctx.compact,
+    isDisabled: disabled ?? ctx.disabled,
+  };
+};
+
+// DG-ST-03: aria-disabled explain, mirroring ToolbarButton.tsx —
+// focusable, state announced, press swallowed, chrome dimmed.
+const disabledProps = (isDisabled: boolean, onPress: () => void) => ({
+  'aria-disabled': isDisabled || undefined,
+  onPress: isDisabled ? undefined : onPress,
+  opacity: isDisabled ? 0.5 : 1,
+});
+
+const activeTheme = (active = false) => (active ? { theme: 'active' } : undefined);
+
+// ===========================================================================
 // ToolbarButton
 // ===========================================================================
 
@@ -51,11 +82,7 @@ export const ToolbarButton = ({
   'aria-pressed': ariaPressed,
   ...props
 }: ToolbarButtonProps) => {
-  const ctx = RichEditorContext.useStyledContext();
-  // SAFETY: the context size is a FontSizeTokens key; Tamagui font and size scales share their keys.
-  const size = sizeProp ?? (ctx.size as SizeTokens);
-  const compact = compactProp ?? ctx.compact;
-  const isDisabled = disabled ?? ctx.disabled;
+  const { size, compact, isDisabled } = useToolbarChrome({ size: sizeProp, compact: compactProp, disabled });
   const pressed = ariaPressed ?? active;
 
   return (
@@ -63,14 +90,10 @@ export const ToolbarButton = ({
       chromeless
       size={size}
       compact={compact}
-      // DG-ST-03: aria-disabled explain, mirroring ToolbarButton.tsx —
-      // focusable, state announced, press swallowed, chrome dimmed.
-      aria-disabled={isDisabled || undefined}
-      onPress={isDisabled ? undefined : onPress}
-      opacity={isDisabled ? 0.5 : 1}
+      {...disabledProps(isDisabled, onPress)}
       paddingHorizontal="$2"
       {...(pressed === undefined ? undefined : { 'aria-pressed': pressed })}
-      {...(active ? { theme: 'active' } : undefined)}
+      {...activeTheme(active)}
       {...props}>
       {children}
     </Button>
@@ -90,22 +113,15 @@ export const ToolbarDropdownButton = ({
   compact: compactProp,
   ...props
 }: ToolbarDropdownButtonProps) => {
-  const ctx = RichEditorContext.useStyledContext();
-  // SAFETY: the context size is a FontSizeTokens key; Tamagui font and size scales share their keys.
-  const size = sizeProp ?? (ctx.size as SizeTokens);
-  const compact = compactProp ?? ctx.compact;
-  const isDisabled = disabled ?? ctx.disabled;
+  const { size, compact, isDisabled } = useToolbarChrome({ size: sizeProp, compact: compactProp, disabled });
 
   return (
     <Button
       chromeless
       size={size}
       compact={compact}
-      // DG-ST-03: aria-disabled explain (see ToolbarButton above).
-      aria-disabled={isDisabled || undefined}
-      onPress={isDisabled ? undefined : onPress}
-      opacity={isDisabled ? 0.5 : 1}
-      {...(active ? { theme: 'active' } : undefined)}
+      {...disabledProps(isDisabled, onPress)}
+      {...activeTheme(active)}
       {...props}>
       <XStack
         alignItems="center"

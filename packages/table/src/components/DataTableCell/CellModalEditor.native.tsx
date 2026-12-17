@@ -15,78 +15,22 @@
  * "Cancel" discards it. Cancel is never disabled (LC-30).
  */
 
-import { FieldDisplay, FloatingPanel, Button } from '@repo/forms';
+import { FieldDisplay, FloatingPanel } from '@repo/forms';
 import { useResolvedKnobs } from '@repo/theme';
-import { useCallback, useRef, useState } from 'react';
-import { Text, View, XStack, YStack } from 'tamagui';
+import { Text, View, YStack } from 'tamagui';
 
 import { t } from '../../shared/t';
 
 import type { CellModalEditorProps } from './CellModalEditor';
+import { CellModalFooter } from './CellModalFooter';
+import { useCellDraftSession } from './use-cell-draft-session';
 
 export type { CellModalEditorProps } from './CellModalEditor';
 
-export const CellModalEditor = <T,>({
-  field,
-  value,
-  fieldProps,
-  disabled,
-  readOnly,
-  onCommit,
-  children,
-  title,
-  label,
-}: CellModalEditorProps<T>) => {
+export const CellModalEditor = <T,>(props: CellModalEditorProps<T>) => {
+  const { field, value, fieldProps, disabled, readOnly, children, title, label } = props;
   const { knobProps } = useResolvedKnobs();
-  const [open, setOpen] = useState(false);
-  // Draft session seeded from the committed value on open (Axiom 11).
-  const [draft, setDraft] = useState<{ value: T } | null>(null);
-  const draftRef = useRef(draft);
-  // oxlint-disable-next-line react/refs -- latest-value ref: close handlers read the current draft synchronously
-  draftRef.current = draft;
-  const valueRef = useRef(value);
-  // oxlint-disable-next-line react/refs -- latest-value ref: open/close handlers read the current committed value synchronously
-  valueRef.current = value;
-  const onCommitRef = useRef(onCommit);
-  // oxlint-disable-next-line react/refs -- latest-callback ref: keeps handleOpenChange stable while calling the current onCommit
-  onCommitRef.current = onCommit;
-  // Cancel flags the close as a discard; Done and backdrop/back commit.
-  const discardRef = useRef(false);
-
-  const handleOpenChange = useCallback(
-    (next: boolean) => {
-      if (next) {
-        if (disabled || readOnly) {
-          return;
-        }
-        discardRef.current = false;
-        const seeded = { value: valueRef.current };
-        draftRef.current = seeded;
-        setDraft(seeded);
-        setOpen(true);
-        return;
-      }
-      const active = draftRef.current;
-      if (!discardRef.current && active && !Object.is(active.value, valueRef.current)) {
-        onCommitRef.current(active.value);
-      }
-      discardRef.current = false;
-      draftRef.current = null;
-      setDraft(null);
-      setOpen(false);
-    },
-    [disabled, readOnly],
-  );
-
-  const handleCancel = useCallback(() => {
-    discardRef.current = true;
-    handleOpenChange(false);
-  }, [handleOpenChange]);
-
-  const handleDraftChange = useCallback((next: T) => {
-    draftRef.current = { value: next };
-    setDraft(draftRef.current);
-  }, []);
+  const { open, draft, handleOpenChange, handleCancel, handleDraftChange } = useCellDraftSession(props);
 
   return (
     <FloatingPanel
@@ -114,22 +58,13 @@ export const CellModalEditor = <T,>({
       }>
       <YStack {...knobProps.gap}>
         <Text {...knobProps.heading}>{title ?? t('Edit')}</Text>
-        <YStack minHeight={0}>
-          {/* oxlint-disable-next-line react/refs -- handleDraftChange writes refs only when the editor emits, never during render */}
-          {children(draft ? draft.value : value, handleDraftChange)}
-        </YStack>
-        <XStack
-          {...knobProps.gap}
-          justifyContent="flex-end">
-          {/* LC-30 CANCEL-ALWAYS-LIVE: the discard exit never disables. */}
-          <Button onPress={handleCancel}>{t('Cancel')}</Button>
-          <Button
-            onPress={() => {
-              handleOpenChange(false);
-            }}>
-            {t('Done')}
-          </Button>
-        </XStack>
+        <YStack minHeight={0}>{children(draft ? draft.value : value, handleDraftChange)}</YStack>
+        <CellModalFooter
+          onCancel={handleCancel}
+          onDone={() => {
+            handleOpenChange(false);
+          }}
+        />
       </YStack>
     </FloatingPanel>
   );

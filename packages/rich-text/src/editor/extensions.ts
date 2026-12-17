@@ -10,7 +10,7 @@
  */
 
 import { Extension } from '@tiptap/core';
-import type { Extensions } from '@tiptap/core';
+import type { Editor, Extensions } from '@tiptap/core';
 // oxlint-disable-next-line import/no-named-as-default -- several suites vi.mock this module with only a `default` export
 import CharacterCount from '@tiptap/extension-character-count';
 import { Color } from '@tiptap/extension-color';
@@ -35,6 +35,8 @@ import TextAlign from '@tiptap/extension-text-align';
 import { TextStyle } from '@tiptap/extension-text-style';
 // oxlint-disable-next-line import/no-named-as-default -- several suites vi.mock this module with only a `default` export
 import Typography from '@tiptap/extension-typography';
+import type { Node } from '@tiptap/pm/model';
+import type { Transaction } from '@tiptap/pm/state';
 // oxlint-disable-next-line import/no-named-as-default -- several suites vi.mock this module with only a `default` export
 import StarterKit from '@tiptap/starter-kit';
 import { common, createLowlight } from 'lowlight';
@@ -54,83 +56,90 @@ import { SuggestionChromeStore } from './suggestion-popup';
 
 const lowlight = createLowlight(common);
 
+const CODE_INDENT = '  ';
+const LEADING_INDENT_REGEX = /^ {1,2}/u;
+
+/** The leading 1-2 spaces of `text`, or undefined when it is not indented. */
+const leadingIndentOf = (text: string): string | undefined => LEADING_INDENT_REGEX.exec(text)?.[0];
+
+/** Where each textblock inside `from..to` begins (first position inside the block). */
+const textblockStarts = (doc: Node, from: number, to: number): number[] => {
+  const starts: number[] = [];
+  doc.nodesBetween(from, to, (node, pos) => {
+    if (node.isTextblock) {
+      starts.push(pos + 1);
+    }
+  });
+  return starts;
+};
+
+/** Inserts one indent at every start; each insert shifts the later starts right. */
+const indentAt = (tr: Transaction, starts: readonly number[]): Transaction => {
+  for (const [index, start] of starts.entries()) {
+    tr.insertText(CODE_INDENT, start + index * CODE_INDENT.length);
+  }
+  return tr;
+};
+
+/** Removes up to two leading spaces from every textblock in `from..to`. */
+const outdentBetween = (tr: Transaction, from: number, to: number): Transaction => {
+  let next = tr;
+  let offset = 0;
+  next.doc.nodesBetween(from, to, (node, pos) => {
+    if (!node.isTextblock) {
+      return;
+    }
+    const lineStart = pos + 1 + offset;
+    const text = next.doc.textBetween(lineStart, Math.min(lineStart + node.content.size, next.doc.content.size));
+    const leading = leadingIndentOf(text);
+    if (leading !== undefined) {
+      next = next.delete(lineStart, lineStart + leading.length);
+      offset -= leading.length;
+    }
+  });
+  return next;
+};
+
+const indentCodeBlock = (editor: Editor): boolean => {
+  if (!editor.isActive('codeBlock')) {
+    return false;
+  }
+  const { state, dispatch } = editor.view;
+  const { from, to } = state.selection;
+  const starts = from === to ? [] : textblockStarts(state.doc, from, to);
+  dispatch(starts.length === 0 ? state.tr.insertText(CODE_INDENT, from, to) : indentAt(state.tr, starts));
+  return true;
+};
+
+const outdentCodeBlock = (editor: Editor): boolean => {
+  if (!editor.isActive('codeBlock')) {
+    return false;
+  }
+  const { state, dispatch } = editor.view;
+  const { from, to, $from } = state.selection;
+  if (from !== to) {
+    dispatch(outdentBetween(state.tr, from, to));
+    return true;
+  }
+  const lineStart = from - $from.parentOffset;
+  const leading = leadingIndentOf(state.doc.textBetween(lineStart, from));
+  if (leading !== undefined) {
+    dispatch(state.tr.delete(lineStart, lineStart + leading.length));
+  }
+  return true;
+};
+
 /**
  * Tab / Shift-Tab indentation inside code blocks.
  * Inserts or removes 2 spaces at the cursor (or start of each selected line).
  */
-export const CodeBlockTabIndent = Extension.create({
+const CodeBlockTabIndent = Extension.create({
   name: 'codeBlockTabIndent',
   addKeyboardShortcuts() {
     return {
       // oxlint-disable-next-line sonarjs/function-name -- ProseMirror keymap key, not a function name
-      Tab: ({ editor }) => {
-        if (!editor.isActive('codeBlock')) {
-          return false;
-        }
-        const { state, dispatch } = editor.view;
-        const { from, to } = state.selection;
-
-        if (from === to) {
-          dispatch(state.tr.insertText('  ', from, to));
-          return true;
-        }
-
-        const { doc } = state;
-        const lines: { start: number }[] = [];
-        doc.nodesBetween(from, to, (node, pos) => {
-          if (node.isTextblock) {
-            lines.push({ start: pos + 1 });
-          }
-        });
-        if (lines.length === 0) {
-          dispatch(state.tr.insertText('  ', from, to));
-          return true;
-        }
-
-        let { tr } = state;
-        let offset = 0;
-        for (const line of lines) {
-          const lineStart = line.start + offset;
-          tr = tr.insertText('  ', lineStart);
-          offset += 2;
-        }
-        dispatch(tr);
-        return true;
-      },
-      'Shift-Tab': ({ editor }) => {
-        if (!editor.isActive('codeBlock')) {
-          return false;
-        }
-        const { state, dispatch } = editor.view;
-        const { from, to, $from } = state.selection;
-
-        if (from === to) {
-          const lineStart = from - $from.parentOffset;
-          const text = state.doc.textBetween(lineStart, from);
-          const leadingSpaces = /^ {1,2}/u.exec(text)?.[0];
-          if (leadingSpaces !== undefined) {
-            dispatch(state.tr.delete(lineStart, lineStart + leadingSpaces.length));
-          }
-          return true;
-        }
-
-        const { doc } = state;
-        let { tr } = state;
-        let offset = 0;
-        doc.nodesBetween(from, to, (node, pos) => {
-          if (node.isTextblock) {
-            const lineStart = pos + 1 + offset;
-            const text = tr.doc.textBetween(lineStart, Math.min(lineStart + node.content.size, tr.doc.content.size));
-            const leadingSpaces = /^ {1,2}/u.exec(text)?.[0];
-            if (leadingSpaces !== undefined) {
-              tr = tr.delete(lineStart, lineStart + leadingSpaces.length);
-              offset -= leadingSpaces.length;
-            }
-          }
-        });
-        dispatch(tr);
-        return true;
-      },
+      Tab: ({ editor }) => indentCodeBlock(editor),
+      'Shift-Tab': ({ editor }) => outdentCodeBlock(editor),
     };
   },
 });
@@ -141,7 +150,7 @@ export const CodeBlockTabIndent = Extension.create({
  * registered (so <br> in pasted HTML is preserved) but its keyboard
  * shortcuts are replaced with the default enter (split paragraph) behavior.
  */
-export const ParagraphEnterKeys = Extension.create({
+const ParagraphEnterKeys = Extension.create({
   name: 'paragraphEnterKeys',
   priority: 1000,
   addKeyboardShortcuts() {
@@ -170,29 +179,19 @@ export const ParagraphEnterKeys = Extension.create({
  * Tab sinks (indents), Shift-Tab lifts (dedents).
  * Alt+Up/Down moves the list item up or down among siblings.
  */
-export const ListItemKeys = Extension.create({
+const inList = (editor: Editor) =>
+  !editor.isActive('codeBlock') &&
+  (editor.isActive('bulletList') || editor.isActive('orderedList') || editor.isActive('taskList'));
+
+const ListItemKeys = Extension.create({
   name: 'listItemKeys',
   addKeyboardShortcuts() {
     return {
       // oxlint-disable-next-line sonarjs/function-name -- ProseMirror keymap key, not a function name
-      Tab: ({ editor }) => {
-        if (editor.isActive('codeBlock')) {
-          return false;
-        }
-        if (editor.isActive('bulletList') || editor.isActive('orderedList') || editor.isActive('taskList')) {
-          return editor.commands.sinkListItem('listItem') || editor.commands.sinkListItem('taskItem');
-        }
-        return false;
-      },
-      'Shift-Tab': ({ editor }) => {
-        if (editor.isActive('codeBlock')) {
-          return false;
-        }
-        if (editor.isActive('bulletList') || editor.isActive('orderedList') || editor.isActive('taskList')) {
-          return editor.commands.liftListItem('listItem') || editor.commands.liftListItem('taskItem');
-        }
-        return false;
-      },
+      Tab: ({ editor }) =>
+        inList(editor) && (editor.commands.sinkListItem('listItem') || editor.commands.sinkListItem('taskItem')),
+      'Shift-Tab': ({ editor }) =>
+        inList(editor) && (editor.commands.liftListItem('listItem') || editor.commands.liftListItem('taskItem')),
     };
   },
 });

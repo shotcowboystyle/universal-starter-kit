@@ -21,7 +21,7 @@ import { useReadableTextOn, useResolvedKnobs } from '@repo/theme';
 import type { KnobProps } from '@repo/theme';
 import { getSize } from '@tamagui/get-token';
 import { createContext, useContext, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { Image, Text, View, XStack, getVariableValue, isWeb, useTheme } from 'tamagui';
 
 import { Chip } from '../Chip';
@@ -329,6 +329,14 @@ const TextCell = ({
       {children}
     </ValueText>
   );
+};
+
+/** The empty / raw-text cell for a value that is not a number, or null when it is numeric. */
+const nonNumericCell = (value: CellValue): ReactElement | null => {
+  if (value == null || value === '') {
+    return <TextCell>{EMPTY}</TextCell>;
+  }
+  return Number.isNaN(toNumber(value)) ? <TextCell>{asText(value)}</TextCell> : null;
 };
 
 const resolveLink = (href: string | undefined, value: CellValue): string | undefined => {
@@ -770,13 +778,11 @@ const RichTextDisplay = ({ value }: { value: CellValue }) => {
 
 const MeterDisplay = ({ value, fieldProps }: { value: CellValue; fieldProps?: FieldDisplayFieldProps }) => {
   const { knobProps, glyphSize } = useDisplayChrome();
-  if (value == null || value === '') {
-    return <TextCell>{EMPTY}</TextCell>;
+  const nonNumeric = nonNumericCell(value);
+  if (nonNumeric) {
+    return nonNumeric;
   }
   const num = toNumber(value);
-  if (Number.isNaN(num)) {
-    return <TextCell>{asText(value)}</TextCell>;
-  }
   const fallbackMax = num <= 1 ? 1 : 100;
   const max = fieldProps?.max ?? fallbackMax;
   const ratio = Math.min(1, Math.max(0, max === 0 ? 0 : num / max));
@@ -810,13 +816,11 @@ const MeterDisplay = ({ value, fieldProps }: { value: CellValue; fieldProps?: Fi
 const RatingDisplay = ({ value, fieldProps }: { value: CellValue; fieldProps?: FieldDisplayFieldProps }) => {
   const { knobProps, glyphSize } = useDisplayChrome();
   const theme = useTheme();
-  if (value == null || value === '') {
-    return <TextCell>{EMPTY}</TextCell>;
+  const nonNumeric = nonNumericCell(value);
+  if (nonNumeric) {
+    return nonNumeric;
   }
   const num = toNumber(value);
-  if (Number.isNaN(num)) {
-    return <TextCell>{asText(value)}</TextCell>;
-  }
   const maxStars = fieldProps?.maxStars ?? 5;
   const filled = num > 1 ? Math.round(Math.min(maxStars, num)) : Math.round(num * maxStars);
   const filledRaw: unknown = theme.accentBackground?.val ?? theme.color10?.val;

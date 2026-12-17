@@ -25,7 +25,7 @@ export const {
 } = platform;
 
 export { platform } from './platform/index';
-export type { Platform, PlatformName } from './platform/index';
+export type { Platform, PlatformName } from './platform/platform-base';
 export { createWithLayout, fastUnique, isDev, isText } from './helpers';
 export type { WithLayout } from './helpers';
 export type { StyleProp } from './types';

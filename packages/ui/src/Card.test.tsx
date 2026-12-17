@@ -35,7 +35,8 @@ describe('Card — NestedScale only, no Tint', () => {
     const src = readSibling('Card.tsx');
     expect(src).not.toMatch(/from ["'][^"']*Tint["']/u);
     expect(src).not.toMatch(/<[Tt]int[\s/>]/u);
-    expect(src).toMatch(/const NestedScale = /u);
+    expect(src).toMatch(/import \{ NestedScale \} from/u);
+    expect(readSibling('NestedScale.tsx')).toMatch(/const NestedScale = /u);
   });
 });
 

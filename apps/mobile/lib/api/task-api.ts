@@ -1,10 +1,11 @@
+import { withTaskFilters } from '@repo/store';
 import type { Task, CreateTaskInput, UpdateTaskInput } from '@repo/store';
 
 import { API_ROUTES } from '@/constants/routes';
 
 import { fetchWithAuth } from './fetch-with-auth';
 
-export interface TaskPermissions {
+interface TaskPermissions {
   canView: boolean;
   canEdit: boolean;
   canDelete: boolean;
@@ -12,16 +13,7 @@ export interface TaskPermissions {
 
 export const taskApi = {
   getTasks: async (projectId?: string, assigneeId?: string) => {
-    const params = new URLSearchParams();
-    if (projectId !== undefined && projectId !== '') {
-      params.append('projectId', projectId);
-    }
-    if (assigneeId !== undefined && assigneeId !== '') {
-      params.append('assigneeId', assigneeId);
-    }
-
-    const query = params.toString();
-    const url = query ? `${API_ROUTES.TASKS}?${query}` : API_ROUTES.TASKS;
+    const url = withTaskFilters(API_ROUTES.TASKS, projectId, assigneeId);
     return await fetchWithAuth<Task[]>(url);
   },
   getTaskById: async (id: string) => await fetchWithAuth<Task>(`${API_ROUTES.TASKS}/${id}`),

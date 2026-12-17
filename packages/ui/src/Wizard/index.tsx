@@ -13,7 +13,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { Text, View, XStack, YStack, isWeb, useMedia } from 'tamagui';
 import type { GetProps, TamaguiElement } from 'tamagui';
 
@@ -25,6 +25,8 @@ import type { ProgressStep } from '../ProgressSteps';
 import { useTranslation } from '../shared/i18n';
 import { bidiIsolate, withInterp } from '../shared/t';
 import { Skeleton } from '../Skeleton';
+
+import { collectErrors } from './field-errors';
 
 const asHtmlElement = (node: TamaguiElement | null): HTMLElement | null =>
   isWeb && node != null && node instanceof HTMLElement ? node : null;
@@ -331,54 +333,21 @@ export const WizardReview = ({ groups }: { groups?: WizardReviewGroup[] }) => {
   );
 };
 
-// oxlint-disable-next-line eslint/complexity, react-doctor/no-giant-component -- one controller: step navigation, validation, review return and form sync share the same state and callbacks
-const WizardRoot = ({
-  steps,
-  children,
-  current: controlledCurrent,
-  defaultCurrent = 0,
-  onStepChange,
-  onCancel,
-  onComplete,
-  completeLabel,
-  cancelLabel,
-  backLabel,
-  nextLabel,
-  form,
-  validateStep,
-  status = 'ready',
-  emptyTitle,
-  emptyDescription,
-  errorTitle,
-  errorDescription,
-  compact,
-  labels = 'auto',
-  editLabel,
-  reviewGroups,
-  ...props
-}: WizardProps) => {
-  const { t } = useTranslation();
-  const media = useMedia();
-  const { knobProps } = useResolvedKnobs(compact === undefined ? undefined : { compact });
-  const reactId = useId();
-  const shellRef = useRef<TamaguiElement | null>(null);
-  const panelRefs = useRef<(HTMLElement | null)[]>([]);
+type StepErrorSetter = (errors: ErrorSummaryItem[]) => void;
+
+/** Current step (controlled or not), furthest step reached, the step's error list and navigation. */
+const useWizardStepper = (
+  steps: WizardStep[],
+  controlledCurrent: number | undefined,
+  defaultCurrent: number,
+  onStepChange: WizardProps['onStepChange'],
+) => {
   const [uncontrolled, setUncontrolled] = useState(defaultCurrent);
   const [maxVisited, setMaxVisited] = useState(defaultCurrent);
-  const returnToRef = useRef<number | null>(null);
   const [stepErrors, setStepErrors] = useState<ErrorSummaryItem[]>([]);
-  const [completing, setCompleting] = useState(false);
-  const [repaintGeneration, setRepaintGeneration] = useState<Record<string, number>>({});
+  const returnToRef = useRef<number | null>(null);
   const current = controlledCurrent ?? uncontrolled;
-  const hideLabels = labels === 'hidden' || (labels !== 'visible' && media.xs);
   const lastIndex = Math.max(0, steps.length - 1);
-  const isLast = current >= lastIndex;
-  const currentStep = steps[current];
-  const resolvedCancel = cancelLabel ?? t('Cancel');
-  const resolvedBack = backLabel ?? t('Back');
-  const resolvedEdit = editLabel ?? t('Edit');
-  // oxlint-disable-next-line react/no-react-children -- panels are caller-provided children; toArray is the only way to index them
-  const panels = Children.toArray(children);
 
   const setCurrent = useCallback(
     (next: number) => {
@@ -403,6 +372,13 @@ const WizardRoot = ({
     [lastIndex, setCurrent],
   );
 
+  return { current, lastIndex, maxVisited, stepErrors, setStepErrors, setCurrent, goTo, returnToRef };
+};
+
+/** Field reads / writes / validation against whatever form library the host drives. */
+const useWizardForm = (form: WizardFormLike | undefined) => {
+  const [repaintGeneration, setRepaintGeneration] = useState<Record<string, number>>({});
+
   const getFieldValue = useCallback(
     (name: string) => form?.getFieldValue?.(name) ?? form?.state?.values?.[name],
     [form],
@@ -418,29 +394,35 @@ const WizardRoot = ({
   );
 
   const collectFieldErrors = useCallback(
-    async (names: readonly string[]): Promise<ErrorSummaryItem[]> => {
-      const items: ErrorSummaryItem[] = [];
-      for (const name of names) {
-        // oxlint-disable-next-line eslint/no-await-in-loop, react-doctor/async-await-in-loop -- validators run sequentially so error order and form-side effects stay deterministic
-        const validated = await Promise.resolve(form?.validateField?.(name, 'submit'));
-        const fromMeta = form?.getFieldMeta?.(name)?.errors?.[0];
-        // oxlint-disable-next-line anti-slop/no-runtime-typeof -- validateField may resolve to an error string or anything else; only a string is a message
-        const raw = fromMeta ?? (typeof validated === 'string' ? validated : undefined);
-        if (raw == null || raw === false || raw === '') {
-          continue;
-        }
-        items.push({
-          name,
-          id: name,
-          // oxlint-disable-next-line typescript/no-base-to-string, anti-slop/no-runtime-typeof -- raw is a validator error of unknown shape; strings pass through, String() is the established fallback
-          error: typeof raw === 'string' ? raw : String(raw),
-          label: currentStep?.fieldLabels?.[name],
-        });
-      }
-      return items;
-    },
-    [currentStep?.fieldLabels, form],
+    async (names: readonly string[], fieldLabels: WizardStep['fieldLabels']) =>
+      await collectErrors(form, names, fieldLabels),
+    [form],
   );
+
+  return { repaintGeneration, getFieldValue, setFieldValue, collectFieldErrors };
+};
+
+interface WizardValidationArgs {
+  steps: WizardStep[];
+  current: number;
+  validateStep: WizardProps['validateStep'];
+  collectFieldErrors: ReturnType<typeof useWizardForm>['collectFieldErrors'];
+  setStepErrors: StepErrorSetter;
+  panelRefs: RefObject<(HTMLElement | null)[]>;
+  shellRef: RefObject<TamaguiElement | null>;
+}
+
+/** Validates the current step, publishes its errors and moves focus to the first. */
+const useWizardValidation = ({
+  steps,
+  current,
+  validateStep,
+  collectFieldErrors,
+  setStepErrors,
+  panelRefs,
+  shellRef,
+}: WizardValidationArgs) => {
+  const { t } = useTranslation();
 
   const runStepValidation = useCallback(
     async (index: number): Promise<ErrorSummaryItem[]> => {
@@ -452,27 +434,31 @@ const WizardRoot = ({
       if (names.length === 0) {
         return [];
       }
-      return await collectFieldErrors(names);
+      return await collectFieldErrors(names, steps[index]?.fieldLabels);
     },
     [collectFieldErrors, steps, t, validateStep],
   );
 
-  const focusFirstStepError = useCallback((errors: ErrorSummaryItem[], index: number) => {
-    if (!isWeb || errors.length === 0) {
-      return;
-    }
-    const root =
-      panelRefs.current[index] ??
-      asHtmlElement(shellRef.current) ??
-      (typeof document === 'undefined' ? null : document.body);
-    const [first] = errors;
-    const focused = focusFieldTarget(root, { id: first.id ?? first.name, name: first.name });
-    if (!focused) {
-      focusFirstInvalid(root);
-    }
-  }, []);
+  const focusFirstStepError = useCallback(
+    (errors: ErrorSummaryItem[], index: number) => {
+      if (!isWeb || errors.length === 0) {
+        return;
+      }
+      const root =
+        panelRefs.current[index] ??
+        asHtmlElement(shellRef.current) ??
+        (typeof document === 'undefined' ? null : document.body);
+      const [first] = errors;
+      const focused = focusFieldTarget(root, { id: first.id ?? first.name, name: first.name });
+      if (!focused) {
+        focusFirstInvalid(root);
+      }
+    },
+    [panelRefs, shellRef],
+  );
 
-  const handleNext = useCallback(async () => {
+  /** True when the step is valid. */
+  return useCallback(async (): Promise<boolean> => {
     const errors = await runStepValidation(current);
     setStepErrors(errors);
     if (errors.length > 0) {
@@ -481,6 +467,32 @@ const WizardRoot = ({
           focusFirstStepError(errors, current);
         }, 0);
       }
+      return false;
+    }
+    return true;
+  }, [current, focusFirstStepError, runStepValidation, setStepErrors]);
+};
+
+/** Next / Back / Complete, each gated on the current step validating. */
+const useWizardActions = ({
+  current,
+  lastIndex,
+  setCurrent,
+  returnToRef,
+  validateCurrentStep,
+  onComplete,
+}: {
+  current: number;
+  lastIndex: number;
+  setCurrent: (next: number) => void;
+  returnToRef: RefObject<number | null>;
+  validateCurrentStep: () => Promise<boolean>;
+  onComplete: WizardProps['onComplete'];
+}) => {
+  const [completing, setCompleting] = useState(false);
+
+  const handleNext = useCallback(async () => {
+    if (!(await validateCurrentStep())) {
       return;
     }
     const target = returnToRef.current;
@@ -490,31 +502,34 @@ const WizardRoot = ({
       return;
     }
     setCurrent(Math.min(current + 1, lastIndex));
-  }, [current, focusFirstStepError, lastIndex, runStepValidation, setCurrent]);
+  }, [current, lastIndex, returnToRef, setCurrent, validateCurrentStep]);
 
   const handleComplete = useCallback(async () => {
-    const errors = await runStepValidation(current);
-    setStepErrors(errors);
-    if (errors.length > 0) {
-      if (isWeb && typeof window !== 'undefined') {
-        window.setTimeout(() => {
-          focusFirstStepError(errors, current);
-        }, 0);
-      }
+    if (!(await validateCurrentStep())) {
       return;
     }
     if (!onComplete) {
       return;
     }
     await withFlag(setCompleting, onComplete);
-  }, [current, focusFirstStepError, onComplete, runStepValidation]);
+  }, [onComplete, validateCurrentStep]);
 
   const handleBack = useCallback(() => {
     setCurrent(Math.max(0, current - 1));
   }, [current, setCurrent]);
 
+  return { completing, handleNext, handleComplete, handleBack };
+};
+
+/** Focuses the first field of the active step when the formAutofocus knob is on and no errors are showing. */
+const useStepAutofocus = (
+  panelRefs: RefObject<(HTMLElement | null)[]>,
+  current: number,
+  formAutofocus: string | undefined,
+  errorCount: number,
+) => {
   useEffect(() => {
-    if (!isWeb || knobProps.formAutofocus !== 'on' || stepErrors.length > 0) {
+    if (!isWeb || formAutofocus !== 'on' || errorCount > 0) {
       return;
     }
     const panel = panelRefs.current[current];
@@ -522,22 +537,103 @@ const WizardRoot = ({
       'input:not([disabled]), textarea:not([disabled]), select:not([disabled])',
     );
     first?.focus?.();
-  }, [current, knobProps.formAutofocus, stepErrors.length]);
+  }, [current, formAutofocus, errorCount, panelRefs]);
+};
 
-  const ctx = useMemo<WizardContextValue>(
-    () => ({
-      current,
-      steps,
-      goTo,
-      setFieldValue,
-      getFieldValue,
-      repaintGeneration,
-      editLabel: resolvedEdit,
-      reviewGroups,
-    }),
-    [current, getFieldValue, goTo, repaintGeneration, resolvedEdit, reviewGroups, setFieldValue, steps],
+const useWizardContextValue = (value: Omit<WizardContextValue, 'editLabel'> & { editLabel: string | undefined }) => {
+  const { t } = useTranslation();
+  const { current, steps, goTo, setFieldValue, getFieldValue, repaintGeneration, reviewGroups } = value;
+  const editLabel = value.editLabel ?? t('Edit');
+  return useMemo<WizardContextValue>(
+    () => ({ current, steps, goTo, setFieldValue, getFieldValue, repaintGeneration, editLabel, reviewGroups }),
+    [current, getFieldValue, goTo, repaintGeneration, editLabel, reviewGroups, setFieldValue, steps],
   );
+};
 
+/** Every hook the wizard needs, plus the props the views read. */
+const useWizardController = (allProps: WizardProps) => {
+  const {
+    steps,
+    children,
+    current: controlledCurrent,
+    defaultCurrent = 0,
+    onStepChange,
+    onCancel,
+    onComplete,
+    completeLabel,
+    cancelLabel,
+    backLabel,
+    nextLabel,
+    form,
+    validateStep,
+    status = 'ready',
+    emptyTitle,
+    emptyDescription,
+    errorTitle,
+    errorDescription,
+    compact,
+    labels = 'auto',
+    editLabel,
+    reviewGroups,
+    ...shellProps
+  } = allProps;
+  const { knobProps } = useResolvedKnobs(compact === undefined ? undefined : { compact });
+  const reactId = useId();
+  const shellRef = useRef<TamaguiElement | null>(null);
+  const panelRefs = useRef<(HTMLElement | null)[]>([]);
+  const stepper = useWizardStepper(steps, controlledCurrent, defaultCurrent, onStepChange);
+  const { current, lastIndex, setCurrent, goTo, returnToRef, setStepErrors, stepErrors } = stepper;
+  const formBridge = useWizardForm(form);
+  const validateCurrentStep = useWizardValidation({
+    steps,
+    current,
+    validateStep,
+    collectFieldErrors: formBridge.collectFieldErrors,
+    setStepErrors,
+    panelRefs,
+    shellRef,
+  });
+  const actions = useWizardActions({ current, lastIndex, setCurrent, returnToRef, validateCurrentStep, onComplete });
+  useStepAutofocus(panelRefs, current, knobProps.formAutofocus, stepErrors.length);
+  const ctx = useWizardContextValue({
+    current,
+    steps,
+    goTo,
+    setFieldValue: formBridge.setFieldValue,
+    getFieldValue: formBridge.getFieldValue,
+    repaintGeneration: formBridge.repaintGeneration,
+    editLabel,
+    reviewGroups,
+  });
+
+  return {
+    ...stepper,
+    ...actions,
+    steps,
+    children,
+    status,
+    compact,
+    labels,
+    knobProps,
+    reactId,
+    shellRef,
+    panelRefs,
+    shellProps,
+    ctx,
+    footer: { onCancel, completeLabel, cancelLabel, backLabel, nextLabel },
+    copy: { emptyTitle, emptyDescription, errorTitle, errorDescription },
+  };
+};
+
+type WizardController = ReturnType<typeof useWizardController>;
+
+const useHideLabels = (labels: 'visible' | 'hidden' | 'auto') => {
+  const media = useMedia();
+  return labels === 'hidden' || (labels !== 'visible' && media.xs);
+};
+
+const WizardRail = ({ w, hideLabels }: { w: WizardController; hideLabels: boolean }) => {
+  const { steps, current, maxVisited, stepErrors, compact, setCurrent } = w;
   const railSteps: ProgressStep[] = steps.map((step, index) => ({
     id: step.id,
     label: step.label,
@@ -547,18 +643,197 @@ const WizardRoot = ({
     completed: index !== current && index <= maxVisited,
     disabled: step.disabled === true || index > maxVisited,
   }));
+  return (
+    <YStack
+      data-wizard-rail=""
+      width="100%">
+      <ProgressSteps
+        steps={railSteps}
+        current={current}
+        labels={hideLabels ? 'hidden' : 'visible'}
+        compact={compact}
+        linear
+        onStepChange={(index) => {
+          if (index <= maxVisited && !steps[index]?.disabled) {
+            setCurrent(index);
+          }
+        }}
+      />
+    </YStack>
+  );
+};
 
+const WizardErrorBanner = ({ w }: { w: WizardController }) => {
+  const { t } = useTranslation();
+  const { stepErrors, knobProps, shellRef } = w;
+  if (stepErrors.length === 0) {
+    return null;
+  }
+  return (
+    <YStack
+      data-error-summary=""
+      backgroundColor="$red3"
+      {...knobProps.borderRadius}
+      borderWidth={1}
+      borderColor="$red9"
+      width="100%">
+      <ErrorSummary
+        errors={stepErrors}
+        disableAutoFocus
+        // oxlint-disable-next-line react/refs -- formElement is only read in ErrorSummary handlers/effects after commit, when the ref is set
+        formElement={asHtmlElement(shellRef.current)}
+        title={t('There is a problem')}
+      />
+    </YStack>
+  );
+};
+
+const WizardPanels = ({ w, hideLabels }: { w: WizardController; hideLabels: boolean }) => {
+  const { t } = useTranslation();
+  const { steps, current, compact, knobProps, panelRefs, children } = w;
+  // oxlint-disable-next-line react/no-react-children -- panels are caller-provided children; toArray is the only way to index them
+  const panels = Children.toArray(children);
+  return (
+    <YStack width="100%">
+      {steps.map((step, index) => {
+        const legend = hideLabels ? stepCaption(t, index, steps) : step.label;
+        return (
+          <YStack
+            key={step.id}
+            ref={(node) => {
+              panelRefs.current[index] = asHtmlElement(node);
+            }}
+            data-wizard-panel=""
+            data-wizard-fields=""
+            data-wizard-step-caption={hideLabels ? '' : undefined}
+            data-active={index === current ? 'true' : 'false'}
+            data-step-id={step.id}
+            display={index === current ? 'flex' : 'none'}
+            aria-hidden={index !== current || undefined}
+            width="100%"
+            maxWidth={formReadableMaxWidth}
+            alignSelf="flex-start"
+            {...knobProps.gap}>
+            <FormSection
+              label={legend}
+              compact={compact}>
+              {panels[index]}
+            </FormSection>
+          </YStack>
+        );
+      })}
+    </YStack>
+  );
+};
+
+const primaryLabel = (w: WizardController, t: ReturnType<typeof useTranslation>['t']) => {
+  const { current, lastIndex, steps, footer } = w;
+  if (current >= lastIndex) {
+    return footer.completeLabel;
+  }
   const nextStep = steps[current + 1];
-  const primaryText = isLast
-    ? completeLabel
-    : (nextLabel?.(nextStep) ?? withInterp(t('Next: {{label}}'), { label: nextStep?.label ?? '' }));
+  return footer.nextLabel?.(nextStep) ?? withInterp(t('Next: {{label}}'), { label: nextStep?.label ?? '' });
+};
+
+const WizardFooter = ({ w }: { w: WizardController }) => {
+  const { t } = useTranslation();
+  const { current, lastIndex, reactId, completing, handleBack, handleNext, handleComplete, footer } = w;
+  const { onCancel, cancelLabel, backLabel } = footer;
   const hasLeading = Boolean(onCancel) || current > 0;
+  const isLast = current >= lastIndex;
+  return (
+    <ActionBar
+      id={`${reactId}-footer`}
+      data-wizard-footer=""
+      align={hasLeading ? 'between' : 'end'}
+      cancel={
+        hasLeading ? (
+          <XStack
+            gap="$2"
+            flexWrap="wrap"
+            alignItems="center">
+            {onCancel ? (
+              <Button
+                chromeless
+                onPress={onCancel}
+                testID="wizard-cancel">
+                {cancelLabel ?? t('Cancel')}
+              </Button>
+            ) : null}
+            {current > 0 ? (
+              <Button
+                outlined
+                onPress={handleBack}
+                testID="wizard-back">
+                {backLabel ?? t('Back')}
+              </Button>
+            ) : null}
+          </XStack>
+        ) : undefined
+      }
+      primary={
+        <Button
+          accent
+          data-primary=""
+          loading={completing}
+          onPress={() => {
+            void (isLast ? handleComplete() : handleNext());
+          }}
+          testID="wizard-primary">
+          {primaryLabel(w, t)}
+        </Button>
+      }
+    />
+  );
+};
+
+const WizardReady = ({ w }: { w: WizardController }) => {
+  const hideLabels = useHideLabels(w.labels);
+  const { ctx, compact, shellRef, current, knobProps, shellProps } = w;
+  return (
+    <WizardContext.Provider value={ctx}>
+      <WizardShell
+        compact={compact}
+        ref={shellRef}
+        data-wizard-status="ready"
+        data-wizard-current={String(current)}
+        {...knobProps.gap}
+        {...shellProps}>
+        <WizardRail
+          w={w}
+          hideLabels={hideLabels}
+        />
+        <YStack width="100%">
+          <WizardRule />
+        </YStack>
+        <WizardErrorBanner w={w} />
+        <YStack
+          {...knobProps.gapLg}
+          width="100%">
+          <WizardPanels
+            w={w}
+            hideLabels={hideLabels}
+          />
+          <YStack width="100%">
+            <WizardRule />
+          </YStack>
+        </YStack>
+        <WizardFooter w={w} />
+      </WizardShell>
+    </WizardContext.Provider>
+  );
+};
+
+const WizardRoot = (allProps: WizardProps) => {
+  const { t } = useTranslation();
+  const w = useWizardController(allProps);
+  const { status, steps, compact, shellProps, copy } = w;
 
   if (status === 'loading') {
     return (
       <WizardShell
         compact={compact}
-        {...props}>
+        {...shellProps}>
         <WizardSkeleton />
       </WizardShell>
     );
@@ -569,11 +844,11 @@ const WizardRoot = ({
       <WizardShell
         compact={compact}
         data-wizard-status="empty"
-        {...props}>
+        {...shellProps}>
         <EmptyState
           compact
-          title={emptyTitle ?? t('No steps')}
-          description={emptyDescription}
+          title={copy.emptyTitle ?? t('No steps')}
+          description={copy.emptyDescription}
         />
       </WizardShell>
     );
@@ -584,143 +859,18 @@ const WizardRoot = ({
       <WizardShell
         compact={compact}
         data-wizard-status="error"
-        {...props}>
+        {...shellProps}>
         <EmptyState
           compact
           intent="error"
-          title={errorTitle ?? t('Could not load this flow')}
-          description={errorDescription}
+          title={copy.errorTitle ?? t('Could not load this flow')}
+          description={copy.errorDescription}
         />
       </WizardShell>
     );
   }
 
-  return (
-    <WizardContext.Provider value={ctx}>
-      <WizardShell
-        compact={compact}
-        ref={shellRef}
-        data-wizard-status="ready"
-        data-wizard-current={String(current)}
-        {...knobProps.gap}
-        {...props}>
-        <YStack
-          data-wizard-rail=""
-          width="100%">
-          <ProgressSteps
-            steps={railSteps}
-            current={current}
-            labels={hideLabels ? 'hidden' : 'visible'}
-            compact={compact}
-            linear
-            onStepChange={(index) => {
-              if (index <= maxVisited && !steps[index]?.disabled) {
-                setCurrent(index);
-              }
-            }}
-          />
-        </YStack>
-        <YStack width="100%">
-          <WizardRule />
-        </YStack>
-        {stepErrors.length > 0 ? (
-          <YStack
-            data-error-summary=""
-            backgroundColor="$red3"
-            {...knobProps.borderRadius}
-            borderWidth={1}
-            borderColor="$red9"
-            width="100%">
-            <ErrorSummary
-              errors={stepErrors}
-              disableAutoFocus
-              // oxlint-disable-next-line react/refs -- formElement is only read in ErrorSummary handlers/effects after commit, when the ref is set
-              formElement={asHtmlElement(shellRef.current)}
-              title={t('There is a problem')}
-            />
-          </YStack>
-        ) : null}
-        <YStack
-          {...knobProps.gapLg}
-          width="100%">
-          <YStack width="100%">
-            {steps.map((step, index) => {
-              const legend = hideLabels ? stepCaption(t, index, steps) : step.label;
-              return (
-                <YStack
-                  key={step.id}
-                  ref={(node) => {
-                    panelRefs.current[index] = asHtmlElement(node);
-                  }}
-                  data-wizard-panel=""
-                  data-wizard-fields=""
-                  data-wizard-step-caption={hideLabels ? '' : undefined}
-                  data-active={index === current ? 'true' : 'false'}
-                  data-step-id={step.id}
-                  display={index === current ? 'flex' : 'none'}
-                  aria-hidden={index !== current || undefined}
-                  width="100%"
-                  maxWidth={formReadableMaxWidth}
-                  alignSelf="flex-start"
-                  {...knobProps.gap}>
-                  <FormSection
-                    label={legend}
-                    compact={compact}>
-                    {panels[index]}
-                  </FormSection>
-                </YStack>
-              );
-            })}
-          </YStack>
-          <YStack width="100%">
-            <WizardRule />
-          </YStack>
-        </YStack>
-        <ActionBar
-          id={`${reactId}-footer`}
-          data-wizard-footer=""
-          align={hasLeading ? 'between' : 'end'}
-          cancel={
-            hasLeading ? (
-              <XStack
-                gap="$2"
-                flexWrap="wrap"
-                alignItems="center">
-                {onCancel ? (
-                  <Button
-                    chromeless
-                    onPress={onCancel}
-                    testID="wizard-cancel">
-                    {resolvedCancel}
-                  </Button>
-                ) : null}
-                {current > 0 ? (
-                  <Button
-                    outlined
-                    onPress={handleBack}
-                    testID="wizard-back">
-                    {resolvedBack}
-                  </Button>
-                ) : null}
-              </XStack>
-            ) : undefined
-          }
-          primary={
-            <Button
-              accent
-              data-primary=""
-              loading={completing}
-              onPress={() => {
-                void (isLast ? handleComplete() : handleNext());
-              }}
-              testID="wizard-primary">
-              {primaryText}
-            </Button>
-          }
-        />
-      </WizardShell>
-    </WizardContext.Provider>
-  );
+  return <WizardReady w={w} />;
 };
 
 // oxlint-disable-next-line react-doctor/only-export-components -- compound component: Wizard.Panel/Clearable/Review hang off the root

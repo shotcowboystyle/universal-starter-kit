@@ -249,80 +249,94 @@ const formatDiffReport = (
 
 // ── Core diff function ────────────────────────────────────────────────────────
 
-export const diffAuditReports = (baseline: AuditReport, current: AuditReport): AuditDiff => {
-  // Index baseline elements by label for fast lookup
-  const baselineByLabel = new Map<string, ElementAudit>();
-  for (const el of baseline.elements) {
-    baselineByLabel.set(el.label, el);
+/** What one element contributes to the diff, whichever side of the comparison it came from. */
+interface ElementOutcome {
+  kind: 'added' | 'removed' | 'changed';
+  newViolations: number;
+  fixedViolations: number;
+  diff?: ElementDiff;
+}
+
+const indexByLabel = (elements: ElementAudit[]): Map<string, ElementAudit> =>
+  new Map(elements.map((el) => [el.label, el]));
+
+const currentOutcome = (label: string, curr: ElementAudit, prev: ElementAudit | undefined): ElementOutcome[] => {
+  if (prev) {
+    const changed = diffChangedElement(label, prev, curr);
+    return changed
+      ? [
+          {
+            kind: 'changed',
+            newViolations: changed.newViolations,
+            fixedViolations: changed.fixedViolations,
+            diff: changed.diff,
+          },
+        ]
+      : [];
   }
-
-  const currentByLabel = new Map<string, ElementAudit>();
-  for (const el of current.elements) {
-    currentByLabel.set(el.label, el);
-  }
-
-  const elementDiffs: ElementDiff[] = [];
-  let elementsAdded = 0;
-  let elementsRemoved = 0;
-  let elementsChanged = 0;
-  let newViolations = 0;
-  let fixedViolations = 0;
-
-  // Check all current elements
-  for (const [label, curr] of currentByLabel) {
-    const prev = baselineByLabel.get(label);
-
-    if (prev) {
-      const changedElement = diffChangedElement(label, prev, curr);
-      if (changedElement) {
-        elementsChanged += 1;
-        newViolations += changedElement.newViolations;
-        fixedViolations += changedElement.fixedViolations;
-        elementDiffs.push(changedElement.diff);
-      }
-    } else {
-      // New element
-      elementsAdded += 1;
-      newViolations += curr.violations.length;
-      if (curr.violations.length > 0) {
-        elementDiffs.push({
+  const diff: ElementDiff | undefined =
+    curr.violations.length > 0
+      ? {
           label,
           tag: curr.tag,
           status: 'added',
           propertyDiffs: [],
           newViolations: curr.violations,
           fixedViolations: [],
-        });
-      }
-    }
-  }
+        }
+      : undefined;
+  return [{ kind: 'added', newViolations: curr.violations.length, fixedViolations: 0, diff }];
+};
 
-  // Check for removed elements
-  for (const [label, prev] of baselineByLabel) {
-    if (!currentByLabel.has(label)) {
-      elementsRemoved += 1;
-      if (prev.violations.length > 0) {
-        fixedViolations += prev.violations.length;
-        elementDiffs.push({
+const removedOutcome = (label: string, prev: ElementAudit): ElementOutcome => ({
+  kind: 'removed',
+  newViolations: 0,
+  fixedViolations: prev.violations.length,
+  diff:
+    prev.violations.length > 0
+      ? {
           label,
           tag: prev.tag,
           status: 'removed',
           propertyDiffs: [],
           newViolations: [],
           fixedViolations: prev.violations,
-        });
-      }
+        }
+      : undefined,
+});
+
+export const diffAuditReports = (baseline: AuditReport, current: AuditReport): AuditDiff => {
+  // Index baseline elements by label for fast lookup
+  const baselineByLabel = indexByLabel(baseline.elements);
+  const currentByLabel = indexByLabel(current.elements);
+
+  const outcomes = [
+    ...[...currentByLabel].flatMap(([label, curr]) => currentOutcome(label, curr, baselineByLabel.get(label))),
+    ...[...baselineByLabel].flatMap(([label, prev]) =>
+      currentByLabel.has(label) ? [] : [removedOutcome(label, prev)],
+    ),
+  ];
+
+  const elementDiffs: ElementDiff[] = [];
+  const counts = { added: 0, removed: 0, changed: 0 };
+  let newViolations = 0;
+  let fixedViolations = 0;
+  for (const outcome of outcomes) {
+    counts[outcome.kind] += 1;
+    newViolations += outcome.newViolations;
+    fixedViolations += outcome.fixedViolations;
+    if (outcome.diff) {
+      elementDiffs.push(outcome.diff);
     }
   }
 
-  const netViolationChange = newViolations - fixedViolations;
   const summary = {
-    elementsAdded,
-    elementsRemoved,
-    elementsChanged,
+    elementsAdded: counts.added,
+    elementsRemoved: counts.removed,
+    elementsChanged: counts.changed,
     newViolations,
     fixedViolations,
-    netViolationChange,
+    netViolationChange: newViolations - fixedViolations,
   };
 
   return {

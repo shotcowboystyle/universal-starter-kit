@@ -1,11 +1,10 @@
-import { useResolvedKnobs } from '@repo/theme';
 import { View, isWeb } from 'tamagui';
 
 import { t } from '../shared/t';
 
-import { spinnerSizePx, spinnerSizeToken } from './spinner-size';
 import type { SpinnerProps } from './spinner-size';
-import { SpinnerGlyph, useSpinnerStroke } from './SpinnerGlyph';
+import { SpinnerGlyph } from './SpinnerGlyph';
+import { useSpinnerMetrics } from './use-spinner-metrics';
 
 export type { SpinnerProps, SpinnerSize } from './spinner-size';
 
@@ -34,10 +33,7 @@ const ensureMotionStyles = () => {
 
 /** Form-styled Spinner. Size follows the shared size-token scale; spin gates on transition. */
 export const Spinner = ({ size, color, ...props }: SpinnerProps) => {
-  const { knobProps } = useResolvedKnobs();
-  const token = spinnerSizeToken(size, knobProps.sizeToken);
-  const px = spinnerSizePx(token);
-  const stroke = useSpinnerStroke(color);
+  const { knobProps, token, px, stroke } = useSpinnerMetrics(size, color);
   const animationsOff = knobProps.transition == null;
   ensureMotionStyles();
   // SAFETY: className is the only passthrough prop read here and callers only supply strings

@@ -13,7 +13,7 @@ import { useEffect, useRef } from 'react';
 import type { ComponentRef } from 'react';
 import { Dimensions, View } from 'react-native';
 
-export const NATIVE_SENTINEL_POLL_MS = 250;
+const NATIVE_SENTINEL_POLL_MS = 250;
 
 export interface NativeInfiniteSentinelProps {
   onVisible: () => void;

@@ -5,7 +5,7 @@ describe('API Exports', () => {
     const boardsIndex = await import('@/lib/api/boards');
     expect(boardsIndex).toBeDefined();
     expect(boardsIndex.boardApi).toBeDefined();
-    expect(boardsIndex.useBoards).toBeDefined();
+    expect(boardsIndex.useBoardsQuery).toBeDefined();
   });
 
   it('should export project API members', async () => {

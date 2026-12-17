@@ -47,58 +47,62 @@ export const serializeTableState = (state: Partial<DataTableState>): TableUrlPar
 
 // URL State Deserialization
 
+const parsePagination = (urlState: Record<string, string>): Partial<DataTableState> => {
+  if (!urlState.page) {
+    return {};
+  }
+  // Convert to 0-based. parseInt is deliberate: it tolerates trailing junk ("2abc" -> 2) where Number() would not.
+  // oxlint-disable-next-line unicorn/prefer-number-coercion -- lenient URL parse, see above
+  const pageIndex = Number.parseInt(urlState.page, 10) - 1;
+  // oxlint-disable-next-line unicorn/prefer-number-coercion -- lenient URL parse, see above
+  const pageSize = urlState.pageSize ? Number.parseInt(urlState.pageSize, 10) : DEFAULT_PAGE_SIZE;
+
+  return Number.isNaN(pageIndex) || Number.isNaN(pageSize) ? {} : { pagination: { pageIndex, pageSize } };
+};
+
+const parseSortEntry = (sortStr: string): TableSorting => {
+  const [id, direction] = sortStr.split(':');
+  return { id, desc: direction === 'desc' };
+};
+
+const parseSorting = (sortParam?: string): Partial<DataTableState> => {
+  if (sortParam === undefined || sortParam === '') {
+    return {};
+  }
+  try {
+    // Filter out invalid entries
+    const sorting = sortParam
+      .split(',')
+      .map(parseSortEntry)
+      .filter((sort) => sort.id);
+    return sorting.length > 0 ? { sorting } : {};
+  } catch (error) {
+    console.warn('Failed to deserialize sorting from URL:', error);
+    return {};
+  }
+};
+
+const parseFilters = (filtersParam?: string): Partial<DataTableState> => {
+  if (filtersParam === undefined || filtersParam === '') {
+    return {};
+  }
+  try {
+    const filters: unknown = JSON.parse(atob(filtersParam));
+    // SAFETY: the param is produced by serializeTableState from TableFilter[]; element shape is not re-validated here
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Array.isArray narrows to any[]; see SAFETY above
+    return Array.isArray(filters) ? { filters: filters as TableFilter[] } : {};
+  } catch (error) {
+    console.warn('Failed to deserialize filters from URL:', error);
+    return {};
+  }
+};
+
 export const deserializeTableState = (urlState: Record<string, string>): Partial<DataTableState> => {
-  const state: Partial<DataTableState> = {};
-
-  // Pagination
-  if (urlState.page) {
-    // Convert to 0-based. parseInt is deliberate: it tolerates trailing junk ("2abc" -> 2) where Number() would not.
-    // oxlint-disable-next-line unicorn/prefer-number-coercion -- lenient URL parse, see above
-    const pageIndex = Number.parseInt(urlState.page, 10) - 1;
-    // oxlint-disable-next-line unicorn/prefer-number-coercion -- lenient URL parse, see above
-    const pageSize = urlState.pageSize ? Number.parseInt(urlState.pageSize, 10) : DEFAULT_PAGE_SIZE;
-
-    if (!Number.isNaN(pageIndex) && !Number.isNaN(pageSize)) {
-      state.pagination = { pageIndex, pageSize };
-    }
-  }
-
-  // Sorting
-  if (urlState.sort) {
-    try {
-      const sorting: TableSorting[] = urlState.sort
-        .split(',')
-        .map((sortStr) => {
-          const [id, direction] = sortStr.split(':');
-          return {
-            id,
-            desc: direction === 'desc',
-          };
-        })
-        // Filter out invalid entries
-        .filter((sort) => sort.id);
-
-      if (sorting.length > 0) {
-        state.sorting = sorting;
-      }
-    } catch (error) {
-      console.warn('Failed to deserialize sorting from URL:', error);
-    }
-  }
-
-  // Filters
-  if (urlState.filters) {
-    try {
-      const filters: unknown = JSON.parse(atob(urlState.filters));
-      if (Array.isArray(filters)) {
-        // SAFETY: the param is produced by serializeTableState from TableFilter[]; element shape is not re-validated here
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Array.isArray narrows to any[]; see SAFETY above
-        state.filters = filters as TableFilter[];
-      }
-    } catch (error) {
-      console.warn('Failed to deserialize filters from URL:', error);
-    }
-  }
+  const state: Partial<DataTableState> = {
+    ...parsePagination(urlState),
+    ...parseSorting(urlState.sort),
+    ...parseFilters(urlState.filters),
+  };
 
   // Global Filter (Search)
   if (urlState.search) {
@@ -120,53 +124,46 @@ interface UrlStateValidation {
   errors: string[];
 }
 
+/** An error message when a present param is not a positive integer (mirrors the lenient parseInt in deserializeTableState). */
+const positiveIntError = (param: string | undefined, message: string): string[] => {
+  if (param === undefined || param === '') {
+    return [];
+  }
+  // oxlint-disable-next-line unicorn/prefer-number-coercion -- must mirror the lenient parseInt in deserializeTableState
+  const parsed = Number.parseInt(param, 10);
+  return Number.isNaN(parsed) || parsed < 1 ? [message] : [];
+};
+
+const sortErrors = (sortParam?: string): string[] => {
+  if (sortParam === undefined || sortParam === '') {
+    return [];
+  }
+  const invalidPart = sortParam.split(',').find((sortPart) => {
+    const [id, direction] = sortPart.split(':');
+    return !id || !['asc', 'desc'].includes(direction);
+  });
+  return invalidPart === undefined ? [] : [`Invalid sort parameter: ${invalidPart}`];
+};
+
+const filtersErrors = (filtersParam?: string): string[] => {
+  if (filtersParam === undefined || filtersParam === '') {
+    return [];
+  }
+  try {
+    const filters: unknown = JSON.parse(atob(filtersParam));
+    return Array.isArray(filters) ? [] : ['Filters must be an array'];
+  } catch {
+    return ['Invalid filters format'];
+  }
+};
+
 export const validateUrlState = (urlState: Record<string, string>): UrlStateValidation => {
-  const errors: string[] = [];
-
-  // Validate pagination
-  if (urlState.page) {
-    // oxlint-disable-next-line unicorn/prefer-number-coercion -- must mirror the lenient parseInt in deserializeTableState
-    const pageNum = Number.parseInt(urlState.page, 10);
-    if (Number.isNaN(pageNum) || pageNum < 1) {
-      errors.push('Invalid page number');
-    }
-  }
-
-  if (urlState.pageSize) {
-    // oxlint-disable-next-line unicorn/prefer-number-coercion -- must mirror the lenient parseInt in deserializeTableState
-    const pageSizeNum = Number.parseInt(urlState.pageSize, 10);
-    if (Number.isNaN(pageSizeNum) || pageSizeNum < 1) {
-      errors.push('Invalid page size');
-    }
-  }
-
-  // Validate sorting
-  if (urlState.sort) {
-    try {
-      const sortParts = urlState.sort.split(',');
-      for (const sortPart of sortParts) {
-        const [id, direction] = sortPart.split(':');
-        if (!id || !['asc', 'desc'].includes(direction)) {
-          errors.push(`Invalid sort parameter: ${sortPart}`);
-          break;
-        }
-      }
-    } catch {
-      errors.push('Invalid sort format');
-    }
-  }
-
-  // Validate filters (basic structure check)
-  if (urlState.filters) {
-    try {
-      const filters: unknown = JSON.parse(atob(urlState.filters));
-      if (!Array.isArray(filters)) {
-        errors.push('Filters must be an array');
-      }
-    } catch {
-      errors.push('Invalid filters format');
-    }
-  }
+  const errors = [
+    ...positiveIntError(urlState.page, 'Invalid page number'),
+    ...positiveIntError(urlState.pageSize, 'Invalid page size'),
+    ...sortErrors(urlState.sort),
+    ...filtersErrors(urlState.filters),
+  ];
 
   return {
     isValid: errors.length === 0,

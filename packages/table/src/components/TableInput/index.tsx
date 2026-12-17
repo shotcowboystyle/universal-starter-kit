@@ -22,36 +22,28 @@
  */
 
 import { TrashIcon, PlusIcon } from '@phosphor-icons/react';
-import { Button, Field, Skeleton, useFormField, useResolvedValidators } from '@repo/forms';
-import type { AnyFormApi } from '@repo/forms';
-import { Table, getTableCellPadding } from '@repo/table-primitives';
-import { hairline, useResolvedKnobs } from '@repo/theme';
+import { Button, Skeleton } from '@repo/forms';
+import { Table } from '@repo/table-primitives';
+import { hairline } from '@repo/theme';
+import type { useResolvedKnobs } from '@repo/theme';
 import { SortableHandle, SortableSessionProvider, useSortableRows } from '@repo/ui';
 import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import type { CellContext, ColumnDef } from '@tanstack/react-table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Text, View, XStack, YStack, isWeb, useTheme } from 'tamagui';
+import type { ReactNode, RefObject } from 'react';
+import { Text, View, XStack, YStack, isWeb } from 'tamagui';
 
 import type { DataTableColumn, DataTableData } from '../../types';
 import { withInterp } from '../../utils/with-interp';
 import { DataTableCell } from '../DataTableCell';
 
 import { RowDetailEditor } from './RowDetailEditor';
-import {
-  childRowAttrs,
-  childTableKeyAction,
-  columnKey,
-  generateRowId,
-  isEmptyRows,
-  SKELETON_ROW_COUNT,
-} from './shared';
+import { childRowAttrs, childTableKeyAction, columnKey, SKELETON_ROW_COUNT } from './shared';
 import type { ChildCellHidden } from './shared';
+import { TableInputShell, useTableInputChrome, useTableInputRows } from './table-input-shared';
+import type { TableInputInnerProps, TableInputProps } from './table-input-shared';
 
 const chromeColumnIds = new Set(['_reorder', '_rowNumber', '_detail', '_actions']);
-
-/** Stable default for `data`, so the inner grid's memoized work survives re-renders. */
-const EMPTY_ROWS: never[] = [];
 
 /**
  * What the cell renderers read at render time. It rides on TanStack's table
@@ -183,153 +175,62 @@ const DeleteCell = <TData extends DataTableData>(props: GridCellProps<TData>) =>
   );
 };
 
-interface TableInputInnerProps<TData extends DataTableData> {
-  rows: TData[];
-  commit: (next: TData[]) => void;
-  columns: DataTableColumn<TData>[];
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- same contract as TableInputProps.onCellChange
-  onCellChange?: (rowIndex: number, columnId: string, value: unknown) => void;
-  skeleton: boolean;
-  readOnly: boolean;
-  showRowNumbers: boolean;
-  showAddRow: boolean;
-  showDeleteRow: boolean;
-  minRows?: number;
-  maxRows?: number;
-  defaultRow?: Partial<TData>;
-  emptyMessage: string;
-  ariaLabel: string;
-  compact: boolean;
-  enableReorder: boolean;
-  rowDetail: boolean;
-  detailColumns: DataTableColumn<TData>[];
-  isCellHidden?: ChildCellHidden<TData>;
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- i18next interpolation bag; values are arbitrary interpolation inputs
-  t: (key: string, options?: Record<string, unknown>) => string;
-}
+const lastColumnKey = <TData extends DataTableData>(columns: DataTableColumn<TData>[]) => {
+  const last = columns.at(-1);
+  return last ? columnKey(last) : null;
+};
 
-// oxlint-disable-next-line react-doctor/no-giant-component -- one grid controller: row CRUD, keyboard, reorder and focus share the same rows/commit state
-const TableInputInner = <TData extends DataTableData>({
-  rows,
-  commit,
-  columns,
-  onCellChange,
-  skeleton,
-  readOnly,
-  showRowNumbers,
-  showAddRow,
-  showDeleteRow,
-  minRows,
-  maxRows,
-  defaultRow,
-  emptyMessage,
-  ariaLabel,
-  compact,
-  enableReorder,
-  rowDetail,
-  detailColumns,
-  isCellHidden,
-  t,
-}: TableInputInnerProps<TData>) => {
-  const theme = useTheme();
-  const { knobProps } = useResolvedKnobs({ compact });
-  const cellPad = getTableCellPadding(knobProps.space);
-  const chromePx = knobProps.nestedControl.px;
-  const [activeRowId, setActiveRowId] = useState<string | null>(null);
-  const pendingFocusRef = useRef<string | null>(null);
-  const gridRef = useRef<HTMLElement | null>(null);
-  const reorderEnabled = enableReorder && !readOnly && !skeleton;
+type TranslateFn = TableInputInnerProps<DataTableData>['t'];
 
-  const firstDataKey = useMemo(() => {
-    if (columns.length === 0) {
-      return null;
+/** Accessible name of a row for the reorder announcements: its first column's text, else "Row N". */
+const sortableRowLabel = (row: DataTableData, index: number, firstDataKey: string | null, t: TranslateFn) => {
+  if (firstDataKey !== null && firstDataKey !== '') {
+    const value: unknown = row[firstDataKey];
+    // oxlint-disable-next-line typescript/no-base-to-string -- first-column cell values are consumer row data shown as their own text
+    const text = value == null ? '' : String(value);
+    if (text.trim() !== '') {
+      return text;
     }
-    const [first] = columns;
-    return columnKey(first);
-  }, [columns]);
+  }
+  return withInterp(t('Row {{row}}', { row: index + 1 }), { row: index + 1 });
+};
 
-  const getSortableId = useCallback((row: TData, index: number) => String(row.id ?? index), []);
-  const getSortableLabel = useCallback(
-    (row: TData, index: number) => {
-      if (firstDataKey !== null && firstDataKey !== '') {
-        // SAFETY: firstDataKey is columnKey() of a column of this row type
-        const value = row[firstDataKey as keyof TData];
-        if (value != null && String(value).trim() !== '') {
-          return String(value);
-        }
-      }
-      return withInterp(t('Row {{row}}', { row: index + 1 }), { row: index + 1 });
-    },
+const getSortableId = (row: DataTableData, index: number) => String(row.id ?? index);
+
+const useSortableGrid = <TData extends DataTableData>(
+  { rows, columns, commit, t }: Pick<TableInputInnerProps<TData>, 'rows' | 'columns' | 'commit' | 't'>,
+  enabled: boolean,
+  gridRef: RefObject<HTMLElement | null>,
+) => {
+  const firstDataKey = useMemo(() => (columns.length === 0 ? null : columnKey(columns[0])), [columns]);
+  const getLabel = useCallback(
+    (row: TData, index: number) => sortableRowLabel(row, index, firstDataKey, t),
     [firstDataKey, t],
   );
-
-  const sortable = useSortableRows<TData>({
+  return useSortableRows<TData>({
     items: rows,
     getId: getSortableId,
-    getLabel: getSortableLabel,
+    getLabel,
     onChange: commit,
-    enabled: reorderEnabled,
+    enabled,
     containerRef: gridRef,
     rowSelector: `[${childRowAttrs.row}]`,
   });
+};
 
-  const lastDataColumnId = useMemo(() => {
-    const last = columns.at(-1);
-    if (!last) {
-      return null;
-    }
-    return columnKey(last);
-  }, [columns]);
+const FOCUSABLE_IN_CELL = [
+  'input:not([type="hidden"]):not([disabled])',
+  'textarea',
+  'button',
+  '[tabindex]:not([tabindex="-1"])',
+];
 
-  const handleCellChange = useCallback(
-    // oxlint-disable-next-line anti-slop/no-unknown-parameters -- same contract as GridMeta.changeCell
-    (rowIndex: number, columnId: string, value: unknown) => {
-      onCellChange?.(rowIndex, columnId, value);
-      const newData = [...rows];
-      newData[rowIndex] = {
-        ...newData[rowIndex],
-        [columnId]: value,
-      };
-      commit(newData);
-    },
-    [rows, commit, onCellChange],
-  );
-
-  const handleAddRow = useCallback(() => {
-    if (maxRows !== undefined && maxRows !== 0 && rows.length >= maxRows) {
-      return;
-    }
-    const id = generateRowId();
+/** After a row is added, focuses its first editable control once the row has rendered. */
+const usePendingRowFocus = (rows: unknown[], gridRef: RefObject<HTMLElement | null>) => {
+  const pendingFocusRef = useRef<string | null>(null);
+  const markPendingFocus = useCallback((id: string) => {
     pendingFocusRef.current = id;
-    // SAFETY: a new row is the caller's defaultRow plus a generated id; the remaining fields start unset by design
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions -- see SAFETY above; TS needs the unknown hop for a partial row
-    const newRow = {
-      id,
-      ...defaultRow,
-    } as unknown as TData;
-    commit([...rows, newRow]);
-  }, [rows, commit, defaultRow, maxRows]);
-
-  const handleDeleteRow = useCallback(
-    (rowIndex: number) => {
-      if (minRows !== undefined && minRows !== 0 && rows.length <= minRows) {
-        return;
-      }
-      commit(rows.filter((_, index) => index !== rowIndex));
-    },
-    [rows, commit, minRows],
-  );
-
-  const handleRowDetailCommit = useCallback(
-    (rowIndex: number, next: TData, changed: string[]) => {
-      for (const columnId of changed) {
-        // SAFETY: `changed` holds columnKey() values of this row type's columns
-        onCellChange?.(rowIndex, columnId, next[columnId as keyof TData]);
-      }
-      commit(rows.map((row, index) => (index === rowIndex ? next : row)));
-    },
-    [rows, commit, onCellChange],
-  );
+  }, []);
 
   useEffect(() => {
     const id = pendingFocusRef.current;
@@ -345,103 +246,339 @@ const TableInputInner = <TData extends DataTableData>({
       el?.focus();
     };
     requestAnimationFrame(focus);
-  }, [rows]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `rows` is the trigger: a new row renders in the same commit that changes it
+  }, [rows, gridRef]);
 
-  const focusCell = useCallback((rowIndex: number, columnId: string) => {
-    const el = gridRef.current?.querySelector<HTMLElement>(
-      `[${childRowAttrs.rowIndex}="${rowIndex}"] [${childRowAttrs.columnId}="${columnId}"] input:not([type="hidden"]):not([disabled]), [${childRowAttrs.rowIndex}="${rowIndex}"] [${childRowAttrs.columnId}="${columnId}"] textarea, [${childRowAttrs.rowIndex}="${rowIndex}"] [${childRowAttrs.columnId}="${columnId}"] button, [${childRowAttrs.rowIndex}="${rowIndex}"] [${childRowAttrs.columnId}="${columnId}"] [tabindex]:not([tabindex="-1"])`,
-    );
-    el?.focus();
-  }, []);
+  return markPendingFocus;
+};
 
-  const canAddRow = maxRows === undefined || maxRows === 0 || rows.length < maxRows;
+const focusGridCell = (grid: HTMLElement | null, rowIndex: number, columnId: string) => {
+  const cell = `[${childRowAttrs.rowIndex}="${rowIndex}"] [${childRowAttrs.columnId}="${columnId}"]`;
+  const el = grid?.querySelector<HTMLElement>(FOCUSABLE_IN_CELL.map((selector) => `${cell} ${selector}`).join(', '));
+  el?.focus();
+};
 
-  const handleGridKeyDown = useCallback(
-    (e: {
-      key: string;
-      shiftKey: boolean;
-      altKey: boolean;
-      metaKey: boolean;
-      ctrlKey: boolean;
-      target: EventTarget | null;
-      preventDefault: () => void;
-    }) => {
-      if (readOnly || skeleton) {
-        return;
-      }
+interface GridKeyEvent {
+  key: string;
+  shiftKey: boolean;
+  altKey: boolean;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  target: EventTarget | null;
+  preventDefault: () => void;
+}
+
+/** What the grid keyboard policy needs to know about where the key landed (null when outside a data row). */
+const readKeyContext = (target: Element, rowCount: number, canAddRow: boolean) => {
+  const row = target.closest(`[${childRowAttrs.row}]`);
+  const rowIndex = Number(row?.getAttribute(childRowAttrs.rowIndex));
+  if (!row || Number.isNaN(rowIndex)) {
+    return null;
+  }
+  return {
+    rowIndex,
+    rowCount,
+    columnId: target.closest(`[${childRowAttrs.columnId}]`)?.getAttribute(childRowAttrs.columnId) ?? null,
+    inLastDataCell: !!target.closest(`[${childRowAttrs.lastInput}="true"]`),
+    field: target.closest(`[${childRowAttrs.field}]`)?.getAttribute(childRowAttrs.field) ?? null,
+    tagName: target.tagName,
+    listboxOpen: typeof document !== 'undefined' && !!document.querySelector('[role="listbox"]'),
+    canAddRow,
+  };
+};
+
+interface GridKeyDownOptions {
+  locked: boolean;
+  rowCount: number;
+  canAddRow: boolean;
+  gridRef: RefObject<HTMLElement | null>;
+  onAddRow: () => void;
+}
+
+/** Tab-on-last-cell adds a row; Up/Down move to the same column in the adjacent row. */
+const useGridKeyDown = ({ locked, rowCount, canAddRow, gridRef, onAddRow }: GridKeyDownOptions) =>
+  useCallback(
+    (e: GridKeyEvent) => {
       const { target } = e;
-      if (!(target instanceof Element)) {
+      if (locked || !(target instanceof Element)) {
         return;
       }
-      const row = target.closest(`[${childRowAttrs.row}]`);
-      if (!row) {
-        return;
-      }
-      const rowIndex = Number(row.getAttribute(childRowAttrs.rowIndex));
-      if (Number.isNaN(rowIndex)) {
-        return;
-      }
-      const action = childTableKeyAction(e, {
-        rowIndex,
-        rowCount: rows.length,
-        columnId: target.closest(`[${childRowAttrs.columnId}]`)?.getAttribute(childRowAttrs.columnId) ?? null,
-        inLastDataCell: !!target.closest(`[${childRowAttrs.lastInput}="true"]`),
-        field: target.closest(`[${childRowAttrs.field}]`)?.getAttribute(childRowAttrs.field) ?? null,
-        tagName: target.tagName,
-        listboxOpen: typeof document !== 'undefined' && !!document.querySelector('[role="listbox"]'),
-        canAddRow: showAddRow && canAddRow,
-      });
+      const keyContext = readKeyContext(target, rowCount, canAddRow);
+      const action = keyContext && childTableKeyAction(e, keyContext);
       if (!action) {
         return;
       }
       e.preventDefault();
       if (action.type === 'addRow') {
-        handleAddRow();
+        onAddRow();
       } else {
-        focusCell(action.rowIndex, action.columnId);
+        focusGridCell(gridRef.current, action.rowIndex, action.columnId);
       }
     },
-    [readOnly, skeleton, rows.length, showAddRow, canAddRow, handleAddRow, focusCell],
+    [locked, rowCount, canAddRow, gridRef, onAddRow],
   );
 
-  const tableColumns = useMemo(() => {
-    const cols: ColumnDef<TData>[] = [];
-    const chrome = (id: string, header: string, size: number, cell: ColumnDef<TData>['cell']) =>
-      cols.push({ id, header, size, cell });
+interface TableColumnsOptions<TData extends DataTableData> {
+  columns: DataTableColumn<TData>[];
+  reorderEnabled: boolean;
+  showRowNumbers: boolean;
+  rowDetail: boolean;
+  deletable: boolean;
+  chromePx: number;
+}
 
-    if (reorderEnabled) {
-      chrome('_reorder', '', chromePx + 16, ReorderCell<TData>);
-    }
-    if (showRowNumbers) {
-      chrome('_rowNumber', '#', Math.max(36, chromePx), RowNumberCell<TData>);
-    }
-    for (const col of columns) {
-      // SAFETY: a DataTableColumn is a ColumnDef plus kit-only fields; the spread keeps it a valid def
-      cols.push({ ...col, id: columnKey(col), cell: DataCell<TData> } as ColumnDef<TData>);
-    }
-    if (rowDetail) {
-      chrome('_detail', '', chromePx + 16, DetailCell<TData>);
-    }
-    if (showDeleteRow && !readOnly) {
-      chrome('_actions', '', chromePx + 16, DeleteCell<TData>);
-    }
+/** The schema columns bracketed by the reorder / row-number / detail / delete chrome columns. */
+const buildTableColumns = <TData extends DataTableData>({
+  columns,
+  reorderEnabled,
+  showRowNumbers,
+  rowDetail,
+  deletable,
+  chromePx,
+}: TableColumnsOptions<TData>) => {
+  const cols: ColumnDef<TData>[] = [];
+  const chrome = (id: string, header: string, size: number, cell: ColumnDef<TData>['cell']) =>
+    cols.push({ id, header, size, cell });
 
-    return cols;
-  }, [columns, reorderEnabled, showRowNumbers, rowDetail, showDeleteRow, readOnly, chromePx]);
+  if (reorderEnabled) {
+    chrome('_reorder', '', chromePx + 16, ReorderCell<TData>);
+  }
+  if (showRowNumbers) {
+    chrome('_rowNumber', '#', Math.max(36, chromePx), RowNumberCell<TData>);
+  }
+  for (const col of columns) {
+    // SAFETY: a DataTableColumn is a ColumnDef plus kit-only fields; the spread keeps it a valid def
+    cols.push({ ...col, id: columnKey(col), cell: DataCell<TData> } as ColumnDef<TData>);
+  }
+  if (rowDetail) {
+    chrome('_detail', '', chromePx + 16, DetailCell<TData>);
+  }
+  if (deletable) {
+    chrome('_actions', '', chromePx + 16, DeleteCell<TData>);
+  }
+  return cols;
+};
+
+type GridTable<TData extends DataTableData> = ReturnType<typeof useReactTable<TData>>;
+
+/**
+ * Body-row builders are plain functions, not components: `Table.Body` numbers
+ * its direct children (zebra, aria-rowindex), so rows must be its children.
+ */
+const renderSkeletonRows = <TData extends DataTableData>(table: GridTable<TData>) =>
+  Array.from({ length: SKELETON_ROW_COUNT }, (_, rowIndex) => (
+    <Table.Row key={`skeleton-${rowIndex}`}>
+      {table.getAllLeafColumns().map((column) => (
+        <Table.Cell key={column.id}>
+          {column.id === '_actions' || column.id === '_reorder' || column.id === '_detail' ? null : (
+            <Skeleton
+              variant="rounded"
+              width={column.id === '_rowNumber' ? 16 : '70%'}
+              height={16}
+            />
+          )}
+        </Table.Cell>
+      ))}
+    </Table.Row>
+  ));
+
+interface DataRowsProps<TData extends DataTableData> {
+  table: GridTable<TData>;
+  columns: DataTableColumn<TData>[];
+  activeRowId: string | null;
+  lastDataColumnId: string | null;
+  transition: ReturnType<typeof useResolvedKnobs>['knobProps']['transition'];
+  onRowFocus: (rowId: string) => void;
+}
+
+const renderDataRows = <TData extends DataTableData>({
+  table,
+  columns,
+  activeRowId,
+  lastDataColumnId,
+  transition,
+  onRowFocus,
+}: DataRowsProps<TData>) => {
+  const fieldForColumn = (columnId: string) => columns.find((col) => columnKey(col) === columnId)?.field;
+  return table.getRowModel().rows.map((row) => {
+    const isActive = activeRowId === row.id;
+    return (
+      <Table.Row
+        key={row.id}
+        {...{ [childRowAttrs.row]: 'true' }}
+        {...{ [childRowAttrs.rowId]: row.id }}
+        {...{ [childRowAttrs.rowIndex]: String(row.index) }}
+        {...{ [childRowAttrs.active]: isActive ? 'true' : undefined }}
+        backgroundColor={isActive ? '$color3' : undefined}
+        hoverStyle={{ backgroundColor: '$backgroundHover' }}
+        transition={transition}
+        // onFocusCapture is a web-only capture-phase handler outside
+        // ThemedRowProps; the bag forwards it to the DOM <tr> (house
+        // Record cast). Tracks the active row as focus enters it.
+        {...{
+          onFocusCapture: () => {
+            onRowFocus(row.id);
+          },
+        }}>
+        {row.getVisibleCells().map((cell) => {
+          const isData = !chromeColumnIds.has(cell.column.id);
+          return (
+            <Table.Cell
+              key={cell.id}
+              {...(isData
+                ? {
+                    [childRowAttrs.columnId]: cell.column.id,
+                    [childRowAttrs.field]: fieldForColumn(cell.column.id) ?? 'input',
+                    [childRowAttrs.lastInput]: cell.column.id === lastDataColumnId ? 'true' : undefined,
+                  }
+                : null)}>
+              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+            </Table.Cell>
+          );
+        })}
+      </Table.Row>
+    );
+  });
+};
+
+const renderEmptyRow = (message: string) => (
+  <Table.Row>
+    <Table.Cell
+      cellWidth="auto"
+      justifyContent="center">
+      <Text color="$color10">{message}</Text>
+    </Table.Cell>
+  </Table.Row>
+);
+
+const renderGridHeader = <TData extends DataTableData>(table: GridTable<TData>, isEmpty: boolean) => (
+  <Table.Head>
+    {table.getHeaderGroups().map((headerGroup) => (
+      <Table.Row key={headerGroup.id}>
+        {headerGroup.headers.map((header) => (
+          <Table.HeaderCell
+            key={header.id}
+            style={{
+              width: header.getSize(),
+              ...(isEmpty && !chromeColumnIds.has(header.column.id) ? { flexGrow: 1 } : null),
+            }}>
+            {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+          </Table.HeaderCell>
+        ))}
+      </Table.Row>
+    ))}
+  </Table.Head>
+);
+
+interface AddRowControlProps {
+  skeleton: boolean;
+  compact: boolean;
+  disabled: boolean;
+  chromePx: number;
+  label: string;
+  cellPad: ReturnType<typeof useTableInputChrome>['cellPad'];
+  onAddRow: () => void;
+}
+
+const AddRowControl = ({ skeleton, compact, disabled, chromePx, label, cellPad, onAddRow }: AddRowControlProps) => (
+  <XStack
+    {...hairline.top}
+    {...cellPad}>
+    {skeleton ? (
+      <Skeleton
+        variant="rounded"
+        width={100}
+        height={chromePx}
+      />
+    ) : (
+      <Button
+        chromeless
+        compact={compact}
+        onPress={onAddRow}
+        disabled={disabled}
+        icon={<PlusIcon size={16} />}>
+        {label}
+      </Button>
+    )}
+  </XStack>
+);
+
+/** Visually hidden live region announcing reorder moves. */
+const ReorderAnnouncer = ({ liveProps, announcement }: { liveProps: object; announcement: string }) => (
+  <View
+    position="absolute"
+    width={1}
+    height={1}
+    overflow="hidden"
+    opacity={0}
+    pointerEvents="none"
+    {...liveProps}>
+    <Text>{announcement}</Text>
+  </View>
+);
+
+/** Row state, editing handlers, reorder session and grid keyboard for one TableInput. */
+const useTableInputGrid = <TData extends DataTableData>(props: TableInputInnerProps<TData>) => {
+  const { rows, commit, columns, onCellChange, skeleton, readOnly, showAddRow, t } = props;
+  const { minRows, maxRows, defaultRow, enableReorder } = props;
+  const gridRef = useRef<HTMLElement | null>(null);
+  const reorderEnabled = enableReorder && !readOnly && !skeleton;
+  const sortable = useSortableGrid<TData>({ rows, columns, commit, t }, reorderEnabled, gridRef);
+  const markPendingFocus = usePendingRowFocus(rows, gridRef);
+
+  const rowHandlers = useTableInputRows({
+    rows,
+    commit,
+    onCellChange,
+    minRows,
+    maxRows,
+    defaultRow,
+    onRowAdded: markPendingFocus,
+  });
+
+  const handleGridKeyDown = useGridKeyDown({
+    locked: readOnly || skeleton,
+    rowCount: rows.length,
+    canAddRow: showAddRow && rowHandlers.canAddRow,
+    gridRef,
+    onAddRow: rowHandlers.handleAddRow,
+  });
+  return { gridRef, reorderEnabled, sortable, handleGridKeyDown, ...rowHandlers };
+};
+
+type TableInputGrid<TData extends DataTableData> = ReturnType<typeof useTableInputGrid<TData>>;
+type TableInputChrome = ReturnType<typeof useTableInputChrome>;
+
+/** The TanStack table over the rows, with the grid meta its cells read. */
+const useGridTable = <TData extends DataTableData>(
+  props: TableInputInnerProps<TData>,
+  chrome: TableInputChrome,
+  grid: TableInputGrid<TData>,
+) => {
+  const { rows, columns, readOnly, compact, showRowNumbers, showDeleteRow, rowDetail, detailColumns, isCellHidden, t } =
+    props;
+  const { theme, knobProps, chromePx } = chrome;
+  const lastDataColumnId = useMemo(() => lastColumnKey(columns), [columns]);
+  const deletable = showDeleteRow && !readOnly;
+  const { reorderEnabled } = grid;
+  const tableColumns = useMemo(
+    () => buildTableColumns({ columns, reorderEnabled, showRowNumbers, rowDetail, deletable, chromePx }),
+    [columns, reorderEnabled, showRowNumbers, rowDetail, deletable, chromePx],
+  );
 
   const meta: GridMeta<TData> = {
     readOnly,
     compact,
-    canDelete: minRows === undefined || minRows === 0 || rows.length > minRows,
+    canDelete: grid.canDelete,
     deleteColor: String(theme.red10?.val ?? 'currentColor'),
     knobProps,
-    sortable,
+    sortable: grid.sortable,
     detailColumns,
     isCellHidden,
     t,
-    changeCell: handleCellChange,
-    deleteRow: handleDeleteRow,
-    commitRowDetail: handleRowDetailCommit,
+    changeCell: grid.handleCellChange,
+    deleteRow: grid.handleDeleteRow,
+    commitRowDetail: grid.handleRowDetailCommit,
   };
 
   // oxlint-disable-next-line react/incompatible-library -- the TanStack Table instance is read fresh each render; no memoized child depends on its identity
@@ -454,108 +591,35 @@ const TableInputInner = <TData extends DataTableData>({
     getRowId: (row, index) => String(row.id ?? index),
     meta,
   });
+  return { table, lastDataColumnId };
+};
+
+const TableInputInner = <TData extends DataTableData>(props: TableInputInnerProps<TData>) => {
+  const { rows, columns, skeleton, readOnly, showAddRow, emptyMessage, ariaLabel, compact, t } = props;
+  const chrome = useTableInputChrome(compact);
+  const { knobProps, cellPad, chromePx } = chrome;
+  const [activeRowId, setActiveRowId] = useState<string | null>(null);
+  const grid = useTableInputGrid(props);
+  const { gridRef, reorderEnabled, sortable, handleGridKeyDown, canAddRow, handleAddRow } = grid;
+  const { table, lastDataColumnId } = useGridTable(props, chrome, grid);
 
   // Empty state flips to flex so a single auto-width cell fills the row
   // (colSpan is unreliable when displayMode is overridden).
   const isEmpty = !skeleton && rows.length === 0;
-  const showAdd = showAddRow && !readOnly;
 
-  const addRowContent = skeleton ? (
-    <Skeleton
-      variant="rounded"
-      width={100}
-      height={chromePx}
-    />
-  ) : (
-    <Button
-      chromeless
-      compact={compact}
-      onPress={handleAddRow}
-      disabled={!canAddRow}
-      icon={<PlusIcon size={16} />}>
-      {t('Add Row')}
-    </Button>
-  );
-  const addRowControl = showAdd ? (
-    <XStack
-      {...hairline.top}
-      {...cellPad}>
-      {addRowContent}
-    </XStack>
-  ) : null;
-
-  const fieldForColumn = (columnId: string) => columns.find((col) => columnKey(col) === columnId)?.field;
-
-  const renderBodyRows = () => {
-    if (skeleton) {
-      return Array.from({ length: SKELETON_ROW_COUNT }, (_, rowIndex) => (
-        <Table.Row key={`skeleton-${rowIndex}`}>
-          {table.getAllLeafColumns().map((column) => (
-            <Table.Cell key={column.id}>
-              {column.id === '_actions' || column.id === '_reorder' || column.id === '_detail' ? null : (
-                <Skeleton
-                  variant="rounded"
-                  width={column.id === '_rowNumber' ? 16 : '70%'}
-                  height={16}
-                />
-              )}
-            </Table.Cell>
-          ))}
-        </Table.Row>
-      ));
-    }
-    if (isEmpty) {
-      return (
-        <Table.Row>
-          <Table.Cell
-            cellWidth="auto"
-            justifyContent="center">
-            <Text color="$color10">{emptyMessage}</Text>
-          </Table.Cell>
-        </Table.Row>
-      );
-    }
-    return table.getRowModel().rows.map((row) => {
-      const isActive = activeRowId === row.id;
-      return (
-        <Table.Row
-          key={row.id}
-          {...{ [childRowAttrs.row]: 'true' }}
-          {...{ [childRowAttrs.rowId]: row.id }}
-          {...{ [childRowAttrs.rowIndex]: String(row.index) }}
-          {...{ [childRowAttrs.active]: isActive ? 'true' : undefined }}
-          backgroundColor={isActive ? '$color3' : undefined}
-          hoverStyle={{ backgroundColor: '$backgroundHover' }}
-          transition={knobProps.transition}
-          // onFocusCapture is a web-only capture-phase handler outside
-          // ThemedRowProps; the bag forwards it to the DOM <tr> (house
-          // Record cast). Tracks the active row as focus enters it.
-          {...{
-            onFocusCapture: () => {
-              setActiveRowId(row.id);
-            },
-          }}>
-          {row.getVisibleCells().map((cell) => {
-            const isData = !chromeColumnIds.has(cell.column.id);
-            const field = fieldForColumn(cell.column.id);
-            return (
-              <Table.Cell
-                key={cell.id}
-                {...(isData
-                  ? {
-                      [childRowAttrs.columnId]: cell.column.id,
-                      [childRowAttrs.field]: field ?? 'input',
-                      [childRowAttrs.lastInput]: cell.column.id === lastDataColumnId ? 'true' : undefined,
-                    }
-                  : null)}>
-                {flexRender(cell.column.columnDef.cell, cell.getContext())}
-              </Table.Cell>
-            );
-          })}
-        </Table.Row>
-      );
-    });
-  };
+  let bodyRows: ReactNode = renderDataRows({
+    table,
+    columns,
+    activeRowId,
+    lastDataColumnId,
+    transition: knobProps.transition,
+    onRowFocus: setActiveRowId,
+  });
+  if (skeleton) {
+    bodyRows = renderSkeletonRows(table);
+  } else if (isEmpty) {
+    bodyRows = renderEmptyRow(emptyMessage);
+  }
 
   return (
     <SortableSessionProvider sourceId={sortable.session?.id ?? null}>
@@ -577,212 +641,41 @@ const TableInputInner = <TData extends DataTableData>({
           borderRadius={0}
           elevation={undefined}
           {...(isEmpty ? { displayMode: 'flex' as const } : null)}>
-          <Table.Head>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <Table.Row key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
-                  <Table.HeaderCell
-                    key={header.id}
-                    style={{
-                      width: header.getSize(),
-                      ...(isEmpty && !chromeColumnIds.has(header.column.id) ? { flexGrow: 1 } : null),
-                    }}>
-                    {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
-                  </Table.HeaderCell>
-                ))}
-              </Table.Row>
-            ))}
-          </Table.Head>
-          <Table.Body>{renderBodyRows()}</Table.Body>
+          {renderGridHeader(table, isEmpty)}
+          <Table.Body>{bodyRows}</Table.Body>
         </Table>
-        {addRowControl}
-        {reorderEnabled ? (
-          <View
-            position="absolute"
-            width={1}
-            height={1}
-            overflow="hidden"
-            opacity={0}
-            pointerEvents="none"
-            {...sortable.liveProps}>
-            <Text>{sortable.announcement}</Text>
-          </View>
-        ) : null}
+        {showAddRow && !readOnly && (
+          <AddRowControl
+            skeleton={skeleton}
+            compact={compact}
+            disabled={!canAddRow}
+            chromePx={chromePx}
+            label={t('Add Row')}
+            cellPad={cellPad}
+            onAddRow={handleAddRow}
+          />
+        )}
+        {reorderEnabled && (
+          <ReorderAnnouncer
+            liveProps={sortable.liveProps}
+            announcement={sortable.announcement}
+          />
+        )}
       </YStack>
     </SortableSessionProvider>
   );
 };
 
-export interface TableInputProps<TData extends DataTableData = DataTableData> {
-  /** Data array for the table (ignored in favor of form state in the form branch) */
-  data?: TData[];
-  /** Column definitions with field type for cell rendering */
-  columns: DataTableColumn<TData>[];
-  /** Canonical change callback — fires with the full row array on every mutation (LC-14) */
-  onChange?: (rows: TData[]) => void;
-  /** @deprecated Alias for `onChange`; fires from the same emit site */
-  onDataChange?: (data: TData[]) => void;
-  /** Callback when a specific cell changes (fires before onChange/onDataChange) */
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- the value is whatever the column's editor emits; the column owns its type
-  onCellChange?: (rowIndex: number, columnId: string, value: unknown) => void;
-  /** Form field name for TanStack Form integration */
-  name?: string;
-  /** TanStack Form instance (resolved from `<Form>` context when omitted) */
-  form?: AnyFormApi;
-  /** Validators registered on the form field (form branch only) */
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- passed through verbatim to the forms package's useResolvedValidators
-  validators?: Record<string, unknown>;
-  /** Adds a required validator (form branch only) */
-  required?: boolean;
-  /** Renders a skeleton placeholder table instead of data */
-  skeleton?: boolean;
-  /** Whether the table is read-only */
-  readOnly?: boolean;
-  /** Whether to show row numbers */
-  showRowNumbers?: boolean;
-  /** Whether to show add row button */
-  showAddRow?: boolean;
-  /** Whether to show delete row buttons */
-  showDeleteRow?: boolean;
-  /** Minimum number of rows */
-  minRows?: number;
-  /** Maximum number of rows */
-  maxRows?: number;
-  /** Default values for new rows */
-  defaultRow?: Partial<TData>;
-  /** Empty state message */
-  emptyMessage?: string;
-  /** Accessible label */
-  'aria-label'?: string;
-  /**
-   * Nested density (LC-73). Child tables sit on a form surface, so compact
-   * is the default — a child table is a dense in-form editor, not a page table.
-   */
-  compact?: boolean;
-  /**
-   * Leading grab handle + keyboard reorder via kanbanDnd. ChildTable turns
-   * this on and writes `idx` on the change payload (MPO-22).
-   */
-  enableReorder?: boolean;
-  /** Per-row button that opens the row in a detail editor (MPO-22). */
-  rowDetail?: boolean;
-  /** Fields the detail editor shows. Defaults to `columns`. */
-  detailColumns?: DataTableColumn<TData>[];
-  /** Hides one row's cell, in the grid and in the detail editor. */
-  isCellHidden?: ChildCellHidden<TData>;
-}
+export type { TableInputProps } from './table-input-shared';
 
-export const TableInput = <TData extends DataTableData = DataTableData>({
-  data = EMPTY_ROWS,
-  columns,
-  onChange,
-  // oxlint-disable-next-line typescript/no-deprecated -- this component implements the deprecated alias (LC-14)
-  onDataChange,
-  onCellChange,
-  name,
-  form: formProp,
-  validators,
-  required,
-  skeleton = false,
-  readOnly = false,
-  showRowNumbers = true,
-  showAddRow = true,
-  showDeleteRow = true,
-  minRows,
-  maxRows,
-  defaultRow,
-  emptyMessage,
-  'aria-label': ariaLabel,
-  compact = true,
-  enableReorder = false,
-  rowDetail = false,
-  detailColumns,
-  isCellHidden,
-}: TableInputProps<TData>) => {
-  const { t } = useTranslation();
-  const { resolvedForm } = useFormField({ form: formProp });
-  const resolvedAriaLabel = ariaLabel ?? t('Table input');
-  const resolvedValidators = useResolvedValidators(required, validators, resolvedAriaLabel, name, isEmptyRows);
-
-  // Single emit site: canonical onChange plus deprecated alias (LC-14).
-  const emitChange = useCallback(
-    (next: TData[]) => {
-      onChange?.(next);
-      onDataChange?.(next);
-    },
-    [onChange, onDataChange],
-  );
-
-  const innerProps = {
-    columns,
-    onCellChange,
-    skeleton,
-    readOnly,
-    showRowNumbers,
-    showAddRow,
-    showDeleteRow,
-    minRows,
-    maxRows,
-    defaultRow,
-    emptyMessage: emptyMessage ?? t('No rows'),
-    ariaLabel: resolvedAriaLabel,
-    compact,
-    enableReorder,
-    rowDetail,
-    detailColumns: detailColumns ?? columns,
-    isCellHidden,
-    t,
-  };
-
+export const TableInput = <TData extends DataTableData = DataTableData>(props: TableInputProps<TData>) => {
   // Generic JSX (`<TableInputInner<TData> …/>`) breaks one-dev's source
   // annotation transform; instantiate the type argument outside JSX instead.
   const Inner = TableInputInner<TData>;
-
-  // Branch 1: skeleton loading
-  if (skeleton) {
-    return (
-      <Inner
-        rows={[]}
-        commit={emitChange}
-        {...innerProps}
-      />
-    );
-  }
-
-  // Branch 2: standalone (controlled via data/onChange)
-  if (!resolvedForm || name === undefined || name === '') {
-    return (
-      <Inner
-        rows={data}
-        commit={emitChange}
-        {...innerProps}
-      />
-    );
-  }
-
-  // Branch 3: form-integrated (TanStack Form)
   return (
-    <Field
-      form={resolvedForm}
-      name={name}
-      validators={resolvedValidators}>
-      {(field) => (
-        <Inner
-          // Form state wins; the `data` fallback covers only the uninitialized
-          // instant before the field registers. A `data` prop diverging from
-          // form state is never load-bearing here (D-16 rider).
-          // SAFETY: this field is registered by this component and only ever written with TData[] via commit
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- TanStack Form types the value loosely; see SAFETY above
-          rows={(field.state.value as TData[] | undefined) ?? data}
-          commit={(next) => {
-            field.handleChange(next);
-            emitChange(next);
-          }}
-          {...innerProps}
-        />
-      )}
-    </Field>
+    <TableInputShell
+      {...props}
+      Inner={Inner}
+    />
   );
 };
-
-export type { DataTableColumn, DataTableData, DataTableField, DataTableFieldProps } from '../../types';

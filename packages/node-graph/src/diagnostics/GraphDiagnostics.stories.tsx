@@ -23,6 +23,72 @@ import { recordGraphError, resetGraphError } from './last-error';
 import { LiveGraphDiagnostics } from './LiveGraphDiagnostics';
 import { useGraphDiagnostics } from './use-graph-diagnostics';
 
+/** Stamps the pre-render stages in order, stopping after `stopAt`. */
+const stampThrough = (stopAt: BootStage): void => {
+  for (const stage of ['script', 'module', 'faces'] as const) {
+    stampBootStage(stage);
+    if (stage === stopAt) {
+      break;
+    }
+  }
+};
+
+const stampRendered = (): void => {
+  stampBootStage('provider');
+  stampBootStage('flow');
+  stampBootStage('ready');
+};
+
+const importDeliberateBreak = async (broken: boolean): Promise<void> => {
+  if (broken) {
+    // A REAL thrown module import, not a simulated one.
+    await import('./deliberate-break');
+  }
+};
+
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- receives whatever a catch handed it; narrowed right here
+const describeThrown = (error: unknown) => ({
+  message: error instanceof Error ? error.message : String(error),
+  stack: error instanceof Error ? error.stack : undefined,
+});
+
+type BootOutcome = { readonly ok: true } | { readonly ok: false; readonly error: unknown };
+
+const attemptBoot = async (broken: boolean): Promise<BootOutcome> => {
+  try {
+    await importDeliberateBreak(broken);
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error };
+  }
+};
+
+/** A healthy boot stamps `rendered`; a thrown import is recorded the way the real shell records it. */
+const settleBoot = (outcome: BootOutcome, setLoaded: (loaded: boolean) => void): void => {
+  if (outcome.ok) {
+    stampRendered();
+    setLoaded(true);
+    return;
+  }
+  recordGraphError({ phase: 'module', ...describeThrown(outcome.error) });
+};
+
+interface BootHooks {
+  readonly isCancelled: () => boolean;
+  readonly setLoaded: (loaded: boolean) => void;
+  readonly onSettled: () => void;
+}
+
+/** One boot attempt; a superseded attempt (args changed mid-flight) stamps and reports nothing. */
+const runBoot = async (broken: boolean, hooks: BootHooks): Promise<void> => {
+  const outcome = await attemptBoot(broken);
+  if (hooks.isCancelled()) {
+    return;
+  }
+  settleBoot(outcome, hooks.setLoaded);
+  hooks.onSettled();
+};
+
 /**
  * Walks the DOM entry's boot sequence, optionally against a module that throws.
  *
@@ -40,40 +106,14 @@ const BootHarness = ({ broken, stopAt }: { broken: boolean; stopAt: BootStage })
     resetGraphError();
     // oxlint-disable-next-line react/set-state-in-effect -- the harness re-runs a whole boot when its args change, so it must reset to not-loaded first
     setLoaded(false);
-    for (const stage of ['script', 'module', 'faces'] as const) {
-      stampBootStage(stage);
-      if (stage === stopAt) {
-        break;
-      }
-    }
-    void (async () => {
-      try {
-        if (broken) {
-          // A REAL thrown module import, not a simulated one.
-          // oxlint-disable-next-line react/todo -- React Compiler cannot lower import(); a REAL module-eval throw is the point of this story
-          await import('./deliberate-break');
-        }
-        if (cancelled) {
-          return;
-        }
-        stampBootStage('provider');
-        stampBootStage('flow');
-        stampBootStage('ready');
-        setLoaded(true);
-      } catch (error) {
-        if (cancelled) {
-          return;
-        }
-        recordGraphError({
-          phase: 'module',
-          message: error instanceof Error ? error.message : String(error),
-          stack: error instanceof Error ? error.stack : undefined,
-        });
-      }
-      if (!cancelled) {
+    stampThrough(stopAt);
+    void runBoot(broken, {
+      isCancelled: () => cancelled,
+      setLoaded,
+      onSettled: () => {
         setTick((n) => n + 1);
-      }
-    })();
+      },
+    });
     return () => {
       cancelled = true;
     };

@@ -1,5 +1,15 @@
 import { CheckIcon, XIcon } from '@phosphor-icons/react';
-import { pressSlopOutsetProps } from '@repo/forms';
+import {
+  CHIP_RECIPE_FAMILY,
+  asKeyDownProp,
+  chipDismissHandlers,
+  chipFrameSizeVariants,
+  chipFrameVariants,
+  chipTextSizeVariants,
+  chipTextVariants,
+  pressSlopOutsetProps,
+  resolveDismissRadius,
+} from '@repo/forms';
 import { isWeb } from '@repo/platform';
 import {
   MIN_PRESS_TARGET,
@@ -7,8 +17,6 @@ import {
   ensureFocusVisibleRing,
   pressTargetHitSlop,
   pressTargetStyle,
-  radiusStopFromToken,
-  resolveRadiusClass,
   sizeRecipeForToken,
   useAccentTintedSurface,
   useReadableTextOn,
@@ -131,8 +139,6 @@ const TONE_BY_VARIANT = {
 export const chipTone = (variant?: ChipVariant): ChipTone =>
   variant === undefined ? 'ghost' : TONE_BY_VARIANT[variant];
 
-type SizeVal = string | number | null | undefined;
-
 // ── Styled components ─────────────────────────────────────────
 
 /**
@@ -144,27 +150,6 @@ type SizeVal = string | number | null | undefined;
  * (pilot pattern: InputParts spreads `recipeFamilies.control.boxVariants`).
  * Kept in lockstep with the forms Chip.
  */
-const CHIP_RECIPE_FAMILY = 'controlCompact' as const;
-const CHIP_SIZE_TOKENS = ['$2', '$3', '$4', '$5'] as const;
-
-const chipFrameGeometry = (token: string) => {
-  const recipe = sizeRecipeForToken(token, { family: CHIP_RECIPE_FAMILY });
-  return {
-    paddingHorizontal: recipe.paddingHorizontal,
-    paddingVertical: Math.round(recipe.paddingHorizontal * 0.25),
-    gap: recipe.gap,
-  };
-};
-
-const chipFrameVariants = Object.fromEntries(CHIP_SIZE_TOKENS.map((token) => [token, chipFrameGeometry(token)]));
-
-const chipTextVariants = Object.fromEntries(
-  CHIP_SIZE_TOKENS.map((token) => [
-    token,
-    { fontSize: sizeRecipeForToken(token, { family: CHIP_RECIPE_FAMILY }).fontSize },
-  ]),
-);
-
 /**
  * Exported so chip-scale companions (e.g. the Tags "Add Tag" trigger) share
  * the exact same size variants — padding/font stay in lockstep with Chip for
@@ -189,10 +174,7 @@ export const ChipFrame = styled(View, {
   focusStyle: { outlineWidth: 0 },
 
   variants: {
-    size: {
-      ...chipFrameVariants,
-      '...size': (val: SizeVal) => chipFrameGeometry(String(val ?? '$3')),
-    },
+    size: chipFrameSizeVariants,
     variant: {
       solid: {},
       filled: {},
@@ -221,12 +203,7 @@ export const ChipText = styled(Text, {
   ...chipTextVariants.$3,
 
   variants: {
-    size: {
-      ...chipTextVariants,
-      '...size': (val: SizeVal) => ({
-        fontSize: sizeRecipeForToken(String(val ?? '$3'), { family: CHIP_RECIPE_FAMILY }).fontSize,
-      }),
-    },
+    size: chipTextSizeVariants,
   } as const,
 });
 
@@ -377,20 +354,6 @@ const chipCursor = (disabled: boolean, interactive: boolean): 'not-allowed' | 'p
   return interactive ? 'pointer' : 'default';
 };
 
-// CIRCULAR-AT-FULL. At full, 1000 paints the same h/2 circle
-// and stays a token the constraint audit reads as a pill.
-const resolveDismissRadius = (radius: string | number): string | number => {
-  const stop = radiusStopFromToken(radius);
-  if (stop === 'full') {
-    return 1000;
-  }
-  return stop ? resolveRadiusClass('CIRCULAR-AT-FULL', stop) : radius;
-};
-
-// The DOM hands the key handler its event, but tamagui types `onKeyDown` as `() => void`.
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions -- SAFETY: the DOM always invokes onKeyDown with a KeyboardEvent; only tamagui's prop type omits the parameter
-const asKeyDownProp = (handler: (e: KeyboardEvent) => void): (() => void) => handler as unknown as () => void;
-
 type ResolvedKnobs = ReturnType<typeof useResolvedKnobs>;
 
 const interactiveAttrs = (hasSelection: boolean, isSelected: boolean, borderWidth: number) => ({
@@ -426,6 +389,44 @@ const interactionStyleProps = (
   };
 };
 
+const chipKeyDownHandler = (activate: () => void) =>
+  asKeyDownProp((e) => {
+    if (e.defaultPrevented || e.repeat) {
+      return;
+    }
+    if (e.key !== 'Enter' && e.key !== ' ') {
+      return;
+    }
+    e.preventDefault();
+    activate();
+  });
+
+const chipStateProps = ({
+  interactive,
+  disabled,
+  hasSelection,
+  isSelected,
+  borderWidth,
+  disabledState,
+  control,
+  hoverBackground,
+  activate,
+}: {
+  interactive: boolean;
+  disabled: boolean;
+  hasSelection: boolean;
+  isSelected: boolean;
+  borderWidth: number;
+  disabledState: ResolvedKnobs['disabledState'];
+  control: ResolvedKnobs['control'];
+  hoverBackground: string | null;
+  activate: () => void;
+}) => ({
+  ...(interactive ? interactiveAttrs(hasSelection, isSelected, borderWidth) : undefined),
+  ...(disabled ? disabledAttrs(isSelected, disabledState) : undefined),
+  ...interactionStyleProps(interactive, control, hoverBackground, activate, chipKeyDownHandler(activate)),
+});
+
 const DISMISS_RING_INSET = 2;
 
 interface ChipDismissProps {
@@ -450,17 +451,7 @@ const ChipDismiss = ({ label, iconSize, borderRadius, onDismiss }: ChipDismissPr
       marginVertical={-dismissOutset}
       marginHorizontal={-dismissOutset}
       hitSlop={pressTargetHitSlop(dismissVisual)}
-      onPress={(e) => {
-        e.stopPropagation?.();
-        onDismiss();
-      }}
-      onKeyDown={asKeyDownProp((e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          e.stopPropagation();
-          onDismiss();
-        }
-      })}>
+      {...chipDismissHandlers(onDismiss)}>
       <DismissRing
         className="mp-chip-dismiss-ring"
         borderRadius={borderRadius}>
@@ -472,18 +463,19 @@ const ChipDismiss = ({ label, iconSize, borderRadius, onDismiss }: ChipDismissPr
 
 // ── Chip Component ────────────────────────────────────────────
 
-export const Chip = ({
-  children,
-  size,
-  variant = 'ghost',
-  color = 'gray',
-  icon,
-  selected,
-  onPress,
-  onDismiss,
-  disabled = false,
-  maxWidth,
-}: ChipProps) => {
+export const Chip = (props: ChipProps) => {
+  const {
+    children,
+    size,
+    variant = 'ghost',
+    color = 'gray',
+    icon,
+    selected,
+    onPress,
+    onDismiss,
+    disabled = false,
+    maxWidth,
+  } = props;
   const { t } = useTranslation();
   const { knobProps, control, disabledState } = useResolvedKnobs({ component: 'Chip' });
   const colors = colorMap[color] ?? colorMap.gray;
@@ -514,23 +506,10 @@ export const Chip = ({
   // icon's inherited color at runtime.
   const iconSlotProps = { color: textColor };
 
+  // Only wired to handlers while `interactive` (see interactionStyleProps).
   const activate = () => {
-    if (!interactive) {
-      return;
-    }
     onPress?.();
   };
-
-  const handleKeyDown = asKeyDownProp((e) => {
-    if (e.defaultPrevented || e.repeat) {
-      return;
-    }
-    if (e.key !== 'Enter' && e.key !== ' ') {
-      return;
-    }
-    e.preventDefault();
-    activate();
-  });
 
   return (
     <ChipFrame
@@ -553,11 +532,17 @@ export const Chip = ({
       cursor={chipCursor(disabled, interactive)}
       data-chip=""
       data-selected={isSelected ? 'true' : undefined}
-      {...(interactive
-        ? interactiveAttrs(selected != null, isSelected, knobProps.borderRadius.borderWidth)
-        : undefined)}
-      {...(disabled ? disabledAttrs(isSelected, disabledState) : undefined)}
-      {...interactionStyleProps(interactive, control, hoverBackground, activate, handleKeyDown)}>
+      {...chipStateProps({
+        interactive,
+        disabled,
+        hasSelection: selected != null,
+        isSelected,
+        borderWidth: knobProps.borderRadius.borderWidth,
+        disabledState,
+        control,
+        hoverBackground,
+        activate,
+      })}>
       {hasLeading ? <IconSlot {...iconSlotProps}>{leading}</IconSlot> : null}
       <ChipText
         size={resolvedSize}

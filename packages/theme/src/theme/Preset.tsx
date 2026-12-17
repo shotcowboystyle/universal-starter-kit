@@ -21,65 +21,44 @@ export interface PresetProps extends PropsWithChildren {
   cascade?: boolean;
 }
 
+const hasName = (name: string | undefined): name is string => name !== undefined && name !== '';
+
+/** Inherit the parent's preset (optionally replaced by a named one) and layer the parent's overrides, then ours. */
+const cascadedContext = (
+  parent: PresetContextValue,
+  presetName: string | undefined,
+  overrides: Partial<Knobs> | undefined,
+): PresetContextValue => {
+  const named = hasName(presetName) ? getPreset(presetName) : undefined;
+  const base: PresetType = { ...(named ?? parent.preset) };
+  const mergedOverrides: Partial<Knobs> = { ...parent.overrides, ...overrides };
+  return {
+    preset: { ...base, knobs: { ...base.knobs, ...parent.overrides, ...overrides } },
+    overrides: Object.keys(mergedOverrides).length > 0 ? mergedOverrides : undefined,
+  };
+};
+
+/** Start from the named preset, or the defaults when there is no name or it is not registered. */
+const freshContext = (presetName: string | undefined, overrides: Partial<Knobs> | undefined): PresetContextValue => {
+  const freshDefault: PresetType = {
+    // SAFETY: '' is the no-theme sentinel; consumers treat a falsy theme as absent.
+    theme: '' as ThemeName,
+    knobs: { ...defaultKnobs },
+    intents: {},
+    tints: [],
+  };
+  const base = (hasName(presetName) ? getPreset(presetName) : undefined) ?? freshDefault;
+  return overrides ? { preset: { ...base, knobs: { ...base.knobs, ...overrides } }, overrides } : { preset: base };
+};
+
 export const Preset = ({ children, preset: presetName, theme, overrides, cascade = true }: PresetProps) => {
   const parentCtx = useContext(PresetContext);
 
-  const ctxValue = useMemo((): PresetContextValue => {
-    // 1. Determine base preset
-    let base: PresetType;
-
-    if (cascade && parentCtx) {
-      // Start from parent's preset
-      base = { ...parentCtx.preset };
-      // If a preset name is given, overlay it
-      if (presetName !== undefined && presetName !== '') {
-        const namedPreset = getPreset(presetName);
-        if (namedPreset) {
-          base = { ...namedPreset };
-        }
-      }
-      // Carry parent overrides forward, then layer ours
-      const mergedOverrides: Partial<Knobs> = {
-        ...parentCtx.overrides,
-        ...overrides,
-      };
-      return {
-        preset: {
-          ...base,
-          knobs: { ...base.knobs, ...parentCtx.overrides, ...overrides },
-        },
-        overrides: Object.keys(mergedOverrides).length > 0 ? mergedOverrides : undefined,
-      };
-    }
-
-    // cascade=false or no parent — start fresh
-    const freshDefault: PresetType = {
-      // SAFETY: '' is the no-theme sentinel; consumers treat a falsy theme as absent.
-      theme: '' as ThemeName,
-      knobs: { ...defaultKnobs },
-      intents: {},
-      tints: [],
-    };
-
-    if (presetName !== undefined && presetName !== '') {
-      base = getPreset(presetName) ?? freshDefault;
-    } else if (cascade) {
-      // No parent context exists: use defaults
-      base = freshDefault;
-    } else {
-      // Explicitly non-cascading: always start from defaults
-      base = freshDefault;
-    }
-
-    if (overrides) {
-      return {
-        preset: { ...base, knobs: { ...base.knobs, ...overrides } },
-        overrides,
-      };
-    }
-
-    return { preset: base };
-  }, [cascade, parentCtx, presetName, overrides]);
+  const ctxValue = useMemo(
+    () =>
+      cascade && parentCtx ? cascadedContext(parentCtx, presetName, overrides) : freshContext(presetName, overrides),
+    [cascade, parentCtx, presetName, overrides],
+  );
 
   let element = <PresetContext.Provider value={ctxValue}>{children}</PresetContext.Provider>;
 

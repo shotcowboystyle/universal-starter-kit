@@ -165,6 +165,21 @@ interface DefaultValuesInput extends Omit<TaskActionsProps, 'id' | 'onUpdate'> {
   task: Task | undefined;
 }
 
+// The fetched task's assignee, when it is the one the card was rendered with
+const fetchedAssigneeFor = (task: Task | undefined, assigneeId: string) => {
+  const assignee = task?.assignee;
+  return assignee?._id === assigneeId ? assignee : undefined;
+};
+
+// Prefer the fetched task's assignee so the picker can show the name immediately
+const assigneeDefault = (assigneeId: string | undefined, task: Task | undefined) => {
+  if (assigneeId === undefined || assigneeId === '') {
+    return undefined;
+  }
+  const fetchedAssignee = fetchedAssigneeFor(task, assigneeId);
+  return { _id: assigneeId, name: fetchedAssignee?.name ?? null, email: fetchedAssignee?.email };
+};
+
 // Prepare default values for the form
 const buildDefaultValues = ({
   title,
@@ -175,86 +190,23 @@ const buildDefaultValues = ({
   projectId,
   boardId,
   task,
-}: DefaultValuesInput) => {
-  const hasAssignee = assigneeId !== undefined && assigneeId !== '';
-  // Prefer the fetched task's assignee so the picker can show the name immediately
-  const fetchedAssignee = task?.assignee?._id === assigneeId ? task?.assignee : undefined;
-  return {
-    title,
-    description: description ?? '',
-    status,
-    dueDate: dueDate ? new Date(dueDate) : undefined,
-    assignee: hasAssignee
-      ? { _id: assigneeId, name: fetchedAssignee?.name ?? null, email: fetchedAssignee?.email }
-      : undefined,
-    projectId,
-    boardId,
-  };
-};
-
-export const TaskActions = ({
-  id,
+}: DefaultValuesInput) => ({
   title,
-  description,
-  dueDate,
-  assigneeId,
+  description: description ?? '',
   status,
+  dueDate: dueDate ? new Date(dueDate) : undefined,
+  assignee: assigneeDefault(assigneeId, task),
   projectId,
   boardId,
-  onUpdate,
-}: TaskActionsProps) => {
-  // State for dialogs and component state
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-  const [isDeleted, setIsDeleted] = useState(false);
+});
 
-  // Translations
+/** Edit-form submit handler: updates the task, then refreshes everything that shows it. */
+const useSubmitTaskUpdate = (scope: TaskScope, onUpdate: (() => void) | undefined, closeEditDialog: () => void) => {
   const t = useTranslations('kanban.task');
-  const tKanban = useTranslations('kanban');
-  const router = useRouter();
-
-  // Fetch task data to ensure we have the latest
-  const { data: task, isLoading: isLoadingTask } = useTask(id, {
-    // Disable the query if the task is marked as deleted
-    enabled: !isDeleted,
-    // Let the hook handle the retry logic; don't retry if the task is not found (404)
-    retry: true,
-  });
-
-  // Query and mutation hooks
-  const queryClient = useQueryClient();
   const updateTaskMutation = useUpdateTask();
-  const deleteTaskMutation = useDeleteTask();
+  const { id } = scope;
 
-  // Get current user ID from workspace store
-  const { userId } = useWorkspaceStore();
-
-  // Determine permissions based on user role
-  const isCreator = task?.creator?._id === userId;
-  const isAssignee = task?.assignee?._id === userId;
-
-  // Permission logic:
-  // - Creator can edit and delete
-  // - Assignee can only edit
-  // - Others can't do anything
-  const canEdit = isCreator || isAssignee;
-  const canDelete = isCreator;
-
-  const defaultValues = buildDefaultValues({
-    title,
-    description,
-    status,
-    dueDate,
-    assigneeId,
-    projectId,
-    boardId,
-    task,
-  });
-
-  const taskScope: TaskScope = { queryClient, id, boardId, projectId };
-
-  // Handle form submission
-  const handleSubmit = async (values: z.infer<typeof TaskFormSchema>) => {
+  return async (values: z.infer<typeof TaskFormSchema>) => {
     try {
       // The current user ID is now handled by the useUpdateTask hook
       await updateTaskMutation.mutateAsync(
@@ -270,8 +222,8 @@ export const TaskActions = ({
         {
           onSuccess: () => {
             toast.success(t('updateSuccess', { title: values.title }));
-            setIsEditDialogOpen(false);
-            void refreshAfterUpdate(taskScope, onUpdate);
+            closeEditDialog();
+            void refreshAfterUpdate(scope, onUpdate);
           },
           onError: (error) => {
             console.error('Error updating task:', error);
@@ -284,22 +236,38 @@ export const TaskActions = ({
       toast.error(t('updateError'));
     }
   };
+};
+
+interface DeleteHandlerActions {
+  markDeleted: () => void;
+  closeConfirmDialog: () => void;
+}
+
+/** Confirm-dialog delete handler: optimistic removal, rolled back when the mutation fails. */
+const useDeleteTaskHandler = (
+  scope: TaskScope,
+  onUpdate: (() => void) | undefined,
+  { markDeleted, closeConfirmDialog }: DeleteHandlerActions,
+) => {
+  const t = useTranslations('kanban.task');
+  const router = useRouter();
+  const deleteTaskMutation = useDeleteTask();
+  const { queryClient, id } = scope;
 
   const handleDeleteSuccess = async () => {
-    await cleanupAfterDelete(taskScope, onUpdate);
+    await cleanupAfterDelete(scope, onUpdate);
     toast.success(t('deleteSuccess'));
   };
 
-  // Handle task deletion
-  const handleDelete = async () => {
+  const deleteTask = async () => {
     try {
       // Save current task data for rollback
       const previousTask = queryClient.getQueryData<Task>(TASK_KEYS.detail(id));
 
-      removeTaskOptimistically(taskScope);
+      removeTaskOptimistically(scope);
 
       // Mark as deleted immediately to prevent any further fetches
-      setIsDeleted(true);
+      markDeleted();
 
       await deleteTaskMutation.mutateAsync(id, {
         onSuccess: () => {
@@ -307,7 +275,7 @@ export const TaskActions = ({
         },
         onError: (error) => {
           console.error('Error in delete mutation:', error);
-          restoreAfterDeleteError(taskScope, previousTask, () => {
+          restoreAfterDeleteError(scope, previousTask, () => {
             router.refresh();
           });
           toast.error(t('deleteError'));
@@ -317,18 +285,202 @@ export const TaskActions = ({
       console.error('Error in delete handler:', error);
       toast.error(t('deleteError'));
     }
-    setShowDeleteDialog(false);
+    closeConfirmDialog();
   };
+
+  return () => {
+    void deleteTask();
+  };
+};
+
+/**
+ * The edit and delete-confirm dialogs' open state plus the deleted flag; the edit dialog
+ * ignores open/close requests once the task is deleted.
+ */
+const useTaskDialogs = () => {
+  const [isDeleted, setIsDeleted] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const onEditOpenChange = (open: boolean) => {
+    if (!isDeleted) {
+      setIsEditDialogOpen(open);
+    }
+  };
+  return {
+    isDeleted,
+    showDeleteDialog,
+    isEditDialogOpen,
+    onEditOpenChange,
+    onDeleteOpenChange: setShowDeleteDialog,
+    markDeleted: () => {
+      setIsDeleted(true);
+    },
+    openEdit: () => {
+      setIsEditDialogOpen(true);
+    },
+    closeEdit: () => {
+      setIsEditDialogOpen(false);
+    },
+    openDelete: () => {
+      setShowDeleteDialog(true);
+    },
+    closeDelete: () => {
+      setShowDeleteDialog(false);
+    },
+  };
+};
+
+/** Creator can edit and delete; assignee can only edit; others can't do anything. */
+const taskPermissions = (task: Task | undefined, userId: string | null) => {
+  const isCreator = task?.creator?._id === userId;
+  const isAssignee = task?.assignee?._id === userId;
+  return { canEdit: isCreator || isAssignee, canDelete: isCreator };
+};
+
+const LoadingTask = () => (
+  <Text
+    paddingHorizontal="$2"
+    paddingVertical="$1.5">
+    Loading...
+  </Text>
+);
+
+interface EditTaskDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  defaultValues: ReturnType<typeof buildDefaultValues>;
+  onSubmit: ReturnType<typeof useSubmitTaskUpdate>;
+  onCancel: () => void;
+}
+
+const EditTaskDialog = ({ open, onOpenChange, defaultValues, onSubmit, onCancel }: EditTaskDialogProps) => {
+  const t = useTranslations('kanban.task');
+  return (
+    <Dialog
+      modal
+      open={open}
+      onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <DialogOverlay key="overlay" />
+        <DialogContent
+          key="content"
+          width="90%"
+          maxWidth={448}
+          testID="edit-task-dialog">
+          <Dialog.Title size="$7">{t('editTaskTitle')}</Dialog.Title>
+          <Dialog.Description>{t('editTaskDescription')}</Dialog.Description>
+          <TaskForm
+            defaultValues={defaultValues}
+            onSubmit={onSubmit}
+            onCancel={onCancel}
+            submitLabel={t('updateTask')}
+          />
+        </DialogContent>
+      </Dialog.Portal>
+    </Dialog>
+  );
+};
+
+interface TaskMenuProps {
+  canEdit: boolean;
+  canDelete: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+}
+
+const TaskMenu = ({ canEdit, canDelete, onEdit, onDelete }: TaskMenuProps) => {
+  const t = useTranslations('kanban.task');
+  const tKanban = useTranslations('kanban');
+  return (
+    <DropdownMenu
+      placement="bottom-end"
+      items={[
+        { label: t('edit'), disabled: !canEdit, disabledReason: tKanban('noPermission'), onSelect: onEdit },
+        { separator: true },
+        {
+          label: t('delete'),
+          destructive: true,
+          disabled: !canDelete,
+          disabledReason: tKanban('noPermission'),
+          onSelect: onDelete,
+        },
+      ]}>
+      <Button
+        chromeless
+        size="$2"
+        icon={Ellipsis}
+        aria-label={t('actions')}
+        testID="task-actions-trigger"
+      />
+    </DropdownMenu>
+  );
+};
+
+interface DeleteTaskDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  onConfirm: () => void;
+}
+
+const DeleteTaskDialog = ({ open, onOpenChange, title, onConfirm }: DeleteTaskDialogProps) => {
+  const t = useTranslations('kanban.task');
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      destructive
+      title={t('confirmDeleteTitle', { title })}
+      body={t('confirmDeleteDescription', { title })}
+      confirmLabel={t('delete')}
+      cancelLabel={t('cancel')}
+      onConfirm={onConfirm}
+    />
+  );
+};
+
+export const TaskActions = (props: TaskActionsProps) => {
+  const { id, title, description, dueDate, assigneeId, status, projectId, boardId, onUpdate } = props;
+  const dialogs = useTaskDialogs();
+  const { isDeleted } = dialogs;
+
+  // Fetch task data to ensure we have the latest
+  const { data: task, isLoading: isLoadingTask } = useTask(id, {
+    // Disable the query if the task is marked as deleted
+    enabled: !isDeleted,
+    // Let the hook handle the retry logic; don't retry if the task is not found (404)
+    retry: true,
+  });
+
+  // Query and mutation hooks
+  const queryClient = useQueryClient();
+  // Get current user ID from workspace store
+  const { userId } = useWorkspaceStore();
+
+  const { canEdit, canDelete } = taskPermissions(task, userId);
+
+  const defaultValues = buildDefaultValues({
+    title,
+    description,
+    status,
+    dueDate,
+    assigneeId,
+    projectId,
+    boardId,
+    task,
+  });
+
+  const taskScope: TaskScope = { queryClient, id, boardId, projectId };
+
+  const handleSubmit = useSubmitTaskUpdate(taskScope, onUpdate, dialogs.closeEdit);
+  const handleDelete = useDeleteTaskHandler(taskScope, onUpdate, {
+    markDeleted: dialogs.markDeleted,
+    closeConfirmDialog: dialogs.closeDelete,
+  });
 
   // Loading and error states
   if (isLoadingTask && !isDeleted) {
-    return (
-      <Text
-        paddingHorizontal="$2"
-        paddingVertical="$1.5">
-        Loading...
-      </Text>
-    );
+    return <LoadingTask />;
   }
 
   // If task is deleted or not found, and we're not in a loading state,
@@ -339,77 +491,26 @@ export const TaskActions = ({
 
   return (
     <>
-      <Dialog
-        modal
-        open={isEditDialogOpen}
-        onOpenChange={(open) => {
-          if (!isDeleted) {
-            setIsEditDialogOpen(open);
-          }
-        }}>
-        <Dialog.Portal>
-          <DialogOverlay key="overlay" />
-          <DialogContent
-            key="content"
-            width="90%"
-            maxWidth={448}
-            testID="edit-task-dialog">
-            <Dialog.Title size="$7">{t('editTaskTitle')}</Dialog.Title>
-            <Dialog.Description>{t('editTaskDescription')}</Dialog.Description>
-            <TaskForm
-              defaultValues={defaultValues}
-              onSubmit={handleSubmit}
-              onCancel={() => {
-                setIsEditDialogOpen(false);
-              }}
-              submitLabel={t('updateTask')}
-            />
-          </DialogContent>
-        </Dialog.Portal>
-      </Dialog>
+      <EditTaskDialog
+        open={dialogs.isEditDialogOpen}
+        onOpenChange={dialogs.onEditOpenChange}
+        defaultValues={defaultValues}
+        onSubmit={handleSubmit}
+        onCancel={dialogs.closeEdit}
+      />
 
-      <DropdownMenu
-        placement="bottom-end"
-        items={[
-          {
-            label: t('edit'),
-            disabled: !canEdit,
-            disabledReason: tKanban('noPermission'),
-            onSelect: () => {
-              setIsEditDialogOpen(true);
-            },
-          },
-          { separator: true },
-          {
-            label: t('delete'),
-            destructive: true,
-            disabled: !canDelete,
-            disabledReason: tKanban('noPermission'),
-            onSelect: () => {
-              setShowDeleteDialog(true);
-            },
-          },
-        ]}>
-        <Button
-          chromeless
-          size="$2"
-          icon={Ellipsis}
-          aria-label={t('actions')}
-          testID="task-actions-trigger"
-        />
-      </DropdownMenu>
+      <TaskMenu
+        canEdit={canEdit}
+        canDelete={canDelete}
+        onEdit={dialogs.openEdit}
+        onDelete={dialogs.openDelete}
+      />
 
-      <ConfirmDialog
-        open={showDeleteDialog}
-        onOpenChange={setShowDeleteDialog}
-        destructive
-        title={t('confirmDeleteTitle', { title })}
-        body={t('confirmDeleteDescription', { title })}
-        confirmLabel={t('delete')}
-        cancelLabel={t('cancel')}
-        onConfirm={() => {
-          void handleDelete();
-        }}
+      <DeleteTaskDialog
+        open={dialogs.showDeleteDialog}
+        onOpenChange={dialogs.onDeleteOpenChange}
+        title={title}
+        onConfirm={handleDelete}
       />
     </>
   );

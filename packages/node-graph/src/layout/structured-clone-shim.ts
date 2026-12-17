@@ -33,9 +33,72 @@
  * implementation always wins and nothing here shadows the platform.
  */
 
-/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns, anti-slop/no-known-value-widening, anti-slop/no-runtime-typeof, anti-slop/no-unsafe-dictionary-type -- a structuredClone polyfill takes and returns arbitrary values; `typeof` is how the algorithm classifies them */
+/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns, anti-slop/no-known-value-widening, anti-slop/no-object-parameters, anti-slop/no-runtime-typeof, anti-slop/no-unsafe-dictionary-type -- a structuredClone polyfill takes and returns arbitrary values; `typeof` is how the algorithm classifies them */
 
 type CloneCache = Map<unknown, unknown>;
+
+/** Clones one nested value; each container helper is handed it so the mutual recursion stays one-way. */
+type CloneStep = (value: unknown) => unknown;
+
+const cloneArray = (value: readonly unknown[], seen: CloneCache, step: CloneStep): unknown[] => {
+  const out: unknown[] = Array.from({ length: value.length });
+  seen.set(value, out);
+  for (let index = 0; index < value.length; index += 1) {
+    out[index] = step(value[index]);
+  }
+  return out;
+};
+
+const cloneMap = (value: ReadonlyMap<unknown, unknown>, seen: CloneCache, step: CloneStep): Map<unknown, unknown> => {
+  const out = new Map<unknown, unknown>();
+  seen.set(value, out);
+  for (const [key, item] of value) {
+    out.set(step(key), step(item));
+  }
+  return out;
+};
+
+const cloneSet = (value: ReadonlySet<unknown>, seen: CloneCache, step: CloneStep): Set<unknown> => {
+  const out = new Set<unknown>();
+  seen.set(value, out);
+  for (const item of value) {
+    out.add(step(item));
+  }
+  return out;
+};
+
+const clonePlainObject = (value: object, seen: CloneCache, step: CloneStep): Record<string, unknown> => {
+  const prototype = Reflect.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError(`structuredClone: ${prototype?.constructor?.name ?? 'object'} could not be cloned.`);
+  }
+
+  const out: Record<string, unknown> = {};
+  seen.set(value, out);
+  for (const [key, item] of Object.entries(value)) {
+    out[key] = step(item);
+  }
+  return out;
+};
+
+const cloneObject = (value: object, seen: CloneCache, step: CloneStep): unknown => {
+  if (value instanceof Date) {
+    return new Date(value);
+  }
+  if (value instanceof RegExp) {
+    return new RegExp(value.source, value.flags);
+  }
+  if (Array.isArray(value)) {
+    return cloneArray(value, seen, step);
+  }
+  if (value instanceof Map) {
+    return cloneMap(value, seen, step);
+  }
+  if (value instanceof Set) {
+    return cloneSet(value, seen, step);
+  }
+  return clonePlainObject(value, seen, step);
+};
 
 const cloneInto = (value: unknown, seen: CloneCache): unknown => {
   if (value === null || typeof value !== 'object') {
@@ -48,52 +111,7 @@ const cloneInto = (value: unknown, seen: CloneCache): unknown => {
   if (cached !== undefined) {
     return cached;
   }
-
-  if (value instanceof Date) {
-    return new Date(value);
-  }
-  if (value instanceof RegExp) {
-    return new RegExp(value.source, value.flags);
-  }
-
-  if (Array.isArray(value)) {
-    const out: unknown[] = Array.from({ length: value.length });
-    seen.set(value, out);
-    for (let index = 0; index < value.length; index += 1) {
-      out[index] = cloneInto(value[index], seen);
-    }
-    return out;
-  }
-
-  if (value instanceof Map) {
-    const out = new Map<unknown, unknown>();
-    seen.set(value, out);
-    for (const [key, item] of value) {
-      out.set(cloneInto(key, seen), cloneInto(item, seen));
-    }
-    return out;
-  }
-
-  if (value instanceof Set) {
-    const out = new Set<unknown>();
-    seen.set(value, out);
-    for (const item of value) {
-      out.add(cloneInto(item, seen));
-    }
-    return out;
-  }
-
-  const prototype = Reflect.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw new TypeError(`structuredClone: ${prototype?.constructor?.name ?? 'object'} could not be cloned.`);
-  }
-
-  const out: Record<string, unknown> = {};
-  seen.set(value, out);
-  for (const [key, item] of Object.entries(value)) {
-    out[key] = cloneInto(item, seen);
-  }
-  return out;
+  return cloneObject(value, seen, (item) => cloneInto(item, seen));
 };
 
 /** The shim itself, exported so a spec can drive it without touching a global. */

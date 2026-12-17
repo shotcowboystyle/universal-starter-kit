@@ -15,7 +15,11 @@ import { FloatingPanel, floatingPanelActionProps, isNestedPanelAction } from '..
 import type { PanelActionEvent } from '../../FloatingPanel/nested-action';
 import { Input as InputParts } from '../../InputParts';
 import { formCommonColors } from '../../shared/color-ramps';
+import { splitNestedControl } from '../../shared/split-nested-control';
 import { t } from '../../shared/t';
+
+import { arrowKeyDelta } from './grid-keys';
+import { dispatchTriggerKey } from './trigger-keys';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -199,20 +203,6 @@ export const CalendarPanelFrame = ({ children }: { children: ReactNode }) => {
   );
 };
 
-const splitNestedControl = (nested: {
-  px: number;
-  hitSlop: { top: number; bottom: number; left: number; right: number };
-  width: number;
-  height: number;
-  minWidth: number;
-  maxWidth: number;
-  minHeight: number;
-  maxHeight: number;
-}) => {
-  const { px, hitSlop, ...box } = nested;
-  return { px, hitSlop, box };
-};
-
 interface KeyEventLike {
   key?: string;
   preventDefault?: () => void;
@@ -315,6 +305,64 @@ const dayCellOpacity = (disabled = false, dimmed = false): number => {
 
 const unselectedTextColor = (accentText: string, today = false) => (today ? accentText : formCommonColors.text);
 
+interface DayCellFlags {
+  selected?: boolean;
+  today?: boolean;
+  disabled?: boolean;
+  dimmed?: boolean;
+}
+
+const dayCellA11yProps = ({ selected, today, disabled }: DayCellFlags) => ({
+  'aria-disabled': disabled ? true : undefined,
+  'aria-pressed': selected ? true : undefined,
+  'aria-current': today ? ('date' as const) : undefined,
+  cursor: disabled ? ('not-allowed' as const) : ('pointer' as const),
+});
+
+const dayCellSurfaceProps = (
+  { selected, today, disabled, dimmed }: DayCellFlags,
+  selectedBackground: string | undefined,
+  accentText: string,
+) => {
+  const showTodayMark = !!today && !selected;
+  return {
+    // Adjacent-month spill uses this file's 0.45 day-cell dim.
+    // Unavailable (min/max or multi-select cap) uses the 0.5 disabled
+    // idiom from the Today control and the trigger Box. Unavailable
+    // wins when both apply so an out-of-range adjacent day does not
+    // look like a pickable spill-over day. Bento paints this state
+    // identical to a choosable cell; we do not adopt that.
+    opacity: dayCellOpacity(disabled, dimmed),
+    pointerEvents: disabled ? POINTER_NONE : 'auto',
+    backgroundColor: selected ? (selectedBackground ?? BACKGROUND_TOKEN) : TRANSPARENT,
+    theme: selected ? 'accent' : undefined,
+    borderWidth: showTodayMark ? 2 : 0,
+    borderColor: showTodayMark ? accentText : TRANSPARENT,
+  } as const;
+};
+
+interface DayCellPlatformInput {
+  disabled?: boolean;
+  tabIndex?: number;
+  hitSlop: ReturnType<typeof splitNestedControl>['hitSlop'];
+  onPress: () => void;
+  onKeyDown?: (e: KeyEventLike) => void;
+}
+
+/** Web gets roving tabIndex + key handling; native gets hit slop + accessible. */
+const dayCellPlatformProps = ({ disabled, tabIndex, hitSlop, onPress, onKeyDown }: DayCellPlatformInput) =>
+  isWeb
+    ? {
+        tabIndex: tabIndex ?? (disabled ? -1 : 0),
+        onKeyDown: (e: KeyEventLike = {}) => {
+          if (!disabled) {
+            calendarKeyHandler(onPress)(e);
+          }
+          onKeyDown?.(e);
+        },
+      }
+    : { accessible: true, hitSlop };
+
 export const CalendarDayCell = ({
   day,
   selected,
@@ -351,8 +399,7 @@ export const CalendarDayCell = ({
     );
   }
 
-  const showTodayMark = !!today && !selected;
-  const resolvedTabIndex = tabIndex ?? (disabled ? -1 : 0);
+  const flags = { selected, today, disabled, dimmed };
 
   return (
     <View
@@ -361,10 +408,7 @@ export const CalendarDayCell = ({
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View is the cross-platform primitive (no native <button> on RN); role supplies the accessibility semantics
       role="button"
       aria-label={String(day.getDate())}
-      aria-disabled={disabled ? true : undefined}
-      aria-pressed={selected ? true : undefined}
-      aria-current={today ? 'date' : undefined}
-      cursor={disabled ? 'not-allowed' : 'pointer'}
+      {...dayCellA11yProps(flags)}
       alignItems="center"
       justifyContent="center"
       onPress={() => {
@@ -372,36 +416,14 @@ export const CalendarDayCell = ({
           onPress();
         }
       }}
-      // Adjacent-month spill uses this file's 0.45 day-cell dim.
-      // Unavailable (min/max or multi-select cap) uses the 0.5 disabled
-      // idiom from the Today control and the trigger Box. Unavailable
-      // wins when both apply so an out-of-range adjacent day does not
-      // look like a pickable spill-over day. Bento paints this state
-      // identical to a choosable cell; we do not adopt that.
-      opacity={dayCellOpacity(disabled, dimmed)}
-      pointerEvents={disabled ? POINTER_NONE : 'auto'}
-      backgroundColor={selected ? (selectedBackground ?? BACKGROUND_TOKEN) : TRANSPARENT}
-      theme={selected ? 'accent' : undefined}
-      borderWidth={showTodayMark ? 2 : 0}
-      borderColor={showTodayMark ? accentText : TRANSPARENT}
+      {...dayCellSurfaceProps(flags, selectedBackground, accentText)}
       zIndex={1}
       outlineWidth={0}
       focusStyle={{ outlineWidth: 0 }}
       focusVisibleStyle={ensureFocusVisibleRing({ outlineOffset: -2 })}
       data-nested-px={px}
       data-calendar-day={`${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`}
-      {...(isWeb ? {} : { hitSlop })}
-      {...(isWeb
-        ? {
-            tabIndex: resolvedTabIndex,
-            onKeyDown: (e: KeyEventLike = {}) => {
-              if (!disabled) {
-                calendarKeyHandler(onPress)(e);
-              }
-              onKeyDown?.(e);
-            },
-          }
-        : { accessible: true })}>
+      {...dayCellPlatformProps({ disabled, tabIndex, hitSlop, onPress, onKeyDown })}>
       <Text
         {...knobProps.label}
         {...knobProps.textWeight}
@@ -440,25 +462,7 @@ export const WeekView = () => {
   );
 };
 
-const arrowKeyDeltas = new Map([
-  ['ArrowLeft', -1],
-  ['ArrowRight', 1],
-  ['ArrowUp', -7],
-  ['ArrowDown', 7],
-]);
-
-export const CalendarDays = ({
-  calendarData,
-  minDate,
-  maxDate,
-  isSelected,
-  onSelect,
-  selectedBackground,
-  skipEmptyWeeks,
-  rangeStripe,
-  onToday,
-  selectionCapped,
-}: {
+interface CalendarDaysProps {
   calendarData: CalendarData;
   minDate?: Date;
   maxDate?: Date;
@@ -470,7 +474,111 @@ export const CalendarDays = ({
   onToday?: () => void;
   /** Multiple-mode is at `limit`; unselected cells look unavailable. */
   selectionCapped?: boolean;
-}) => {
+}
+
+const isBeforeMin = (day: Date, minDate?: Date): boolean => minDate != null && day < minDate;
+const isAfterMax = (day: Date, maxDate?: Date): boolean => maxDate != null && day > maxDate;
+const dayKey = (day: Date): string => `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`;
+
+/** Web only: move DOM focus to the day cell once it has re-rendered with the roving tabIndex. */
+const focusDayCell = (day: Date): void => {
+  if (!isWeb) {
+    return;
+  }
+  const key = dayKey(day);
+  requestAnimationFrame(() => {
+    document.querySelector<HTMLElement>(`[data-calendar-day="${key}"]`)?.focus();
+  });
+};
+
+type DayCellInput = Pick<
+  CalendarDaysProps,
+  'calendarData' | 'minDate' | 'maxDate' | 'isSelected' | 'onSelect' | 'selectedBackground' | 'selectionCapped'
+> & {
+  day: Date;
+  focusedDay: Date | null;
+  moveFocus: (from: Date, delta: number) => void;
+};
+
+const CalendarGridDay = ({
+  day,
+  calendarData,
+  minDate,
+  maxDate,
+  isSelected,
+  onSelect,
+  selectedBackground,
+  selectionCapped,
+  focusedDay,
+  moveFocus,
+}: DayCellInput) => {
+  const isCurrentMonth = day.getMonth() === calendarData.month;
+  const isOutOfRange = isBeforeMin(day, minDate) || isAfterMax(day, maxDate);
+  const isDisabled = isOutOfRange || (!!selectionCapped && !isSelected(day));
+  return (
+    <CalendarDayCell
+      day={day}
+      selected={isCurrentMonth && isSelected(day)}
+      today={isSameDay(calendarData.today, day)}
+      disabled={isDisabled}
+      visible
+      dimmed={!isCurrentMonth}
+      tabIndex={isSameDay(focusedDay, day) ? 0 : -1}
+      onPress={() => {
+        onSelect(day);
+      }}
+      onKeyDown={(e) => {
+        const delta = arrowKeyDelta(e.key);
+        if (delta === 0) {
+          return;
+        }
+        e.preventDefault?.();
+        moveFocus(day, delta);
+      }}
+      selectedBackground={selectedBackground}
+    />
+  );
+};
+
+const CalendarGridWeek = ({
+  week,
+  rangeStripe,
+  ...dayProps
+}: Omit<DayCellInput, 'day'> & { week: Date[]; rangeStripe?: (day: Date) => ReactNode }) => (
+  <CalendarWeekRow>
+    {week.map((day) => {
+      const cell = (
+        <CalendarGridDay
+          day={day}
+          {...dayProps}
+        />
+      );
+      if (!rangeStripe) {
+        return <View key={day.toISOString()}>{cell}</View>;
+      }
+      return (
+        <CalendarDaySlot key={day.toISOString()}>
+          {rangeStripe(day)}
+          {cell}
+        </CalendarDaySlot>
+      );
+    })}
+  </CalendarWeekRow>
+);
+
+export const CalendarDays = (props: CalendarDaysProps) => {
+  const {
+    calendarData,
+    minDate,
+    maxDate,
+    isSelected,
+    onSelect,
+    selectedBackground,
+    skipEmptyWeeks,
+    rangeStripe,
+    onToday,
+    selectionCapped,
+  } = props;
   const { knobProps } = useCalendarKnobs();
   const { animation, animationKey } = useDateAnimation(`${calendarData.year}-${calendarData.month}`);
   const weeks = toWeeks(calendarData.days);
@@ -495,23 +603,15 @@ export const CalendarDays = ({
     (from: Date, delta: number) => {
       const idx = calendarData.days.findIndex((day) => isSameDay(day, from));
       const next: Date | undefined = calendarData.days[idx + delta];
-      if (next === undefined) {
-        return;
+      if (next !== undefined) {
+        setFocusedDay(next);
+        focusDayCell(next);
       }
-      setFocusedDay(next);
-      if (!isWeb) {
-        return;
-      }
-      const key = `${next.getFullYear()}-${next.getMonth()}-${next.getDate()}`;
-      requestAnimationFrame(() => {
-        document.querySelector<HTMLElement>(`[data-calendar-day="${key}"]`)?.focus();
-      });
     },
     [calendarData.days],
   );
 
-  const todayOutOfRange =
-    (minDate != null && calendarData.today < minDate) || (maxDate != null && calendarData.today > maxDate);
+  const todayOutOfRange = isBeforeMin(calendarData.today, minDate) || isAfterMax(calendarData.today, maxDate);
 
   return (
     <AnimatePresence key={animationKey}>
@@ -535,47 +635,20 @@ export const CalendarDays = ({
             );
           }
           return (
-            <CalendarWeekRow key={week[0].toISOString()}>
-              {week.map((day) => {
-                const key = day.toISOString();
-                const isCurrentMonth = day.getMonth() === calendarData.month;
-                const isToday = isSameDay(calendarData.today, day);
-                const isOutOfRange = (minDate != null && day < minDate) || (maxDate != null && day > maxDate);
-                const isDisabled = isOutOfRange || (!!selectionCapped && !isSelected(day));
-                const cell = (
-                  <CalendarDayCell
-                    day={day}
-                    selected={isCurrentMonth && isSelected(day)}
-                    today={isToday}
-                    disabled={isDisabled}
-                    visible
-                    dimmed={!isCurrentMonth}
-                    tabIndex={isSameDay(focusedDay, day) ? 0 : -1}
-                    onPress={() => {
-                      onSelect(day);
-                    }}
-                    onKeyDown={(e) => {
-                      const delta = e.key === undefined ? 0 : (arrowKeyDeltas.get(e.key) ?? 0);
-                      if (delta === 0) {
-                        return;
-                      }
-                      e.preventDefault?.();
-                      moveFocus(day, delta);
-                    }}
-                    selectedBackground={selectedBackground}
-                  />
-                );
-                if (!rangeStripe) {
-                  return <View key={key}>{cell}</View>;
-                }
-                return (
-                  <CalendarDaySlot key={key}>
-                    {rangeStripe(day)}
-                    {cell}
-                  </CalendarDaySlot>
-                );
-              })}
-            </CalendarWeekRow>
+            <CalendarGridWeek
+              key={week[0].toISOString()}
+              week={week}
+              calendarData={calendarData}
+              minDate={minDate}
+              maxDate={maxDate}
+              isSelected={isSelected}
+              onSelect={onSelect}
+              selectedBackground={selectedBackground}
+              selectionCapped={selectionCapped}
+              focusedDay={focusedDay}
+              moveFocus={moveFocus}
+              rangeStripe={rangeStripe}
+            />
           );
         })}
         {onToday ? (
@@ -925,36 +998,51 @@ export const DatePickerClearButton = ({
   </InputParts.Button>
 );
 
-export const DatePickerInputTrigger = ({
-  value,
-  onButtonPress,
-  onReset,
-  disabled,
-  placeholder,
-  error,
-  id,
-  open,
-  glyph = 'calendar',
-  'aria-label': ariaLabel,
-  'aria-labelledby': ariaLabelledBy,
-  'aria-describedby': ariaDescribedBy,
-  'aria-required': ariaRequired,
-  'aria-invalid': ariaInvalid,
-}: DatePickerInputTriggerProps) => {
-  const handleTriggerKey = (e: PanelActionEvent & KeyEventLike & { code?: string } = {}) => {
+type TriggerAriaProps = Pick<
+  DatePickerInputTriggerProps,
+  'aria-label' | 'aria-labelledby' | 'aria-describedby' | 'aria-required' | 'aria-invalid'
+>;
+
+/** Web: combobox semantics + keyboard handling; native: flex sizing for the row child. */
+const triggerPlatformProps = (
+  aria: TriggerAriaProps,
+  { disabled, open, onKeyDown }: { disabled?: boolean; open?: boolean; onKeyDown: (e: TriggerKeyEvent) => void },
+) =>
+  isWeb
+    ? {
+        role: 'combobox' as const,
+        'aria-haspopup': 'dialog',
+        'aria-expanded': !!open,
+        ...aria,
+        tabIndex: disabled ? -1 : 0,
+        onKeyDown,
+      }
+    : { flex: 1, minWidth: 0 };
+
+type TriggerKeyEvent = PanelActionEvent & KeyEventLike & { code?: string };
+
+export const DatePickerInputTrigger = (props: DatePickerInputTriggerProps) => {
+  const {
+    value,
+    onButtonPress,
+    onReset,
+    disabled,
+    placeholder,
+    error,
+    id,
+    open,
+    glyph = 'calendar',
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledBy,
+    'aria-describedby': ariaDescribedBy,
+    'aria-required': ariaRequired,
+    'aria-invalid': ariaInvalid,
+  } = props;
+  const handleTriggerKey = (e: TriggerKeyEvent = {}) => {
     if (disabled || isNestedPanelAction(e)) {
       return;
     }
-    const { key } = e;
-    if (key === 'Enter' || key === ' ' || key === 'ArrowDown' || e.code === 'Space') {
-      e.preventDefault?.();
-      onButtonPress();
-      return;
-    }
-    if ((key === 'Backspace' || key === 'Delete') && value) {
-      e.preventDefault?.();
-      onReset();
-    }
+    dispatchTriggerKey(e, Boolean(value), { open: onButtonPress, reset: onReset });
   };
 
   const Glyph = glyph === 'clock' ? ClockIcon : CalendarBlankIcon;
@@ -973,8 +1061,6 @@ export const DatePickerInputTrigger = ({
       pointerEvents={isWeb ? undefined : POINTER_NONE}>
       <InputParts.Box
         theme={error ? 'error' : undefined}
-        // Yoga has no intrinsic TextInput width to size this row child.
-        {...(isWeb ? undefined : { flex: 1, minWidth: 0 })}
         // Elevation is an overlay recipe: it belongs on the open panel, never
         // on the closed text-field trigger.
         elevation={undefined}
@@ -982,20 +1068,17 @@ export const DatePickerInputTrigger = ({
         id={id}
         onPress={isWeb && !disabled ? onButtonPress : undefined}
         {...(disabled ? { opacity: 0.5, pointerEvents: POINTER_NONE } : undefined)}
-        {...(isWeb
-          ? {
-              role: 'combobox' as const,
-              'aria-haspopup': 'dialog',
-              'aria-expanded': !!open,
-              'aria-label': ariaLabel,
-              'aria-labelledby': ariaLabelledBy,
-              'aria-describedby': ariaDescribedBy,
-              'aria-required': ariaRequired,
-              'aria-invalid': ariaInvalid,
-              tabIndex: disabled ? -1 : 0,
-              onKeyDown: handleTriggerKey,
-            }
-          : undefined)}>
+        // Native: Yoga has no intrinsic TextInput width to size this row child.
+        {...triggerPlatformProps(
+          {
+            'aria-label': ariaLabel,
+            'aria-labelledby': ariaLabelledBy,
+            'aria-describedby': ariaDescribedBy,
+            'aria-required': ariaRequired,
+            'aria-invalid': ariaInvalid,
+          },
+          { disabled, open, onKeyDown: handleTriggerKey },
+        )}>
         <InputParts.Section data-testid="date-picker-glyph">
           <InputParts.Icon
             adornment="leading"

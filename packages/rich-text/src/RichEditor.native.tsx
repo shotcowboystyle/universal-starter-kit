@@ -30,10 +30,12 @@ import type { JSONContent } from '@tiptap/core';
 import { useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Ref, RefObject } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, SafeAreaView, StyleSheet } from 'react-native';
+import type { TextStyle } from 'react-native';
 import type { FontSizeTokens, SizeTokens } from 'tamagui';
 import { Text, View, XStack, YStack, getConfig, withStaticProperties } from 'tamagui';
 
 import { RichEditorContext } from './context';
+import { delegatedEditorMethods, useEditorShell } from './editor-shell';
 import { htmlToMarkdown, markdownToHtml } from './editor/markdown';
 import type { TentapEditor as TentapEditorComponent } from './editor/TentapEditor.native';
 import type { PreviewBlock, PreviewBlockKind, PreviewSpan } from './preview';
@@ -42,7 +44,6 @@ import { t } from './shared/t';
 import { EditorFrame } from './styled';
 import { FixedToolbar } from './toolbar/FixedToolbar';
 import type { EditorState, RichEditorProps, RichEditorRef, ToolbarSection } from './types';
-import { defaultEditorState } from './types';
 
 // ===========================================================================
 // Combined Props
@@ -166,7 +167,7 @@ const blockPrefix = (block: PreviewBlock): string => {
   return '';
 };
 
-const spanDecoration = (span: PreviewSpan) => {
+const spanDecoration = (span: PreviewSpan): TextStyle['textDecorationLine'] => {
   const underline = span.underline === true;
   const strike = span.strike === true;
   if (underline && strike) {
@@ -178,32 +179,45 @@ const spanDecoration = (span: PreviewSpan) => {
   return strike ? 'line-through' : undefined;
 };
 
+/** `value` when the flag is set, otherwise `undefined` (the prop is left off). */
+const when = <T extends string>(value: T, on = false): T | undefined => (on ? value : undefined);
+
+const spanProps = (span: PreviewSpan) => ({
+  color: when('$color12', span.code),
+  fontWeight: when('700', span.bold),
+  fontStyle: when('italic', span.italic),
+  backgroundColor: when('$color4', span.code),
+  textDecorationLine: spanDecoration(span),
+});
+
+const PreviewSpanText = ({ span }: { span: PreviewSpan }) => <Text {...spanProps(span)}>{span.text}</Text>;
+
+const BODY_TEXT = { fontSize: 14, lineHeight: 20, numberOfLines: 4 } as const;
+const QUOTE_TEXT = { color: '$color11', fontStyle: 'italic' } as const;
+const PLAIN_TEXT = { color: '$color12' } as const;
+
+/** Headings are larger and clamp to two lines; everything else is body text. */
+const blockTextLayout = (kind: PreviewBlockKind) => {
+  const heading = HEADING_STYLE.get(kind);
+  return heading ? { ...heading, numberOfLines: 2 } : BODY_TEXT;
+};
+
 const PreviewBlockText = ({ block }: { block: PreviewBlock }) => {
-  const heading = HEADING_STYLE.get(block.kind);
   const quote = block.quote === true;
 
   const body = (
     <Text
-      color={quote ? '$color11' : '$color12'}
-      fontSize={heading?.fontSize ?? 14}
-      fontWeight={heading?.fontWeight}
-      fontStyle={quote ? 'italic' : undefined}
-      lineHeight={heading ? undefined : 20}
-      numberOfLines={heading ? 2 : 4}
+      {...(quote ? QUOTE_TEXT : PLAIN_TEXT)}
+      {...blockTextLayout(block.kind)}
       // RN logical prop so the block indent flips with I18nManager in RTL
       paddingStart={(block.indent ?? 0) * 12}>
       {blockPrefix(block)}
       {block.spans.map((span, i) => (
-        <Text
+        <PreviewSpanText
           // oxlint-disable-next-line react-doctor/no-array-index-as-key -- spans are positional parse output with no identity; the list is re-derived wholesale
           key={i}
-          color={span.code === true ? '$color12' : undefined}
-          fontWeight={span.bold === true ? '700' : undefined}
-          fontStyle={span.italic === true ? 'italic' : undefined}
-          backgroundColor={span.code === true ? '$color4' : undefined}
-          textDecorationLine={spanDecoration(span)}>
-          {span.text}
-        </Text>
+          span={span}
+        />
       ))}
     </Text>
   );
@@ -351,6 +365,83 @@ interface FullscreenModalProps {
   onDone: () => void;
 }
 
+const ModalHeader = ({
+  sizeToken,
+  compact,
+  onCancel,
+  onDone,
+}: Pick<FullscreenModalProps, 'sizeToken' | 'compact' | 'onCancel' | 'onDone'>) => (
+  <XStack
+    alignItems="center"
+    justifyContent="space-between"
+    paddingHorizontal="$2"
+    paddingVertical="$1.5"
+    borderBottomWidth={1}
+    borderBottomColor="$color6">
+    <Button
+      chromeless
+      size={sizeToken}
+      compact={compact}
+      onPress={onCancel}
+      aria-label={t('Cancel')}>
+      <Text color="$color11">{t('Cancel')}</Text>
+    </Button>
+    <Button
+      chromeless
+      size={sizeToken}
+      compact={compact}
+      onPress={onDone}
+      aria-label={t('Done')}>
+      <Text
+        color="$color12"
+        fontWeight="700">
+        {t('Done')}
+      </Text>
+    </Button>
+  </XStack>
+);
+
+const ModalEditor = ({
+  editorRef,
+  editorProps,
+  committed,
+  fonts,
+  onDraftChange,
+  onStateChange,
+}: Pick<
+  FullscreenModalProps,
+  'editorRef' | 'editorProps' | 'committed' | 'fonts' | 'onDraftChange' | 'onStateChange'
+>) => {
+  if (!TentapEditor) {
+    return (
+      <View
+        flex={1}
+        justifyContent="center"
+        alignItems="center"
+        padding="$4"
+        backgroundColor="$orange2"
+        accessibilityRole="alert">
+        <TentapUnavailableMessage detail={tentapLoadError} />
+      </View>
+    );
+  }
+  return (
+    <TentapEditor
+      ref={editorRef}
+      bodyFontFamily={fonts.bodyFontFamily}
+      headingFontFamily={fonts.headingFontFamily}
+      {...editorProps}
+      initialContent={committed.html}
+      initialJSON={committed.json ?? undefined}
+      autoFocus={editorProps.autoFocus ?? true}
+      editable
+      fill
+      onChange={onDraftChange}
+      onStateChange={onStateChange}
+    />
+  );
+};
+
 const FullscreenEditModal = ({
   open,
   sizeToken,
@@ -381,61 +472,21 @@ const FullscreenEditModal = ({
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           {/* oxlint-disable-next-line typescript/no-deprecated -- swapping in react-native-safe-area-context adds a dependency; tracked separately */}
           <SafeAreaView style={styles.flex}>
-            <XStack
-              alignItems="center"
-              justifyContent="space-between"
-              paddingHorizontal="$2"
-              paddingVertical="$1.5"
-              borderBottomWidth={1}
-              borderBottomColor="$color6">
-              <Button
-                chromeless
-                size={sizeToken}
-                compact={compact}
-                onPress={onCancel}
-                aria-label={t('Cancel')}>
-                <Text color="$color11">{t('Cancel')}</Text>
-              </Button>
-              <Button
-                chromeless
-                size={sizeToken}
-                compact={compact}
-                onPress={onDone}
-                aria-label={t('Done')}>
-                <Text
-                  color="$color12"
-                  fontWeight="700">
-                  {t('Done')}
-                </Text>
-              </Button>
-            </XStack>
+            <ModalHeader
+              sizeToken={sizeToken}
+              compact={compact}
+              onCancel={onCancel}
+              onDone={onDone}
+            />
             <YStack flex={1}>
-              {TentapEditor ? (
-                <TentapEditor
-                  ref={editorRef}
-                  bodyFontFamily={fonts.bodyFontFamily}
-                  headingFontFamily={fonts.headingFontFamily}
-                  {...editorProps}
-                  initialContent={committed.html}
-                  initialJSON={committed.json ?? undefined}
-                  autoFocus={editorProps.autoFocus ?? true}
-                  editable
-                  fill
-                  onChange={onDraftChange}
-                  onStateChange={onStateChange}
-                  hasError={false}
-                />
-              ) : (
-                <View
-                  flex={1}
-                  justifyContent="center"
-                  alignItems="center"
-                  padding="$4"
-                  backgroundColor="$orange2"
-                  accessibilityRole="alert">
-                  <TentapUnavailableMessage detail={tentapLoadError} />
-                </View>
-              )}
+              <ModalEditor
+                editorRef={editorRef}
+                editorProps={editorProps}
+                committed={committed}
+                fonts={fonts}
+                onDraftChange={onDraftChange}
+                onStateChange={onStateChange}
+              />
             </YStack>
             {showToolbar && (
               <FixedToolbar
@@ -468,6 +519,56 @@ interface PreviewSurfaceProps {
 
 type PanelPadding = ReturnType<typeof useResolvedKnobs>['knobProps']['panelPadding']['padding'];
 
+const PreviewContent = ({ html, placeholder }: Pick<PreviewSurfaceProps, 'html' | 'placeholder'>) => {
+  const preview = useMemo(() => parseHtmlPreview(html, 6), [html]);
+  return (
+    <>
+      {preview.blocks.length === 0 && (
+        <Text
+          color="$color10"
+          fontSize={14}
+          lineHeight={20}>
+          {placeholder ?? t('Start writing...')}
+        </Text>
+      )}
+      {preview.blocks.map((block, i) => (
+        <PreviewBlockText
+          // oxlint-disable-next-line react-doctor/no-array-index-as-key -- blocks are positional parse output with no identity; the list is re-derived wholesale
+          key={i}
+          block={block}
+        />
+      ))}
+      {preview.truncated && (
+        <Text
+          color="$color10"
+          fontSize={14}>
+          …
+        </Text>
+      )}
+    </>
+  );
+};
+
+const EditGlyph = ({ size }: { size: number }) => {
+  const color = useGlyphColor('$color11');
+  return (
+    <View
+      position="absolute"
+      top="$2.5"
+      right="$2.5">
+      <Pencil
+        color={color}
+        size={size}
+        accessible={false}
+      />
+    </View>
+  );
+};
+
+const pressedOpacity = ({ pressed }: { pressed: boolean }, disabled: boolean) => ({
+  opacity: pressed && !disabled ? 0.85 : 1,
+});
+
 const PreviewSurface = ({
   html,
   placeholder,
@@ -480,145 +581,73 @@ const PreviewSurface = ({
   maxHeight,
   editGlyphSize,
   onOpen,
-}: PreviewSurfaceProps) => {
-  const editGlyphColor = useGlyphColor('$color11');
-  const preview = useMemo(() => parseHtmlPreview(html, 6), [html]);
-
-  return (
-    // RN Text/YStack steal taps from Tamagui View onPress, so the preview
-    // open target is a core Pressable. EditorFrame stays visual-only.
-    <Pressable
-      onPress={disabled ? undefined : onOpen}
+}: PreviewSurfaceProps) => (
+  // RN Text/YStack steal taps from Tamagui View onPress, so the preview
+  // open target is a core Pressable. EditorFrame stays visual-only.
+  <Pressable
+    onPress={disabled ? undefined : onOpen}
+    disabled={disabled}
+    accessibilityRole="button"
+    accessibilityLabel={t('Edit rich text')}
+    style={(state) => pressedOpacity(state, disabled)}>
+    <EditorFrame
+      hasError={hasError}
+      borderRadius={cappedRadius}
+      borderWidth={borderWidth}
+      borderColor={hasError === true ? '$red10' : '$color6'}
       disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={t('Edit rich text')}
-      style={({ pressed }) => ({ opacity: pressed && !disabled ? 0.85 : 1 })}>
-      <EditorFrame
-        hasError={hasError}
-        borderRadius={cappedRadius}
-        borderWidth={borderWidth}
-        borderColor={hasError === true ? '$red10' : '$color6'}
-        disabled={disabled}
-        minHeight={Math.min(minHeight, 120)}
-        maxHeight={maxHeight ?? 240}
-        pointerEvents="none">
-        <YStack
-          padding={padding}
-          paddingRight="$6"
-          gap="$1.5"
-          flex={1}>
-          {!TentapEditor && (
-            <Text
-              color="$orange10"
-              fontSize={12}
-              fontWeight="600">
-              {t('Editor unavailable — tap for details')}
-            </Text>
-          )}
-          {preview.blocks.length === 0 ? (
-            <Text
-              color="$color10"
-              fontSize={14}
-              lineHeight={20}>
-              {placeholder ?? t('Start writing...')}
-            </Text>
-          ) : (
-            preview.blocks.map((block, i) => (
-              <PreviewBlockText
-                // oxlint-disable-next-line react-doctor/no-array-index-as-key -- blocks are positional parse output with no identity; the list is re-derived wholesale
-                key={i}
-                block={block}
-              />
-            ))
-          )}
-          {preview.truncated && (
-            <Text
-              color="$color10"
-              fontSize={14}>
-              …
-            </Text>
-          )}
-        </YStack>
-        {!disabled && (
-          <View
-            position="absolute"
-            top="$2.5"
-            right="$2.5">
-            <Pencil
-              color={editGlyphColor}
-              size={editGlyphSize}
-              accessible={false}
-            />
-          </View>
+      minHeight={Math.min(minHeight, 120)}
+      maxHeight={maxHeight ?? 240}
+      pointerEvents="none">
+      <YStack
+        padding={padding}
+        paddingRight="$6"
+        gap="$1.5"
+        flex={1}>
+        {!TentapEditor && (
+          <Text
+            color="$orange10"
+            fontSize={12}
+            fontWeight="600">
+            {t('Editor unavailable — tap for details')}
+          </Text>
         )}
-      </EditorFrame>
-    </Pressable>
-  );
-};
+        <PreviewContent
+          html={html}
+          placeholder={placeholder}
+        />
+      </YStack>
+      {!disabled && <EditGlyph size={editGlyphSize} />}
+    </EditorFrame>
+  </Pressable>
+);
 
-const RichEditorImpl = ({
-  ref,
-  size,
-  compact = false,
-  showToolbar = true,
-  showBubbleToolbar: _showBubbleToolbar,
-  fullscreen: fullscreenProp,
-  defaultFullscreen = false,
-  onFullscreenChange,
-  inlineEditing = false,
-  sections,
-  hasError,
-  editable = true,
-  onStateChange,
-  minHeight = 150,
-  maxHeight,
-  ...editorProps
-}: RichEditorCombinedProps & { ref?: Ref<RichEditorRef> }) => {
-  const internalRef = useRef<RichEditorRef>(null);
-  const [editorState, setEditorState] = useState<EditorState>(defaultEditorState);
-  const [internalFullscreen, setInternalFullscreen] = useState(defaultFullscreen);
-  const fullscreen = fullscreenProp ?? internalFullscreen;
+interface FullscreenDraftDeps {
+  readonly handleFullscreenChange: (fullscreen: boolean) => void;
+  readonly committedRef: { current: CommittedValue };
+  readonly commit: (next: CommittedValue) => void;
+  readonly markEmitted: (html: string) => void;
+  readonly onChange: RichEditorProps['onChange'];
+  readonly onBlur: RichEditorProps['onBlur'];
+}
 
-  const { committed, committedRef, commit, markEmitted } = useCommittedValue(
-    editorProps.initialContent,
-    // oxlint-disable-next-line typescript/no-unsafe-argument -- RichEditorProps.initialJSON is public `any` (ProseMirror JSON)
-    editorProps.initialJSON,
-    fullscreen,
-  );
+/** Draft-until-commit: Cancel drops the draft, Done promotes it into the committed value. */
+const useFullscreenDraft = ({
+  handleFullscreenChange,
+  committedRef,
+  commit,
+  markEmitted,
+  onChange,
+  onBlur,
+}: FullscreenDraftDeps) => {
   const draftHtml = useRef<string | null>(null);
   const draftJson = useRef<JSONContent | null>(null);
-
-  const { knobProps } = useResolvedKnobs({
-    component: 'RichEditor',
-    size,
-    compact,
-  });
-
-  const fonts = useNativeFontFamilies(knobProps.body?.fontFamily, knobProps.heading?.fontFamily);
-
-  const handleStateChange = useCallback(
-    (state: EditorState) => {
-      setEditorState(state);
-      onStateChange?.(state);
-    },
-    [onStateChange],
-  );
-
-  const handleFullscreenChange = useCallback(
-    (next: boolean) => {
-      setInternalFullscreen(next);
-      onFullscreenChange?.(next);
-    },
-    [onFullscreenChange],
-  );
 
   const openFullscreen = useCallback(() => {
     draftHtml.current = null;
     draftJson.current = null;
     handleFullscreenChange(true);
   }, [handleFullscreenChange]);
-
-  const { onChange, onBlur } = editorProps;
 
   const handleCancel = useCallback(() => {
     handleFullscreenChange(false);
@@ -641,168 +670,285 @@ const RichEditorImpl = ({
     draftJson.current = json;
   }, []);
 
-  useImperativeHandle(
-    ref,
-    () => ({
-      executeCommand: (command, payload) => internalRef.current?.executeCommand(command, payload),
-      getState: () => internalRef.current?.getState() ?? defaultEditorState,
-      getHTML: () => {
-        const live = internalRef.current?.getHTML() ?? '';
-        return live === '' ? committedRef.current.html : live;
-      },
-      getJSON: () => {
-        if (!internalRef.current) {
-          return committedRef.current.json;
-        }
-        // oxlint-disable-next-line typescript/no-unsafe-return -- getJSON is `any` in the public RichEditorRef contract
-        return internalRef.current.getJSON() ?? committedRef.current.json;
-      },
-      // Native markdown serialization is best-effort (turndown needs a
-      // DOM): the editor delegates and returns "" when unavailable.
-      getMarkdown: () => {
-        if (internalRef.current) {
-          return internalRef.current.getMarkdown();
-        }
-        try {
-          return htmlToMarkdown(committedRef.current.html);
-        } catch (error) {
-          console.warn('[RichEditor] getMarkdown unavailable on native:', error);
-          return '';
-        }
-      },
-      setMarkdown: (markdown: string) => {
-        const html = markdownToHtml(markdown);
-        if (internalRef.current) {
-          internalRef.current.setHTML(html);
-        } else {
-          commit({ html, json: null });
-        }
-      },
-      setHTML: (html: string) => {
-        if (internalRef.current) {
-          internalRef.current.setHTML(html);
-        } else {
-          commit({ html, json: null });
-        }
-      },
-      setJSON: (json: JSONContent) => {
-        if (internalRef.current) {
-          internalRef.current.setJSON(json);
-        } else {
-          commit({ ...committedRef.current, json });
-        }
-      },
-      focus: () => {
-        if (internalRef.current) {
-          internalRef.current.focus();
-        } else if (!inlineEditing && editable) {
-          openFullscreen();
-        }
-      },
-      // oxlint-disable-next-line github/no-blur -- forwards the editor API's blur(), not a DOM element blur
-      blur: () => internalRef.current?.blur(),
-    }),
-    [inlineEditing, editable, openFullscreen, commit, committedRef],
+  return { openFullscreen, handleCancel, handleDone, handleDraftChange };
+};
+
+interface NativeHandleDeps {
+  readonly internalRef: RefObject<RichEditorRef | null>;
+  readonly committedRef: { current: CommittedValue };
+  readonly commit: (next: CommittedValue) => void;
+  /** Focus opens the fullscreen editor (preview mode, editable). */
+  readonly focusOpensEditor: boolean;
+  readonly openFullscreen: () => void;
+}
+
+/** Markdown serialization is best-effort on native (turndown needs a DOM): "" when unavailable. */
+const committedMarkdown = (html: string): string => {
+  try {
+    return htmlToMarkdown(html);
+  } catch (error) {
+    console.warn('[RichEditor] getMarkdown unavailable on native:', error);
+    return '';
+  }
+};
+
+/**
+ * Host-facing ref. While the modal is closed there is no live editor, so
+ * reads fall back to the committed value and writes commit into it.
+ */
+const createNativeHandle = ({
+  internalRef,
+  committedRef,
+  commit,
+  focusOpensEditor,
+  openFullscreen,
+}: NativeHandleDeps): RichEditorRef => {
+  const setHTML = (html: string) => {
+    if (internalRef.current) {
+      internalRef.current.setHTML(html);
+    } else {
+      commit({ html, json: null });
+    }
+  };
+  return {
+    ...delegatedEditorMethods(internalRef),
+    getHTML: () => {
+      const live = internalRef.current?.getHTML() ?? '';
+      return live === '' ? committedRef.current.html : live;
+    },
+    getJSON: () => {
+      if (!internalRef.current) {
+        return committedRef.current.json;
+      }
+      // oxlint-disable-next-line typescript/no-unsafe-return -- getJSON is `any` in the public RichEditorRef contract
+      return internalRef.current.getJSON() ?? committedRef.current.json;
+    },
+    // The editor delegates and returns "" when unavailable.
+    getMarkdown: () =>
+      internalRef.current ? internalRef.current.getMarkdown() : committedMarkdown(committedRef.current.html),
+    setMarkdown: (markdown: string) => {
+      setHTML(markdownToHtml(markdown));
+    },
+    setHTML,
+    setJSON: (json: JSONContent) => {
+      if (internalRef.current) {
+        internalRef.current.setJSON(json);
+      } else {
+        commit({ ...committedRef.current, json });
+      }
+    },
+    focus: () => {
+      if (internalRef.current) {
+        internalRef.current.focus();
+      } else if (focusOpensEditor) {
+        openFullscreen();
+      }
+    },
+  };
+};
+
+type NativeKnobProps = ReturnType<typeof useResolvedKnobs>['knobProps'];
+
+interface InlineEditorProps {
+  editorRef: RefObject<RichEditorRef | null>;
+  editorState: EditorState;
+  editorProps: CommonEditorProps;
+  knobProps: NativeKnobProps;
+  fonts: { bodyFontFamily: string; headingFontFamily: string };
+  showToolbar: boolean;
+  sections: ToolbarSection[] | undefined;
+  hasError: boolean | undefined;
+  editable: boolean;
+  minHeight: number;
+  maxHeight: number | undefined;
+  onStateChange: (state: EditorState) => void;
+}
+
+/** Escape hatch: the old embedded inline editor. */
+const InlineEditor = ({
+  editorRef,
+  editorState,
+  editorProps,
+  knobProps,
+  fonts,
+  showToolbar,
+  sections,
+  hasError,
+  editable,
+  minHeight,
+  maxHeight,
+  onStateChange,
+}: InlineEditorProps) => (
+  <EditorFrame
+    hasError={hasError}
+    borderRadius={clampRadiusForLargeComponent(knobProps.borderRadius.borderRadius, 4)}
+    borderWidth={knobProps.borderRadius.borderWidth}
+    borderColor={hasError === true ? '$red10' : '$color6'}
+    disabled={!editable}>
+    {showToolbar && editable && (
+      <FixedToolbar
+        editorRef={editorRef}
+        state={editorState}
+        sections={sections}
+        hasError={hasError}
+      />
+    )}
+    {TentapEditor ? (
+      <TentapEditor
+        ref={editorRef}
+        minHeight={minHeight}
+        maxHeight={maxHeight}
+        bodyFontFamily={fonts.bodyFontFamily}
+        headingFontFamily={fonts.headingFontFamily}
+        {...editorProps}
+        editable={editable}
+        onStateChange={onStateChange}
+      />
+    ) : (
+      <View
+        minHeight={minHeight}
+        padding={knobProps.panelPadding.padding}
+        justifyContent="center"
+        alignItems="center"
+        backgroundColor="$orange2"
+        accessibilityRole="alert">
+        <TentapUnavailableMessage detail={tentapLoadError} />
+      </View>
+    )}
+  </EditorFrame>
+);
+
+type RichEditorImplProps = RichEditorCombinedProps & { ref?: Ref<RichEditorRef> };
+
+/**
+ * Every hook the native editor needs, then the props for whichever
+ * presentation is active: the inline escape hatch, or the preview plus
+ * fullscreen edit modal.
+ */
+const useNativeEditorShell = ({
+  ref,
+  size,
+  compact = false,
+  showToolbar = true,
+  showBubbleToolbar: _showBubbleToolbar,
+  fullscreen: fullscreenProp,
+  defaultFullscreen = false,
+  onFullscreenChange,
+  inlineEditing = false,
+  sections,
+  hasError,
+  editable = true,
+  onStateChange,
+  minHeight = 150,
+  maxHeight,
+  ...editorProps
+}: RichEditorImplProps) => {
+  const internalRef = useRef<RichEditorRef>(null);
+  const { editorState, fullscreen, handleStateChange, handleFullscreenChange } = useEditorShell({
+    fullscreen: fullscreenProp,
+    defaultFullscreen,
+    onStateChange,
+    onFullscreenChange,
+  });
+
+  const { committed, committedRef, commit, markEmitted } = useCommittedValue(
+    editorProps.initialContent,
+    // oxlint-disable-next-line typescript/no-unsafe-argument -- RichEditorProps.initialJSON is public `any` (ProseMirror JSON)
+    editorProps.initialJSON,
+    fullscreen,
   );
 
-  const cappedRadius = clampRadiusForLargeComponent(knobProps.borderRadius.borderRadius, 4);
+  const { knobProps } = useResolvedKnobs({
+    component: 'RichEditor',
+    size,
+    compact,
+  });
+
+  const fonts = useNativeFontFamilies(knobProps.body?.fontFamily, knobProps.heading?.fontFamily);
+
+  const { openFullscreen, handleCancel, handleDone, handleDraftChange } = useFullscreenDraft({
+    handleFullscreenChange,
+    committedRef,
+    commit,
+    markEmitted,
+    onChange: editorProps.onChange,
+    onBlur: editorProps.onBlur,
+  });
+
+  const focusOpensEditor = !inlineEditing && editable;
+  useImperativeHandle(
+    ref,
+    () => createNativeHandle({ internalRef, committedRef, commit, focusOpensEditor, openFullscreen }),
+    [focusOpensEditor, openFullscreen, commit, committedRef],
+  );
+
   const disabled = !editable;
   const sizeKey = knobProps.sizeToken ?? '$true';
   // SAFETY: knobs resolve sizeToken to a `$`-prefixed size key, which every font-size scale shares.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
   const sizeToken = sizeKey as FontSizeTokens;
-  const editGlyphSize = sizeRecipeForToken(sizeKey, { touch: true }).iconSize;
 
-  // -----------------------------------------------------------------------
-  // Escape hatch: old embedded inline editor
-  // -----------------------------------------------------------------------
+  return {
+    inlineEditing,
+    context: { size: sizeToken, compact, disabled },
+    inline: {
+      editorRef: internalRef,
+      editorState,
+      editorProps,
+      knobProps,
+      fonts,
+      showToolbar,
+      sections,
+      hasError,
+      editable,
+      minHeight,
+      maxHeight,
+      onStateChange: handleStateChange,
+    } satisfies InlineEditorProps,
+    preview: {
+      html: committed.html,
+      placeholder: editorProps.placeholder,
+      disabled,
+      hasError,
+      cappedRadius: clampRadiusForLargeComponent(knobProps.borderRadius.borderRadius, 4),
+      borderWidth: knobProps.borderRadius.borderWidth,
+      padding: knobProps.panelPadding.padding,
+      minHeight,
+      maxHeight,
+      editGlyphSize: sizeRecipeForToken(sizeKey, { touch: true }).iconSize,
+      onOpen: openFullscreen,
+    } satisfies PreviewSurfaceProps,
+    modal: {
+      open: fullscreen,
+      sizeToken,
+      compact,
+      showToolbar,
+      sections,
+      editorRef: internalRef,
+      editorState,
+      editorProps,
+      committed,
+      fonts,
+      onDraftChange: handleDraftChange,
+      onStateChange: handleStateChange,
+      onCancel: handleCancel,
+      onDone: handleDone,
+    } satisfies FullscreenModalProps,
+  };
+};
 
-  if (inlineEditing) {
-    return (
-      <RichEditorContext.Provider
-        size={sizeToken}
-        compact={compact}
-        disabled={disabled}>
-        <EditorFrame
-          hasError={hasError}
-          borderRadius={cappedRadius}
-          borderWidth={knobProps.borderRadius.borderWidth}
-          borderColor={hasError === true ? '$red10' : '$color6'}
-          disabled={disabled}>
-          {showToolbar && !disabled && (
-            <FixedToolbar
-              editorRef={internalRef}
-              state={editorState}
-              sections={sections}
-              hasError={hasError}
-            />
-          )}
-          {TentapEditor ? (
-            <TentapEditor
-              ref={internalRef}
-              minHeight={minHeight}
-              maxHeight={maxHeight}
-              bodyFontFamily={fonts.bodyFontFamily}
-              headingFontFamily={fonts.headingFontFamily}
-              {...editorProps}
-              editable={editable}
-              onStateChange={handleStateChange}
-              hasError={false}
-            />
-          ) : (
-            <View
-              minHeight={minHeight}
-              padding={knobProps.panelPadding.padding}
-              justifyContent="center"
-              alignItems="center"
-              backgroundColor="$orange2"
-              accessibilityRole="alert">
-              <TentapUnavailableMessage detail={tentapLoadError} />
-            </View>
-          )}
-        </EditorFrame>
-      </RichEditorContext.Provider>
-    );
-  }
-
-  // -----------------------------------------------------------------------
-  // Default: compact preview + fullscreen edit modal
-  // -----------------------------------------------------------------------
-
+const RichEditorImpl = (props: RichEditorImplProps) => {
+  const { inlineEditing, context, inline, preview, modal } = useNativeEditorShell(props);
   return (
-    <RichEditorContext.Provider
-      size={sizeToken}
-      compact={compact}
-      disabled={disabled}>
-      <PreviewSurface
-        html={committed.html}
-        placeholder={editorProps.placeholder}
-        disabled={disabled}
-        hasError={hasError}
-        cappedRadius={cappedRadius}
-        borderWidth={knobProps.borderRadius.borderWidth}
-        padding={knobProps.panelPadding.padding}
-        minHeight={minHeight}
-        maxHeight={maxHeight}
-        editGlyphSize={editGlyphSize}
-        onOpen={openFullscreen}
-      />
-      <FullscreenEditModal
-        open={fullscreen}
-        sizeToken={sizeToken}
-        compact={compact}
-        showToolbar={showToolbar}
-        sections={sections}
-        editorRef={internalRef}
-        editorState={editorState}
-        editorProps={editorProps}
-        committed={committed}
-        fonts={fonts}
-        onDraftChange={handleDraftChange}
-        onStateChange={handleStateChange}
-        onCancel={handleCancel}
-        onDone={handleDone}
-      />
+    <RichEditorContext.Provider {...context}>
+      {inlineEditing ? (
+        <InlineEditor {...inline} />
+      ) : (
+        <>
+          <PreviewSurface {...preview} />
+          <FullscreenEditModal {...modal} />
+        </>
+      )}
     </RichEditorContext.Provider>
   );
 };

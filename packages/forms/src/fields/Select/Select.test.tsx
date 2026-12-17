@@ -375,7 +375,7 @@ describe('Select field', () => {
             placeholder="Pick"
           />,
         );
-        const trigger = result.baseElement.querySelector('[data-testid="select-trigger"]') as HTMLElement;
+        const trigger = result.baseElement.querySelector<HTMLElement>('[data-testid="select-trigger"]')!;
         expect(trigger).toBeTruthy();
         fireEvent.pointerDown(trigger);
         fireEvent.mouseDown(trigger);
@@ -396,7 +396,7 @@ describe('Select field', () => {
             placeholder="Pick"
           />,
         );
-        const trigger = result.baseElement.querySelector('[data-testid="select-trigger"]') as HTMLElement;
+        const trigger = result.baseElement.querySelector<HTMLElement>('[data-testid="select-trigger"]')!;
         fireEvent.keyDown(document, { key: 'ArrowDown' });
         fireEvent.keyDown(trigger, { key: 'ArrowDown' });
         await waitFor(() => {

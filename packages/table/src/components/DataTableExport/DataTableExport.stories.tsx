@@ -3,6 +3,9 @@ import { Table } from '@repo/table-primitives';
 import { formatAbsoluteDate, formatNumber } from '@repo/theme';
 import { Card, Text, YStack } from 'tamagui';
 
+import { GreenInfoCard, GreenInfoLine } from '../story-fixtures/GreenInfoCard';
+import { productColumnBase } from '../story-fixtures/product-columns';
+
 import { DataTableExport } from './index';
 import type { ExportOptions } from './index';
 
@@ -68,23 +71,7 @@ const sampleProducts: Product[] = [
 
 // Columns definition
 const productColumns = [
-  {
-    accessorKey: 'name',
-    header: 'Product Name',
-  },
-  {
-    accessorKey: 'category',
-    header: 'Category',
-  },
-  {
-    accessorKey: 'price',
-    header: 'Price',
-    cell: (info: any) => `$${info.getValue().toFixed(2)}`,
-  },
-  {
-    accessorKey: 'stock',
-    header: 'Stock',
-  },
+  ...productColumnBase,
   {
     accessorKey: 'status',
     header: 'Status',
@@ -351,34 +338,11 @@ export const LargeDataset = () => (
       Large Dataset Export
     </Text>
 
-    <Card
-      padding="$3"
-      borderRadius="$4"
-      backgroundColor="$green2">
-      <YStack gap="$2">
-        <Text
-          fontSize="$3"
-          fontWeight="500"
-          color="$green11">
-          Dataset Information:
-        </Text>
-        <Text
-          fontSize="$2"
-          color="$green11">
-          • Total records: {largeDataset.length}
-        </Text>
-        <Text
-          fontSize="$2"
-          color="$green11">
-          • Categories: Electronics, Furniture, Appliances, Books
-        </Text>
-        <Text
-          fontSize="$2"
-          color="$green11">
-          • Price range: $10 - $500
-        </Text>
-      </YStack>
-    </Card>
+    <GreenInfoCard heading="Dataset Information:">
+      <GreenInfoLine>• Total records: {largeDataset.length}</GreenInfoLine>
+      <GreenInfoLine>• Categories: Electronics, Furniture, Appliances, Books</GreenInfoLine>
+      <GreenInfoLine>• Price range: $10 - $500</GreenInfoLine>
+    </GreenInfoCard>
 
     <DataTableExport
       data={largeDataset}

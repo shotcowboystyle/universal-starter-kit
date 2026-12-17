@@ -1,0 +1,58 @@
+{
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+  // Scaffold templates for `@repo/cli`: copied into generated apps, `__NAME__` placeholders unresolvable here.
+  "ignorePatterns": ["packages/cli/templates/**"],
+  "entry": [
+    // Platform-suffix twins picked by the bundler of scaffolded Tauri / storybook-expo apps (not in this repo).
+    "packages/*/src/**/*.tauri.ts",
+    "packages/platform/src/config/config.storybook-expo.ts",
+    // Loaded by path, not import: vitest setupFiles and the vxrn web3 stub plugin (packages/config/src/{vitest,vite}.ts).
+    "packages/config/pin-react-require.cjs",
+    "packages/config/src/shims/web3-stub.native.js",
+    // Metro file fallbacks for `@repo/node-graph/{demo,dom-inner}` (see packages/node-graph/metro).
+    "packages/node-graph/demo.ts",
+    "packages/node-graph/dom-inner.ts"
+  ],
+  // System CLIs installed outside node_modules (Homebrew / CI image / global EAS CLI).
+  "ignoreBinaries": ["actionlint", "betterleaks", "eas"],
+  "health": {
+    "thresholdOverrides": [
+      {
+        // Covered only by test files quarantined in each package's vitest.config.ts.
+        // Remove each path once its tests run again.
+        "files": [
+          "packages/forms/src/fields/Barcode/index.tsx",
+          "packages/forms/src/fields/Barcode/code128.ts",
+          "packages/forms/src/fields/Barcode/qr.ts",
+          "packages/forms/src/fields/Barcode/scanner-types.ts",
+          "packages/forms/src/fields/Switch/index.tsx",
+          "packages/forms/src/hooks/use-focus-management.ts",
+          "packages/node-graph/metro/index.js",
+          "packages/node-graph/src/react-flow/demo-control-body.tsx",
+          "packages/node-graph/src/theme/faces.ts",
+          "packages/ui/src/DropdownMenu/index.tsx",
+          "packages/ui/src/shared/menu-parts.tsx",
+          "packages/ui/src/Toast/index.tsx"
+        ],
+        "maxCrap": 111,
+        "reason": "Tests quarantined; see https://github.com/shotcowboystyle/universal-starter-kit/issues/8"
+      }
+    ]
+  },
+  "workspaces": {
+    "settings": {
+      "apps/mobile": {
+        // Native modules autolinked by Expo, driven by app.json (`splash`, `userInterfaceStyle`), never imported.
+        "ignoreDependencies": ["expo-splash-screen", "expo-system-ui"]
+      },
+      "packages/table-primitives": {
+        // Storybook framework, resolved by name from the shared @repo/storybook/main config.
+        "ignoreDependencies": ["@storybook/react-native-web-vite"]
+      },
+      "apps/api": {
+        // Referenced by nest-cli.json (`collection`) and the `nest` binary, not imported.
+        "ignoreDependencies": ["@nestjs/schematics", "@nestjs/cli"]
+      }
+    }
+  }
+}

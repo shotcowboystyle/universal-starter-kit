@@ -10,6 +10,7 @@ import { fn } from 'storybook/test';
 import { Text, View, YStack, H3 } from 'tamagui';
 
 import type { DataTableColumn, DataTableData, DataTableProps } from '../../types';
+import { formatOptions, priorityOptions } from '../story-fixtures/field-options';
 
 import { DataTable } from './index';
 
@@ -344,18 +345,6 @@ const extendedData: ExtendedRow[] = [
     phone: '+918074052136',
     pin: '9876',
   },
-];
-
-const priorityOptions = [
-  { label: 'Low', value: 'low' },
-  { label: 'Medium', value: 'medium' },
-  { label: 'High', value: 'high' },
-];
-
-const formatOptions = [
-  { label: 'Bold', value: 'bold' },
-  { label: 'Italic', value: 'italic' },
-  { label: 'Underline', value: 'underline' },
 ];
 
 const extendedColumns: DataTableColumn<ExtendedRow>[] = [

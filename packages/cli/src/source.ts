@@ -41,7 +41,7 @@ export const monorepoCheckout = (): string | undefined => {
   const root = path.resolve(cliRoot(), '../..');
 
   if (
-    existsSync(path.join(root, 'apps/one/package.json')) &&
+    existsSync(path.join(root, 'apps/web/package.json')) &&
     existsSync(path.join(root, 'packages/cli/package.json'))
   ) {
     return root;
@@ -50,7 +50,7 @@ export const monorepoCheckout = (): string | undefined => {
   return undefined;
 };
 
-export const readSourceStamp = (): SourceStamp | undefined => {
+const readSourceStamp = (): SourceStamp | undefined => {
   try {
     // SAFETY: lib/source.json is written by scripts/stamp-source.mjs as {cliVersion, url, sha?}; every field is optional here
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- JSON.parse returns any; see SAFETY above
@@ -59,6 +59,31 @@ export const readSourceStamp = (): SourceStamp | undefined => {
     // No stamp (dev build or unbuilt checkout): resolveSource falls back to the release tag.
     return undefined;
   }
+};
+
+/**
+ * Where a CLI outside the monorepo clones from: --checkout, else the stamped
+ * commit, else the release tag of its own version (or main without one).
+ */
+export const sourceFromStamp = (stamp: SourceStamp | undefined, version?: string, checkout?: string): SourceSpec => {
+  const url = stamp?.url ?? monorepoUrl;
+
+  if (nonEmpty(checkout)) {
+    return { source: url, ref: checkout, origin: 'flag' };
+  }
+
+  if (nonEmpty(stamp?.sha)) {
+    return { source: url, ref: stamp.sha, origin: 'stamp' };
+  }
+
+  const ref = nonEmpty(version) ? `v${version}` : 'main';
+
+  return {
+    source: url,
+    ref,
+    origin: 'tag',
+    warning: `this build of @repo/cli carries no source commit (lib/source.json); scaffolding from ${ref} instead`,
+  };
 };
 
 /**
@@ -82,26 +107,7 @@ export const resolveSource = (flags: { source?: string; checkout?: string } = {}
     return { source: checkout, ref: flags.checkout ?? 'HEAD', origin: 'monorepo' };
   }
 
-  const stamp = readSourceStamp();
-  const url = stamp?.url ?? monorepoUrl;
-
-  if (nonEmpty(flags.checkout)) {
-    return { source: url, ref: flags.checkout, origin: 'flag' };
-  }
-
-  if (nonEmpty(stamp?.sha)) {
-    return { source: url, ref: stamp.sha, origin: 'stamp' };
-  }
-
-  const version = cliVersion();
-  const ref = nonEmpty(version) ? `v${version}` : 'main';
-
-  return {
-    source: url,
-    ref,
-    origin: 'tag',
-    warning: `this build of @repo/cli carries no source commit (lib/source.json); scaffolding from ${ref} instead`,
-  };
+  return sourceFromStamp(readSourceStamp(), cliVersion(), flags.checkout);
 };
 
 export type SourceFailure = 'auth' | 'network' | 'unknown';

@@ -102,88 +102,55 @@ const formatDate = (dateString: string) => {
   return formatted === '' ? dateString : formatted;
 };
 
-// oxlint-disable-next-line eslint/complexity -- one flat label case per filter operator
+type DateFilterDescriber = (value: DateFilterValue, placeholder: string) => string;
+
+/** Label for an operator that names one date; a missing date reads as the placeholder. */
+const datedLabel =
+  (label: (date: string) => string): DateFilterDescriber =>
+  (filter, placeholder) =>
+    filter.value === undefined || filter.value === '' ? placeholder : label(formatDate(filter.value));
+
+const fixedLabel =
+  (label: () => string): DateFilterDescriber =>
+  () =>
+    label();
+
+const DATE_FILTER_DESCRIBERS: Partial<Record<DateFilterOperator, DateFilterDescriber>> = {
+  is: datedLabel((date) => t('Is {{date}}', { date })),
+  isNot: datedLabel((date) => t('Is not {{date}}', { date })),
+  isBefore: datedLabel((date) => t('Before {{date}}', { date })),
+  isAfter: datedLabel((date) => t('After {{date}}', { date })),
+  isOnOrBefore: datedLabel((date) => t('On or before {{date}}', { date })),
+  isOnOrAfter: datedLabel((date) => t('On or after {{date}}', { date })),
+  isBetween: ({ values }, placeholder) =>
+    values
+      ? t('{{start}} - {{end}}', {
+          start: formatDate(values[0]),
+          end: formatDate(values[1]),
+        })
+      : placeholder,
+  isToday: fixedLabel(() => t('Today')),
+  isYesterday: fixedLabel(() => t('Yesterday')),
+  isTomorrow: fixedLabel(() => t('Tomorrow')),
+  isThisWeek: fixedLabel(() => t('This week')),
+  isLastWeek: fixedLabel(() => t('Last week')),
+  isNextWeek: fixedLabel(() => t('Next week')),
+  isThisMonth: fixedLabel(() => t('This month')),
+  isLastMonth: fixedLabel(() => t('Last month')),
+  isNextMonth: fixedLabel(() => t('Next month')),
+  isThisYear: fixedLabel(() => t('This year')),
+  isLastYear: fixedLabel(() => t('Last year')),
+  isNextYear: fixedLabel(() => t('Next year')),
+  isEmpty: fixedLabel(() => t('Is empty')),
+  isNotEmpty: fixedLabel(() => t('Is not empty')),
+};
+
 const describeDateFilter = (value: DateFilterValue | undefined, placeholder: string) => {
   if (!value) {
     return placeholder;
   }
-
-  const withDate = (label: (date: string) => string) =>
-    value.value !== undefined && value.value !== '' ? label(formatDate(value.value)) : placeholder;
-
-  switch (value.operator) {
-    case 'is': {
-      return withDate((date) => t('Is {{date}}', { date }));
-    }
-    case 'isNot': {
-      return withDate((date) => t('Is not {{date}}', { date }));
-    }
-    case 'isBefore': {
-      return withDate((date) => t('Before {{date}}', { date }));
-    }
-    case 'isAfter': {
-      return withDate((date) => t('After {{date}}', { date }));
-    }
-    case 'isOnOrBefore': {
-      return withDate((date) => t('On or before {{date}}', { date }));
-    }
-    case 'isOnOrAfter': {
-      return withDate((date) => t('On or after {{date}}', { date }));
-    }
-    case 'isBetween': {
-      return value.values
-        ? t('{{start}} - {{end}}', {
-            start: formatDate(value.values[0]),
-            end: formatDate(value.values[1]),
-          })
-        : placeholder;
-    }
-    case 'isToday': {
-      return t('Today');
-    }
-    case 'isYesterday': {
-      return t('Yesterday');
-    }
-    case 'isTomorrow': {
-      return t('Tomorrow');
-    }
-    case 'isThisWeek': {
-      return t('This week');
-    }
-    case 'isLastWeek': {
-      return t('Last week');
-    }
-    case 'isNextWeek': {
-      return t('Next week');
-    }
-    case 'isThisMonth': {
-      return t('This month');
-    }
-    case 'isLastMonth': {
-      return t('Last month');
-    }
-    case 'isNextMonth': {
-      return t('Next month');
-    }
-    case 'isThisYear': {
-      return t('This year');
-    }
-    case 'isLastYear': {
-      return t('Last year');
-    }
-    case 'isNextYear': {
-      return t('Next year');
-    }
-    case 'isEmpty': {
-      return t('Is empty');
-    }
-    case 'isNotEmpty': {
-      return t('Is not empty');
-    }
-    default: {
-      return placeholder;
-    }
-  }
+  const describe = DATE_FILTER_DESCRIBERS[value.operator];
+  return describe ? describe(value, placeholder) : placeholder;
 };
 
 // Built-in date presets
@@ -260,6 +227,83 @@ export interface DateFilterRange {
   end: Date | null;
 }
 
+interface DateWindow {
+  start: Date;
+  end: Date;
+}
+
+const emptyRange = (): DateFilterRange => ({ start: null, end: null });
+
+const dayWindow = (today: Date, offsetDays: number): DateWindow => {
+  const day = new Date(today);
+  day.setDate(day.getDate() + offsetDays);
+  return { start: day, end: endOfDay(day) };
+};
+
+const weekWindow = (today: Date, offsetWeeks: number): DateWindow => {
+  // Same week boundaries as applyDateFilter: weeks start on Sunday.
+  const weekStart = new Date(today);
+  weekStart.setDate(today.getDate() - today.getDay() + offsetWeeks * 7);
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekStart.getDate() + 6);
+  return { start: weekStart, end: endOfDay(weekEnd) };
+};
+
+const monthWindow = (today: Date, offsetMonths: number): DateWindow => {
+  const start = new Date(today.getFullYear(), today.getMonth() + offsetMonths, 1);
+  const end = new Date(today.getFullYear(), today.getMonth() + offsetMonths + 1, 0);
+  return { start, end: endOfDay(end) };
+};
+
+const yearWindow = (today: Date, offsetYears: number): DateWindow => {
+  const start = new Date(today.getFullYear() + offsetYears, 0, 1);
+  const end = new Date(today.getFullYear() + offsetYears, 11, 31);
+  return { start, end: endOfDay(end) };
+};
+
+interface DateFilterContext {
+  today: Date;
+  value?: string;
+  values?: [string, string];
+}
+
+type DateFilterRangeResolver = (ctx: DateFilterContext) => DateFilterRange;
+
+const openEndedAfter: DateFilterRangeResolver = ({ value }) => ({ start: parseCalendarDate(value), end: null });
+const openEndedBefore: DateFilterRangeResolver = ({ value }) => ({ start: null, end: parseCalendarDate(value) });
+const relativeWindow =
+  (window: (today: Date, offset: number) => DateWindow, offset: number): DateFilterRangeResolver =>
+  ({ today }) =>
+    window(today, offset);
+
+// Same day-grid parse applyDateFilter matches on, so the pickers open on the
+// day a date-only comparand names rather than the UTC instant it would be.
+// Negations and emptiness (isNot/isEmpty/isNotEmpty) intentionally have no
+// resolver and share the no-window default.
+const DATE_RANGE_RESOLVERS: Partial<Record<DateFilterOperator, DateFilterRangeResolver>> = {
+  isBetween: ({ values }) => ({ start: parseCalendarDate(values?.[0]), end: parseCalendarDate(values?.[1]) }),
+  is: ({ value }) => {
+    const date = parseCalendarDate(value);
+    return date ? { start: date, end: date } : emptyRange();
+  },
+  isAfter: openEndedAfter,
+  isOnOrAfter: openEndedAfter,
+  isBefore: openEndedBefore,
+  isOnOrBefore: openEndedBefore,
+  isToday: relativeWindow(dayWindow, 0),
+  isYesterday: relativeWindow(dayWindow, -1),
+  isTomorrow: relativeWindow(dayWindow, 1),
+  isThisWeek: relativeWindow(weekWindow, 0),
+  isLastWeek: relativeWindow(weekWindow, -1),
+  isNextWeek: relativeWindow(weekWindow, 1),
+  isThisMonth: relativeWindow(monthWindow, 0),
+  isLastMonth: relativeWindow(monthWindow, -1),
+  isNextMonth: relativeWindow(monthWindow, 1),
+  isThisYear: relativeWindow(yearWindow, 0),
+  isLastYear: relativeWindow(yearWindow, -1),
+  isNextYear: relativeWindow(yearWindow, 1),
+};
+
 /**
  * Resolve the concrete calendar window a DateFilterValue covers, used to
  * populate the custom-range DatePickers (spec tasks 7.2/7.3): presets and
@@ -267,98 +311,16 @@ export interface DateFilterRange {
  * same boundaries applyDateFilter matches on; open-ended operators leave the
  * missing side null; negations/emptiness have no contiguous window.
  */
-// oxlint-disable-next-line eslint/complexity -- one flat case per filter operator; splitting the switch would scatter the window table
 export const resolveDateFilterRange = (
   filterValue: DateFilterValue | undefined,
   now: Date = new Date(),
 ): DateFilterRange => {
   if (!filterValue) {
-    return { start: null, end: null };
+    return emptyRange();
   }
   const { operator, value, values } = filterValue;
-  const today = startOfDay(now);
-  const dayWindow = (offsetDays: number) => {
-    const day = new Date(today);
-    day.setDate(day.getDate() + offsetDays);
-    return { start: day, end: endOfDay(day) };
-  };
-  const weekWindow = (offsetWeeks: number) => {
-    // Same week boundaries as applyDateFilter: weeks start on Sunday.
-    const weekStart = new Date(today);
-    weekStart.setDate(today.getDate() - today.getDay() + offsetWeeks * 7);
-    const weekEnd = new Date(weekStart);
-    weekEnd.setDate(weekStart.getDate() + 6);
-    return { start: weekStart, end: endOfDay(weekEnd) };
-  };
-  const monthWindow = (offsetMonths: number) => {
-    const start = new Date(today.getFullYear(), today.getMonth() + offsetMonths, 1);
-    const end = new Date(today.getFullYear(), today.getMonth() + offsetMonths + 1, 0);
-    return { start, end: endOfDay(end) };
-  };
-  const yearWindow = (offsetYears: number) => {
-    const start = new Date(today.getFullYear() + offsetYears, 0, 1);
-    const end = new Date(today.getFullYear() + offsetYears, 11, 31);
-    return { start, end: endOfDay(end) };
-  };
-  // Same day-grid parse applyDateFilter matches on, so the pickers open on the
-  // day a date-only comparand names rather than the UTC instant it would be.
-  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- negations and emptiness (isNot/isEmpty/isNotEmpty) intentionally share the no-window default
-  switch (operator) {
-    case 'isBetween': {
-      return { start: parseCalendarDate(values?.[0]), end: parseCalendarDate(values?.[1]) };
-    }
-    case 'is': {
-      const date = parseCalendarDate(value);
-      return date ? { start: date, end: date } : { start: null, end: null };
-    }
-    case 'isAfter':
-    case 'isOnOrAfter': {
-      return { start: parseCalendarDate(value), end: null };
-    }
-    case 'isBefore':
-    case 'isOnOrBefore': {
-      return { start: null, end: parseCalendarDate(value) };
-    }
-    case 'isToday': {
-      return dayWindow(0);
-    }
-    case 'isYesterday': {
-      return dayWindow(-1);
-    }
-    case 'isTomorrow': {
-      return dayWindow(1);
-    }
-    case 'isThisWeek': {
-      return weekWindow(0);
-    }
-    case 'isLastWeek': {
-      return weekWindow(-1);
-    }
-    case 'isNextWeek': {
-      return weekWindow(1);
-    }
-    case 'isThisMonth': {
-      return monthWindow(0);
-    }
-    case 'isLastMonth': {
-      return monthWindow(-1);
-    }
-    case 'isNextMonth': {
-      return monthWindow(1);
-    }
-    case 'isThisYear': {
-      return yearWindow(0);
-    }
-    case 'isLastYear': {
-      return yearWindow(-1);
-    }
-    case 'isNextYear': {
-      return yearWindow(1);
-    }
-    default: {
-      return { start: null, end: null };
-    }
-  }
+  const resolve = DATE_RANGE_RESOLVERS[operator];
+  return resolve ? resolve({ today: startOfDay(now), value, values }) : emptyRange();
 };
 
 export const DataTableDateFilter = ({
@@ -636,14 +598,93 @@ export const DataTableDateFilter = ({
   );
 };
 
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+
+type DateFilterMatcher = (itemDate: Date, ctx: DateFilterContext) => boolean;
+
+/** Compares the row date to the parsed comparand; an unusable comparand matches nothing. */
+const compareToValue =
+  (compare: (itemDate: Date, on: Date) => boolean): DateFilterMatcher =>
+  (itemDate, { value }) => {
+    const on = parseCalendarDate(value);
+    return on ? compare(itemDate, on) : false;
+  };
+
+const inWindow =
+  (window: (today: Date, offset: number) => DateWindow, offset: number): DateFilterMatcher =>
+  (itemDate, { today }) => {
+    // Week windows are day-granular like isToday/isThisMonth: the last day
+    // counts in full (endOfDay), not only its first midnight instant.
+    const { start, end } = window(today, offset);
+    return itemDate >= start && itemDate <= end;
+  };
+
+const onDayOffset =
+  (offsetDays: number): DateFilterMatcher =>
+  (itemDate, { today }) => {
+    const day = new Date(today);
+    day.setDate(day.getDate() + offsetDays);
+    return sameDay(itemDate, day);
+  };
+
+const inMonthOffset =
+  (offsetMonths: number): DateFilterMatcher =>
+  (itemDate, { today }) => {
+    const month = new Date(today.getFullYear(), today.getMonth() + offsetMonths);
+    return itemDate.getMonth() === month.getMonth() && itemDate.getFullYear() === month.getFullYear();
+  };
+
+const inYearOffset =
+  (offsetYears: number): DateFilterMatcher =>
+  (itemDate, { today }) =>
+    itemDate.getFullYear() === today.getFullYear() + offsetYears;
+
+// A row reaching a matcher has a value (blank rows return before dispatch), so
+// isEmpty never matches and isNotEmpty always does. An operator without a
+// matcher admits every row.
+const DATE_FILTER_MATCHERS: Partial<Record<DateFilterOperator, DateFilterMatcher>> = {
+  is: compareToValue(sameDay),
+  // An unusable comparand still excludes nothing, as it always did.
+  isNot: (itemDate, { value }) => {
+    if (value === undefined || value === '') {
+      return false;
+    }
+    const on = parseCalendarDate(value);
+    return !on || !sameDay(itemDate, on);
+  },
+  isBefore: compareToValue((itemDate, on) => itemDate < on),
+  isAfter: compareToValue((itemDate, on) => itemDate > on),
+  isOnOrBefore: compareToValue((itemDate, on) => itemDate <= on),
+  isOnOrAfter: compareToValue((itemDate, on) => itemDate >= on),
+  isBetween: (itemDate, { values }) => {
+    const from = parseCalendarDate(values?.[0]);
+    const to = parseCalendarDate(values?.[1]);
+    return from && to ? itemDate >= from && itemDate <= to : false;
+  },
+  isToday: onDayOffset(0),
+  isYesterday: onDayOffset(-1),
+  isTomorrow: onDayOffset(1),
+  isThisWeek: inWindow(weekWindow, 0),
+  isLastWeek: inWindow(weekWindow, -1),
+  isNextWeek: inWindow(weekWindow, 1),
+  isThisMonth: inMonthOffset(0),
+  isLastMonth: inMonthOffset(-1),
+  isNextMonth: inMonthOffset(1),
+  isThisYear: inYearOffset(0),
+  isLastYear: inYearOffset(-1),
+  isNextYear: inYearOffset(1),
+  isEmpty: () => false,
+  isNotEmpty: () => true,
+};
+
 export const applyDateFilter = <T,>(data: T[], columnKey: keyof T, filterValue?: DateFilterValue): T[] => {
   if (!filterValue) {
     return data;
   }
 
   const { operator, value, values } = filterValue;
+  const matches = DATE_FILTER_MATCHERS[operator];
 
-  // oxlint-disable-next-line eslint/complexity, sonarjs/cognitive-complexity -- one flat match case per filter operator
   return data.filter((item) => {
     const itemValue = item[columnKey];
     const hasValue = Boolean(itemValue);
@@ -662,111 +703,10 @@ export const applyDateFilter = <T,>(data: T[], columnKey: keyof T, filterValue?:
     if (!itemDate) {
       return false;
     }
-
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
-    switch (operator) {
-      case 'is': {
-        const on = parseCalendarDate(value);
-        return on ? itemDate.toDateString() === on.toDateString() : false;
-      }
-      case 'isNot': {
-        if (value === undefined || value === '') {
-          return false;
-        }
-        const on = parseCalendarDate(value);
-        // An unusable comparand still excludes nothing, as it always did.
-        return !on || itemDate.toDateString() !== on.toDateString();
-      }
-      case 'isBefore': {
-        const on = parseCalendarDate(value);
-        return on ? itemDate < on : false;
-      }
-      case 'isAfter': {
-        const on = parseCalendarDate(value);
-        return on ? itemDate > on : false;
-      }
-      case 'isOnOrBefore': {
-        const on = parseCalendarDate(value);
-        return on ? itemDate <= on : false;
-      }
-      case 'isOnOrAfter': {
-        const on = parseCalendarDate(value);
-        return on ? itemDate >= on : false;
-      }
-      case 'isBetween': {
-        const from = parseCalendarDate(values?.[0]);
-        const to = parseCalendarDate(values?.[1]);
-        return from && to ? itemDate >= from && itemDate <= to : false;
-      }
-      case 'isToday': {
-        return itemDate.toDateString() === today.toDateString();
-      }
-      case 'isYesterday': {
-        const yesterday = new Date(today);
-        yesterday.setDate(yesterday.getDate() - 1);
-        return itemDate.toDateString() === yesterday.toDateString();
-      }
-      case 'isTomorrow': {
-        const tomorrow = new Date(today);
-        tomorrow.setDate(tomorrow.getDate() + 1);
-        return itemDate.toDateString() === tomorrow.toDateString();
-      }
-      // Week windows are day-granular like isToday/isThisMonth: the last day
-      // counts in full (endOfDay), not only its first midnight instant.
-      case 'isThisWeek': {
-        const weekStart = new Date(today);
-        weekStart.setDate(today.getDate() - today.getDay());
-        const weekEnd = new Date(weekStart);
-        weekEnd.setDate(weekStart.getDate() + 6);
-        return itemDate >= weekStart && itemDate <= endOfDay(weekEnd);
-      }
-      case 'isLastWeek': {
-        const lastWeekStart = new Date(today);
-        lastWeekStart.setDate(today.getDate() - today.getDay() - 7);
-        const lastWeekEnd = new Date(lastWeekStart);
-        lastWeekEnd.setDate(lastWeekStart.getDate() + 6);
-        return itemDate >= lastWeekStart && itemDate <= endOfDay(lastWeekEnd);
-      }
-      case 'isNextWeek': {
-        const nextWeekStart = new Date(today);
-        nextWeekStart.setDate(today.getDate() - today.getDay() + 7);
-        const nextWeekEnd = new Date(nextWeekStart);
-        nextWeekEnd.setDate(nextWeekStart.getDate() + 6);
-        return itemDate >= nextWeekStart && itemDate <= endOfDay(nextWeekEnd);
-      }
-      case 'isThisMonth': {
-        return itemDate.getMonth() === today.getMonth() && itemDate.getFullYear() === today.getFullYear();
-      }
-      case 'isLastMonth': {
-        const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1);
-        return itemDate.getMonth() === lastMonth.getMonth() && itemDate.getFullYear() === lastMonth.getFullYear();
-      }
-      case 'isNextMonth': {
-        const nextMonth = new Date(today.getFullYear(), today.getMonth() + 1);
-        return itemDate.getMonth() === nextMonth.getMonth() && itemDate.getFullYear() === nextMonth.getFullYear();
-      }
-      case 'isThisYear': {
-        return itemDate.getFullYear() === today.getFullYear();
-      }
-      case 'isLastYear': {
-        return itemDate.getFullYear() === today.getFullYear() - 1;
-      }
-      case 'isNextYear': {
-        return itemDate.getFullYear() === today.getFullYear() + 1;
-      }
-      // A row reaching the switch has a value (blank rows returned above).
-      case 'isEmpty': {
-        return false;
-      }
-      case 'isNotEmpty': {
-        return true;
-      }
-      default: {
-        return true;
-      }
+    if (!matches) {
+      return true;
     }
+    return matches(itemDate, { today: startOfDay(new Date()), value, values });
   });
 };
 

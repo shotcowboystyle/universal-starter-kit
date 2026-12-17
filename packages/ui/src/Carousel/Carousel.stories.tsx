@@ -6,6 +6,7 @@ import { Image } from '../images/Image';
 import { Card } from '../surfaces';
 
 import { Carousel } from './index';
+import type { CarouselProps } from './index';
 
 const meta: Meta<typeof Carousel> = {
   title: 'Components/Carousel',
@@ -44,111 +45,57 @@ const SlideContent = ({ index, color, height = 200 }: { index: number; color: st
   </View>
 );
 
+type SlideCarouselProps = Omit<CarouselProps, 'children'> & { slideCount?: number };
+
+/** Four labelled slides in a 400px frame, reporting slide changes to the actions panel. */
+const SlideCarousel = ({ slideCount = 4, ...props }: SlideCarouselProps) => (
+  <View width={400}>
+    <Carousel
+      onSlideChange={action('onSlideChange')}
+      {...props}>
+      {colors.slice(0, slideCount).map((color, i) => (
+        <SlideContent
+          key={color}
+          index={i}
+          color={color}
+        />
+      ))}
+    </Carousel>
+  </View>
+);
+
 export const Default: Story = {
   name: 'Main',
-  render: () => (
-    <View width={400}>
-      <Carousel onSlideChange={action('onSlideChange')}>
-        {colors.slice(0, 4).map((color, i) => (
-          <SlideContent
-            key={color}
-            index={i}
-            color={color}
-          />
-        ))}
-      </Carousel>
-    </View>
-  ),
+  render: () => <SlideCarousel />,
 };
 
 export const WithoutArrows: Story = {
-  render: () => (
-    <View width={400}>
-      <Carousel
-        showArrows={false}
-        onSlideChange={action('onSlideChange')}>
-        {colors.slice(0, 4).map((color, i) => (
-          <SlideContent
-            key={color}
-            index={i}
-            color={color}
-          />
-        ))}
-      </Carousel>
-    </View>
-  ),
+  render: () => <SlideCarousel showArrows={false} />,
 };
 
 export const WithoutDots: Story = {
-  render: () => (
-    <View width={400}>
-      <Carousel
-        showDots={false}
-        onSlideChange={action('onSlideChange')}>
-        {colors.slice(0, 4).map((color, i) => (
-          <SlideContent
-            key={color}
-            index={i}
-            color={color}
-          />
-        ))}
-      </Carousel>
-    </View>
-  ),
+  render: () => <SlideCarousel showDots={false} />,
 };
 
 export const Looping: Story = {
-  render: () => (
-    <View width={400}>
-      <Carousel
-        loop
-        onSlideChange={action('onSlideChange')}>
-        {colors.slice(0, 4).map((color, i) => (
-          <SlideContent
-            key={color}
-            index={i}
-            color={color}
-          />
-        ))}
-      </Carousel>
-    </View>
-  ),
+  render: () => <SlideCarousel loop />,
 };
 
 export const AutoPlay: Story = {
   render: () => (
-    <View width={400}>
-      <Carousel
-        autoPlay={3000}
-        loop
-        onSlideChange={action('onSlideChange')}>
-        {colors.slice(0, 4).map((color, i) => (
-          <SlideContent
-            key={color}
-            index={i}
-            color={color}
-          />
-        ))}
-      </Carousel>
-    </View>
+    <SlideCarousel
+      autoPlay={3000}
+      loop
+    />
   ),
 };
 
 export const InitialSlide: Story = {
   render: () => (
-    <View width={400}>
-      <Carousel
-        initialSlide={2}
-        onSlideChange={action('onSlideChange')}>
-        {colors.slice(0, 5).map((color, i) => (
-          <SlideContent
-            key={color}
-            index={i}
-            color={color}
-          />
-        ))}
-      </Carousel>
-    </View>
+    <SlideCarousel
+      initialSlide={2}
+      slideCount={5}
+    />
   ),
 };
 

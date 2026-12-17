@@ -1,3 +1,6 @@
+import type { KeyboardEvent } from 'react';
+import { isWeb } from 'tamagui';
+
 /**
  * Row-press inner-control isolation (the stopPropagation contract's
  * defensive arm).
@@ -44,7 +47,7 @@ const INTERACTIVE_SELECTOR = [
  * already claim the gesture responder, so a child press never bubbles to
  * the row there.
  */
-export const isInteractiveInnerTarget = (target: EventTarget | null, boundary: EventTarget | null): boolean => {
+const isInteractiveInnerTarget = (target: EventTarget | null, boundary: EventTarget | null): boolean => {
   if (typeof Element === 'undefined') {
     return false;
   }
@@ -66,4 +69,80 @@ export const isInteractiveInnerTarget = (target: EventTarget | null, boundary: E
     node = node.parentElement;
   }
   return false;
+};
+
+export const ROW_PRESS_SELECTOR = '[data-row-press="true"]';
+
+/** The subset of a press event (RN GestureResponderEvent or web mouse event) the row handler reads. */
+export interface RowPressEvent {
+  defaultPrevented?: boolean;
+  target?: unknown;
+  nativeEvent?: { target?: unknown };
+}
+
+/**
+ * True when a row press must NOT activate the row: the event was already
+ * handled, or (web) it began on an inner interactive control.
+ */
+export const shouldIgnoreRowPress = (event: RowPressEvent | undefined): boolean => {
+  if (event?.defaultPrevented === true) {
+    return true;
+  }
+  const targetEl = event?.target ?? event?.nativeEvent?.target;
+  if (isWeb && typeof Element !== 'undefined' && targetEl instanceof Element) {
+    return isInteractiveInnerTarget(targetEl, targetEl.closest(ROW_PRESS_SELECTOR));
+  }
+  return false;
+};
+
+const nextRowIndex = (key: string, currentIdx: number, count: number): number => {
+  if (key === 'Home') {
+    return 0;
+  }
+  if (key === 'End') {
+    return count - 1;
+  }
+  return Math.min(Math.max(currentIdx + (key === 'ArrowDown' ? 1 : -1), 0), count - 1);
+};
+
+/** Roving focus: move focus from `rowEl` to the row `key` (ArrowUp/ArrowDown/Home/End) points at. */
+const focusSiblingPressRow = (rowEl: HTMLElement, key: string): void => {
+  const scope = rowEl.closest('[data-row-press-scope="true"]') ?? rowEl.ownerDocument;
+  const pressRows = [...scope.querySelectorAll<HTMLElement>(ROW_PRESS_SELECTOR)];
+  const currentIdx = pressRows.indexOf(rowEl);
+  if (currentIdx === -1) {
+    return;
+  }
+  pressRows[nextRowIndex(key, currentIdx, pressRows.length)]?.focus();
+};
+
+/**
+ * Keyboard contract of a pressable row (LC-50): Enter AND Space each
+ * synthesize exactly one `activate` (repeat + defaultPrevented guarded);
+ * arrows/Home/End rove focus within the row set. Keys on focused inner
+ * controls belong to those controls.
+ */
+export const handleRowPressKeyDown = (e: KeyboardEvent, activate: () => void): void => {
+  if (e.defaultPrevented || e.target !== e.currentTarget) {
+    return;
+  }
+  const { key } = e;
+  if (key === 'Enter' || key === ' ' || key === 'Spacebar') {
+    // preventDefault stops Space page-scroll; stopPropagation keeps the
+    // container-level keyboard nav (Excel mode) from double-activating the
+    // same physical key.
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) {
+      activate();
+    }
+    return;
+  }
+  if (key === 'ArrowDown' || key === 'ArrowUp' || key === 'Home' || key === 'End') {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.currentTarget instanceof HTMLElement) {
+      focusSiblingPressRow(e.currentTarget, key);
+    }
+  }
 };

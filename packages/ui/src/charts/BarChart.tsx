@@ -2,14 +2,15 @@ import type { YStackProps } from 'tamagui';
 
 import { useTranslation } from '../shared/i18n';
 
-import { chartDatumText, describeChart, describeDatum } from './accessibility';
-import { XAxis, YAxis } from './Axis';
+import { chartDatumText, describeChart } from './accessibility';
+import { YAxis } from './Axis';
+import { CategoryXAxis } from './CategoryXAxis';
 import { ChartDataFrame } from './ChartDataView';
 import { ChartSurface } from './ChartSurface';
-import { computeCartesianPlot, resolveSeriesFills, thinCategories } from './compose-chart';
-import { createBandScale, createLinearScale, formatChartValue, getLinearTicks, valueDomain } from './math';
+import { datumEventProps, resolveCartesianPlot, resolveSeriesFills } from './compose-chart';
+import { createBandScale, createLinearScale, formatChartValue, valueDomain } from './math';
 import { BarSeries } from './series';
-import type { ChartDatum, ChartDatumEvents } from './types';
+import type { ChartDatum, ChartDatumEvents, ChartSize } from './types';
 import { useChartTheme } from './use-chart-theme';
 
 export interface BarChartProps extends ChartDatumEvents, Omit<YStackProps, 'children' | 'width' | 'height'> {
@@ -46,36 +47,122 @@ export interface BarChartProps extends ChartDatumEvents, Omit<YStackProps, 'chil
   domain?: [number, number];
 }
 
+interface BarPlotProps {
+  size: ChartSize;
+  data: ChartDatum[];
+  domainProp: [number, number] | undefined;
+  yTicks: number;
+  showXAxis: boolean;
+  showYAxis: boolean;
+  showGrid: boolean;
+  format: (value: number) => string;
+  fontSize: number;
+  fills: string[];
+  datumProps: ReturnType<typeof datumEventProps>;
+}
+
+const BarPlot = ({
+  size,
+  data,
+  domainProp,
+  yTicks,
+  showXAxis,
+  showYAxis,
+  showGrid,
+  format,
+  fontSize,
+  fills,
+  datumProps,
+}: BarPlotProps) => {
+  const domain = domainProp ?? valueDomain(data.map((datum) => datum.value));
+  // Explicit domains stay literal (nice: false) so a shared 0–255
+  // scale does not drift to 0–260. Auto domains still nice for ticks.
+  const nice = domainProp ? false : undefined;
+  const plot = resolveCartesianPlot({
+    size,
+    domain,
+    nice,
+    yTicks,
+    showXAxis,
+    showYAxis,
+    format,
+    fontSize,
+    count: data.length,
+  });
+  if (!plot) {
+    return null;
+  }
+  const xScale = createBandScale({
+    domain: data.map((datum) => datum.label),
+    range: [plot.x, plot.x + plot.width],
+  });
+  const yScale = createLinearScale({
+    domain,
+    range: [plot.y + plot.height, plot.y],
+    nice,
+  });
+  return (
+    <>
+      {showYAxis || showGrid ? (
+        <YAxis
+          plot={plot}
+          scale={yScale}
+          ticks={yTicks}
+          tickFormat={(value) => format(value)}
+          showLabels={showYAxis}
+          showGrid={showGrid}
+        />
+      ) : null}
+      <BarSeries
+        data={data}
+        xScale={xScale}
+        yScale={yScale}
+        plot={plot}
+        fills={fills}
+        {...datumProps}
+      />
+      {showXAxis ? (
+        <CategoryXAxis
+          plot={plot}
+          scale={xScale}
+          data={data}
+        />
+      ) : null}
+    </>
+  );
+};
+
 /**
  * Categorical bar chart: d3 band/linear scales, zero-based value axis,
  * knob-driven chrome, palette-driven marks, 44px column hit targets.
  */
-export const BarChart = ({
-  data,
-  height = 200,
-  width,
-  categorical = false,
-  color,
-  colors,
-  showXAxis = true,
-  showYAxis = true,
-  showGrid = true,
-  yTicks = 4,
-  valueFormatter,
-  title,
-  label,
-  domain: domainProp,
-  onDatumPress,
-  onDatumHoverIn,
-  onDatumHoverOut,
-  ...stackProps
-}: BarChartProps) => {
+export const BarChart = (allProps: BarChartProps) => {
+  const {
+    data,
+    height = 200,
+    width,
+    categorical = false,
+    color,
+    colors,
+    showXAxis = true,
+    showYAxis = true,
+    showGrid = true,
+    yTicks = 4,
+    valueFormatter,
+    title,
+    label,
+    domain: domainProp,
+    onDatumPress,
+    onDatumHoverIn,
+    onDatumHoverOut,
+    ...stackProps
+  } = allProps;
   const { t } = useTranslation();
   const { palette, labelFontSize } = useChartTheme();
   const fills = resolveSeriesFills(data, palette, { color, colors, categorical });
   const format = valueFormatter ?? formatChartValue;
   const ariaLabel = label ?? describeChart({ typeLabel: t('Bar chart'), title, data, formatValue: valueFormatter });
-  const interactive = onDatumPress !== undefined || onDatumHoverIn !== undefined || onDatumHoverOut !== undefined;
+  const datumProps = datumEventProps({ onDatumPress, onDatumHoverIn, onDatumHoverOut }, valueFormatter);
 
   return (
     <ChartDataFrame
@@ -95,70 +182,21 @@ export const BarChart = ({
         height={height}
         width={width}
         {...stackProps}>
-        {(size) => {
-          const domain = domainProp ?? valueDomain(data.map((datum) => datum.value));
-          // Explicit domains stay literal (nice: false) so a shared 0–255
-          // scale does not drift to 0–260. Auto domains still nice for ticks.
-          const nice = domainProp ? false : undefined;
-          // Ticks come from the domain alone, so the margin scale needs no
-          // meaningful range yet — the plot rectangle depends on label widths.
-          const marginScale = createLinearScale({ domain, range: [0, 1], nice });
-          const tickValues = getLinearTicks(marginScale, yTicks);
-          const plot = computeCartesianPlot(size, {
-            showXAxis,
-            showYAxis,
-            yTickLabels: tickValues.map((value) => format(value)),
-            fontSize: labelFontSize,
-          });
-          if (plot.width <= 0 || plot.height <= 0 || data.length === 0) {
-            return null;
-          }
-          const xScale = createBandScale({
-            domain: data.map((datum) => datum.label),
-            range: [plot.x, plot.x + plot.width],
-          });
-          const yScale = createLinearScale({
-            domain,
-            range: [plot.y + plot.height, plot.y],
-            nice,
-          });
-          return (
-            <>
-              {showYAxis || showGrid ? (
-                <YAxis
-                  plot={plot}
-                  scale={yScale}
-                  ticks={yTicks}
-                  tickFormat={(value) => format(value)}
-                  showLabels={showYAxis}
-                  showGrid={showGrid}
-                />
-              ) : null}
-              <BarSeries
-                data={data}
-                xScale={xScale}
-                yScale={yScale}
-                plot={plot}
-                fills={fills}
-                onDatumPress={onDatumPress}
-                onDatumHoverIn={onDatumHoverIn}
-                onDatumHoverOut={onDatumHoverOut}
-                datumLabel={interactive ? (datum) => describeDatum({ datum, formatValue: valueFormatter }) : undefined}
-              />
-              {showXAxis ? (
-                <XAxis
-                  plot={plot}
-                  scale={xScale}
-                  tickValues={thinCategories(
-                    data.map((datum) => datum.label),
-                    plot.width,
-                    labelFontSize,
-                  )}
-                />
-              ) : null}
-            </>
-          );
-        }}
+        {(size) => (
+          <BarPlot
+            size={size}
+            data={data}
+            domainProp={domainProp}
+            yTicks={yTicks}
+            showXAxis={showXAxis}
+            showYAxis={showYAxis}
+            showGrid={showGrid}
+            format={format}
+            fontSize={labelFontSize}
+            fills={fills}
+            datumProps={datumProps}
+          />
+        )}
       </ChartSurface>
     </ChartDataFrame>
   );

@@ -2,20 +2,22 @@ import { CaretDownIcon, GlobeIcon } from '@phosphor-icons/react';
 import { useTouchSurface, ensureCompositeFocusRing, useGlyphColor, sizeRecipeForToken } from '@repo/theme';
 import type { KnobProps } from '@repo/theme';
 import type { DeepKeys, DeepValue } from '@tanstack/form-core';
-import type { ComponentProps, FocusEventHandler, ReactNode } from 'react';
+import type { ComponentProps, FocusEventHandler, ReactNode, RefObject } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { TamaguiElement, Input, SizeTokens } from 'tamagui';
-import { isWeb, useProps, Text, View, XStack } from 'tamagui';
+import { isWeb, Text, View, XStack } from 'tamagui';
 
 import { Field, FieldLayout } from '../../FieldLayout';
-import type { FieldLayoutProps, FormFieldProps } from '../../FieldLayout';
+import type { FieldLayoutProps } from '../../FieldLayout';
+import type { TanstackFieldProps } from '../../form-field-props';
 import { Input as InputParts } from '../../InputParts';
 import { formButtonColors, formCommonColors } from '../../shared/color-ramps';
 import { t } from '../../shared/t';
 import { useIsInTableCell } from '../../shared/table-cell-context';
-import { getFieldError, mergeFieldHandler, useFormField, useResolvedValidators } from '../../shared/utils';
+import { useBoundField } from '../../shared/use-bound-field';
+import { getFieldError, mergeFieldHandler } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
-import type { SimpleFieldApi, Validator, FieldComponentProps } from '../../types';
+import type { SimpleFieldApi, Validator } from '../../types';
 import { Combobox } from '../Combobox';
 
 import { dialCodes } from './dial-codes';
@@ -71,24 +73,16 @@ export type PhoneInputProps<
   TFieldValidator extends Validator<DeepValue<TParentData, TName>> = undefined,
   TFormValidator extends Validator<TParentData> = undefined,
   TData extends DeepValue<TParentData, TName> = DeepValue<TParentData, TName>,
-> = Omit<
-  FormFieldProps<TParentData, TName, TFieldValidator, TFormValidator, TData>,
-  'children' | 'field' | 'onChange'
-> &
-  Partial<
-    Omit<FieldComponentProps<TParentData, TName, TFieldValidator, TFormValidator, TData>, 'children' | 'validators'>
-  > & {
-    validators?: Parameters<typeof useResolvedValidators>[1];
-    readOnly?: boolean;
-    defaultCountry?: string;
-    showFlags?: boolean;
-    placeholder?: string;
-    inputProps?: Omit<ComponentProps<typeof Input>, 'value' | 'onChangeText' | 'ref'>;
-    value?: string;
-    onChange?: (value: string) => void;
-    skeleton?: boolean;
-    compact?: boolean;
-  };
+> = TanstackFieldProps<TParentData, TName, TFieldValidator, TFormValidator, TData> & {
+  defaultCountry?: string;
+  showFlags?: boolean;
+  placeholder?: string;
+  inputProps?: Omit<ComponentProps<typeof Input>, 'value' | 'onChangeText' | 'ref'>;
+  value?: string;
+  onChange?: (value: string) => void;
+  skeleton?: boolean;
+  compact?: boolean;
+};
 
 interface PhoneInputFieldRendererProps<TData> {
   field: SimpleFieldApi<TData>;
@@ -312,58 +306,32 @@ const PhoneInputSkeleton = ({
   );
 };
 
-export const PhoneInput = <
-  TParentData,
-  TName extends DeepKeys<TParentData>,
-  TFieldValidator extends Validator<DeepValue<TParentData, TName>> = undefined,
-  TFormValidator extends Validator<TParentData> = undefined,
-  TData extends DeepValue<TParentData, TName> = DeepValue<TParentData, TName>,
->(
-  props: PhoneInputProps<TParentData, TName, TFieldValidator, TFormValidator, TData>,
-) => {
-  const {
-    defaultValue,
-    form,
-    inputProps,
-    defaultCountry = 'US',
-    showFlags = true,
-    placeholder: placeholderProp,
-    mode,
-    name,
-    preserveValue,
-    validators,
-    disabled,
-    readOnly,
-    label,
-    labelProps,
-    error: errorProp,
-    helperText,
-    required,
-    size,
-    onBlur,
-    onChange,
-    value: valueProp,
-    skeleton,
-    compact,
-    id: idProp,
-  } = useProps(props);
+interface PhoneStateInput {
+  valueProp: string | null | undefined;
+  defaultValue: unknown;
+  defaultCountry: string;
+  onChange: ((value: string) => void) | undefined;
+  isFormBound: boolean;
+  disabled: boolean | undefined;
+  readOnly: boolean | undefined;
+}
 
-  const { resolvedForm, knobProps, id } = useFormField({ form, id: idProp, compact });
-  const resolvedValidators = useResolvedValidators(required, validators, label, name);
-  const inTableCell = useIsInTableCell();
-  const countryOptions = useMemo(() => getCountryOptions(), []);
-  const sizeToken = String(size ?? '') || knobProps.sizeToken;
-  const flagSize = flagSizeForToken(sizeToken);
-  const caretSize = caretSizeForToken(sizeToken);
-  const glyphColor = useGlyphColor();
-
+/** Region + national-number state, the standalone onChange emit, caret preservation and the edit handlers. */
+const usePhoneState = ({
+  valueProp,
+  defaultValue,
+  defaultCountry,
+  onChange,
+  isFormBound,
+  disabled,
+  readOnly,
+}: PhoneStateInput) => {
   const seed = valueProp ?? stringOrEmpty(defaultValue);
   const initial = parsePhone(seed, defaultCountry);
   const [regionCode, setRegionCode] = useState(initial.region);
   const [national, setNational] = useState(initial.national);
   const serialized = toE164(regionCode, national);
   const display = formatNational(regionCode, national);
-  const placeholder = placeholderProp ?? examplePlaceholder(regionCode);
 
   const areaRef = useRef<TamaguiElement | null>(null);
   const pendingCaretDigits = useRef<number | null>(null);
@@ -395,7 +363,6 @@ export const PhoneInput = <
   useLayoutEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
-  const isFormBound = resolvedForm != null && name != null && name !== '';
   const standaloneSyncedRef = useRef(serialized);
   useEffect(() => {
     if (isFormBound) {
@@ -405,6 +372,7 @@ export const PhoneInput = <
       return;
     }
     standaloneSyncedRef.current = serialized;
+    // oxlint-disable-next-line react-doctor/no-pass-live-state-to-parent -- standalone onChange is the component's public callback, fired once per serialized change
     onChangeRef.current?.(serialized);
   }, [serialized, isFormBound]);
 
@@ -448,14 +416,120 @@ export const PhoneInput = <
     setRegionCode(next);
   };
 
-  if (isWeb) {
-    ensureCompositeFocusRing();
-    ensurePhoneInputCss();
-  }
+  return { regionCode, display, serialized, areaRef, hydrate, handlePhoneChange, handleRegionChange };
+};
 
-  const isInert = disabled === true || readOnly === true;
+type CountryTriggerStyle = Omit<ComponentProps<typeof CountryTrigger>, 'code' | 'disabled'>;
 
-  const renderPhoneRow = (hasError = false) => (
+interface CountrySelectorProps {
+  readOnly: boolean | undefined;
+  isInert: boolean;
+  inTableCell: boolean;
+  countryOptions: ComponentProps<typeof Combobox>['options'];
+  regionCode: string;
+  onRegionChange: (next: string) => void;
+  disabled: boolean | undefined;
+  trigger: CountryTriggerStyle;
+}
+
+/** Country code combobox (plus the divider outside table cells). */
+const CountrySelector = (props: CountrySelectorProps) => {
+  const { readOnly, isInert, inTableCell, countryOptions, regionCode, onRegionChange, disabled, trigger } = props;
+  // Letter (fuzz RULE): closed country trigger paints 23px; segment radius is 0/9/9/0. Box keeps the 44 press floor. Do not retune those onto size/radius knobs.
+  return (
+    <View
+      data-focus-skip
+      flexDirection="row"
+      alignItems="stretch"
+      flexGrow={0}
+      flexShrink={0}
+      gap="$1.5"
+      {...(readOnly ? { pointerEvents: 'none' as const } : undefined)}>
+      <Combobox
+        triggerSizing="content"
+        options={countryOptions}
+        value={regionCode}
+        onChange={(val) => {
+          onRegionChange(Array.isArray(val) ? (val[0] ?? '') : val);
+        }}
+        searchPlaceholder={t('Search countries...')}
+        emptyMessage={t('No countries found.')}
+        popoverWidth={320}
+        tabIndex={isInert ? -1 : 0}
+        disabled={isInert}
+        aria-label={t('Country code')}
+        // oxlint-disable-next-line react/no-unstable-nested-components -- Combobox `trigger` is a render prop invoked with the selection, not a component type
+        trigger={(selected) => (
+          <CountryTrigger
+            code={(Array.isArray(selected) ? selected[0] : selected)?.value ?? regionCode}
+            disabled={disabled}
+            {...trigger}
+          />
+        )}
+      />
+      {inTableCell ? null : (
+        <View
+          alignSelf="stretch"
+          paddingVertical="$1.5">
+          <View
+            data-testid="phone-divider"
+            width={1}
+            flexGrow={1}
+            backgroundColor={formCommonColors.divider}
+          />
+        </View>
+      )}
+    </View>
+  );
+};
+
+interface PhoneRowProps {
+  hasError: boolean;
+  disabled: boolean | undefined;
+  readOnly: boolean | undefined;
+  required: boolean | undefined;
+  isInert: boolean;
+  inTableCell: boolean;
+  countryOptions: ComponentProps<typeof Combobox>['options'];
+  regionCode: string;
+  onRegionChange: (next: string) => void;
+  showFlags: boolean;
+  flagSize: number;
+  caretSize: number;
+  glyphColor: string;
+  knobProps: ComponentProps<typeof CountryTrigger>['knobProps'];
+  areaRef: RefObject<TamaguiElement | null>;
+  id: string | undefined;
+  display: string;
+  onPhoneChange: (text: string) => void;
+  placeholder: string;
+  inputProps: PhoneInputProps<never, never>['inputProps'];
+}
+
+const PhoneRow = (componentProps: PhoneRowProps) => {
+  const {
+    hasError,
+    disabled,
+    readOnly,
+    required,
+    isInert,
+    inTableCell,
+    countryOptions,
+    regionCode,
+    onRegionChange,
+    showFlags,
+    flagSize,
+    caretSize,
+    glyphColor,
+    knobProps,
+    areaRef,
+    id,
+    display,
+    onPhoneChange,
+    placeholder,
+    inputProps,
+  } = componentProps;
+  return (
     <InputParts.Box
       disabled={disabled}
       data-testid="phone-box"
@@ -465,55 +539,16 @@ export const PhoneInput = <
           }
         : undefined)}>
       <InputParts.Section>
-        {/* Letter (fuzz RULE): closed country trigger paints 23px; segment radius is 0/9/9/0. Box keeps the 44 press floor. Do not retune those onto size/radius knobs. */}
-        <View
-          data-focus-skip
-          flexDirection="row"
-          alignItems="stretch"
-          flexGrow={0}
-          flexShrink={0}
-          gap="$1.5"
-          {...(readOnly ? { pointerEvents: 'none' as const } : undefined)}>
-          <Combobox
-            triggerSizing="content"
-            options={countryOptions}
-            value={regionCode}
-            onChange={(val) => {
-              handleRegionChange(Array.isArray(val) ? (val[0] ?? '') : val);
-            }}
-            searchPlaceholder={t('Search countries...')}
-            emptyMessage={t('No countries found.')}
-            popoverWidth={320}
-            tabIndex={isInert ? -1 : 0}
-            disabled={isInert}
-            aria-label={t('Country code')}
-            // oxlint-disable-next-line react/no-unstable-nested-components -- Combobox `trigger` is a render prop invoked with the selection, not a component type
-            trigger={(selected) => (
-              <CountryTrigger
-                code={(Array.isArray(selected) ? selected[0] : selected)?.value ?? regionCode}
-                disabled={disabled}
-                showFlags={showFlags}
-                flagSize={flagSize}
-                caretSize={caretSize}
-                glyphColor={glyphColor}
-                knobProps={knobProps}
-                inTableCell={inTableCell}
-              />
-            )}
-          />
-          {inTableCell ? null : (
-            <View
-              alignSelf="stretch"
-              paddingVertical="$1.5">
-              <View
-                data-testid="phone-divider"
-                width={1}
-                flexGrow={1}
-                backgroundColor={formCommonColors.divider}
-              />
-            </View>
-          )}
-        </View>
+        <CountrySelector
+          readOnly={readOnly}
+          isInert={isInert}
+          inTableCell={inTableCell}
+          countryOptions={countryOptions}
+          regionCode={regionCode}
+          onRegionChange={onRegionChange}
+          disabled={disabled}
+          trigger={{ showFlags, flagSize, caretSize, glyphColor, knobProps, inTableCell }}
+        />
       </InputParts.Section>
       <InputParts.Section>
         <InputParts.Area
@@ -523,7 +558,7 @@ export const PhoneInput = <
           autoComplete="tel"
           inputMode="tel"
           value={display}
-          onChangeText={handlePhoneChange}
+          onChangeText={onPhoneChange}
           placeholder={placeholder}
           disabled={disabled}
           {...(readOnly ? { readOnly: true } : {})}
@@ -539,6 +574,93 @@ export const PhoneInput = <
         />
       </InputParts.Section>
     </InputParts.Box>
+  );
+};
+
+export const PhoneInput = <
+  TParentData,
+  TName extends DeepKeys<TParentData>,
+  TFieldValidator extends Validator<DeepValue<TParentData, TName>> = undefined,
+  TFormValidator extends Validator<TParentData> = undefined,
+  TData extends DeepValue<TParentData, TName> = DeepValue<TParentData, TName>,
+>(
+  props: PhoneInputProps<TParentData, TName, TFieldValidator, TFormValidator, TData>,
+) => {
+  const {
+    defaultValue,
+    inputProps,
+    defaultCountry = 'US',
+    showFlags = true,
+    placeholder: placeholderProp,
+    mode,
+    name,
+    preserveValue,
+    disabled,
+    readOnly,
+    label,
+    labelProps,
+    error: errorProp,
+    helperText,
+    required,
+    size,
+    onBlur,
+    onChange,
+    value: valueProp,
+    skeleton,
+    resolvedForm,
+    knobProps,
+    id,
+    resolvedValidators,
+  } = useBoundField(props);
+  const inTableCell = useIsInTableCell();
+  const countryOptions = useMemo(() => getCountryOptions(), []);
+  const sizeToken = String(size ?? '') || knobProps.sizeToken;
+  const flagSize = flagSizeForToken(sizeToken);
+  const caretSize = caretSizeForToken(sizeToken);
+  const glyphColor = useGlyphColor();
+
+  const isFormBound = resolvedForm != null && name != null && name !== '';
+  const { regionCode, display, serialized, areaRef, hydrate, handlePhoneChange, handleRegionChange } = usePhoneState({
+    valueProp,
+    defaultValue,
+    defaultCountry,
+    onChange,
+    isFormBound,
+    disabled,
+    readOnly,
+  });
+  const placeholder = placeholderProp ?? examplePlaceholder(regionCode);
+
+  if (isWeb) {
+    ensureCompositeFocusRing();
+    ensurePhoneInputCss();
+  }
+
+  const isInert = disabled === true || readOnly === true;
+
+  const renderPhoneRow = (hasError = false) => (
+    <PhoneRow
+      hasError={hasError}
+      disabled={disabled}
+      readOnly={readOnly}
+      required={required}
+      isInert={isInert}
+      inTableCell={inTableCell}
+      countryOptions={countryOptions}
+      regionCode={regionCode}
+      onRegionChange={handleRegionChange}
+      showFlags={showFlags}
+      flagSize={flagSize}
+      caretSize={caretSize}
+      glyphColor={glyphColor}
+      knobProps={knobProps}
+      areaRef={areaRef}
+      id={id}
+      display={display}
+      onPhoneChange={handlePhoneChange}
+      placeholder={placeholder}
+      inputProps={inputProps}
+    />
   );
 
   if (skeleton) {

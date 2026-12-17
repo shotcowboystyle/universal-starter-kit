@@ -15,15 +15,18 @@
  * footer stays within the two-action budget (LC-31).
  */
 
-import { Button, FieldDisplay, FloatingPanel } from '@repo/forms';
+import { FieldDisplay, FloatingPanel } from '@repo/forms';
 import type { FieldDisplayProps, FieldDisplayType } from '@repo/forms';
 import { TableCellContext } from '@repo/table-primitives';
 import { useResolvedKnobs } from '@repo/theme';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
-import { Text, View, XStack, YStack, isWeb } from 'tamagui';
+import { useEffect } from 'react';
+import type { ReactNode, RefObject } from 'react';
+import { Text, View, YStack, isWeb } from 'tamagui';
 
 import { t } from '../../shared/t';
+
+import { CellModalFooter } from './CellModalFooter';
+import { useCellDraftSession } from './use-cell-draft-session';
 
 export interface CellModalEditorProps<T> {
   field: FieldDisplayType;
@@ -51,68 +54,12 @@ export interface CellModalEditorProps<T> {
 // The panel is not a table cell: restores full field chrome inside it.
 const OUT_OF_CELL_CONTEXT = { inTableCell: false };
 
-export const CellModalEditor = <T,>({
-  field,
-  value,
-  fieldProps,
-  disabled,
-  readOnly,
-  onCommit,
-  children,
-  title,
-  label,
-}: CellModalEditorProps<T>) => {
-  const { knobProps } = useResolvedKnobs();
-  const [open, setOpen] = useState(false);
-  // Draft session: exists only while the panel is open, seeded from the
-  // committed value so the editor starts at the cell's current value
-  // (Axiom 11 VALUE IS DATA).
-  const [draft, setDraft] = useState<{ value: T } | null>(null);
-  const draftRef = useRef(draft);
-  // oxlint-disable-next-line react/refs -- latest-value ref: close handlers read the current draft synchronously
-  draftRef.current = draft;
-  const valueRef = useRef(value);
-  // oxlint-disable-next-line react/refs -- latest-value ref: open/close handlers read the current committed value synchronously
-  valueRef.current = value;
-  const onCommitRef = useRef(onCommit);
-  // oxlint-disable-next-line react/refs -- latest-callback ref: keeps handleOpenChange stable while calling the current onCommit
-  onCommitRef.current = onCommit;
-  // Escape / Cancel flag the close as a discard before onOpenChange(false)
-  // lands; every other close path (Done, outside click) commits.
-  const discardRef = useRef(false);
+const ACTIVATION_KEYS = new Set(['Enter', ' ']);
 
-  const handleOpen = useCallback(() => {
-    if (disabled || readOnly) {
-      return;
-    }
-    discardRef.current = false;
-    const seeded = { value: valueRef.current };
-    draftRef.current = seeded;
-    setDraft(seeded);
-    setOpen(true);
-  }, [disabled, readOnly]);
-
-  const handleOpenChange = useCallback(
-    (next: boolean) => {
-      if (next) {
-        handleOpen();
-        return;
-      }
-      const active = draftRef.current;
-      if (!discardRef.current && active && !Object.is(active.value, valueRef.current)) {
-        onCommitRef.current(active.value);
-      }
-      discardRef.current = false;
-      draftRef.current = null;
-      setDraft(null);
-      setOpen(false);
-    },
-    [handleOpen],
-  );
-
-  // FloatingPanel reports every close as onOpenChange(false). Escape is a
-  // dismissal, not a confirm, so it is flagged in the capture phase, before
-  // the panel's own Escape listener closes it.
+// FloatingPanel reports every close as onOpenChange(false). Escape is a
+// dismissal, not a confirm, so it is flagged in the capture phase, before
+// the panel's own Escape listener closes it.
+const useEscapeDiscard = (open: boolean, discardRef: RefObject<boolean>) => {
   useEffect(() => {
     if (!open || !isWeb || typeof document === 'undefined') {
       // oxlint-disable-next-line unicorn/no-useless-undefined -- the effect returns a cleanup on other paths; a bare return trips consistent-return
@@ -127,51 +74,62 @@ export const CellModalEditor = <T,>({
     return () => {
       document.removeEventListener('keydown', flagEscape, true);
     };
-  }, [open]);
+  }, [open, discardRef]);
+};
 
-  const handleCancel = useCallback(() => {
-    discardRef.current = true;
-    handleOpenChange(false);
-  }, [handleOpenChange]);
+interface ModalCellTriggerProps {
+  field: FieldDisplayType;
+  value: unknown;
+  fieldProps?: FieldDisplayProps['fieldProps'];
+  label?: string;
+  open: boolean;
+  disabled?: boolean;
+  /** `disabled ?? readOnly`: the trigger neither opens nor shows pointer affordances. */
+  locked?: boolean;
+  onActivate: () => void;
+}
 
-  const handleDraftChange = useCallback((next: T) => {
-    draftRef.current = { value: next };
-    setDraft(draftRef.current);
-  }, []);
-
-  const triggerLocked = disabled ?? readOnly;
-  const handleTriggerKeyDown = (event: { key?: string; preventDefault?: () => void; stopPropagation?: () => void }) => {
-    if (triggerLocked) {
+/** The cell face: FieldDisplay summary that opens the panel (web: keyboard-operable button). */
+const ModalCellTrigger = ({
+  field,
+  value,
+  fieldProps,
+  label,
+  open,
+  disabled,
+  locked,
+  onActivate,
+}: ModalCellTriggerProps) => {
+  const handleKeyDown = (event: { key?: string; preventDefault: () => void; stopPropagation: () => void }) => {
+    if (locked || !ACTIVATION_KEYS.has(event.key ?? '')) {
       return;
     }
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault?.();
-      event.stopPropagation?.();
-      handleOpen();
-    }
+    event.preventDefault();
+    event.stopPropagation();
+    onActivate();
   };
 
-  const trigger = (
+  return (
     <View
-      cursor={triggerLocked ? 'default' : 'pointer'}
+      cursor={locked ? 'default' : 'pointer'}
       opacity={disabled ? 0.5 : 1}
       flexDirection="row"
       alignItems="center"
       width="100%"
       paddingHorizontal="$1"
       paddingVertical="$1"
-      hoverStyle={triggerLocked ? undefined : { backgroundColor: '$backgroundHover' }}
+      hoverStyle={locked ? undefined : { backgroundColor: '$backgroundHover' }}
       // LC-71: parent CellWrapper paints the one ring on the cell boundary.
       outlineWidth={0}
       focusVisibleStyle={{ outlineWidth: 0 }}
-      {...(isWeb && !triggerLocked
+      {...(isWeb && !locked
         ? {
             role: 'button' as const,
             tabIndex: 0,
             'aria-label': label,
             'aria-haspopup': 'dialog' as const,
             'aria-expanded': open,
-            onKeyDown: handleTriggerKeyDown,
+            onKeyDown: handleKeyDown,
           }
         : undefined)}>
       <FieldDisplay
@@ -180,6 +138,38 @@ export const CellModalEditor = <T,>({
         fieldProps={fieldProps}
       />
     </View>
+  );
+};
+
+export const CellModalEditor = <T,>({
+  field,
+  value,
+  fieldProps,
+  disabled,
+  readOnly,
+  onCommit,
+  children,
+  title,
+  label,
+}: CellModalEditorProps<T>) => {
+  const { knobProps } = useResolvedKnobs();
+  const { open, draft, discardRef, handleOpen, handleOpenChange, handleCancel, handleDraftChange } =
+    useCellDraftSession({ value, onCommit, disabled, readOnly });
+
+  useEscapeDiscard(open, discardRef);
+
+  const triggerLocked = disabled ?? readOnly;
+  const trigger = (
+    <ModalCellTrigger
+      field={field}
+      value={value}
+      fieldProps={fieldProps}
+      label={label}
+      open={open}
+      disabled={disabled}
+      locked={triggerLocked}
+      onActivate={handleOpen}
+    />
   );
 
   return (
@@ -201,23 +191,16 @@ export const CellModalEditor = <T,>({
           flexShrink={1}
           minHeight={0}>
           <TableCellContext.Provider value={OUT_OF_CELL_CONTEXT}>
-            {/* oxlint-disable-next-line react/refs -- handleDraftChange writes refs only when the editor emits, never during render */}
             {children(draft ? draft.value : value, handleDraftChange)}
           </TableCellContext.Provider>
         </YStack>
-        <XStack
-          {...knobProps.gap}
-          justifyContent="flex-end">
-          {/* LC-30 CANCEL-ALWAYS-LIVE: the discard exit never disables. */}
-          <Button onPress={handleCancel}>{t('Cancel')}</Button>
-          <Button
-            theme="accent"
-            onPress={() => {
-              handleOpenChange(false);
-            }}>
-            {t('Done')}
-          </Button>
-        </XStack>
+        <CellModalFooter
+          onCancel={handleCancel}
+          onDone={() => {
+            handleOpenChange(false);
+          }}
+          accentDone
+        />
       </YStack>
     </FloatingPanel>
   );

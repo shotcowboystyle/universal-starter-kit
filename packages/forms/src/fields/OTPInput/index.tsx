@@ -2,7 +2,15 @@ import { useTouchSurface, ensureFocusVisibleRing, isTouchSurface, useResolvedKno
 import { getSize } from '@tamagui/get-token';
 import type { DeepKeys, DeepValue } from '@tanstack/form-core';
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ClipboardEvent, ComponentProps, CSSProperties, KeyboardEvent, RefObject } from 'react';
+import type {
+  ClipboardEvent,
+  ComponentProps,
+  CSSProperties,
+  Dispatch,
+  KeyboardEvent,
+  RefObject,
+  SetStateAction,
+} from 'react';
 import { useProps, Text, XStack, getVariableValue, isWeb, useDidFinishSSR } from 'tamagui';
 import type { Input, SizeTokens, TamaguiElement } from 'tamagui';
 
@@ -23,6 +31,7 @@ import { Skeleton } from '../../Skeleton';
 import type { Validator, FieldComponentProps } from '../../types';
 
 import { ensureOtpCellCss } from './otp-cell-css';
+import { digitsAfterDelete, isOtpDeleteKey, otpNavTarget } from './otp-nav';
 
 type OTPAreaInputProps = Omit<ComponentProps<typeof Input>, 'value' | 'onChangeText' | 'ref'>;
 
@@ -305,6 +314,80 @@ const webAreaProps = (
   },
 });
 
+/** Select the cell's text on focus (web) so typing replaces the digit. */
+const selectOnFocus = (inputRef: RefObject<TamaguiElement | null>) => {
+  if (!isWeb || !inputRef.current) {
+    return;
+  }
+  requestAnimationFrame(() => {
+    const el = inputRef.current;
+    if (el instanceof HTMLInputElement) {
+      el.select();
+    }
+  });
+};
+
+/** Cell size from the field context plus the inset focus ring (carve-out: inset (−2) on the focused cell so neighbors don't clip it). */
+const useCellChrome = () => {
+  const hydrationTouch = useTouchSurface();
+  const { knobProps, control } = useResolvedKnobs();
+  // Honor the size the field was given (InputParts root receives
+  // `fieldProps.size || knobProps.sizeToken`): table cells pass a compact
+  // token, and default-size 44pt digit squares overflow the ~$8-wide cell.
+  const { size: contextSize } = InputContext.useStyledContext();
+  const cellSize = contextSize ?? knobProps.sizeToken;
+  const cellFocusRing = ensureFocusVisibleRing({
+    ...control.focusVisibleKnobProps,
+    outlineOffset: -2,
+  });
+  if (isWeb) {
+    ensureOtpCellCss();
+  }
+  const cellRadius = getOTPCellRadius(knobProps.borderRadius.borderRadius, otpCellHeightPx(cellSize, hydrationTouch));
+  const motionClassName = knobProps.transition == null ? 'mp-otp-cell mp-otp-motion-none' : 'mp-otp-cell';
+  return { cellSize, cellFocusRing, cellRadius, motionClassName };
+};
+
+const useFocusOnMount = (inputRef: RefObject<TamaguiElement | null>, autoFocus = false) => {
+  const didFinishSSR = useDidFinishSSR();
+  useEffect(() => {
+    if (autoFocus && didFinishSSR) {
+      inputRef.current?.focus();
+    }
+  }, [autoFocus, didFinishSSR, inputRef]);
+};
+
+const digitA11yProps = ({
+  digitIndex,
+  digitCount,
+  hasLabel,
+  fieldId,
+  required,
+  readOnly,
+  hasError,
+}: Pick<
+  OTPDigitInputProps,
+  'digitIndex' | 'digitCount' | 'hasLabel' | 'fieldId' | 'required' | 'readOnly' | 'hasError'
+>) => {
+  const firstCell = digitIndex === 0;
+  return {
+    textContentType: firstCell ? ('oneTimeCode' as const) : ('none' as const),
+    autoComplete: firstCell ? ('one-time-code' as const) : ('off' as const),
+    id: firstCell ? fieldId : undefined,
+    'aria-label': digitAriaLabel(digitIndex, digitCount, hasLabel),
+    'aria-required': required ? true : undefined,
+    'aria-invalid': hasError ? true : undefined,
+    'aria-readonly': readOnly ? true : undefined,
+  };
+};
+
+const nativeKeyPressProp = (onKeyPress: (key: string) => void) =>
+  isWeb
+    ? undefined
+    : (e: { nativeEvent: { key: string } }) => {
+        onKeyPress(e.nativeEvent.key);
+      };
+
 /**
  * One digit cell.
  *
@@ -316,56 +399,12 @@ const webAreaProps = (
  * re-renders skip the untouched cells entirely and focus survives; only the
  * cell whose `value` changed re-renders.
  */
-const OTPDigitInput = memo(function OTPDigitInput({
-  value,
-  type,
-  onChange,
-  onKeyPress,
-  onFocus,
-  onBlur,
-  onPaste,
-  autoFocus,
-  secureTextEntry,
-  disabled,
-  readOnly,
-  required,
-  hasError,
-  digitIndex,
-  digitCount,
-  fieldId,
-  hasLabel,
-  inputProps,
-  inputRef,
-  attachRef,
-}: OTPDigitInputProps) {
-  const didFinishSSR = useDidFinishSSR();
-  const hydrationTouch = useTouchSurface();
-  const { knobProps, control } = useResolvedKnobs();
-  // Honor the size the field was given (InputParts root receives
-  // `fieldProps.size || knobProps.sizeToken`): table cells pass a compact
-  // token, and default-size 44pt digit squares overflow the ~$8-wide cell.
-  const { size: contextSize } = InputContext.useStyledContext();
-  const cellSize = contextSize ?? knobProps.sizeToken;
-  // Carve-out: inset (−2) on the focused cell so neighbors don't clip it.
-  const cellFocusRing = ensureFocusVisibleRing({
-    ...control.focusVisibleKnobProps,
-    outlineOffset: -2,
-  });
-  if (isWeb) {
-    ensureOtpCellCss();
-  }
-
-  useEffect(() => {
-    if (autoFocus && didFinishSSR) {
-      inputRef.current?.focus();
-    }
-  }, [autoFocus, didFinishSSR, inputRef]);
-
-  const cellRadius = getOTPCellRadius(knobProps.borderRadius.borderRadius, otpCellHeightPx(cellSize, hydrationTouch));
+const OTPDigitInput = memo(function OTPDigitInput(props: OTPDigitInputProps) {
+  const { value, type, onChange, onKeyPress, onFocus, onBlur, onPaste, autoFocus, secureTextEntry } = props;
+  const { disabled, readOnly, hasError, digitIndex, digitCount, inputProps, inputRef, attachRef } = props;
+  const { cellSize, cellFocusRing, cellRadius, motionClassName } = useCellChrome();
+  useFocusOnMount(inputRef, autoFocus);
   const isNumeric = type === 'numeric';
-  const cellBorder = cellBorderColor(value, hasError);
-  const firstCell = digitIndex === 0;
-  const motionClassName = knobProps.transition == null ? 'mp-otp-cell mp-otp-motion-none' : 'mp-otp-cell';
 
   return (
     <InputParts.Box
@@ -386,7 +425,7 @@ const OTPDigitInput = memo(function OTPDigitInput({
       // lift each cell off the page.
       elevation={0}
       shadowOpacity={0}
-      borderColor={cellBorder}
+      borderColor={cellBorderColor(value, hasError)}
       hoverStyle={{ borderColor: hasError ? formCommonColors.error : formInputColors.border.hover }}
       focusStyle={{ borderColor: hasError ? formCommonColors.error : formInputColors.border.focus }}
       // Forward `disabled` so each cell renders the washed chrome.
@@ -401,8 +440,7 @@ const OTPDigitInput = memo(function OTPDigitInput({
           focusStyle={cellFocusRing}
           focusVisibleStyle={cellFocusRing}
           keyboardType={isNumeric ? 'number-pad' : 'default'}
-          textContentType={firstCell ? 'oneTimeCode' : 'none'}
-          autoComplete={firstCell ? 'one-time-code' : 'off'}
+          {...digitA11yProps(props)}
           autoCorrect={false}
           secureTextEntry={secureTextEntry}
           textAlign="center"
@@ -411,35 +449,17 @@ const OTPDigitInput = memo(function OTPDigitInput({
           fontSize={digitFontSize(cellSize)}
           disabled={disabled}
           readOnly={!!readOnly}
-          id={firstCell ? fieldId : undefined}
-          aria-label={digitAriaLabel(digitIndex, digitCount, hasLabel)}
-          aria-required={required ? true : undefined}
-          aria-invalid={hasError ? true : undefined}
-          aria-readonly={readOnly ? true : undefined}
           placeholder=" "
           onFocus={() => {
             onFocus();
-            if (isWeb && inputRef.current) {
-              requestAnimationFrame(() => {
-                const el = inputRef.current;
-                if (el instanceof HTMLInputElement) {
-                  el.select();
-                }
-              });
-            }
+            selectOnFocus(inputRef);
           }}
           onBlur={onBlur}
           onChangeText={(text) => {
             handleDigitText(text, type, onChange, onPaste);
           }}
           // oxlint-disable-next-line typescript/no-deprecated -- RN TextInput exposes no other hardware-key event on native
-          onKeyPress={
-            isWeb
-              ? undefined
-              : (e: { nativeEvent: { key: string } }) => {
-                  onKeyPress(e.nativeEvent.key);
-                }
-          }
+          onKeyPress={nativeKeyPressProp(onKeyPress)}
           {...(isWeb ? webAreaProps(isNumeric, digitIndex, digitCount, onKeyPress, onPaste) : {})}
           // SAFETY: inputProps is typed against Input; Area wraps the same native input and accepts the same pass-through props
           // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type -- Input and Area prop types diverge on variant keys only
@@ -498,30 +518,12 @@ const rowA11yProps = (hasLabel: boolean) => {
   return { role: 'group' as const, 'aria-label': t('One-time code') };
 };
 
-const OTPCellsRow = ({
-  digits,
-  length,
-  type,
-  secureTextEntry,
-  autoFocus,
-  disabled,
-  readOnly,
-  required,
-  hasError,
-  fieldId,
-  hasLabel,
-  separator,
-  clearable,
-  inputProps,
-  inputRefs,
-  onDigitChange,
-  onKeyPress,
-  onPaste,
-  onFocusIndex,
-  onClear,
-}: OTPCellsRowProps) => {
-  const { knobProps } = useResolvedKnobs();
+type StableCellInput = Pick<
+  OTPCellsRowProps,
+  'length' | 'inputRefs' | 'onDigitChange' | 'onKeyPress' | 'onPaste' | 'onFocusIndex'
+>;
 
+const useStableCells = ({ length, inputRefs, onDigitChange, onKeyPress, onPaste, onFocusIndex }: StableCellInput) => {
   // Handlers route through a `latest` ref so the per-cell callbacks handed to
   // the memoized cells never change identity (identity churn re-renders the
   // focused cell, and on iOS Fabric that resigns the first responder).
@@ -559,6 +561,35 @@ const OTPCellsRow = ({
       }),
     [length, inputRefs],
   );
+
+  return cells;
+};
+
+const OTPCellsRow = (props: OTPCellsRowProps) => {
+  const {
+    digits,
+    length,
+    type,
+    secureTextEntry,
+    autoFocus,
+    disabled,
+    readOnly,
+    required,
+    hasError,
+    fieldId,
+    hasLabel,
+    separator,
+    clearable,
+    inputProps,
+    inputRefs,
+    onDigitChange,
+    onKeyPress,
+    onPaste,
+    onFocusIndex,
+    onClear,
+  } = props;
+  const { knobProps } = useResolvedKnobs();
+  const cells = useStableCells({ length, inputRefs, onDigitChange, onKeyPress, onPaste, onFocusIndex });
 
   const renderDigit = (index: number, id: string) => {
     const cell = cells[index];
@@ -695,30 +726,31 @@ interface OTPFieldRendererProps {
   id?: string;
 }
 
-const OTPFieldRenderer = ({
-  field,
-  digits,
-  setDigits,
-  length,
-  handleDigitChange,
-  handleKeyPress,
-  handlePaste,
-  setFocusedIndex,
-  autoFocus,
-  type,
-  secureTextEntry,
-  disabled,
-  readOnly,
-  clearable,
-  separator,
-  inputProps,
-  fieldProps,
-  inputRefs,
-  onComplete,
-  onChange,
-  fieldBlurHandler,
-  id,
-}: OTPFieldRendererProps) => {
+const OTPFieldRenderer = (props: OTPFieldRendererProps) => {
+  const {
+    field,
+    digits,
+    setDigits,
+    length,
+    handleDigitChange,
+    handleKeyPress,
+    handlePaste,
+    setFocusedIndex,
+    autoFocus,
+    type,
+    secureTextEntry,
+    disabled,
+    readOnly,
+    clearable,
+    separator,
+    inputProps,
+    fieldProps,
+    inputRefs,
+    onComplete,
+    onChange,
+    fieldBlurHandler,
+    id,
+  } = props;
   const lastFieldValueRef = useRef<string | null>(null);
   const fieldHandleChangeRef = useRef(field.handleChange);
   const onChangeRef = useRef(onChange);
@@ -811,7 +843,272 @@ const OTPFieldRenderer = ({
   );
 };
 
-// oxlint-disable-next-line react-doctor/no-giant-component -- one component owns standalone, form and skeleton branches that share the same hooks
+interface OtpDigitsInput {
+  value: string | undefined;
+  type: OTPType;
+  length: number;
+  autoFocus: boolean;
+}
+
+/** Digit cells state with a render-synced mirror and the per-cell element refs. */
+const useOtpDigits = ({ value, type, length, autoFocus }: OtpDigitsInput) => {
+  const [digits, setDigits] = useState<string[]>(() =>
+    value !== undefined && value !== '' ? valueToDigits(value, type, length) : emptyDigits(length),
+  );
+  // Render-synced mirror so the stable handlers can read the current digits
+  // without depending on the state (identity churn re-renders the memoized
+  // cells — see OTPDigitInput).
+  const digitsRef = useRef(digits);
+  useEffect(() => {
+    digitsRef.current = digits;
+  }, [digits]);
+  // Tracked for parity with the previous implementation (focus state is not
+  // used for styling — the focused cell paints its own CSS/native ring).
+  const [, setFocusedIndex] = useState<number>(autoFocus ? 0 : -1);
+  const inputRefs = useRef<(TamaguiElement | null)[]>([]);
+  return { digits, setDigits, digitsRef, setFocusedIndex, inputRefs };
+};
+
+interface StandaloneEmitInput {
+  digits: string[];
+  length: number;
+  value: string | undefined;
+  type: OTPType;
+  setDigits: Dispatch<SetStateAction<string[]>>;
+  isFormBound: boolean;
+  disabled: boolean | undefined;
+  onChange: ((code: string) => void) | undefined;
+  onComplete: ((code: string) => void) | undefined;
+}
+
+/** Controlled-value sync and the standalone onChange/onComplete emit (form-bound fields emit from OTPFieldRenderer). */
+const useStandaloneEmit = ({
+  digits,
+  length,
+  value,
+  type,
+  setDigits,
+  isFormBound,
+  disabled,
+  onChange,
+  onComplete,
+}: StandaloneEmitInput) => {
+  // Last code emitted to standalone onChange/onComplete. Prevents re-emitting
+  // the same code (SB-T2-10 idle loop when WiredTable rebuilt onChange each render).
+  const lastEmittedCodeRef = useRef<string | null>(null);
+  const onChangeRef = useRef(onChange);
+  const onCompleteRef = useRef(onComplete);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+    onCompleteRef.current = onComplete;
+  });
+
+  // Update digits when value prop changes (standalone mode)
+  useEffect(() => {
+    if (value === undefined) {
+      return;
+    }
+    const next = valueToDigits(value, type, length);
+    // oxlint-disable-next-line react-doctor/no-pass-data-to-parent -- controlled `value` also resets the emit guard ref below; deriving state in render would skip it
+    setDigits((prev) => (prev.join('') === next.join('') ? prev : next));
+    // Keep emit guard aligned with the controlled value so remounts/syncs
+    // don't immediately bounce the same code back to the parent.
+    lastEmittedCodeRef.current = value;
+  }, [value, type, length, setDigits]);
+
+  // Emit standalone callbacks only when the joined code actually changes.
+  useEffect(() => {
+    if (isFormBound) {
+      return;
+    }
+    const code = digits.join('');
+    if (code === lastEmittedCodeRef.current) {
+      return;
+    }
+    lastEmittedCodeRef.current = code;
+
+    if (disabled) {
+      return;
+    }
+    onChangeRef.current?.(code);
+    if (code.length === length) {
+      onCompleteRef.current?.(code);
+    }
+  }, [digits, length, isFormBound, disabled]);
+};
+
+interface OtpHandlersInput {
+  length: number;
+  type: OTPType;
+  digitsRef: RefObject<string[]>;
+  setDigits: Dispatch<SetStateAction<string[]>>;
+  setFocusedIndex: Dispatch<SetStateAction<number>>;
+  inputRefs: RefObject<(TamaguiElement | null)[]>;
+}
+
+/**
+ * Stable handlers (functional updates; identities never change) so the
+ * memoized digit cells skip re-renders — see the OTPDigitInput memo note.
+ */
+const useOtpHandlers = ({ length, type, digitsRef, setDigits, setFocusedIndex, inputRefs }: OtpHandlersInput) => {
+  const focusCell = useCallback(
+    (index: number) => {
+      setFocusedIndex(index);
+      inputRefs.current[index]?.focus();
+    },
+    [setFocusedIndex, inputRefs],
+  );
+
+  const handleDigitChange = useCallback(
+    (index: number, digitValue: string) => {
+      setDigits((prev) => {
+        const next = [...prev];
+        next[index] = digitValue;
+        return next;
+      });
+      // Auto-advance to next input
+      if (digitValue && index < length - 1) {
+        focusCell(index + 1);
+      }
+    },
+    [length, setDigits, focusCell],
+  );
+
+  const handleKeyPress = useCallback(
+    (index: number, key: string) => {
+      if (isOtpDeleteKey(key)) {
+        const wasEmpty = !digitsRef.current[index];
+        setDigits((prev) => digitsAfterDelete(prev, index));
+        if (wasEmpty && index > 0) {
+          focusCell(index - 1);
+        }
+        return;
+      }
+      const target = otpNavTarget(key, index, length);
+      if (target !== null) {
+        focusCell(target);
+      }
+    },
+    [length, digitsRef, setDigits, focusCell],
+  );
+
+  const handlePaste = useCallback(
+    (pastedText: string) => {
+      const pastedChars = extractOtpCode(pastedText, type, length).split('');
+      if (pastedChars.length === 0) {
+        return;
+      }
+      setDigits(padDigits(pastedChars, length));
+      focusCell(Math.min(pastedChars.length, length - 1));
+    },
+    [length, type, setDigits, focusCell],
+  );
+
+  return { handleDigitChange, handleKeyPress, handlePaste };
+};
+
+interface SmsAutofillInput {
+  type: OTPType;
+  disabled: boolean | undefined;
+  readOnly: boolean | undefined;
+  handlePaste: (text: string) => void;
+}
+
+/** WebOTP: ask the browser for the SMS code while a numeric, editable field is mounted. */
+const useSmsAutofill = ({ type, disabled, readOnly, handlePaste }: SmsAutofillInput) => {
+  useEffect(() => {
+    const ac = new AbortController();
+    const requestSmsCode = async () => {
+      try {
+        const cred = await navigator.credentials.get(
+          // SAFETY: lib.dom does not yet type the WebOTP `otp` member; browsers with OTPCredential accept it
+          {
+            otp: { transport: ['sms'] },
+            signal: ac.signal,
+          } as CredentialRequestOptions,
+        );
+        if (isOtpCredential(cred) && cred.code !== '') {
+          handlePaste(cred.code);
+        }
+      } catch {
+        /* dismissed or unsupported */
+      }
+    };
+    const wantsSms = isWeb && type === 'numeric' && !disabled && !readOnly;
+    const hasWebOtp = typeof window !== 'undefined' && 'OTPCredential' in window && 'credentials' in navigator;
+    if (wantsSms && hasWebOtp) {
+      void requestSmsCode();
+    }
+    return () => {
+      ac.abort();
+    };
+  }, [type, disabled, readOnly, handlePaste]);
+};
+
+interface OTPSkeletonProps {
+  cellSize: SizeTokens;
+  hasLabel: boolean;
+  length: number;
+  separator: string | undefined;
+  hydrationTouch: boolean;
+  knobProps: ReturnType<typeof useResolvedKnobs>['knobProps'];
+}
+
+/**
+ * Skeleton mirrors anatomy: cells shrink-wrap the row, so the label MUST be a
+ * deterministic px width — never % inside this auto-width stack. Cell size +
+ * radius match live OTPDigitInput (getOTPCellRadius).
+ */
+const OTPSkeleton = ({ cellSize, hasLabel, length, separator, hydrationTouch, knobProps }: OTPSkeletonProps) => {
+  const cellRadius = getOTPCellRadius(knobProps.borderRadius.borderRadius, otpCellHeightPx(cellSize, hydrationTouch));
+  const cellGap = knobProps.gap.gap;
+  const groups = otpGroupSizes(length, separator);
+  const groupGap = '$8';
+  // knobProps.body carries only fontFamily/fontWeight/color (no lineHeight),
+  // so the skeleton label mirrors the live label's deterministic px height.
+  const labelHeight = 16;
+  const skeletonCell = (cellKey: string) => (
+    <Skeleton
+      key={cellKey}
+      variant="rounded"
+      width={cellSize}
+      height={cellSize}
+      borderRadius={cellRadius}
+    />
+  );
+  return (
+    <InputParts size={cellSize}>
+      {hasLabel && (
+        <Skeleton
+          variant="text"
+          width={96}
+          height={labelHeight}
+        />
+      )}
+      {groups ? (
+        <XStack
+          gap={groupGap}
+          alignItems="center">
+          {groupLayout(groups, 'otp-skel').map((group) => (
+            <XStack
+              key={group.id}
+              gap={cellGap}
+              alignItems="center">
+              {cellPositions(group.start, group.size).map(({ id: cellKey }) => skeletonCell(cellKey))}
+            </XStack>
+          ))}
+        </XStack>
+      ) : (
+        <XStack
+          gap={cellGap}
+          alignItems="center">
+          {cellPositions(0, length).map(({ id: cellKey }) => skeletonCell(cellKey))}
+        </XStack>
+      )}
+    </InputParts>
+  );
+};
+
 export const OTPInput = <
   // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- mirrors the TParentData constraint of FormFieldProps/FieldComponentProps
   TParentData extends Record<string, unknown> = Record<string, unknown>,
@@ -850,227 +1147,40 @@ export const OTPInput = <
   const hydrationTouch = useTouchSurface();
   const { resolvedForm, knobProps, id } = useFormField({ form, id: idProp, compact });
   const resolvedValidators = useResolvedValidators(fieldProps.required, validators, fieldProps.label, name);
+  const isFormBound = Boolean(resolvedForm) && name !== undefined && name !== '';
 
-  const [digits, setDigits] = useState<string[]>(() => {
-    if (value !== undefined && value !== '') {
-      return valueToDigits(value, type, length);
-    }
-    return emptyDigits(length);
+  const { digits, setDigits, digitsRef, setFocusedIndex, inputRefs } = useOtpDigits({
+    value,
+    type,
+    length,
+    autoFocus,
   });
-  // Render-synced mirror so the stable handlers below can read the current
-  // digits without depending on the state (identity churn re-renders the
-  // memoized cells — see OTPDigitInput).
-  const digitsRef = useRef(digits);
-  useEffect(() => {
-    digitsRef.current = digits;
-  }, [digits]);
-  // Tracked for parity with the previous implementation (focus state is not
-  // used for styling — the focused cell paints its own CSS/native ring).
-  const [, setFocusedIndex] = useState<number>(autoFocus ? 0 : -1);
-  const inputRefs = useRef<(TamaguiElement | null)[]>([]);
-
-  // Last code emitted to standalone onChange/onComplete. Prevents re-emitting
-  // the same code (SB-T2-10 idle loop when WiredTable rebuilt onChange each render).
-  const lastEmittedCodeRef = useRef<string | null>(null);
-  const onChangeRef = useRef(onChange);
-  const onCompleteRef = useRef(onComplete);
-  useEffect(() => {
-    onChangeRef.current = onChange;
-    onCompleteRef.current = onComplete;
+  useStandaloneEmit({ digits, length, value, type, setDigits, isFormBound, disabled, onChange, onComplete });
+  const { handleDigitChange, handleKeyPress, handlePaste } = useOtpHandlers({
+    length,
+    type,
+    digitsRef,
+    setDigits,
+    setFocusedIndex,
+    inputRefs,
   });
-
-  // Update digits when value prop changes (standalone mode)
-  useEffect(() => {
-    if (value === undefined) {
-      return;
-    }
-    const next = valueToDigits(value, type, length);
-    // oxlint-disable-next-line react/set-state-in-effect, react-doctor/no-adjust-state-on-prop-change -- controlled `value` must also reset the emit guard ref below; deriving state in render would skip it
-    setDigits((prev) => (prev.join('') === next.join('') ? prev : next));
-    // Keep emit guard aligned with the controlled value so remounts/syncs
-    // don't immediately bounce the same code back to the parent.
-    lastEmittedCodeRef.current = value;
-  }, [value, type, length]);
-
-  // Emit standalone callbacks only when the joined code actually changes.
-  useEffect(() => {
-    // Skip if using form integration - callbacks are handled in OTPFieldRenderer
-    if (resolvedForm && name !== undefined && name !== '') {
-      return;
-    }
-
-    const code = digits.join('');
-    if (code === lastEmittedCodeRef.current) {
-      return;
-    }
-    lastEmittedCodeRef.current = code;
-
-    if (disabled) {
-      return;
-    }
-    // oxlint-disable-next-line react-doctor/no-pass-data-to-parent -- standalone onChange/onComplete are the component's public callbacks
-    onChangeRef.current?.(code);
-    if (code.length === length) {
-      // oxlint-disable-next-line react-doctor/no-pass-data-to-parent -- standalone onComplete is the component's public callback
-      onCompleteRef.current?.(code);
-    }
-  }, [digits, length, resolvedForm, name, disabled]);
-
-  // Stable handlers (functional updates; identities never change) so the
-  // memoized digit cells skip re-renders — see the OTPDigitInput memo note.
-  const handleDigitChange = useCallback(
-    (index: number, digitValue: string) => {
-      setDigits((prev) => {
-        const next = [...prev];
-        next[index] = digitValue;
-        return next;
-      });
-
-      // Auto-advance to next input
-      if (digitValue && index < length - 1) {
-        setFocusedIndex(index + 1);
-        inputRefs.current[index + 1]?.focus();
-      }
-    },
-    [length],
-  );
-
-  const handleKeyPress = useCallback(
-    (index: number, key: string) => {
-      if (key === 'Backspace' || key === 'Delete') {
-        const wasEmpty = !digitsRef.current[index];
-        setDigits((prev) => {
-          const next = [...prev];
-          if (!prev[index] && index > 0) {
-            next[index - 1] = '';
-          } else {
-            next[index] = '';
-          }
-          return next;
-        });
-        if (wasEmpty && index > 0) {
-          setFocusedIndex(index - 1);
-          inputRefs.current[index - 1]?.focus();
-        }
-      } else if (key === 'ArrowLeft' && index > 0) {
-        setFocusedIndex(index - 1);
-        inputRefs.current[index - 1]?.focus();
-      } else if (key === 'ArrowRight' && index < length - 1) {
-        setFocusedIndex(index + 1);
-        inputRefs.current[index + 1]?.focus();
-      } else if (key === 'Home' && index > 0) {
-        setFocusedIndex(0);
-        inputRefs.current[0]?.focus();
-      } else if (key === 'End' && index < length - 1) {
-        setFocusedIndex(length - 1);
-        inputRefs.current[length - 1]?.focus();
-      }
-    },
-    [length],
-  );
-
-  const handlePaste = useCallback(
-    (pastedText: string) => {
-      const pastedChars = extractOtpCode(pastedText, type, length).split('');
-      if (pastedChars.length === 0) {
-        return;
-      }
-      const newDigits = padDigits(pastedChars, length);
-      setDigits(newDigits);
-      const focusIndex = Math.min(pastedChars.length, length - 1);
-      setFocusedIndex(focusIndex);
-      inputRefs.current[focusIndex]?.focus();
-    },
-    [length, type],
-  );
-
-  useEffect(() => {
-    const ac = new AbortController();
-    const requestSmsCode = async () => {
-      try {
-        const cred = await navigator.credentials.get(
-          // SAFETY: lib.dom does not yet type the WebOTP `otp` member; browsers with OTPCredential accept it
-          {
-            otp: { transport: ['sms'] },
-            signal: ac.signal,
-          } as CredentialRequestOptions,
-        );
-        if (isOtpCredential(cred) && cred.code !== '') {
-          handlePaste(cred.code);
-        }
-      } catch {
-        /* dismissed or unsupported */
-      }
-    };
-    const wantsSms = isWeb && type === 'numeric' && !disabled && !readOnly;
-    const hasWebOtp = typeof window !== 'undefined' && 'OTPCredential' in window && 'credentials' in navigator;
-    if (wantsSms && hasWebOtp) {
-      void requestSmsCode();
-    }
-    return () => {
-      ac.abort();
-    };
-  }, [type, disabled, readOnly, handlePaste]);
+  useSmsAutofill({ type, disabled, readOnly, handlePaste });
 
   const handleClearStandalone = () => {
     setDigits(emptyDigits(length));
-    if (inputRefs.current[0]) {
-      inputRefs.current[0].focus();
-    }
+    inputRefs.current[0]?.focus();
   };
 
-  // Render skeleton placeholder (after all hooks)
   if (skeleton) {
-    // Skeleton mirrors anatomy: cells shrink-wrap the row, so the
-    // label MUST be a deterministic px width — never % inside this auto-width
-    // stack. Cell size + radius match live OTPDigitInput (getOTPCellRadius).
-    const cellSize = fieldProps.size ?? knobProps.sizeToken;
-    const cellRadius = getOTPCellRadius(knobProps.borderRadius.borderRadius, otpCellHeightPx(cellSize, hydrationTouch));
-    const cellGap = knobProps.gap.gap;
-    const groups = otpGroupSizes(length, separator);
-    const groupGap = '$8';
-    // knobProps.body carries only fontFamily/fontWeight/color (no lineHeight),
-    // so the skeleton label mirrors the live label's deterministic px height.
-    const labelHeight = 16;
-    const skeletonCell = (cellKey: string) => (
-      <Skeleton
-        key={cellKey}
-        variant="rounded"
-        width={cellSize}
-        height={cellSize}
-        borderRadius={cellRadius}
-      />
-    );
     return (
-      <InputParts size={cellSize}>
-        {Boolean(fieldProps.label) && (
-          <Skeleton
-            variant="text"
-            width={96}
-            height={labelHeight}
-          />
-        )}
-        {groups ? (
-          <XStack
-            gap={groupGap}
-            alignItems="center">
-            {groupLayout(groups, 'otp-skel').map((group) => (
-              <XStack
-                key={group.id}
-                gap={cellGap}
-                alignItems="center">
-                {cellPositions(group.start, group.size).map(({ id: cellKey }) => skeletonCell(cellKey))}
-              </XStack>
-            ))}
-          </XStack>
-        ) : (
-          <XStack
-            gap={cellGap}
-            alignItems="center">
-            {cellPositions(0, length).map(({ id: cellKey }) => skeletonCell(cellKey))}
-          </XStack>
-        )}
-      </InputParts>
+      <OTPSkeleton
+        cellSize={fieldProps.size ?? knobProps.sizeToken}
+        hasLabel={Boolean(fieldProps.label)}
+        length={length}
+        separator={separator}
+        hydrationTouch={hydrationTouch}
+        knobProps={knobProps}
+      />
     );
   }
 

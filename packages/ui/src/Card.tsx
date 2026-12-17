@@ -1,12 +1,12 @@
-import { Preset, borderRadiusMap, useResolvedKnobs } from '@repo/theme';
+import { borderRadiusMap, useResolvedKnobs } from '@repo/theme';
 import type { KnobProps } from '@repo/theme';
-import type { ReactNode } from 'react';
 import { Card as TamaguiCard, withStaticProperties } from 'tamagui';
 import type { CardProps as TamaguiCardProps } from 'tamagui';
 
 import { CardFooter } from './CardFooter';
 import { CardHeader } from './CardHeader';
 import { hostData } from './host-data';
+import { NestedScale } from './NestedScale';
 
 /**
  * Knob-aware Card (+ Header / Footer).
@@ -32,13 +32,6 @@ export interface CardProps extends TamaguiCardProps {
 
 export type { CardFooterProps } from './CardFooter';
 export type { CardHeaderProps } from './CardHeader';
-
-const NestedScale = ({ density, children }: { density: string; children: ReactNode }): ReactNode => {
-  if (density === 'compact') {
-    return children;
-  }
-  return <Preset overrides={{ density: 'compact' }}>{children}</Preset>;
-};
 
 const tierSurface = (knobProps: KnobProps, tier: SurfaceTier) => {
   if (tier === 'elevated') {

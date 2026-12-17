@@ -306,6 +306,133 @@ const AttachmentsSkeleton = ({
   </YStack>
 );
 
+interface AttachmentMediaSlotProps {
+  attachment: AttachmentItem;
+  isImage: boolean;
+  tone: (typeof FILE_KIND_TONE)[keyof typeof FILE_KIND_TONE];
+  thumbSize: number;
+  iconSize: number;
+  borderRadius: ResolvedKnobProps['borderRadius']['borderRadius'];
+}
+
+const AttachmentMediaSlot = ({
+  attachment,
+  isImage,
+  tone,
+  thumbSize,
+  iconSize,
+  borderRadius,
+}: AttachmentMediaSlotProps) => (
+  <YStack
+    width={thumbSize}
+    height={thumbSize}
+    flexShrink={0}
+    overflow="hidden"
+    backgroundColor={tone.bg}
+    borderRadius={borderRadius}
+    alignItems="center"
+    justifyContent="center"
+    // `color` sets the icon's inherited color; Tamagui forwards it at runtime
+    // but the RN-flavored View prop type omits it, so it rides an index-signature spread.
+    {...{ color: tone.fg }}>
+    {isImage ? (
+      <AttachmentThumbnail
+        attachment={attachment}
+        size={thumbSize}
+        fallback={getFileIcon(attachment, iconSize)}
+      />
+    ) : (
+      getFileIcon(attachment, iconSize)
+    )}
+  </YStack>
+);
+
+interface AttachmentActionButtonsProps {
+  show: { preview: boolean; download: boolean; remove: boolean };
+  labels: { preview: string; download: string; remove: string };
+  actions: { onPreview: () => void; onDownload: () => void; onRemove: () => void };
+}
+
+const AttachmentActionButtons = ({ show, labels, actions }: AttachmentActionButtonsProps) => (
+  <XStack
+    gap="$1"
+    alignItems="center">
+    {show.preview && (
+      <Button
+        size="$2"
+        chromeless
+        nested
+        icon={EyeIcon}
+        aria-label={labels.preview}
+        onPress={(e) => {
+          e.stopPropagation();
+          actions.onPreview();
+        }}
+      />
+    )}
+    {show.download && (
+      <Button
+        size="$2"
+        chromeless
+        nested
+        icon={DownloadSimpleIcon}
+        aria-label={labels.download}
+        onPress={(e) => {
+          e.stopPropagation();
+          actions.onDownload();
+        }}
+      />
+    )}
+    {show.remove && (
+      <Button
+        size="$2"
+        chromeless
+        nested
+        icon={TrashIcon}
+        aria-label={labels.remove}
+        onPress={(e) => {
+          e.stopPropagation();
+          actions.onRemove();
+        }}
+      />
+    )}
+  </XStack>
+);
+
+const AttachmentMeta = ({
+  sizeLabel,
+  ext,
+  textAccentColor,
+}: {
+  sizeLabel: string;
+  ext: string | undefined;
+  textAccentColor: ResolvedKnobProps['textAccentColor'];
+}) => (
+  <XStack
+    gap="$2"
+    alignItems="center">
+    <Text
+      fontSize="$2"
+      color={textAccentColor}>
+      {sizeLabel}
+    </Text>
+    {ext !== undefined && ext !== '' ? (
+      <>
+        <Text
+          fontSize="$2"
+          color={componentColors.text.subtle}>
+          ·
+        </Text>
+        <Text
+          fontSize="$2"
+          color={componentColors.text.subtle}>
+          {ext}
+        </Text>
+      </>
+    ) : null}
+  </XStack>
+);
+
 interface AttachmentRowProps {
   attachment: AttachmentItem;
   index: number;
@@ -333,33 +460,33 @@ interface AttachmentRowProps {
  * as the subject + inline actions; Notion = type well / image thumb + size.
  */
 // oxlint-disable-next-line typescript/promise-function-async -- returns the consumer's renderAttachment ReactNode, whose React 19 type includes Promise; the component cannot be async
-const AttachmentRow = ({
-  attachment,
-  index,
-  count,
-  compact,
-  disabled,
-  thumbSize,
-  rowPad,
-  enablePreview,
-  enableDownload,
-  enableRemove,
-  previewLabel,
-  downloadLabel,
-  removeLabel,
-  onAttachmentClick,
-  onPreview,
-  onDownload,
-  onRemove,
-  renderAttachment,
-}: AttachmentRowProps) => {
+const AttachmentRow = (allProps: AttachmentRowProps) => {
+  const {
+    attachment,
+    index,
+    count,
+    compact,
+    disabled,
+    thumbSize,
+    rowPad,
+    enablePreview,
+    enableDownload,
+    enableRemove,
+    previewLabel,
+    downloadLabel,
+    removeLabel,
+    onAttachmentClick,
+    onPreview,
+    onDownload,
+    onRemove,
+    renderAttachment,
+  } = allProps;
   const { knobProps, control } = useResolvedKnobs({ compact });
   const [kbFocus, setKbFocus] = useState(false);
   const isImage = isImageFile(attachment);
   const kind = getFileKind(attachment);
   const tone = FILE_KIND_TONE[kind];
   const ext = getFileExtension(attachment);
-  const toneColorProps = { color: tone.fg };
   const iconSize = compact ? 14 : 16;
   const position = getGroupPosition(index, count);
   const corners = stackRadiusProps(position, knobProps.containerRadius.borderRadius);
@@ -377,74 +504,26 @@ const AttachmentRow = ({
   };
 
   const mediaSlot = (
-    <YStack
-      width={thumbSize}
-      height={thumbSize}
-      flexShrink={0}
-      overflow="hidden"
-      backgroundColor={tone.bg}
+    <AttachmentMediaSlot
+      attachment={attachment}
+      isImage={isImage}
+      tone={tone}
+      thumbSize={thumbSize}
+      iconSize={iconSize}
       borderRadius={knobProps.borderRadius.borderRadius}
-      alignItems="center"
-      justifyContent="center"
-      // `color` sets the icon's inherited color; Tamagui forwards it at runtime
-      // but the RN-flavored View prop type omits it, so it rides an index-signature spread.
-      {...toneColorProps}>
-      {isImage ? (
-        <AttachmentThumbnail
-          attachment={attachment}
-          size={thumbSize}
-          fallback={getFileIcon(attachment, iconSize)}
-        />
-      ) : (
-        getFileIcon(attachment, iconSize)
-      )}
-    </YStack>
+    />
   );
 
   const actionButtons = (
-    <XStack
-      gap="$1"
-      alignItems="center">
-      {enablePreview && isImage && (
-        <Button
-          size="$2"
-          chromeless
-          nested
-          icon={EyeIcon}
-          aria-label={previewLabel}
-          onPress={(e) => {
-            e.stopPropagation();
-            actions.onPreview();
-          }}
-        />
-      )}
-      {enableDownload && (
-        <Button
-          size="$2"
-          chromeless
-          nested
-          icon={DownloadSimpleIcon}
-          aria-label={downloadLabel}
-          onPress={(e) => {
-            e.stopPropagation();
-            actions.onDownload();
-          }}
-        />
-      )}
-      {enableRemove && !disabled && onRemove && (
-        <Button
-          size="$2"
-          chromeless
-          nested
-          icon={TrashIcon}
-          aria-label={removeLabel}
-          onPress={(e) => {
-            e.stopPropagation();
-            actions.onRemove();
-          }}
-        />
-      )}
-    </XStack>
+    <AttachmentActionButtons
+      show={{
+        preview: enablePreview && isImage,
+        download: enableDownload,
+        remove: enableRemove && !disabled && Boolean(onRemove),
+      }}
+      labels={{ preview: previewLabel, download: downloadLabel, remove: removeLabel }}
+      actions={actions}
+    />
   );
 
   const defaultContent = (
@@ -503,29 +582,11 @@ const AttachmentRow = ({
               numberOfLines={1}>
               {attachment.fileName}
             </Text>
-            <XStack
-              gap="$2"
-              alignItems="center">
-              <Text
-                fontSize="$2"
-                color={knobProps.textAccentColor}>
-                {getSizeLabel(attachment)}
-              </Text>
-              {ext ? (
-                <>
-                  <Text
-                    fontSize="$2"
-                    color={componentColors.text.subtle}>
-                    ·
-                  </Text>
-                  <Text
-                    fontSize="$2"
-                    color={componentColors.text.subtle}>
-                    {ext}
-                  </Text>
-                </>
-              ) : null}
-            </XStack>
+            <AttachmentMeta
+              sizeLabel={getSizeLabel(attachment)}
+              ext={ext}
+              textAccentColor={knobProps.textAccentColor}
+            />
           </YStack>
           {actionButtons}
         </XStack>
@@ -885,6 +946,106 @@ const UploadErrorBanner = ({ message, borderRadius, onDismiss }: UploadErrorBann
 // Component
 // ---------------------------------------------------------------------------
 
+/** The hidden file input (web only) and the dismissible upload-error banner. */
+const UploadChrome = ({
+  fileInputRef,
+  accept,
+  inputDisabled,
+  onFileSelect,
+  uploadError,
+  borderRadius,
+  onDismissError,
+}: {
+  fileInputRef: ReturnType<typeof useAttachmentUpload>['fileInputRef'];
+  accept: string | undefined;
+  inputDisabled: boolean;
+  onFileSelect: ReturnType<typeof useAttachmentUpload>['handleFileSelect'];
+  uploadError: string | null;
+  borderRadius: ResolvedKnobProps['borderRadius']['borderRadius'];
+  onDismissError: () => void;
+}) => (
+  <>
+    {/* DOM file input is web-only; on native the ref stays null and the
+        upload button no-ops (native picking needs a document-picker surface). */}
+    {isWeb && (
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={accept}
+        style={{ display: 'none' }}
+        onChange={onFileSelect}
+        disabled={inputDisabled}
+      />
+    )}
+    {uploadError !== null && uploadError !== '' && (
+      <UploadErrorBanner
+        message={uploadError}
+        borderRadius={borderRadius}
+        onDismiss={onDismissError}
+      />
+    )}
+  </>
+);
+
+const useAttachmentPreview = (onDownload: AttachmentsProps['onDownload']) => {
+  const [previewFile, setPreviewFile] = useState<AttachmentItem | null>(null);
+  useReturnFocusOnClose(previewFile !== null);
+
+  const handlePreview = useCallback((attachment: AttachmentItem) => {
+    setPreviewFile(attachment);
+  }, []);
+
+  const handleDownload = useCallback(
+    (attachment: AttachmentItem) => {
+      if (onDownload) {
+        onDownload(attachment);
+      } else {
+        downloadFile(attachment.fileUrl, attachment.fileName);
+      }
+    },
+    [onDownload],
+  );
+
+  const closePreview = useCallback(() => {
+    setPreviewFile(null);
+  }, []);
+
+  return { previewFile, handlePreview, handleDownload, closePreview };
+};
+
+/** The caller's render override when given (its result is used as-is, even null), else the default node. */
+// oxlint-disable-next-line typescript/promise-function-async -- ReactNode admits Promise in React 19 types; this is a synchronous render-time pick, never awaited
+const customOrDefault = (custom: (() => React.ReactNode) | undefined, fallback: React.ReactNode) =>
+  custom ? custom() : fallback;
+
+const AttachmentsList = ({
+  items,
+  dragOver,
+  dropHandlers,
+  rowShared,
+}: {
+  items: AttachmentItem[];
+  dragOver: boolean;
+  dropHandlers: ReturnType<typeof useAttachmentUpload>['dropHandlers'];
+  rowShared: Omit<AttachmentRowProps, 'attachment' | 'index' | 'count'>;
+}) => (
+  <YStack
+    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui YStack list of Tamagui rows; there is no native <ul> host for this stack
+    role="list"
+    backgroundColor={dragOver ? componentColors.interactive.background : 'transparent'}
+    {...dropHandlers}>
+    {items.map((attachment, index) => (
+      <AttachmentRow
+        key={attachment.id}
+        attachment={attachment}
+        index={index}
+        count={items.length}
+        {...rowShared}
+      />
+    ))}
+  </YStack>
+);
+
 type DefaultedAttachmentProp =
   | 'disabled'
   | 'maxAttachments'
@@ -901,34 +1062,33 @@ type DefaultedAttachmentProp =
 type ResolvedAttachmentsProps = Omit<AttachmentsProps, DefaultedAttachmentProp> &
   Required<Pick<AttachmentsProps, DefaultedAttachmentProp>>;
 
-const AttachmentsContent = ({
-  items,
-  label,
-  disabled,
-  maxAttachments,
-  isLoading,
-  error,
-  onRetry,
-  onAttachmentClick,
-  onAdd,
-  onRemove,
-  onDownload,
-  renderEmpty,
-  renderAttachment,
-  accept,
-  maxFileSize,
-  enablePreview,
-  enableDownload,
-  enableRemove,
-  enableAdd,
-  compact,
-  labels,
-  ...stackProps
-}: ResolvedAttachmentsProps) => {
+const AttachmentsContent = (allProps: ResolvedAttachmentsProps) => {
+  const {
+    items,
+    label,
+    disabled,
+    maxAttachments,
+    isLoading,
+    error,
+    onRetry,
+    onAttachmentClick,
+    onAdd,
+    onRemove,
+    onDownload,
+    renderEmpty,
+    renderAttachment,
+    accept,
+    maxFileSize,
+    enablePreview,
+    enableDownload,
+    enableRemove,
+    enableAdd,
+    compact,
+    labels,
+    ...stackProps
+  } = allProps;
   const { t } = useTranslation();
   const { knobProps } = useResolvedKnobs({ compact });
-  const [previewFile, setPreviewFile] = useState<AttachmentItem | null>(null);
-  useReturnFocusOnClose(previewFile !== null);
   if (isWeb) {
     ensureKeyboardModalityTracking();
   }
@@ -961,34 +1121,7 @@ const AttachmentsContent = ({
   const { fileInputRef, uploadError, setUploadError, dragOver, handleFileSelect, handleUploadClick, dropHandlers } =
     useAttachmentUpload({ canAdd, maxFileSize, fileTooLargeLabel, onAdd });
 
-  const handlePreview = useCallback((attachment: AttachmentItem) => {
-    setPreviewFile(attachment);
-  }, []);
-
-  const handleDownload = useCallback(
-    (attachment: AttachmentItem) => {
-      if (onDownload) {
-        onDownload(attachment);
-      } else {
-        downloadFile(attachment.fileUrl, attachment.fileName);
-      }
-    },
-    [onDownload],
-  );
-
-  const emptyState = renderEmpty ? (
-    renderEmpty()
-  ) : (
-    <AttachmentsEmptyState
-      compact={compact}
-      canAdd={canAdd}
-      dragOver={dragOver}
-      knobProps={knobProps}
-      label={noAttachmentsLabel}
-      onPress={canAdd ? handleUploadClick : undefined}
-      dropHandlers={dropHandlers}
-    />
-  );
+  const { previewFile, handlePreview, handleDownload, closePreview } = useAttachmentPreview(onDownload);
 
   const thumbSize = thumbSizeFor(compact, knobProps.sizeToken);
   const rowPad = knobProps.panelPadding.padding;
@@ -1009,28 +1142,17 @@ const AttachmentsContent = ({
         onUpload={handleUploadClick}
       />
 
-      {/* DOM file input is web-only; on native the ref stays null and the
-          upload button no-ops (native picking needs a document-picker surface). */}
-      {isWeb && (
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept={accept}
-          style={{ display: 'none' }}
-          onChange={handleFileSelect}
-          disabled={disabled || !canAdd}
-        />
-      )}
-
-      {uploadError !== null && uploadError !== '' && (
-        <UploadErrorBanner
-          message={uploadError}
-          borderRadius={knobProps.borderRadius.borderRadius}
-          onDismiss={() => {
-            setUploadError(null);
-          }}
-        />
-      )}
+      <UploadChrome
+        fileInputRef={fileInputRef}
+        accept={accept}
+        inputDisabled={disabled || !canAdd}
+        onFileSelect={handleFileSelect}
+        uploadError={uploadError}
+        borderRadius={knobProps.borderRadius.borderRadius}
+        onDismissError={() => {
+          setUploadError(null);
+        }}
+      />
 
       {/* Exactly one of: error → loading skeleton → empty → rows */}
       <AsyncBoundary
@@ -1049,36 +1171,44 @@ const AttachmentsContent = ({
             false
           )
         }
-        empty={!hasError && items.length === 0 ? emptyState : false}>
-        <YStack
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui YStack list of Tamagui rows; there is no native <ul> host for this stack
-          role="list"
-          backgroundColor={dragOver ? componentColors.interactive.background : 'transparent'}
-          {...dropHandlers}>
-          {items.map((attachment, index) => (
-            <AttachmentRow
-              key={attachment.id}
-              attachment={attachment}
-              index={index}
-              count={items.length}
-              compact={compact}
-              disabled={disabled}
-              thumbSize={thumbSize}
-              rowPad={rowPad}
-              enablePreview={enablePreview}
-              enableDownload={enableDownload}
-              enableRemove={enableRemove}
-              previewLabel={previewLabel}
-              downloadLabel={downloadLabel}
-              removeLabel={removeLabel}
-              onAttachmentClick={onAttachmentClick}
-              onPreview={handlePreview}
-              onDownload={handleDownload}
-              onRemove={onRemove}
-              renderAttachment={renderAttachment}
-            />
-          ))}
-        </YStack>
+        empty={
+          !hasError && items.length === 0
+            ? customOrDefault(
+                renderEmpty,
+                <AttachmentsEmptyState
+                  compact={compact}
+                  canAdd={canAdd}
+                  dragOver={dragOver}
+                  knobProps={knobProps}
+                  label={noAttachmentsLabel}
+                  onPress={canAdd ? handleUploadClick : undefined}
+                  dropHandlers={dropHandlers}
+                />,
+              )
+            : false
+        }>
+        <AttachmentsList
+          items={items}
+          dragOver={dragOver}
+          dropHandlers={dropHandlers}
+          rowShared={{
+            compact,
+            disabled,
+            thumbSize,
+            rowPad,
+            enablePreview,
+            enableDownload,
+            enableRemove,
+            previewLabel,
+            downloadLabel,
+            removeLabel,
+            onAttachmentClick,
+            onPreview: handlePreview,
+            onDownload: handleDownload,
+            onRemove,
+            renderAttachment,
+          }}
+        />
       </AsyncBoundary>
 
       <AttachmentPreviewDialog
@@ -1088,9 +1218,7 @@ const AttachmentsContent = ({
         downloadLabel={downloadLabel}
         closeLabel={closeLabel}
         onDownload={handleDownload}
-        onClose={() => {
-          setPreviewFile(null);
-        }}
+        onClose={closePreview}
       />
     </YStack>
   );

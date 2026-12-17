@@ -1,3 +1,4 @@
+import { useTaskList } from '@repo/store';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useWorkspaceStore } from '@/stores/workspace-store';
@@ -21,18 +22,7 @@ const buildAssignee = (previousAssignee: Task['assignee'], assigneeId: string): 
     : { _id: assigneeId, name: 'Loading...', email: 'loading@example.com' };
 
 export const useTasks = (projectId?: string, assigneeId?: string) =>
-  useQuery<Task[]>({
-    queryKey: TASK_KEYS.list({
-      project: projectId,
-      assignee: assigneeId,
-    }),
-    queryFn: async () => await taskApi.getTasks(projectId, assigneeId),
-    enabled: hasValue(projectId) || hasValue(assigneeId),
-    // Ensure we always get fresh data when the component mounts
-    staleTime: 0,
-    // 5 minutes
-    gcTime: 5 * 60 * 1000,
-  });
+  useTaskList(taskApi.getTasks, projectId, assigneeId);
 
 interface UseTaskOptions {
   enabled?: boolean;

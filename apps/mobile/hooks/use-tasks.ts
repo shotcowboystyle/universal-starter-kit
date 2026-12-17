@@ -1,30 +1,12 @@
+import { TASK_KEYS, useTaskList } from '@repo/store';
 import type { UpdateTaskInput } from '@repo/store';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { taskApi } from '@/lib/api/task-api';
 import { useAuthStore } from '@/stores/auth';
 
-export const TASK_KEYS = {
-  all: ['tasks'] as const,
-  lists: () => [...TASK_KEYS.all, 'list'] as const,
-  list: (filters: { project?: string; assignee?: string } = {}) =>
-    [
-      ...TASK_KEYS.lists(),
-      ...(filters.project !== undefined && filters.project !== '' ? [{ project: filters.project }] : []),
-      ...(filters.assignee !== undefined && filters.assignee !== '' ? [{ assignee: filters.assignee }] : []),
-    ] as const,
-  details: () => [...TASK_KEYS.all, 'detail'] as const,
-  detail: (id: string) => [...TASK_KEYS.details(), id] as const,
-};
-
 export const useTasks = (projectId?: string, assigneeId?: string) =>
-  useQuery({
-    queryKey: TASK_KEYS.list({ project: projectId, assignee: assigneeId }),
-    queryFn: async () => await taskApi.getTasks(projectId, assigneeId),
-    enabled: (projectId !== undefined && projectId !== '') || (assigneeId !== undefined && assigneeId !== ''),
-    staleTime: 0,
-    gcTime: 5 * 60 * 1000,
-  });
+  useTaskList(taskApi.getTasks, projectId, assigneeId);
 
 export const useTask = (taskId?: string) =>
   useQuery({

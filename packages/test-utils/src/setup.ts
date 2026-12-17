@@ -57,47 +57,46 @@ const createNoopStorage = () => ({
   key: () => null,
 });
 
+const legacyMatcherKeys = ['webkitMatchesSelector', 'mozMatchesSelector', 'msMatchesSelector'] as const;
+
+const isElementNode = <T extends Node>(node: T | null): node is T => node?.nodeType === 1;
+
 // Element.matches polyfill
 const matchesImpl = function matchesImpl(this: LegacyMatchable | null, selector: string) {
-  if (this?.nodeType !== 1) {
+  if (!isElementNode(this)) {
     return false;
   }
-  if (this.webkitMatchesSelector) {
-    return this.webkitMatchesSelector(selector);
+  const legacyMatcher = legacyMatcherKeys.map((key) => this[key]).find((matcher) => matcher !== undefined);
+  if (legacyMatcher !== undefined) {
+    return legacyMatcher.call(this, selector);
   }
-  if (this.mozMatchesSelector) {
-    return this.mozMatchesSelector(selector);
-  }
-  if (this.msMatchesSelector) {
-    return this.msMatchesSelector(selector);
-  }
-  for (const match of (this.ownerDocument ?? document).querySelectorAll(selector)) {
-    if (match === this) {
-      return true;
-    }
-  }
-  return false;
+  return [...(this.ownerDocument ?? document).querySelectorAll(selector)].some((match) => match === this);
 };
 
 // hasAttribute / getAttribute / setAttribute polyfills for all Node types
+const findAttribute = (node: AttributeNode, name: string) =>
+  [...(node.attributes ?? [])].find((attribute) => attribute.name === name);
+
+const attributeValue = (node: AttributeNode, name: string): string | null => findAttribute(node, name)?.value ?? null;
+
 const hasAttributeImpl = function hasAttributeImpl(this: AttributeNode | null, name: string): boolean {
-  if (this?.nodeType !== 1) {
+  if (!isElementNode(this)) {
     return false;
   }
   if (this instanceof Element) {
     return Element.prototype.hasAttribute.call(this, name);
   }
-  return [...(this.attributes ?? [])].some((attribute) => attribute.name === name);
+  return findAttribute(this, name) !== undefined;
 };
 
 const getAttributeImpl = function getAttributeImpl(this: AttributeNode | null, name: string): string | null {
-  if (this?.nodeType !== 1) {
+  if (!isElementNode(this)) {
     return null;
   }
   if (this instanceof Element) {
     return Element.prototype.getAttribute.call(this, name);
   }
-  return [...(this.attributes ?? [])].find((attribute) => attribute.name === name)?.value ?? null;
+  return attributeValue(this, name);
 };
 
 const setAttributeImpl = function setAttributeImpl(this: Element, name: string, value: string) {
@@ -576,50 +575,41 @@ const ignoredTestWarnings = [
 
 const originalConsoleWarn = console.warn.bind(console);
 const originalConsoleError = console.error.bind(console);
-const shouldIgnoreTestWarning = (args: unknown[]) => {
-  const message = args.map((arg) => (arg instanceof Error ? arg.message : String(arg))).join(' ');
-  if (ignoredTestWarnings.some((pattern) => message.includes(pattern))) {
-    return true;
-  }
+const nonBooleanAttributeNames = new Set(['editable', 'elevate', 'bordered']);
 
-  // React often logs warnings with printf placeholders:
-  // "Received `%s` for a non-boolean attribute `%s`." + substitution args.
+const messageOf = (args: unknown[]) => args.map((arg) => (arg instanceof Error ? arg.message : String(arg))).join(' ');
+
+// React often logs warnings with printf placeholders:
+// "Received `%s` for a non-boolean attribute `%s`." + substitution args.
+const isIgnoredNonBooleanAttributeWarning = (args: unknown[]) =>
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- console args are untyped external input; only a string first arg is a printf template
-  const firstArg = typeof args[0] === 'string' ? args[0] : '';
-  const hasNonBooleanTemplate = firstArg.includes('non-boolean attribute');
-  if (hasNonBooleanTemplate) {
-    const tokens = new Set(args.map(String));
-    if (tokens.has('editable') || tokens.has('elevate') || tokens.has('bordered')) {
-      return true;
+  typeof args[0] === 'string' &&
+  args[0].includes('non-boolean attribute') &&
+  args.some((arg) => nonBooleanAttributeNames.has(String(arg)));
+
+const shouldIgnoreTestWarning = (args: unknown[]) => {
+  const message = messageOf(args);
+  return ignoredTestWarnings.some((pattern) => message.includes(pattern)) || isIgnoredNonBooleanAttributeWarning(args);
+};
+
+/** Pins the mock on every global the code under test might read it from. */
+const installIntersectionObserver = () => {
+  for (const target of [globalThis, typeof window === 'undefined' ? undefined : window]) {
+    if (target !== undefined) {
+      Object.defineProperty(target, 'IntersectionObserver', {
+        value: MockIntersectionObserver,
+        writable: true,
+        configurable: true,
+      });
     }
   }
-
-  return false;
 };
 
 let consoleWarnSpy: MockInstance<typeof console.warn> | null = null;
 let consoleErrorSpy: MockInstance<typeof console.error> | null = null;
 
 beforeEach(() => {
-  Object.defineProperty(globalThis, 'IntersectionObserver', {
-    value: MockIntersectionObserver,
-    writable: true,
-    configurable: true,
-  });
-  if (typeof window !== 'undefined') {
-    Object.defineProperty(window, 'IntersectionObserver', {
-      value: MockIntersectionObserver,
-      writable: true,
-      configurable: true,
-    });
-  }
-  if (typeof global !== 'undefined') {
-    Object.defineProperty(global, 'IntersectionObserver', {
-      value: MockIntersectionObserver,
-      writable: true,
-      configurable: true,
-    });
-  }
+  installIntersectionObserver();
   consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
     if (shouldIgnoreTestWarning(args)) {
       return;
@@ -635,18 +625,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  Object.defineProperty(globalThis, 'IntersectionObserver', {
-    value: MockIntersectionObserver,
-    writable: true,
-    configurable: true,
-  });
-  if (typeof window !== 'undefined') {
-    Object.defineProperty(window, 'IntersectionObserver', {
-      value: MockIntersectionObserver,
-      writable: true,
-      configurable: true,
-    });
-  }
+  installIntersectionObserver();
   consoleWarnSpy?.mockRestore();
   consoleErrorSpy?.mockRestore();
   consoleWarnSpy = null;

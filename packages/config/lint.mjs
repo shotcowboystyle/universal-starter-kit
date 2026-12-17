@@ -267,6 +267,20 @@ const walkFiles = (dir, onFile) => {
 };
 
 /**
+ * @param {FileVisitor} onFile called with every file under each public package's `src`
+ */
+const walkPublicSources = (onFile) => {
+  if (!existsSync(PUBLIC_DIR)) {
+    return;
+  }
+  for (const pkg of readdirSync(PUBLIC_DIR, { withFileTypes: true })) {
+    if (pkg.isDirectory() && !pkg.name.startsWith('.') && pkg.name !== 'node_modules') {
+      walkFiles(path.join(PUBLIC_DIR, pkg.name, 'src'), onFile);
+    }
+  }
+};
+
+/**
  * @param {string} absPath absolute path of a file under the apps directory
  * @returns {boolean} true when the file is exempt from the no-.css rule
  */
@@ -477,24 +491,26 @@ const matchingParen = (src, open) => {
 };
 
 /**
+ * The first named group of `m` that matched, or '' (a prop literal is either quoted or braced).
+ * @param {RegExpMatchArray} m a match of a regex with named groups
+ * @param {...string} names group names, in preference order
+ * @returns {string} the matched text of the first group that took part in the match
+ */
+const firstGroup = (m, ...names) => names.map((name) => m.groups?.[name]).find((value) => value !== undefined) ?? '';
+
+/**
  * Run one prop-literal regex over every scanned file.
  * @param {RegExp} re global regex whose matches are checked
  * @param {(match: RegExpMatchArray) => string | undefined} check returns the violation text, or undefined when valid
  * @returns {string[]} `file:line — message` for every violation
  */
-const scanLiterals = (re, check) => {
-  /** @type {string[]} */
-  const violations = [];
-  for (const { rel, src } of sourceFiles()) {
-    for (const m of src.matchAll(re)) {
+const scanLiterals = (re, check) =>
+  sourceFiles().flatMap(({ rel, src }) =>
+    [...src.matchAll(re)].flatMap((m) => {
       const message = check(m);
-      if (message !== undefined && message !== '') {
-        violations.push(`${rel}:${lineAt(src, m.index ?? 0)} — ${message}`);
-      }
-    }
-  }
-  return violations;
-};
+      return message === undefined || message === '' ? [] : [`${rel}:${lineAt(src, m.index ?? 0)} — ${message}`];
+    }),
+  );
 
 /**
  * The animation vocabulary is a CLOSED set (css.ts / reactNative.ts register
@@ -531,7 +547,7 @@ const checkTransitionTokens = () => {
   // ternaries, knobProps.transition) resolve at runtime and are out of scope.
   const re = /\btransition=(?:"(?<quoted>[a-zA-Z0-9]+)"|\{\s*"(?<braced>[a-zA-Z0-9]+)"\s*\})/gu;
   const violations = scanLiterals(re, (m) => {
-    const token = m.groups?.quoted ?? m.groups?.braced ?? '';
+    const token = firstGroup(m, 'quoted', 'braced');
     return valid.has(token) ? undefined : `transition="${token}"`;
   });
   return { violations, valid: sortedCopy([...valid].filter((t) => t !== 'none')), ok: true };
@@ -568,6 +584,27 @@ const buildThemes = (createThemes, childKeys) => {
 };
 
 /**
+ * What `readThemeNames` composes the registry from.
+ * @returns {{ createThemes: (options: object) => Record<string, object>, stockThemes: Record<string, object>, src: string } | undefined} the sources, or undefined when any cannot be read
+ */
+const readThemeSources = () => {
+  const createThemes = tryRequire(THEME_BUILDER)?.createThemes;
+  const stockThemes = tryRequire(TAMAGUI_THEMES)?.themes;
+  const src = readPublicSource('theme/src/theme/create-themes.ts');
+  return [createThemes, stockThemes, src].every(Boolean) ? { createThemes, stockThemes, src } : undefined;
+};
+
+/**
+ * The gray aliases declared in createThemes.ts.
+ * @param {string} src create-themes.ts source
+ * @returns {string[]} the alias theme names
+ */
+const grayAliasNames = (src) =>
+  [...sliceBlock(src, 'const grayTheme =', '\n};').matchAll(/^ {2}(?<name>[a-zA-Z][a-zA-Z0-9_]*)\s*:/gmu)].map(
+    (m) => m.groups?.name ?? '',
+  );
+
+/**
  * Every registered Tamagui theme name, plus each sub-theme SEGMENT a `theme`
  * prop may name on its own (`theme="accent"` selects `light_accent` under the
  * light scheme). Rebuilt from the same three sources `createThemesBuilder`
@@ -577,27 +614,17 @@ const buildThemes = (createThemes, childKeys) => {
  * @returns {Set<string>} every theme name and sub-theme segment; empty when the registry cannot be read
  */
 const readThemeNames = () => {
-  /** @type {Set<string>} */
-  const names = new Set();
-  const builder = tryRequire(THEME_BUILDER);
-  const stock = tryRequire(TAMAGUI_THEMES);
-  const src = readPublicSource('theme/src/theme/create-themes.ts');
-  if (!builder?.createThemes || !stock?.themes || !src) {
-    return names;
+  const sources = readThemeSources();
+  if (sources === undefined) {
+    return new Set();
   }
-  const childKeys = keysOfBlock(sliceBlock(src, 'const childrenThemes =', '\n  };'), 4);
-  const generated = buildThemes(builder.createThemes, childKeys);
+  const { createThemes, stockThemes, src } = sources;
+  const generated = buildThemes(createThemes, keysOfBlock(sliceBlock(src, 'const childrenThemes =', '\n  };'), 4));
   if (generated === null) {
     return new Set();
   }
-  for (const name of [...Object.keys(generated), ...Object.keys(stock.themes)]) {
-    names.add(name);
-  }
-  for (const m of sliceBlock(src, 'const grayTheme =', '\n};').matchAll(/^ {2}(?<name>[a-zA-Z][a-zA-Z0-9_]*)\s*:/gmu)) {
-    names.add(m.groups?.name ?? '');
-  }
-  const segments = [...names].flatMap((name) => name.split('_').slice(1));
-  for (const segment of segments) {
+  const names = new Set([...Object.keys(generated), ...Object.keys(stockThemes), ...grayAliasNames(src)]);
+  for (const segment of [...names].flatMap((name) => name.split('_').slice(1))) {
     names.add(segment);
   }
   return names;
@@ -672,6 +699,61 @@ const readFontSizeSteps = () => {
 };
 
 /**
+ * Props with a scale of their own (radius / size / zIndex / color).
+ * @param {Map<string, Set<string>>} byProp the map being built
+ * @param {{ categories: Record<string, object>, tokens: Record<string, Record<string, unknown>>, themeKeys: Set<string>, spaceScale: Set<string> }} scales the token scales
+ */
+const addCategoryProps = (byProp, { categories, tokens, themeKeys, spaceScale }) => {
+  for (const [category, props] of Object.entries(categories)) {
+    const resolvable = new Set([...themeKeys, ...Object.keys(tokens[category] ?? {}), ...spaceScale]);
+    for (const prop of Object.keys(props)) {
+      byProp.set(prop, resolvable);
+    }
+  }
+};
+
+/**
+ * Whether a style prop never takes a `$token` (text-only, transform and unitless props).
+ * @param {RegistryModules['@tamagui/helpers']} helpers the helpers registry
+ * @param {string} prop style prop name
+ * @returns {boolean} true when the prop is not a space-scale prop
+ */
+const isNonSpaceStyleProp = (helpers, prop) =>
+  [helpers.stylePropsTextOnly, helpers.stylePropsTransform, helpers.stylePropsUnitless].some(
+    (table) => table?.[prop] === true,
+  );
+
+/**
+ * Every other view style prop lands on the space fallback (padding, margin,
+ * gap, inset, border widths, …) — the biggest surface by call-site count.
+ * @param {Map<string, Set<string>>} byProp the map being built
+ * @param {RegistryModules['@tamagui/helpers']} helpers the helpers registry
+ * @param {Set<string>} spaceResolvable theme keys plus the space scale
+ */
+const addSpaceFallbackProps = (byProp, helpers, spaceResolvable) => {
+  const spaceProps = Object.keys(helpers.stylePropsAll ?? {}).filter(
+    (prop) => !byProp.has(prop) && !isNonSpaceStyleProp(helpers, prop),
+  );
+  for (const prop of spaceProps) {
+    byProp.set(prop, spaceResolvable);
+  }
+};
+
+/**
+ * Shorthands are the same prop by another name (`bg`, `br`, `fos`, …).
+ * @param {Map<string, Set<string>>} byProp the map being built
+ * @param {Record<string, string>} shorthands shorthand → long prop name
+ */
+const addShorthandProps = (byProp, shorthands) => {
+  for (const [short, long] of Object.entries(shorthands)) {
+    const resolvable = byProp.get(long);
+    if (resolvable !== undefined) {
+      byProp.set(short, resolvable);
+    }
+  }
+};
+
+/**
  * Every `$value` each style prop (and its shorthands) can resolve.
  * @param {{
  *   helpers: RegistryModules['@tamagui/helpers'],
@@ -687,34 +769,10 @@ const resolvableByProp = ({ helpers, categories, tokens, shorthands, themeKeys, 
   const spaceScale = new Set(Object.keys(tokens.space ?? {}));
   /** @type {Map<string, Set<string>>} */
   const byProp = new Map();
-  // Props with a scale of their own (radius / size / zIndex / color).
-  for (const [category, props] of Object.entries(categories)) {
-    const resolvable = new Set([...themeKeys, ...Object.keys(tokens[category] ?? {}), ...spaceScale]);
-    for (const prop of Object.keys(props)) {
-      byProp.set(prop, resolvable);
-    }
-  }
-  // Every other view style prop lands on the space fallback (padding, margin,
-  // gap, inset, border widths, …) — the biggest surface by call-site count.
-  const spaceResolvable = new Set([...themeKeys, ...spaceScale]);
-  for (const prop of Object.keys(helpers.stylePropsAll ?? {})) {
-    const isExcluded =
-      byProp.has(prop) ||
-      helpers.stylePropsTextOnly?.[prop] === true ||
-      helpers.stylePropsTransform?.[prop] === true ||
-      helpers.stylePropsUnitless?.[prop] === true;
-    if (!isExcluded) {
-      byProp.set(prop, spaceResolvable);
-    }
-  }
+  addCategoryProps(byProp, { categories, tokens, themeKeys, spaceScale });
+  addSpaceFallbackProps(byProp, helpers, new Set([...themeKeys, ...spaceScale]));
   byProp.set('fontSize', new Set([...themeKeys, ...fontSizeSteps]));
-  // Shorthands are the same prop by another name (`bg`, `br`, `fos`, …).
-  for (const [short, long] of Object.entries(shorthands)) {
-    const resolvable = byProp.get(long);
-    if (resolvable !== undefined) {
-      byProp.set(short, resolvable);
-    }
-  }
+  addShorthandProps(byProp, shorthands);
   return byProp;
 };
 
@@ -757,8 +815,8 @@ const checkStyleTokens = () => {
     'gu',
   );
   const violations = scanLiterals(re, (m) => {
-    const prop = m.groups?.prop ?? '';
-    const token = m.groups?.quoted ?? m.groups?.braced ?? '';
+    const prop = firstGroup(m, 'prop');
+    const token = firstGroup(m, 'quoted', 'braced');
     return byProp.get(prop)?.has(token) === true ? undefined : `${prop}="$${token}"`;
   });
   return { violations, ok: true };
@@ -772,7 +830,7 @@ const checkThemeNames = () => {
   }
   const re = /\btheme=(?:"(?<quoted>[A-Za-z][A-Za-z0-9_]*)"|\{\s*"(?<braced>[A-Za-z][A-Za-z0-9_]*)"\s*\})/gu;
   const violations = scanLiterals(re, (m) => {
-    const name = m.groups?.quoted ?? m.groups?.braced ?? '';
+    const name = firstGroup(m, 'quoted', 'braced');
     return valid.has(name) ? undefined : `theme="${name}"`;
   });
   return { violations, ok: true };
@@ -795,6 +853,23 @@ const readIntentNames = () => {
 };
 
 /**
+ * `file:line — intent: "x"` for each unregistered literal intent inside a `useResolvedKnobs(...)` call.
+ * @param {{ rel: string, src: string }} file a scanned source file
+ * @param {Set<string>} valid the registered intent names
+ * @returns {string[]} the violations in that file
+ */
+const intentViolationsIn = ({ rel, src }, valid) =>
+  [...src.matchAll(/useResolvedKnobs\(/gu)].flatMap((m) => {
+    // Options object only — stop at the call's own closing paren.
+    const start = m.index ?? 0;
+    const args = src.slice(start + m[0].length, matchingParen(src, start + m[0].length - 1));
+    return [...args.matchAll(/\bintent:\s*"(?<intent>[A-Za-z0-9]+)"/gu)].flatMap((arg) => {
+      const intent = arg.groups?.intent ?? '';
+      return valid.has(intent) ? [] : [`${rel}:${lineAt(src, start)} — intent: "${intent}"`];
+    });
+  });
+
+/**
  * Flag `useResolvedKnobs({ intent: "literal" })` naming an unregistered intent.
  * `UseResolvedKnobsOptions.intent` is a plain `string` (component-level intent
  * props are typed unions, this one is the open seam), and an unknown name just
@@ -806,24 +881,7 @@ const checkIntentTokens = () => {
   if (!valid.size) {
     return { violations: [], valid: [], ok: false };
   }
-  const call = /useResolvedKnobs\(/gu;
-  const intentArg = /\bintent:\s*"(?<intent>[A-Za-z0-9]+)"/gu;
-  /** @type {string[]} */
-  const violations = [];
-  for (const { rel, src } of sourceFiles()) {
-    for (const m of src.matchAll(call)) {
-      // Options object only — stop at the call's own closing paren.
-      const start = m.index ?? 0;
-      const end = matchingParen(src, start + m[0].length - 1);
-      const args = src.slice(start + m[0].length, end);
-      for (const arg of args.matchAll(intentArg)) {
-        const intent = arg.groups?.intent ?? '';
-        if (!valid.has(intent)) {
-          violations.push(`${rel}:${lineAt(src, start)} — intent: "${intent}"`);
-        }
-      }
-    }
-  }
+  const violations = sourceFiles().flatMap((file) => intentViolationsIn(file, valid));
   return { violations, valid: sortedCopy(valid), ok: true };
 };
 
@@ -906,6 +964,58 @@ const isCommentLine = (line) => {
   return trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*');
 };
 
+const SIZE_RECIPE_PILOT_PREFIXES = [
+  'packages/forms/src/Button/',
+  'packages/forms/src/InputParts/',
+  'packages/forms/src/fields/Select/',
+  // Migrated onto generated recipe families 2026-08-14 (catalog wave):
+  'packages/forms/src/Chip/',
+  'packages/forms/src/Skeleton/',
+  'packages/forms/src/fields/PhoneInput/',
+  'packages/forms/src/fields/SearchInput/',
+  'packages/forms/src/fields/Slider/',
+  'packages/forms/src/fields/Stepper/',
+  'packages/forms/src/fields/Switch/',
+];
+const SIZE_LITERAL_RE = /\b(?<prop>height|minHeight|paddingHorizontal|fontSize)=\{\s*(?<value>-?\d+(?:\.\d+)?)\s*\}/gu;
+
+/**
+ * @param {string} rel path relative to the root
+ * @returns {boolean} true for a non-spec, non-snapshot .ts/.tsx file under a pilot prefix
+ */
+const isSizeRecipePilotFile = (rel) =>
+  /\.(?:tsx|ts)$/u.test(rel) &&
+  !/\.(?:spec|test|stories)\./u.test(rel) &&
+  !rel.includes('__snapshots__') &&
+  SIZE_RECIPE_PILOT_PREFIXES.some((prefix) => rel.startsWith(prefix));
+
+/**
+ * A size literal is escaped by a comment line, or by `sizeRecipeEscape` on the previous or the same line.
+ * @param {string[]} lines the file's lines
+ * @param {number} line 1-based line of the literal
+ * @param {string} literal the matched `prop={N}` text
+ * @returns {boolean} true when the literal carries an escape
+ */
+const isSizeLiteralEscaped = (lines, line, literal) => {
+  const current = lines[line - 1] ?? '';
+  const window = `${lines[line - 2] ?? ''}\n${current}\n${literal}`;
+  return isCommentLine(current) || /sizeRecipeEscape|size-recipe-escape:/u.test(window);
+};
+
+/**
+ * @param {string} rel path relative to the root
+ * @param {string} src file source
+ * @returns {string[]} one violation per numeric size literal without an escape
+ */
+const sizeRecipeViolationsIn = (rel, src) => {
+  const lines = src.split('\n');
+  return [...src.matchAll(SIZE_LITERAL_RE)].flatMap((m) => {
+    const line = lineAt(src, m.index ?? 0);
+    // m[1] / m[2] are the `prop` and `value` groups.
+    return isSizeLiteralEscaped(lines, line, m[0]) ? [] : [`${rel}:${line} — ${m[1]}={${m[2]}}`];
+  });
+};
+
 /**
  * SIZE-RECIPE ESCAPE — numeric JSX literals that paint control chrome
  * by hand, bypassing the size recipe. Pilot is narrow on purpose: only
@@ -919,48 +1029,12 @@ const isCommentLine = (line) => {
  * line or in the same statement (the prop, including a multiline `{…}`).
  */
 const checkSizeRecipeEscape = () => {
-  const formsSrc = path.join(PUBLIC_DIR, 'forms', 'src');
-  const pilotPrefixes = [
-    'packages/forms/src/Button/',
-    'packages/forms/src/InputParts/',
-    'packages/forms/src/fields/Select/',
-    // Migrated onto generated recipe families 2026-08-14 (catalog wave):
-    'packages/forms/src/Chip/',
-    'packages/forms/src/Skeleton/',
-    'packages/forms/src/fields/PhoneInput/',
-    'packages/forms/src/fields/SearchInput/',
-    'packages/forms/src/fields/Slider/',
-    'packages/forms/src/fields/Stepper/',
-    'packages/forms/src/fields/Switch/',
-  ];
-  const re = /\b(?<prop>height|minHeight|paddingHorizontal|fontSize)=\{\s*(?<value>-?\d+(?:\.\d+)?)\s*\}/gu;
   /** @type {string[]} */
   const violations = [];
-  walkFiles(formsSrc, (filePath) => {
-    if (!/\.(?:tsx|ts)$/u.test(filePath)) {
-      return;
-    }
+  walkFiles(path.join(PUBLIC_DIR, 'forms', 'src'), (filePath) => {
     const rel = path.relative(ROOT, filePath);
-    if (/\.(?:spec|test|stories)\./u.test(rel)) {
-      return;
-    }
-    if (rel.includes('__snapshots__')) {
-      return;
-    }
-    if (!pilotPrefixes.some((prefix) => rel.startsWith(prefix))) {
-      return;
-    }
-    const src = readFileSync(filePath, 'utf-8');
-    const lines = src.split('\n');
-    for (const m of src.matchAll(re)) {
-      const line = lineAt(src, m.index ?? 0);
-      const current = lines[line - 1] ?? '';
-      const previous = lines[line - 2] ?? '';
-      const window = `${previous}\n${current}\n${m[0]}`;
-      const isEscaped = isCommentLine(current) || /sizeRecipeEscape|size-recipe-escape:/u.test(window);
-      if (!isEscaped) {
-        violations.push(`${rel}:${line} — ${m.groups?.prop}={${m.groups?.value}}`);
-      }
+    if (isSizeRecipePilotFile(rel)) {
+      violations.push(...sizeRecipeViolationsIn(rel, readFileSync(filePath, 'utf-8')));
     }
   });
   return violations;
@@ -1098,23 +1172,26 @@ export const findSizeRecipeEscapes = (src) => {
 };
 
 /**
- * `sizeRecipeEscape` is the weakest escape and it had no
- * registry, so it grew silently: any file could write the marker and both the
- * SIZE-RECIPE ESCAPE check above and `no-raw-geometry` skipped it. Every escape site now
- * has to be declared in the spec's `## Size-recipe escapes` table by file and
- * by the exact reason it gives, and a declared row whose site is gone fails
- * too, so the table cannot rot into a blanket pass. The allowlist is read from
- * the spec, never from the code (the radius-identity-registry shape).
- *
- * Missing spec or missing section → skip, the same as the drawing registry.
+ * The shared body of the two escape-registry checks: every escape site the code
+ * writes must be a row in the spec table by file and exact reason, and a row
+ * with no site left is stale.
+ * @param {{
+ *   label: string,
+ *   read: (specPath: string) => { present: boolean, escapes: { file: string, reason: string }[] },
+ *   mayHaveSites: (src: string) => boolean,
+ *   find: (src: string) => { line: number, reason?: string }[],
+ *   marker: string,
+ *   siteNoun: string,
+ * }} options `label` names the registry in a read error; `mayHaveSites` is a cheap prefilter; `marker` and `siteNoun` word the violations
+ * @returns {string[]} one line per violation
  */
-const checkUndeclaredSizeRecipeEscapes = () => {
-  /** @type {ReturnType<typeof readSizeRecipeEscapeRegistry>} */
+const checkEscapeRegistry = ({ label, read, mayHaveSites, find, marker, siteNoun }) => {
+  /** @type {ReturnType<typeof read>} */
   let registry;
   try {
-    registry = readSizeRecipeEscapeRegistry(path.join(ROOT, SPEC_PATH));
+    registry = read(path.join(ROOT, SPEC_PATH));
   } catch (error) {
-    return [`size-recipe escape registry: ${error instanceof Error ? error.message : String(error)}`];
+    return [`${label}: ${error instanceof Error ? error.message : String(error)}`];
   }
   if (!registry.present) {
     return [];
@@ -1135,14 +1212,14 @@ const checkUndeclaredSizeRecipeEscapes = () => {
       return;
     }
     const src = readFileSync(filePath, 'utf-8');
-    if (!src.includes('sizeRecipeEscape') && !src.includes('size-recipe-escape:')) {
+    if (!mayHaveSites(src)) {
       return;
     }
     const rel = path.relative(ROOT, filePath).replaceAll('\\', '/');
-    for (const site of findSizeRecipeEscapes(src)) {
+    for (const site of find(src)) {
       const key = `${rel}\n${site.reason}`;
       if (site.reason === undefined || site.reason === '') {
-        violations.push(`${rel}:${site.line} — sizeRecipeEscape with no written reason`);
+        violations.push(`${rel}:${site.line} — ${marker} with no written reason`);
       } else if (declared.has(key)) {
         declared.set(key, true);
       } else {
@@ -1156,11 +1233,32 @@ const checkUndeclaredSizeRecipeEscapes = () => {
   for (const [key, seen] of declared) {
     if (!seen) {
       const [file, reason] = key.split('\n');
-      violations.push(`${file} — declared escape "${reason}" has no site in the code (stale row)`);
+      violations.push(`${file} — declared escape "${reason}" has no ${siteNoun} in the code (stale row)`);
     }
   }
   return violations;
 };
+
+/**
+ * `sizeRecipeEscape` is the weakest escape and it had no
+ * registry, so it grew silently: any file could write the marker and both the
+ * SIZE-RECIPE ESCAPE check above and `no-raw-geometry` skipped it. Every escape site now
+ * has to be declared in the spec's `## Size-recipe escapes` table by file and
+ * by the exact reason it gives, and a declared row whose site is gone fails
+ * too, so the table cannot rot into a blanket pass. The allowlist is read from
+ * the spec, never from the code (the radius-identity-registry shape).
+ *
+ * Missing spec or missing section → skip, the same as the drawing registry.
+ */
+const checkUndeclaredSizeRecipeEscapes = () =>
+  checkEscapeRegistry({
+    label: 'size-recipe escape registry',
+    read: readSizeRecipeEscapeRegistry,
+    mayHaveSites: (src) => src.includes('sizeRecipeEscape') || src.includes('size-recipe-escape:'),
+    find: findSizeRecipeEscapes,
+    marker: 'sizeRecipeEscape',
+    siteNoun: 'site',
+  });
 
 /**
  * `no-hex-literals` covers apps/, packages/ and features/, and a
@@ -1173,56 +1271,15 @@ const checkUndeclaredSizeRecipeEscapes = () => {
  *
  * Missing spec or missing section → skip, the same as the drawing registry.
  */
-const checkUndeclaredHexEscapes = () => {
-  /** @type {ReturnType<typeof readHexEscapeRegistry>} */
-  let registry;
-  try {
-    registry = readHexEscapeRegistry(path.join(ROOT, SPEC_PATH));
-  } catch (error) {
-    return [`color-literal escape registry: ${error instanceof Error ? error.message : String(error)}`];
-  }
-  if (!registry.present) {
-    return [];
-  }
-  /** @type {Map<string, boolean>} */
-  const declared = new Map();
-  for (const { file, reason } of registry.escapes) {
-    declared.set(`${file}\n${reason}`, false);
-  }
-  /** @type {string[]} */
-  const violations = [];
-  /** @type {FileVisitor} */
-  const scan = (filePath) => {
-    if (!/\.(?:tsx|ts|jsx|js)$/u.test(filePath) || filePath.endsWith('.d.ts')) {
-      return;
-    }
-    if (/\.(?:spec|test)\./u.test(filePath)) {
-      return;
-    }
-    const src = readFileSync(filePath, 'utf-8');
-    const rel = path.relative(ROOT, filePath).replaceAll('\\', '/');
-    for (const site of findHexEscapes(src)) {
-      const key = `${rel}\n${site.reason}`;
-      if (!site.reason) {
-        violations.push(`${rel}:${site.line} — hex-escape with no written reason`);
-      } else if (declared.has(key)) {
-        declared.set(key, true);
-      } else {
-        violations.push(`${rel}:${site.line} — undeclared escape "${site.reason}"`);
-      }
-    }
-  };
-  for (const dir of [PUBLIC_DIR, PACKAGES_DIR, APPS_DIR, FEATURES_DIR]) {
-    walkFiles(dir, scan);
-  }
-  for (const [key, seen] of declared) {
-    if (!seen) {
-      const [file, reason] = key.split('\n');
-      violations.push(`${file} — declared escape "${reason}" has no comment in the code (stale row)`);
-    }
-  }
-  return violations;
-};
+const checkUndeclaredHexEscapes = () =>
+  checkEscapeRegistry({
+    label: 'color-literal escape registry',
+    read: readHexEscapeRegistry,
+    mayHaveSites: () => true,
+    find: findHexEscapes,
+    marker: 'hex-escape',
+    siteNoun: 'comment',
+  });
 
 // ── Story file shape ──────────────────────────────────────────────────────
 
@@ -1416,38 +1473,31 @@ const METRO_PLATFORM_CONDITIONS = {
 const METRO_FALLBACK_EXTS = ['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs'];
 
 /**
+ * The entries Metro would try, in declaration order, for a non-string exports-map entry.
+ * @param {unknown} target one exports-map entry: a condition object or an array of entries
+ * @param {Set<string>} conditions condition names Metro matches for the platform
+ * @returns {unknown[]} the array's items, or the values of the matching conditions; none for anything else
+ */
+const metroCandidates = (target, conditions) => {
+  if (Array.isArray(target)) {
+    return target;
+  }
+  return isRecord(target) ? Object.entries(target).flatMap(([key, value]) => (conditions.has(key) ? [value] : [])) : [];
+};
+
+/**
  * First target Metro would pick from an exports-map entry for one condition
  * set, walking nested condition objects in declaration order.
  * @param {unknown} target one exports-map entry: a path, a condition object, or an array of either
  * @param {Set<string>} conditions condition names Metro matches for the platform
  * @returns {string | null} the chosen path, or null when no condition matches
  */
-const metroExportTarget = (target, conditions) => {
-  if (isString(target)) {
-    return target;
-  }
-  if (Array.isArray(target)) {
-    for (const item of target) {
-      const hit = metroExportTarget(item, conditions);
-      if (hit !== null && hit !== '') {
-        return hit;
-      }
-    }
-    return null;
-  }
-  if (!isRecord(target)) {
-    return null;
-  }
-  for (const [key, value] of Object.entries(target)) {
-    if (conditions.has(key)) {
-      const hit = metroExportTarget(value, conditions);
-      if (hit !== null && hit !== '') {
-        return hit;
-      }
-    }
-  }
-  return null;
-};
+const metroExportTarget = (target, conditions) =>
+  isString(target)
+    ? target
+    : (metroCandidates(target, conditions)
+        .map((candidate) => metroExportTarget(candidate, conditions))
+        .find((hit) => hit !== null && hit !== '') ?? null);
 
 /**
  * @param {unknown} target one exports-map entry
@@ -1480,38 +1530,76 @@ const hasMetroFallback = (pkgRoot, subpath) => {
 };
 
 /**
+ * @param {string} pkgJsonPath absolute path of a package.json
+ * @returns {ReturnType<typeof parseJsonObject>} the parsed object, or null when the file does not exist
+ */
+const readPackageJsonObject = (pkgJsonPath) =>
+  existsSync(pkgJsonPath) ? parseJsonObject(readFileSync(pkgJsonPath, 'utf-8')) : null;
+
+/**
+ * A package is source-consumed when it declares a `source` field or condition, or `main` points into src/.
+ * @param {Record<string, unknown>} pkg parsed package.json
+ * @param {Record<string, unknown>} exportsMap the package's exports map
+ * @returns {boolean} true when Metro reads the package's source
+ */
+const isSourceConsumedPackage = (pkg, exportsMap) =>
+  isString(pkg.source) ||
+  (isString(pkg.main) && /^(?:\.\/)?src\//u.test(pkg.main)) ||
+  declaresSourceCondition(exportsMap['.']);
+
+/**
+ * @param {string} subpath an exports key
+ * @returns {boolean} true for a concrete `./x` subpath (no wildcard)
+ */
+const isExactSubpath = (subpath) => subpath.startsWith('./') && !subpath.includes('*');
+
+/**
+ * The first platform whose Metro condition set resolves an exports entry into the unbuilt `dist/`.
+ * @param {unknown} target one exports-map entry
+ * @returns {{ platform: string, resolved: string | null } | undefined} the unbuilt platform, if any
+ */
+const unbuiltMetroPlatform = (target) =>
+  Object.entries(METRO_PLATFORM_CONDITIONS)
+    .map(([platform, conditions]) => ({ platform, resolved: metroExportTarget(target, conditions) }))
+    .find(({ resolved }) => resolved?.startsWith('./dist/') === true);
+
+/**
+ * @param {{ pkgRoot: string, subpath: string, target: unknown, packageFromSource: boolean }} entry one exports-map entry of a package
+ * @returns {boolean} true for a source-consumed concrete subpath that Metro's file lookup cannot find
+ */
+const needsMetroFallback = ({ pkgRoot, subpath, target, packageFromSource }) =>
+  isExactSubpath(subpath) &&
+  (packageFromSource || declaresSourceCondition(target)) &&
+  !hasMetroFallback(pkgRoot, subpath);
+
+/**
+ * @param {{ pkgRoot: string, subpath: string, target: unknown, packageFromSource: boolean }} entry one exports-map entry of a package
+ * @returns {string | null} the violation, or null when Metro resolves the subpath
+ */
+const metroSubpathViolation = (entry) => {
+  const { pkgRoot, subpath, target } = entry;
+  const unbuilt = needsMetroFallback(entry) ? unbuiltMetroPlatform(target) : undefined;
+  if (unbuilt === undefined) {
+    return null;
+  }
+  const fallbackFile = path.relative(ROOT, path.join(pkgRoot, `${subpath.replace(/^\.\//u, '')}.ts`));
+  return `${path.relative(ROOT, path.join(pkgRoot, PACKAGE_JSON))} — "${subpath}" resolves to ${unbuilt.resolved} on ${unbuilt.platform}, which is unbuilt; add ${fallbackFile} re-exporting the source entry`;
+};
+
+/**
  * @param {string} pkgRoot absolute path of one package directory
  * @returns {string[]} one violation per unbuilt Metro subpath export
  */
 const metroViolationsForPackage = (pkgRoot) => {
-  const pkgJsonPath = path.join(pkgRoot, PACKAGE_JSON);
-  const pkg = existsSync(pkgJsonPath) ? parseJsonObject(readFileSync(pkgJsonPath, 'utf-8')) : null;
+  const pkg = readPackageJsonObject(path.join(pkgRoot, PACKAGE_JSON));
   const exportsMap = objectField(pkg, 'exports');
   if (pkg === null || exportsMap === null) {
     return [];
   }
-  const packageFromSource =
-    isString(pkg.source) ||
-    (isString(pkg.main) && /^(?:\.\/)?src\//u.test(pkg.main)) ||
-    declaresSourceCondition(exportsMap['.']);
-  /** @type {string[]} */
-  const violations = [];
-  for (const [subpath, target] of Object.entries(exportsMap)) {
-    const isExactSubpath = subpath.startsWith('./') && !subpath.includes('*');
-    const isSourceConsumed = packageFromSource || declaresSourceCondition(target);
-    if (isExactSubpath && isSourceConsumed && !hasMetroFallback(pkgRoot, subpath)) {
-      const unbuilt = Object.entries(METRO_PLATFORM_CONDITIONS)
-        .map(([platform, conditions]) => ({ platform, resolved: metroExportTarget(target, conditions) }))
-        .find(({ resolved }) => resolved?.startsWith('./dist/') === true);
-      if (unbuilt !== undefined) {
-        const fallbackFile = path.relative(ROOT, path.join(pkgRoot, `${subpath.replace(/^\.\//u, '')}.ts`));
-        violations.push(
-          `${path.relative(ROOT, pkgJsonPath)} — "${subpath}" resolves to ${unbuilt.resolved} on ${unbuilt.platform}, which is unbuilt; add ${fallbackFile} re-exporting the source entry`,
-        );
-      }
-    }
-  }
-  return violations;
+  const packageFromSource = isSourceConsumedPackage(pkg, exportsMap);
+  return Object.entries(exportsMap).flatMap(
+    ([subpath, target]) => metroSubpathViolation({ pkgRoot, subpath, target, packageFromSource }) ?? [],
+  );
 };
 
 /**
@@ -1623,6 +1711,21 @@ const namedImportSpecifiers = (clause) => {
 };
 
 /**
+ * Every named (non-type) import a regex of `import … from "x"` statements finds in a source file.
+ * @param {string} src source text
+ * @param {RegExp} importRe global regex whose `clause` group is the text between `import` and `from`
+ * @returns {{ imported: string, alias: string | undefined, line: number }[]} one entry per named specifier
+ */
+const namedImports = (src, importRe) =>
+  [...src.matchAll(importRe)].flatMap((statement) => {
+    const line = lineAt(src, statement.index ?? 0);
+    return namedImportSpecifiers((statement.groups?.clause ?? '').trim()).map((entry) => {
+      const [imported, alias] = splitAlias(entry);
+      return { imported, alias, line };
+    });
+  });
+
+/**
  * react-native named import with no react-native-web counterpart.
  *
  * Every web build aliases `react-native` to `react-native-web`
@@ -1648,26 +1751,19 @@ const checkReactNativeWebExports = () => {
   if (exported === null) {
     return { ok: false, violations: [] };
   }
-  /** @type {string[]} */
-  const violations = [];
   const webResolved = sourceFiles().filter(
     ({ abs, src }) =>
       (isUnder(abs, PUBLIC_DIR) || isUnder(abs, FEATURES_DIR)) &&
       !NATIVE_ONLY_FILE_RE.test(abs) &&
       src.includes('react-native'),
   );
-  for (const { rel, src } of webResolved) {
-    for (const statement of src.matchAll(REACT_NATIVE_IMPORT_RE)) {
-      for (const entry of namedImportSpecifiers((statement.groups?.clause ?? '').trim())) {
-        const [name] = splitAlias(entry);
-        if (name && !exported.has(name)) {
-          violations.push(
-            `${rel}:${lineAt(src, statement.index ?? 0)} — ${name} (react-native-web exports no ${name})`,
-          );
-        }
-      }
-    }
-  }
+  const violations = webResolved.flatMap(({ rel, src }) =>
+    namedImports(src, REACT_NATIVE_IMPORT_RE).flatMap(({ imported, line }) =>
+      imported !== undefined && imported !== '' && !exported.has(imported)
+        ? [`${rel}:${line} — ${imported} (react-native-web exports no ${imported})`]
+        : [],
+    ),
+  );
   return { ok: true, violations };
 };
 
@@ -1717,6 +1813,24 @@ const skipString = (src, from) => {
   return i;
 };
 
+const NON_CODE_QUOTES = new Set(['"', "'", '`']);
+
+/**
+ * @param {string} src source text
+ * @param {number} from offset to look at
+ * @returns {number} offset just past the comment or string starting at `from`; `from` itself when live code starts there
+ */
+const skipNonCode = (src, from) => {
+  const opener = src.slice(from, from + 2);
+  if (opener === '//') {
+    return skipLineComment(src, from);
+  }
+  if (opener === '/*') {
+    return skipBlockComment(src, from);
+  }
+  return NON_CODE_QUOTES.has(src[from]) ? skipString(src, from) : from;
+};
+
 /**
  * Offsets in `src` that are live CODE — not inside a comment, a string or a
  * template literal. One left-to-right pass. Regex literals are treated as
@@ -1730,17 +1844,12 @@ const codeOffsets = (src) => {
   const mask = new Uint8Array(src.length);
   let i = 0;
   while (i < src.length) {
-    const char = src[i];
-    const next = src[i + 1];
-    if (char === '/' && next === '/') {
-      i = skipLineComment(src, i);
-    } else if (char === '/' && next === '*') {
-      i = skipBlockComment(src, i);
-    } else if (char === '"' || char === "'" || char === '`') {
-      i = skipString(src, i);
-    } else {
+    const after = skipNonCode(src, i);
+    if (after === i) {
       mask[i] = 1;
       i += 1;
+    } else {
+      i = after;
     }
   }
   return mask;
@@ -1784,9 +1893,6 @@ const NODE_BUILTIN_IMPORT_RE =
 const checkImportMetaInPublicSource = () => {
   /** @type {string[]} */
   const violations = [];
-  if (!existsSync(PUBLIC_DIR)) {
-    return violations;
-  }
   /** @type {FileVisitor} */
   const scan = (filePath) => {
     if (!IMPORT_META_SCANNED_RE.test(filePath)) {
@@ -1812,11 +1918,7 @@ const checkImportMetaInPublicSource = () => {
       }
     }
   };
-  for (const pkg of readdirSync(PUBLIC_DIR, { withFileTypes: true })) {
-    if (pkg.isDirectory() && !pkg.name.startsWith('.') && pkg.name !== 'node_modules') {
-      walkFiles(path.join(PUBLIC_DIR, pkg.name, 'src'), scan);
-    }
-  }
+  walkPublicSources(scan);
   return violations;
 };
 
@@ -1840,6 +1942,32 @@ const GRAPH_VARS_EXEMPT = ['theme/graphVars.ts', 'react-flow/xy.ts'];
 const REACT_FLOW_SCANNED_RE = /\.(?:tsx|ts|jsx|js|mjs|cjs|css)$/u;
 
 /**
+ * @param {string} src source text
+ * @param {number} from offset of the `/*`
+ * @returns {number} offset just past the closing star-slash; an unterminated comment ends two past the end
+ */
+const blockCommentEnd = (src, from) => {
+  let end = from;
+  while (end < src.length && !(src[end] === '*' && src[end + 1] === '/')) {
+    end += 1;
+  }
+  return end + 2;
+};
+
+/**
+ * @param {string} src source text
+ * @param {number} from offset to look at
+ * @returns {number} offset just past the comment starting at `from` (an unterminated block comment ends two past the end); `from` itself outside a comment
+ */
+const commentEnd = (src, from) => {
+  const opener = src.slice(from, from + 2);
+  if (opener === '//') {
+    return skipLineComment(src, from);
+  }
+  return opener === '/*' ? blockCommentEnd(src, from) : from;
+};
+
+/**
  * Offsets that are NOT inside a comment.
  *
  * `codeOffsets` masks strings as well, which is the opposite of what this needs:
@@ -1854,19 +1982,12 @@ const nonCommentOffsets = (src) => {
   const mask = new Uint8Array(src.length).fill(1);
   let i = 0;
   while (i < src.length) {
-    if (src[i] === '/' && src[i + 1] === '/') {
-      const end = skipLineComment(src, i);
+    const end = commentEnd(src, i);
+    if (end === i) {
+      i += 1;
+    } else {
       mask.fill(0, i, end);
       i = end;
-    } else if (src[i] === '/' && src[i + 1] === '*') {
-      let end = i;
-      while (end < src.length && !(src[end] === '*' && src[end + 1] === '/')) {
-        end += 1;
-      }
-      mask.fill(0, i, end + 2);
-      i = end + 2;
-    } else {
-      i += 1;
     }
   }
   return mask;
@@ -1879,9 +2000,6 @@ const nonCommentOffsets = (src) => {
 const checkGraphVarsCoverage = () => {
   /** @type {string[]} */
   const violations = [];
-  if (!existsSync(PUBLIC_DIR)) {
-    return violations;
-  }
   /** @type {FileVisitor} */
   const scan = (filePath) => {
     if (!REACT_FLOW_SCANNED_RE.test(filePath)) {
@@ -1909,11 +2027,7 @@ const checkGraphVarsCoverage = () => {
       }
     }
   };
-  for (const pkg of readdirSync(PUBLIC_DIR, { withFileTypes: true })) {
-    if (pkg.isDirectory() && !pkg.name.startsWith('.') && pkg.name !== 'node_modules') {
-      walkFiles(path.join(PUBLIC_DIR, pkg.name, 'src'), scan);
-    }
-  }
+  walkPublicSources(scan);
   return violations;
 };
 
@@ -1950,6 +2064,38 @@ const STORY_HONESTY_MARKER_RE = /\bforeignContrastSpecimen\s*:\s*true\b/u;
 const TAMAGUI_IMPORT_RE = /import\s+(?<clause>[^;'"]*?)from\s*["']tamagui["']/gu;
 
 /**
+ * @param {string} imported exported name in tamagui
+ * @param {string | undefined} alias local alias from `imported as alias`
+ * @returns {string} the local name
+ */
+const localName = (imported, alias) => (alias === undefined || alias === '' ? imported : alias);
+
+/**
+ * Raw tamagui control primitives a story file imports as values.
+ * @param {string} src story file source
+ * @returns {{ imported: string, alias: string, line: number }[]} one entry per imported control
+ */
+const foreignTamaguiControls = (src) =>
+  namedImports(src, TAMAGUI_IMPORT_RE).flatMap(({ imported, alias, line }) =>
+    STORY_FOREIGN_CONTROL_PRIMITIVES.has(imported) ? [{ imported, alias: localName(imported, alias), line }] : [],
+  );
+
+/**
+ * @param {string} rel posix path of the story file relative to the root
+ * @param {string} src story file source
+ * @returns {string[]} one violation per unlabeled raw control import
+ */
+const foreignControlViolations = (rel, src) => {
+  if (!src.includes('tamagui') || STORY_HONESTY_MARKER_RE.test(src)) {
+    return [];
+  }
+  return foreignTamaguiControls(src).map(({ imported, alias, line }) => {
+    const shown = alias === imported ? imported : `${imported} as ${alias}`;
+    return `${rel}:${line} — \`${shown}\` from "tamagui" with no \`parameters.foreignContrastSpecimen: true\``;
+  });
+};
+
+/**
  * Stories are the verify substrate for the knob rules, and a raw
  * tamagui control consumes no knobs. FieldLayout, FieldGroup, Fieldset and
  * FormGrid measured 9px radius at every `borderRadius` stop because their
@@ -1965,36 +2111,9 @@ const checkStoryForeignControls = () => {
   const violations = [];
   /** @type {FileVisitor} */
   const scan = (filePath) => {
-    if (!STORY_FILE_RE.test(filePath)) {
-      return;
-    }
-    const rel = path.relative(ROOT, filePath).replaceAll('\\', '/');
-    const src = readFileSync(filePath, 'utf-8');
-    if (!src.includes('tamagui')) {
-      return;
-    }
-    /** @type {{ imported: string, alias: string, line: number }[]} */
-    const controls = [];
-    for (const statement of src.matchAll(TAMAGUI_IMPORT_RE)) {
-      for (const entry of namedImportSpecifiers((statement.groups?.clause ?? '').trim())) {
-        const [imported, alias] = splitAlias(entry);
-        if (STORY_FOREIGN_CONTROL_PRIMITIVES.has(imported)) {
-          controls.push({
-            imported,
-            alias: alias === undefined || alias === '' ? imported : alias,
-            line: lineAt(src, statement.index ?? 0),
-          });
-        }
-      }
-    }
-    if (!controls.length || STORY_HONESTY_MARKER_RE.test(src)) {
-      return;
-    }
-    for (const { imported, alias, line } of controls) {
-      const shown = alias === imported ? imported : `${imported} as ${alias}`;
-      violations.push(
-        `${rel}:${line} — \`${shown}\` from "tamagui" with no \`parameters.foreignContrastSpecimen: true\``,
-      );
+    if (STORY_FILE_RE.test(filePath)) {
+      const rel = path.relative(ROOT, filePath).replaceAll('\\', '/');
+      violations.push(...foreignControlViolations(rel, readFileSync(filePath, 'utf-8')));
     }
   };
   for (const dir of [PUBLIC_DIR, PACKAGES_DIR, APPS_DIR, FEATURES_DIR]) {

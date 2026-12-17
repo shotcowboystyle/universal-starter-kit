@@ -439,6 +439,20 @@ const isFinderModuleDark = (r: number, c: number): boolean => {
   return r >= 2 && r <= 4 && c >= 2 && c <= 4;
 };
 
+/** One finder pattern with its light separator, clipped to the matrix (8×8 around its top-left corner). */
+const placeFinderPattern = (state: MatrixState, top: number, left: number): void => {
+  const { size } = state;
+  for (let r = -1; r <= 7; r += 1) {
+    for (let c = -1; c <= 7; c += 1) {
+      const row = top + r;
+      const col = left + c;
+      if (row >= 0 && row < size && col >= 0 && col < size) {
+        setModule(state, row, col, isFinderModuleDark(r, c) ? 1 : 0);
+      }
+    }
+  }
+};
+
 /** Finder patterns with their light separators (8×8 corner incl. separator). */
 const placeFinderPatterns = (state: MatrixState): void => {
   const { size } = state;
@@ -448,15 +462,7 @@ const placeFinderPatterns = (state: MatrixState): void => {
     [size - 7, 0],
   ];
   for (const [top, left] of corners) {
-    for (let r = -1; r <= 7; r += 1) {
-      for (let c = -1; c <= 7; c += 1) {
-        const row = top + r;
-        const col = left + c;
-        if (row >= 0 && row < size && col >= 0 && col < size) {
-          setModule(state, row, col, isFinderModuleDark(r, c) ? 1 : 0);
-        }
-      }
-    }
+    placeFinderPattern(state, top, left);
   }
 };
 
@@ -540,29 +546,42 @@ const placeFunctionPatterns = (state: MatrixState, version: number): void => {
   }
 };
 
-/** Zigzag data placement, two columns at a time, skipping the timing column. */
-const placeData = (state: MatrixState, codewords: Uint8Array): void => {
+/** Fill one two-column strip bottom-up or top-down; returns the next bit index. */
+const placeDataStrip = (
+  state: MatrixState,
+  codewords: Uint8Array,
+  right: number,
+  upward: boolean,
+  startBit: number,
+): number => {
   const { size } = state;
   const totalBits = codewords.length * 8;
+  let bitIndex = startBit;
+  for (let i = 0; i < size; i += 1) {
+    const row = upward ? size - 1 - i : i;
+    for (const col of [right, right - 1]) {
+      const index = row * size + col;
+      if (state.reserved[index] === 0) {
+        // Remainder positions beyond the bit stream stay light (0).
+        state.modules[index] =
+          bitIndex < totalBits ? bitAt(codewords[Math.floor(bitIndex / 8)], 7 - (bitIndex % 8)) : 0;
+        bitIndex += 1;
+      }
+    }
+  }
+  return bitIndex;
+};
+
+/** Zigzag data placement, two columns at a time, skipping the timing column. */
+const placeData = (state: MatrixState, codewords: Uint8Array): void => {
   let bitIndex = 0;
   let upward = true;
-  let right = size - 1;
+  let right = state.size - 1;
   while (right >= 1) {
     if (right === 6) {
       right = 5;
     }
-    for (let i = 0; i < size; i += 1) {
-      const row = upward ? size - 1 - i : i;
-      for (const col of [right, right - 1]) {
-        const index = row * size + col;
-        if (state.reserved[index] === 0) {
-          // Remainder positions beyond the bit stream stay light (0).
-          state.modules[index] =
-            bitIndex < totalBits ? bitAt(codewords[Math.floor(bitIndex / 8)], 7 - (bitIndex % 8)) : 0;
-          bitIndex += 1;
-        }
-      }
-    }
+    bitIndex = placeDataStrip(state, codewords, right, upward, bitIndex);
     upward = !upward;
     right -= 2;
   }
@@ -630,27 +649,34 @@ const placeFormatInformation = (
 const lineModule = (modules: Uint8Array, size: number, axis: number, a: number, b: number): number =>
   axis === 0 ? modules[a * size + b] : modules[b * size + a];
 
+/** N1 score of a single row (axis 0) or column (axis 1). */
+const lineRunPenalty = (modules: Uint8Array, size: number, axis: number, a: number): number => {
+  let score = 0;
+  let runColor = -1;
+  let runLength = 0;
+  for (let b = 0; b < size; b += 1) {
+    const dark = lineModule(modules, size, axis, a, b);
+    if (dark === runColor) {
+      runLength += 1;
+      if (runLength === 5) {
+        score += 3;
+      } else if (runLength > 5) {
+        score += 1;
+      }
+    } else {
+      runColor = dark;
+      runLength = 1;
+    }
+  }
+  return score;
+};
+
 /** N1: runs of 5+ same-color modules in rows and columns. */
 const penaltyRuns = (modules: Uint8Array, size: number): number => {
   let score = 0;
   for (let axis = 0; axis < 2; axis += 1) {
     for (let a = 0; a < size; a += 1) {
-      let runColor = -1;
-      let runLength = 0;
-      for (let b = 0; b < size; b += 1) {
-        const dark = lineModule(modules, size, axis, a, b);
-        if (dark === runColor) {
-          runLength += 1;
-          if (runLength === 5) {
-            score += 3;
-          } else if (runLength > 5) {
-            score += 1;
-          }
-        } else {
-          runColor = dark;
-          runLength = 1;
-        }
-      }
+      score += lineRunPenalty(modules, size, axis, a);
     }
   }
   return score;

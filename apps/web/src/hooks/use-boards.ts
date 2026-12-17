@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 
-import { useBoards as useApiBoards } from '@/lib/api/boards/queries';
+import { useBoardsQuery as useApiBoards } from '@/lib/api/boards/queries';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import type { Board } from '@/types/db-interface';
 

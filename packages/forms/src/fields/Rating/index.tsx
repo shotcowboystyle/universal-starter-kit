@@ -12,21 +12,19 @@ import {
 } from '@repo/theme';
 import { getSize } from '@tamagui/get-token';
 import type { ComponentProps, ComponentType, KeyboardEvent, PointerEvent, ReactNode } from 'react';
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 // Named import (not default) — same interop hazard as fields/Signature.
 import { Path, Svg } from 'react-native-svg';
-import type { LabelProps, SizeTokens, TamaguiElement, TransitionProp } from 'tamagui';
+import type { SizeTokens, TamaguiElement, TransitionProp } from 'tamagui';
 import { getVariable, getVariableValue, isWeb, SizableText, styled, useTheme, View, XStack } from 'tamagui';
 
+import type { ValueFieldProps } from '../../BoundFieldLayout';
 import { Field, FieldLayout, useFieldA11y, useFieldDescribedBy } from '../../FieldLayout';
-import type { FieldLayoutProps } from '../../FieldLayout';
 import { formControlColors, formSelectedColors } from '../../shared/color-ramps';
 import { t } from '../../shared/t';
 import { useIsInTableCell } from '../../shared/table-cell-context';
 import { getFieldError, mergeFieldHandler, useFormField, useResolvedValidators } from '../../shared/utils';
-import type { FieldValidators } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
-import type { AnyFormApi } from '../../types';
 
 import { filledCount } from './rating-math';
 import { StarInk } from './StarInk';
@@ -255,31 +253,90 @@ interface InteractiveStarProps {
   onStarKeyDown: (event: KeyboardEvent, starNumber: number) => void;
 }
 
-const InteractiveStar = ({
-  starNumber,
-  maxStars,
-  filledStars,
-  displayFilled,
-  scrubbing,
-  allowMotion,
-  focusedStar,
-  kbFocusStar,
-  tabStopStar,
+/** Web: roving tabindex + focus/key wiring (disabled drops out of the tab order); native: accessible View. */
+const starInteractionProps = ({
   disabled,
-  disabledChrome,
-  itemRadius,
-  growPressTarget,
-  starOutset,
-  starSize,
-  motionTransition,
-  inkToken,
-  glyph,
-  registerStar,
-  onPress,
+  starNumber,
+  tabStopStar,
   onStarFocus,
   onStarBlur,
   onStarKeyDown,
-}: InteractiveStarProps) => {
+}: Pick<
+  InteractiveStarProps,
+  'disabled' | 'starNumber' | 'tabStopStar' | 'onStarFocus' | 'onStarBlur' | 'onStarKeyDown'
+>) => {
+  if (!isWeb) {
+    // RN only exposes plain Views to the a11y tree when `accessible` is set
+    return { accessible: true };
+  }
+  if (disabled) {
+    return {};
+  }
+  return {
+    tabIndex: starNumber === tabStopStar ? 0 : -1,
+    onFocus: () => {
+      onStarFocus(starNumber);
+    },
+    onBlur: () => {
+      onStarBlur(starNumber);
+    },
+    onKeyDown: (e: KeyboardEvent) => {
+      onStarKeyDown(e, starNumber);
+    },
+  };
+};
+
+/** Grow the press target to the minimum hit size, pulling the margins back so layout is unchanged. */
+const starGrowProps = ({
+  growPressTarget,
+  starOutset,
+}: Pick<InteractiveStarProps, 'growPressTarget' | 'starOutset'>) =>
+  growPressTarget
+    ? {
+        ...pressTargetStyle(),
+        marginHorizontal: -starOutset,
+        marginVertical: -starOutset,
+        'data-rating-grow': 'true' as const,
+      }
+    : {};
+
+/** Discrete star jumps tween via the knob transition; scrubbing drops it so the fill tracks the pointer. */
+const starPaintProps = ({
+  scrubbing,
+  motionTransition,
+  inkToken,
+}: Pick<InteractiveStarProps, 'scrubbing' | 'motionTransition' | 'inkToken'>) => ({
+  transition: !isWeb && !scrubbing ? motionTransition : undefined,
+  className: inkToken === undefined ? undefined : inkClassName(inkToken),
+  style: getTransitionStyle(scrubbing ? undefined : motionTransition, scrubbing),
+});
+
+const InteractiveStar = (props: InteractiveStarProps) => {
+  const {
+    starNumber,
+    maxStars,
+    filledStars,
+    displayFilled,
+    scrubbing,
+    allowMotion,
+    focusedStar,
+    kbFocusStar,
+    tabStopStar,
+    disabled,
+    disabledChrome,
+    itemRadius,
+    growPressTarget,
+    starOutset,
+    starSize,
+    motionTransition,
+    inkToken,
+    glyph,
+    registerStar,
+    onPress,
+    onStarFocus,
+    onStarBlur,
+    onStarKeyDown,
+  } = props;
   const isFilled = starNumber <= displayFilled;
   const isChecked = filledStars > 0 && starNumber === filledStars;
   const isActive = allowMotion && (scrubbing ? starNumber === displayFilled : starNumber === focusedStar);
@@ -303,38 +360,14 @@ const InteractiveStar = ({
       aria-disabled={disabled || undefined}
       aria-checked={isChecked}
       borderRadius={itemRadius}
-      {...(growPressTarget
-        ? {
-            ...pressTargetStyle(),
-            marginHorizontal: -starOutset,
-            marginVertical: -starOutset,
-            'data-rating-grow': 'true' as const,
-          }
-        : {})}
+      {...starGrowProps({ growPressTarget, starOutset })}
       hitSlop={pressTargetHitSlop(starSize)}
       // Keyboard: roving tabindex + Enter/Space + arrows select (native
       // radio). Disabled drops out of the tab order.
-      {...(isWeb && !disabled
-        ? {
-            tabIndex: starNumber === tabStopStar ? 0 : -1,
-            onFocus: () => {
-              onStarFocus(starNumber);
-            },
-            onBlur: () => {
-              onStarBlur(starNumber);
-            },
-            onKeyDown: (e: KeyboardEvent) => {
-              onStarKeyDown(e, starNumber);
-            },
-          }
-        : {})}
-      // RN only exposes plain Views to the a11y tree when `accessible` is set
-      {...(isWeb ? {} : { accessible: true })}
+      {...starInteractionProps({ disabled, starNumber, tabStopStar, onStarFocus, onStarBlur, onStarKeyDown })}
       data-rating-star={isFilled ? 'filled' : 'empty'}
       data-rating-index={starNumber}
-      {...(!isWeb && !scrubbing ? { transition: motionTransition } : {})}
-      {...(inkToken === undefined ? undefined : { className: inkClassName(inkToken) })}
-      style={getTransitionStyle(scrubbing ? undefined : motionTransition, scrubbing)}>
+      {...starPaintProps({ scrubbing, motionTransition, inkToken })}>
       <View
         borderRadius={itemRadius}
         // Halo: circular thumb (star glyph). The inset the
@@ -465,23 +498,57 @@ const useStarScrub = ({ maxStars, enabled }: { maxStars: number; enabled: boolea
   return { scrubFilled, scrubHandlers };
 };
 
-const StarRow = ({
-  id,
-  filledStars,
-  maxStars,
-  disabled,
-  readOnly,
-  onStarPress,
-  knobProps,
-  StarIcon,
-  filledColor,
-  emptyColor,
-  required,
-  hasError,
-  starSize,
-  pointy,
-  inTableCell,
-}: {
+interface StarMotion {
+  motionTransition: TransitionProp | undefined;
+  live: boolean;
+  allowMotion: boolean;
+  inkToken: string | undefined;
+}
+
+/** Transition + ink-class state: scrubbing is "live" and omits the transition so the fill tracks 1:1. */
+const resolveStarMotion = (transition: TransitionProp | undefined, scrubbing: boolean): StarMotion => {
+  // `transition` is undefined exactly at animation="none" (which
+  // prefers-reduced-motion maps onto), and Axiom 3 says that position is NO
+  // motion — not a default one.
+  ensureRatingInkStyles();
+  if (isWeb) {
+    ensureKeyboardModalityTracking();
+  }
+  return {
+    motionTransition: transition,
+    live: scrubbing,
+    allowMotion: Boolean(transition),
+    inkToken: isWeb && !scrubbing && transition != null ? inkTokenFor(transition) : undefined,
+  };
+};
+
+interface StarSlotProps {
+  readOnly: boolean | undefined;
+  starNumber: number;
+  displayFilled: number;
+  starSize: number;
+  glyph: ReactNode;
+  interactive: Omit<InteractiveStarProps, 'starNumber' | 'glyph'>;
+}
+
+/** One star: static when read-only, otherwise the interactive radio. */
+const StarSlot = ({ readOnly, starNumber, displayFilled, starSize, glyph, interactive }: StarSlotProps) =>
+  readOnly ? (
+    <ReadOnlyStar
+      starNumber={starNumber}
+      starSize={starSize}
+      isFilled={starNumber <= displayFilled}>
+      {glyph}
+    </ReadOnlyStar>
+  ) : (
+    <InteractiveStar
+      {...interactive}
+      starNumber={starNumber}
+      glyph={glyph}
+    />
+  );
+
+const StarRow = (props: {
   id?: string;
   filledStars: number;
   maxStars: number;
@@ -498,24 +565,30 @@ const StarRow = ({
   pointy: boolean;
   inTableCell?: boolean;
 }) => {
+  const {
+    id,
+    filledStars,
+    maxStars,
+    disabled,
+    readOnly,
+    onStarPress,
+    knobProps,
+    StarIcon,
+    filledColor,
+    emptyColor,
+    required,
+    hasError,
+    starSize,
+    pointy,
+    inTableCell,
+  } = props;
   const { disabledState } = useResolvedKnobs();
   const describedBy = useFieldDescribedBy();
   const fieldA11y = useFieldA11y();
   const { scrubFilled, scrubHandlers } = useStarScrub({ maxStars, enabled: isWeb && !disabled && !readOnly });
   const scrubbing = scrubFilled != null;
   const displayFilled = scrubFilled ?? filledStars;
-  // Discrete star jumps tween via knob transition. During pointer
-  // scrub, omit transition so fill tracks the pointer 1:1. `transition` is
-  // undefined exactly at animation="none" (which prefers-reduced-motion maps
-  // onto), and Axiom 3 says that position is NO motion — not a default one.
-  const motionTransition = knobProps.transition;
-  const live = scrubbing;
-  const allowMotion = Boolean(motionTransition);
-  ensureRatingInkStyles();
-  if (isWeb) {
-    ensureKeyboardModalityTracking();
-  }
-  const inkToken = isWeb && !live && motionTransition != null ? inkTokenFor(motionTransition) : undefined;
+  const { motionTransition, live, allowMotion, inkToken } = resolveStarMotion(knobProps.transition, scrubbing);
 
   // Material radio group: one tab stop, arrows move AND select. The stop
   // follows the committed value star, or the focused star while inside.
@@ -566,48 +639,39 @@ const StarRow = ({
       data-rating-cell={inTableCell ? 'true' : undefined}
       data-rating-pointy={pointy ? 'true' : undefined}
       {...scrubHandlers}>
-      {starNumbersFor(maxStars).map((starNumber) => {
-        const glyphNode = glyph(starNumber <= displayFilled);
-        if (readOnly) {
-          return (
-            <ReadOnlyStar
-              key={starNumber}
-              starNumber={starNumber}
-              starSize={starSize}
-              isFilled={starNumber <= displayFilled}>
-              {glyphNode}
-            </ReadOnlyStar>
-          );
-        }
-        return (
-          <InteractiveStar
-            key={starNumber}
-            starNumber={starNumber}
-            maxStars={maxStars}
-            filledStars={filledStars}
-            displayFilled={displayFilled}
-            scrubbing={scrubbing}
-            allowMotion={allowMotion}
-            focusedStar={focusedStar}
-            kbFocusStar={kbFocusStar}
-            tabStopStar={tabStopStar}
-            disabled={disabled}
-            disabledChrome={disabledState.chromeKnobProps}
-            itemRadius={itemRadius}
-            growPressTarget={growPressTarget}
-            starOutset={starOutset}
-            starSize={starSize}
-            motionTransition={motionTransition}
-            inkToken={inkToken}
-            glyph={glyphNode}
-            registerStar={registerStar}
-            onPress={onStarPress}
-            onStarFocus={handleStarFocus}
-            onStarBlur={handleStarBlur}
-            onStarKeyDown={handleStarKeyDown}
-          />
-        );
-      })}
+      {starNumbersFor(maxStars).map((starNumber) => (
+        <StarSlot
+          key={starNumber}
+          readOnly={readOnly}
+          starNumber={starNumber}
+          displayFilled={displayFilled}
+          starSize={starSize}
+          glyph={glyph(starNumber <= displayFilled)}
+          interactive={{
+            maxStars,
+            filledStars,
+            displayFilled,
+            scrubbing,
+            allowMotion,
+            focusedStar,
+            kbFocusStar,
+            tabStopStar,
+            disabled,
+            disabledChrome: disabledState.chromeKnobProps,
+            itemRadius,
+            growPressTarget,
+            starOutset,
+            starSize,
+            motionTransition,
+            inkToken,
+            registerStar,
+            onPress: onStarPress,
+            onStarFocus: handleStarFocus,
+            onStarBlur: handleStarBlur,
+            onStarKeyDown: handleStarKeyDown,
+          }}
+        />
+      ))}
       {!inTableCell && maxStars > 0 ? (
         <SizableText
           {...knobProps.body}
@@ -621,23 +685,8 @@ const StarRow = ({
   );
 };
 
-export interface RatingProps {
-  name?: string;
-  form?: AnyFormApi;
-  validators?: FieldValidators;
-  label?: ReactNode;
-  labelProps?: Omit<LabelProps, 'htmlFor' | 'ref'>;
-  helperText?: string;
-  error?: string | boolean;
-  required?: boolean;
-  size?: SizeTokens;
-  id?: string;
+export interface RatingProps extends ValueFieldProps<number> {
   value?: number;
-  defaultValue?: number;
-  onChange?: (value: number) => void;
-  onBlur?: FieldLayoutProps['onBlur'];
-  disabled?: boolean;
-  readOnly?: boolean;
   maxStars?: number;
   /**
    * Star glyph renderer. Optional — bare use falls back to the package star
@@ -654,123 +703,178 @@ export interface RatingProps {
   compact?: boolean;
 }
 
-export const Rating = ({
-  name,
-  form: formProp,
-  validators,
-  label,
-  labelProps,
-  helperText,
-  error,
-  required,
-  size,
-  id: idProp,
-  value = 0,
-  defaultValue,
-  onChange,
-  onBlur,
-  disabled,
-  readOnly,
-  maxStars = 5,
-  starIcon,
-  pointy,
-  skeleton,
-  compact,
-}: RatingProps) => {
+/** Pressing the current star clears the rating; any other star sets it. */
+const starPressFraction = (starIndex: number, currentFilled: number, maxStars: number): number =>
+  (starIndex === currentFilled ? 0 : starIndex) / maxStars;
+
+interface RatingSkeletonProps {
+  id: string;
+  label: ReactNode;
+  size: RatingProps['size'];
+  knobProps: KnobProps;
+  maxStars: number;
+  pointy: boolean;
+  starSize: number;
+}
+
+const RatingSkeleton = ({ id, label, size, knobProps, maxStars, pointy, starSize }: RatingSkeletonProps) => (
+  <FieldLayout
+    id={id}
+    label={label}
+    size={size}
+    knobProps={knobProps}>
+    <XStack
+      {...knobProps.gap}
+      alignItems="center">
+      {starNumbersFor(maxStars).map((starNumber) => (
+        <Skeleton
+          key={starNumber}
+          variant={pointy ? 'rounded' : 'circular'}
+          width={starSize}
+          height={starSize}
+          borderRadius={pointy ? 0 : undefined}
+        />
+      ))}
+    </XStack>
+  </FieldLayout>
+);
+
+/**
+ * Resolve color tokens to actual CSS values for Phosphor icons.
+ * The FILLED star is the selection mark, so it resolves the shared accent mark
+ * token — it painted `$color10`, a muted neutral that made a 3-star rating read
+ * as disabled chrome rather than as a chosen value. The empty star stays
+ * neutral: it marks nothing.
+ */
+const useStarColors = () => {
+  const theme = useTheme();
+  // SAFETY: useTheme() is a proxy keyed by theme token name whose values are Tamagui Variables exposing get().
+  const themeColors = theme as ThemeColorLookup;
+  return {
+    filledColor: resolveThemeColor(themeColors, formSelectedColors.mark.slice(1)),
+    // WCAG 1.4.11: empty stars are graphical objects. $color7 is below
+    // the 3:1 boundary floor; Radio's empty ring uses the same boundary token.
+    emptyColor: resolveThemeColor(themeColors, formControlColors.boundary.slice(1)),
+  };
+};
+
+interface RatingViewProps {
+  layout: Omit<ComponentProps<typeof FieldLayout>, 'children' | 'error'>;
+  row: Omit<ComponentProps<typeof StarRow>, 'filledStars' | 'onStarPress' | 'hasError'>;
+  error: ComponentProps<typeof FieldLayout>['error'];
+  filledStars: number;
+  onValueChange: ((value: number) => void) | undefined;
+}
+
+/** Field chrome plus the star row; shared by the standalone and form-bound paths. */
+const RatingView = ({ layout, row, error, filledStars, onValueChange }: RatingViewProps) => {
+  const locked = row.disabled || row.readOnly;
+  return (
+    // FieldLayout owns the dimWhole assembly dim (keepLabel pins the sibling label/helper readable) — it needs the disabled state.
+    <FieldLayout
+      {...layout}
+      error={error}>
+      <StarRow
+        {...row}
+        filledStars={filledStars}
+        hasError={hasErrorValue(error)}
+        onStarPress={(index) => {
+          if (!locked) {
+            onValueChange?.(starPressFraction(index, filledStars, row.maxStars));
+          }
+        }}
+      />
+    </FieldLayout>
+  );
+};
+
+/** Sane bare default: an omitted starIcon renders the package star instead of an invalid element crash on rounded themes. */
+const pickStarIcon = (pointy: boolean, starIcon: RatingProps['starIcon']) =>
+  pointy ? PointyStar : (starIcon ?? DefaultStarIcon);
+
+export const Rating = (props: RatingProps) => {
+  const {
+    name,
+    form: formProp,
+    validators,
+    label,
+    labelProps,
+    helperText,
+    error,
+    required,
+    size,
+    id: idProp,
+    value = 0,
+    defaultValue,
+    onChange,
+    onBlur,
+    disabled,
+    readOnly,
+    maxStars = 5,
+    starIcon,
+    pointy,
+    skeleton,
+    compact,
+  } = props;
   const { resolvedForm, knobProps, id } = useFormField({ form: formProp, id: idProp, compact });
   const inTableCell = useIsInTableCell();
   const resolvedPointy = pointy ?? knobProps.pointy;
-  // Sane bare default: an omitted starIcon renders the package star
-  // instead of an invalid element crash on rounded themes.
-  const ResolvedStarIcon = resolvedPointy ? PointyStar : (starIcon ?? DefaultStarIcon);
+  const ResolvedStarIcon = pickStarIcon(resolvedPointy, starIcon);
   const resolvedValidators = useResolvedValidators(required, validators, label, name);
   const sizeToken = size ?? knobProps.sizeToken;
   const starSize = starGlyphSize(sizeToken);
-  const filledStars = useMemo(() => filledCount(value, maxStars), [value, maxStars]);
+  const filledStars = filledCount(value, maxStars);
 
-  // Resolve color tokens to actual CSS values for Phosphor icons.
-  // The FILLED star is the selection mark, so it resolves the shared
-  // accent mark token — it painted `$color10`, a muted neutral that made a
-  // 3-star rating read as disabled chrome rather than as a chosen value.
-  // The empty star stays neutral: it marks nothing.
-  const theme = useTheme();
-  const markToken = formSelectedColors.mark.slice(1);
-  const emptyToken = formControlColors.boundary.slice(1);
-  // SAFETY: useTheme() is a proxy keyed by theme token name whose values are Tamagui Variables exposing get().
-  const themeColors = theme as ThemeColorLookup;
-  const filledColor = resolveThemeColor(themeColors, markToken);
-  // WCAG 1.4.11: empty stars are graphical objects. $color7 is below
-  // the 3:1 boundary floor; Radio's empty ring uses the same boundary token.
-  const emptyColor = resolveThemeColor(themeColors, emptyToken);
+  const { filledColor, emptyColor } = useStarColors();
 
-  const handleStarPress = (starIndex: number, currentFilled: number, onValueChange?: (v: number) => void) => {
-    if (disabled || readOnly) {
-      return;
-    }
-    const newFilled = starIndex === currentFilled ? 0 : starIndex;
-    onValueChange?.(newFilled / maxStars);
-  };
-
-  // Render skeleton placeholder
   if (skeleton) {
     return (
-      <FieldLayout
+      <RatingSkeleton
         id={id}
         label={inTableCell ? undefined : label}
         size={size}
-        knobProps={knobProps}>
-        <XStack
-          {...knobProps.gap}
-          alignItems="center">
-          {starNumbersFor(maxStars).map((starNumber) => (
-            <Skeleton
-              key={starNumber}
-              variant={resolvedPointy ? 'rounded' : 'circular'}
-              width={starSize}
-              height={starSize}
-              borderRadius={resolvedPointy ? 0 : undefined}
-            />
-          ))}
-        </XStack>
-      </FieldLayout>
+        knobProps={knobProps}
+        maxStars={maxStars}
+        pointy={resolvedPointy}
+        starSize={starSize}
+      />
     );
   }
 
+  const layout = {
+    id,
+    label: inTableCell ? undefined : label,
+    labelProps,
+    helperText: inTableCell ? undefined : helperText,
+    required,
+    size,
+    knobProps,
+    disabled,
+  };
+  const row = {
+    id,
+    knobProps,
+    maxStars,
+    disabled: !!disabled,
+    readOnly,
+    StarIcon: ResolvedStarIcon,
+    filledColor,
+    emptyColor,
+    required,
+    starSize,
+    pointy: resolvedPointy,
+    inTableCell,
+  };
+
   if (resolvedForm === undefined || name === undefined || name === '') {
     return (
-      <FieldLayout
-        id={id}
-        label={inTableCell ? undefined : label}
-        labelProps={labelProps}
+      <RatingView
+        layout={{ ...layout, onBlur }}
+        row={row}
         error={error}
-        helperText={inTableCell ? undefined : helperText}
-        required={required}
-        size={size}
-        knobProps={knobProps}
-        onBlur={onBlur}
-        // FieldLayout owns the dimWhole assembly dim (keepLabel pins
-        // the sibling label/helper readable) — it needs the disabled state.
-        disabled={disabled}>
-        <StarRow
-          id={id}
-          knobProps={knobProps}
-          filledStars={filledStars}
-          maxStars={maxStars}
-          disabled={!!disabled}
-          readOnly={readOnly}
-          onStarPress={(i) => {
-            handleStarPress(i, filledStars, onChange);
-          }}
-          StarIcon={ResolvedStarIcon}
-          filledColor={filledColor}
-          emptyColor={emptyColor}
-          required={required}
-          hasError={hasErrorValue(error)}
-          starSize={starSize}
-          pointy={resolvedPointy}
-          inTableCell={inTableCell}
-        />
-      </FieldLayout>
+        filledStars={filledStars}
+        onValueChange={onChange}
+      />
     );
   }
 
@@ -780,48 +884,18 @@ export const Rating = ({
       name={name}
       defaultValue={defaultValue}
       validators={resolvedValidators}>
-      {(field) => {
-        const resolvedError = getFieldError(field, error);
-        const fieldValue = field.state.value ?? 0;
-        const fieldFilledStars = filledCount(fieldValue, maxStars);
-        return (
-          <FieldLayout
-            id={id}
-            label={inTableCell ? undefined : label}
-            labelProps={labelProps}
-            error={resolvedError}
-            helperText={inTableCell ? undefined : helperText}
-            required={required}
-            size={size}
-            knobProps={knobProps}
-            onBlur={mergeFieldHandler(field, 'handleBlur', onBlur)}
-            // See standalone branch — FieldLayout carries dimWhole.
-            disabled={disabled}>
-            <StarRow
-              id={id}
-              knobProps={knobProps}
-              filledStars={fieldFilledStars}
-              maxStars={maxStars}
-              disabled={!!disabled}
-              readOnly={readOnly}
-              onStarPress={(i) => {
-                handleStarPress(i, fieldFilledStars, (v) => {
-                  field.handleChange(v);
-                  onChange?.(v);
-                });
-              }}
-              StarIcon={ResolvedStarIcon}
-              filledColor={filledColor}
-              emptyColor={emptyColor}
-              required={required}
-              hasError={hasErrorValue(resolvedError)}
-              starSize={starSize}
-              pointy={resolvedPointy}
-              inTableCell={inTableCell}
-            />
-          </FieldLayout>
-        );
-      }}
+      {(field) => (
+        <RatingView
+          layout={{ ...layout, onBlur: mergeFieldHandler(field, 'handleBlur', onBlur) }}
+          row={row}
+          error={getFieldError(field, error)}
+          filledStars={filledCount(field.state.value ?? 0, maxStars)}
+          onValueChange={(v) => {
+            field.handleChange(v);
+            onChange?.(v);
+          }}
+        />
+      )}
     </Field>
   );
 };

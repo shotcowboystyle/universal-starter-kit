@@ -5,16 +5,17 @@ import { CSS } from '@dnd-kit/utilities';
 import { Button, Card, CardHeader, Chip, H3, ScrollView, XStack, YStack, useMedia } from '@repo/ui';
 import { PointerIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo } from 'react';
 
 import { useHydrated } from '@/hooks/use-hydrated';
-import { useWorkspaceStore } from '@/stores/workspace-store';
-import type { Project, Task, UserInfo } from '@/types/db-interface';
+import type { Project, Task } from '@/types/db-interface';
 
 import NewTaskDialog from '../task/NewTaskDialog';
 import { TaskCard } from '../task/TaskCard';
 
 import { ProjectActions as ProjectActionsComponent } from './ProjectAction';
+import { areProjectPropsEqual, canDragTask, getUserDisplayName, projectMembersLabel } from './project-view';
+import { useProjectTasks } from './use-project-tasks';
 
 export interface ProjectDragData {
   type: 'Project';
@@ -30,17 +31,6 @@ interface BoardProjectProps {
   currentUserId: string;
 }
 
-const getUserDisplayName = (user?: string | UserInfo | null): string => {
-  if (user == null || user === '') {
-    return 'Unassigned';
-  }
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- owner/members are populated by the API as either an id string or a user document
-  if (typeof user === 'string') {
-    return user;
-  }
-  return user.name || user.email || 'Unknown User';
-};
-
 const BoardProjectComponent = ({
   project,
   tasks: initialTasks,
@@ -49,51 +39,8 @@ const BoardProjectComponent = ({
   isBoardMember,
   currentUserId,
 }: BoardProjectProps) => {
-  const { filter, fetchTasksByProject } = useWorkspaceStore();
   const t = useTranslations('kanban.project');
-  const [tasks, setTasks] = useState(initialTasks);
-
-  // Update local state when initialTasks changes
-  const [prevInitialTasks, setPrevInitialTasks] = useState(initialTasks);
-  if (prevInitialTasks !== initialTasks) {
-    setPrevInitialTasks(initialTasks);
-    setTasks(initialTasks);
-  }
-
-  // Handle task updates from child components
-  const handleTaskUpdate = useCallback(async () => {
-    try {
-      const fetchedTasks = await fetchTasksByProject(project._id);
-      setTasks(fetchedTasks);
-    } catch (error) {
-      console.error('Error updating tasks:', error);
-    }
-  }, [project._id, fetchTasksByProject]);
-
-  // Fetch tasks when the project changes
-  useEffect(() => {
-    const loadTasks = async () => {
-      if (project._id == null || project._id === '') {
-        return;
-      }
-
-      try {
-        const fetchedTasks = await fetchTasksByProject(project._id);
-        setTasks(fetchedTasks);
-      } catch (error) {
-        console.error('Failed to load tasks:', error);
-      }
-    };
-
-    void loadTasks();
-  }, [project._id, fetchTasksByProject]);
-
-  const filteredTasks = useMemo(() => {
-    if (filter.status == null || filter.status === '' || !tasks?.length) {
-      return tasks ?? [];
-    }
-    return tasks.filter((task) => task.status === filter.status);
-  }, [tasks, filter.status]);
+  const { filteredTasks, tasksIds, handleTaskUpdate } = useProjectTasks(project._id, initialTasks);
 
   // Setup drag & drop functionality
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
@@ -112,21 +59,11 @@ const BoardProjectComponent = ({
   // Button already renders role="button"; dnd-kit's string role clashes with Tamagui's Role type.
   const dragAttributes: Omit<typeof attributes, 'role'> = attributes;
 
-  const tasksIds = useMemo(() => tasks?.map((task) => task._id) ?? [], [tasks]);
-
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- owner is populated by the API as either an id string or a user document
   const ownerId = typeof project.owner === 'string' ? project.owner : project.owner._id;
   const description =
     project.description == null || project.description === '' ? t('noDescription') : project.description;
-  const members =
-    Array.isArray(project.members) && project.members.length > 0
-      ? project.members
-          .flatMap((member) => {
-            const name = getUserDisplayName(member);
-            return name ? [name] : [];
-          })
-          .join(', ')
-      : '';
+  const members = projectMembersLabel(project.members);
 
   // dnd-kit needs a real DOM node + inline transform, so the sortable ref and
   // style live on a plain div wrapper around the Tamagui card.
@@ -218,25 +155,19 @@ const BoardProjectComponent = ({
               <YStack
                 gap="$2"
                 paddingBottom="$2">
-                {filteredTasks.flatMap((task) => {
+                {filteredTasks
                   // Ensure we don't render deleted tasks
-                  if (task._deleted) {
-                    return [];
-                  }
-                  const isTaskCreator = task.creator?._id === currentUserId;
-                  const isTaskAssignee = task.assignee?._id === currentUserId;
-                  const canDrag = isBoardOwner || isTaskCreator || isTaskAssignee;
-                  return [
+                  .filter((task) => !task._deleted)
+                  .map((task) => (
                     <TaskCard
                       key={task._id}
                       task={task}
                       onUpdate={() => {
                         void handleTaskUpdate();
                       }}
-                      isDragEnabled={canDrag}
-                    />,
-                  ];
-                })}
+                      isDragEnabled={canDragTask(task, isBoardOwner, currentUserId)}
+                    />
+                  ))}
               </YStack>
             </SortableContext>
           </YStack>
@@ -247,20 +178,7 @@ const BoardProjectComponent = ({
 };
 
 // Memoize the component to prevent unnecessary re-renders
-export const BoardProject = memo(BoardProjectComponent, (prevProps, nextProps) => {
-  // Only re-render if these props change
-  // Efficient comparison: check task IDs array instead of JSON.stringify
-  const prevTaskIds = prevProps.tasks.map((t) => t._id);
-  const nextTaskIds = nextProps.tasks.map((t) => t._id);
-  const tasksMatch = prevTaskIds.length === nextTaskIds.length && prevTaskIds.every((id, i) => id === nextTaskIds[i]);
-
-  const sameProject =
-    prevProps.project._id === nextProps.project._id &&
-    prevProps.project.title === nextProps.project.title &&
-    prevProps.project.description === nextProps.project.description;
-
-  return sameProject && tasksMatch && prevProps.isOverlay === nextProps.isOverlay;
-});
+export const BoardProject = memo(BoardProjectComponent, areProjectPropsEqual);
 
 // Set display name for better dev tools
 BoardProject.displayName = 'BoardProject';

@@ -17,6 +17,9 @@ import { YStack } from 'tamagui';
 
 import type { DataTableColumn } from '../../types';
 
+import { CardTable as BaseCardTable, people, personColumns } from './card-story-fixtures';
+import type { Person } from './card-story-fixtures';
+
 import { DataTable } from './index';
 import type { DataTableRootProps } from './index';
 
@@ -36,41 +39,12 @@ const meta: Meta = {
 
 export default meta;
 
-interface Person {
-  id: number;
-  firstName: string;
-  lastName: string;
-  age: number;
-  email: string;
-}
-
-const people: Person[] = [
-  { id: 1, firstName: 'John', lastName: 'Doe', age: 28, email: 'john@example.com' },
-  { id: 2, firstName: 'Jane', lastName: 'Smith', age: 32, email: 'jane@example.com' },
-  { id: 3, firstName: 'Bob', lastName: 'Johnson', age: 45, email: 'bob@example.com' },
-  { id: 4, firstName: 'Alice', lastName: 'Williams', age: 22, email: 'alice@example.com' },
-];
-
-const columns: DataTableColumn<Person>[] = [
-  { accessorKey: 'firstName', header: 'First Name' },
-  { accessorKey: 'lastName', header: 'Last Name' },
-  { accessorKey: 'age', header: 'Age' },
-  { accessorKey: 'email', header: 'Email' },
-];
-
+// The anatomy stories sit in a slightly narrower column than the toolbar stories.
 const CardTable = (props: Partial<DataTableRootProps<Person>>) => (
-  <YStack
-    padding="$4"
-    width="100%"
-    maxWidth={480}>
-    <DataTable
-      data={people}
-      columns={columns}
-      layout="cards"
-      aria-label="People as cards"
-      {...props}
-    />
-  </YStack>
+  <BaseCardTable
+    maxWidth={480}
+    {...props}
+  />
 );
 
 /** Card anatomy: title header, then one label/value row per remaining column. */
@@ -107,7 +81,7 @@ const DeletableCards = () => {
       maxWidth={480}>
       <DataTable
         data={rows}
-        columns={columns}
+        columns={personColumns}
         layout="cards"
         showRowNumbers
         showDeleteRow
@@ -143,7 +117,7 @@ export const Empty = {
       maxWidth={480}>
       <DataTable
         data={[]}
-        columns={columns}
+        columns={personColumns}
         layout="cards"
         aria-label="Empty card list"
       />

@@ -28,6 +28,20 @@
 import { layoutWithDagre } from './dagre';
 import type { LayoutWorkerRequest, LayoutWorkerResponse } from './types';
 
+type LayoutMessage = Extract<LayoutWorkerRequest, { readonly t: 'layout' }>;
+
+const answerLayout = (message: LayoutMessage): LayoutWorkerResponse => {
+  try {
+    return { t: 'result', id: message.id, result: layoutWithDagre(message.request) };
+  } catch (error) {
+    return {
+      t: 'error',
+      id: message.id,
+      message: error instanceof Error ? error.message : String(error),
+    };
+  }
+};
+
 /**
  * A message in, a message out, or `undefined` for something this worker does
  * not answer. Never throws: a throw inside a Worker surfaces as an `error`
@@ -49,15 +63,7 @@ export const runLayoutMessage = (data: unknown): LayoutWorkerResponse | undefine
   if (message.t !== 'layout') {
     return undefined;
   }
-  try {
-    return { t: 'result', id: message.id, result: layoutWithDagre(message.request) };
-  } catch (error) {
-    return {
-      t: 'error',
-      id: message.id,
-      message: error instanceof Error ? error.message : String(error),
-    };
-  }
+  return answerLayout(message);
 };
 
 declare const WorkerGlobalScope: (abstract new () => object) | undefined;

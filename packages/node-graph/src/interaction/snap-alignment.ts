@@ -112,6 +112,12 @@ interface AxisMatch {
   readonly candidateLine: SnapLine;
 }
 
+/** Every moving-line / candidate-line pairing, in the order ties resolve. */
+const linePairs = lineOrder.flatMap((movingLine) => lineOrder.map((candidateLine) => ({ movingLine, candidateLine })));
+
+const beatsBest = (best: AxisMatch | null, distance: number, id: NodeId): boolean =>
+  best === null || distance < best.distance || (distance === best.distance && id < best.node.id);
+
 /**
  * Nearest wins, per axis, independently (S4). An exact tie goes to the lower
  * node id (S9) — compared as a STRING, because ids are opaque strings (design
@@ -128,19 +134,12 @@ const bestMatch = (
   let best: AxisMatch | null = null;
   for (const node of candidates) {
     const lines = axisLines(node.rect, axis);
-    for (const movingLine of lineOrder) {
-      for (const candidateLine of lineOrder) {
-        const line = lines[candidateLine];
-        const delta = line - moving[movingLine];
-        const distance = Math.abs(delta);
-        if (distance > threshold) {
-          continue;
-        }
-        const better =
-          best === null || distance < best.distance || (distance === best.distance && node.id < best.node.id);
-        if (better) {
-          best = { delta, distance, line, node, movingLine, candidateLine };
-        }
+    for (const { movingLine, candidateLine } of linePairs) {
+      const line = lines[candidateLine];
+      const delta = line - moving[movingLine];
+      const distance = Math.abs(delta);
+      if (distance <= threshold && beatsBest(best, distance, node.id)) {
+        best = { delta, distance, line, node, movingLine, candidateLine };
       }
     }
   }

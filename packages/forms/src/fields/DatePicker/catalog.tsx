@@ -1,33 +1,18 @@
 import type { DeepKeys, DeepValue } from '@tanstack/form-core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
-import { useProps } from 'tamagui';
 import type { Popover } from 'tamagui';
 
-import { Field, FieldLayout } from '../../FieldLayout';
-import type { FormFieldProps } from '../../FieldLayout';
+import type { TanstackFieldProps } from '../../form-field-props';
 import { Input as InputParts } from '../../InputParts';
 import { t } from '../../shared/t';
-import { getFieldError, mergeFieldHandler, useFormField, useResolvedValidators } from '../../shared/utils';
-import { Skeleton } from '../../Skeleton';
-import type { FieldComponentProps, Validator } from '../../types';
+import { useBoundField } from '../../shared/use-bound-field';
+import type { Validator } from '../../types';
 
-import { DatePickerFieldValueSync } from './FieldValueSync';
-import {
-  CalendarDays,
-  CalendarHeader,
-  CalendarPanelFrame,
-  DatePickerInputTrigger,
-  DatePickerPopoverShell,
-  CalendarViewSwitcher,
-  formatDateDisplay,
-  isSameDay,
-  useCalendarData,
-  useDateNavigation,
-  yearPageSize,
-} from './parts';
-import type { ViewMode } from './parts';
-import { coerceToDate } from './utils';
+import { DatePickerFieldValueSync, useControlledDate } from './FieldValueSync';
+import { MonthPanel, SingleDayGrid } from './month-panel';
+import { DatePickerInputTrigger, DatePickerPopoverShell, formatDateDisplay, useDateNavigation } from './parts';
+import { PickerFieldShell } from './PickerFieldShell';
 
 export type { ViewMode } from './parts';
 
@@ -42,64 +27,29 @@ export type DatePickerProps<
   TFieldValidator extends Validator<DeepValue<TParentData, TName>> = undefined,
   TFormValidator extends Validator<TParentData> = undefined,
   TData extends DeepValue<TParentData, TName> = DeepValue<TParentData, TName>,
-> = Omit<
-  FormFieldProps<TParentData, TName, TFieldValidator, TFormValidator, TData>,
-  // "onChange": FormFieldProps carries the DOM ChangeEventHandler from
-  // YStackProps; this field exposes a canonical value callback instead.
-  'children' | 'field' | 'onChange'
-> &
-  Partial<
-    Omit<FieldComponentProps<TParentData, TName, TFieldValidator, TFormValidator, TData>, 'children' | 'validators'>
-  > & {
-    validators?: Parameters<typeof useResolvedValidators>[1];
-    readOnly?: boolean;
-    placeholder?: string;
-    format?: string;
-    minDate?: Date;
-    maxDate?: Date;
-    disabled?: boolean;
-    inputProps?: Omit<ComponentProps<typeof InputParts.Area>, 'value' | 'onChangeText' | 'ref'>;
-    /** When true, renders a skeleton placeholder instead of the date picker */
-    skeleton?: boolean;
-    /** When true, applies compact density (tighter layout gaps; control size unchanged) */
-    compact?: boolean;
-    /** Standalone controlled value (Date or ISO string). Ignored when used inside a form. */
-    value?: Date | string | null;
-    /**
-     * Canonical change handler, consistent with the rest of the field family.
-     * Prefer this over `onValueChange`.
-     */
-    onChange?: (value: Date | null) => void;
-    /** @deprecated Use `onChange` instead. */
-    onValueChange?: (value: Date | null) => void;
-    /** Native only. `false` keeps the catalog calendar; omit for the OS picker. */
-    native?: boolean;
-  };
-
-// ---------------------------------------------------------------------------
-// DayGrid — animated day cells (single-select)
-// ---------------------------------------------------------------------------
-
-interface DayGridProps {
-  calendarData: ReturnType<typeof useCalendarData>;
-  selectedDate: Date | null;
-  onSelectDate: (date: Date) => void;
+> = TanstackFieldProps<TParentData, TName, TFieldValidator, TFormValidator, TData> & {
+  placeholder?: string;
+  format?: string;
   minDate?: Date;
   maxDate?: Date;
-}
-
-const DayGrid = ({ calendarData, selectedDate, onSelectDate, minDate, maxDate }: DayGridProps) => (
-  <CalendarDays
-    calendarData={calendarData}
-    minDate={minDate}
-    maxDate={maxDate}
-    isSelected={(day) => isSameDay(selectedDate, day)}
-    onSelect={onSelectDate}
-    onToday={() => {
-      onSelectDate(new Date());
-    }}
-  />
-);
+  disabled?: boolean;
+  inputProps?: Omit<ComponentProps<typeof InputParts.Area>, 'value' | 'onChangeText' | 'ref'>;
+  /** When true, renders a skeleton placeholder instead of the date picker */
+  skeleton?: boolean;
+  /** When true, applies compact density (tighter layout gaps; control size unchanged) */
+  compact?: boolean;
+  /** Standalone controlled value (Date or ISO string). Ignored when used inside a form. */
+  value?: Date | string | null;
+  /**
+   * Canonical change handler, consistent with the rest of the field family.
+   * Prefer this over `onValueChange`.
+   */
+  onChange?: (value: Date | null) => void;
+  /** @deprecated Use `onChange` instead. */
+  onValueChange?: (value: Date | null) => void;
+  /** Native only. `false` keeps the catalog calendar; omit for the OS picker. */
+  native?: boolean;
+};
 
 // ---------------------------------------------------------------------------
 // CalendarBody — orchestrates day/month/year views
@@ -123,49 +73,27 @@ const CalendarBody = ({
   onSetDisplayDate,
   minDate,
   maxDate,
-}: CalendarBodyProps) => {
-  const [viewMode, setViewMode] = useState<ViewMode>('day');
-  const calendarData = useCalendarData(displayDate);
-  const [yearPageStart, setYearPageStart] = useState(() => calendarData.year - (calendarData.year % yearPageSize));
-
-  return (
-    <CalendarViewSwitcher
-      calendarData={calendarData}
-      displayDate={displayDate}
-      onSetDisplayDate={onSetDisplayDate}
-      viewMode={viewMode}
-      setViewMode={setViewMode}
-      yearPageStart={yearPageStart}
-      setYearPageStart={setYearPageStart}>
-      <CalendarPanelFrame>
-        <CalendarHeader
-          year={calendarData.year}
-          monthName={calendarData.monthName}
-          onPrevMonth={() => {
-            onNavigateMonth('prev');
-          }}
-          onNextMonth={() => {
-            onNavigateMonth('next');
-          }}
-          onYearPress={() => {
-            setYearPageStart(calendarData.year - (calendarData.year % yearPageSize));
-            setViewMode('year');
-          }}
-          onMonthPress={() => {
-            setViewMode('month');
-          }}
-        />
-        <DayGrid
-          calendarData={calendarData}
-          selectedDate={selectedDate}
-          onSelectDate={onSelectDate}
-          minDate={minDate}
-          maxDate={maxDate}
-        />
-      </CalendarPanelFrame>
-    </CalendarViewSwitcher>
-  );
-};
+}: CalendarBodyProps) => (
+  <MonthPanel
+    displayDate={displayDate}
+    onSetDisplayDate={onSetDisplayDate}
+    onPrevMonth={() => {
+      onNavigateMonth('prev');
+    }}
+    onNextMonth={() => {
+      onNavigateMonth('next');
+    }}>
+    {(calendarData) => (
+      <SingleDayGrid
+        calendarData={calendarData}
+        selectedDate={selectedDate}
+        onSelectDate={onSelectDate}
+        minDate={minDate}
+        maxDate={maxDate}
+      />
+    )}
+  </MonthPanel>
+);
 
 // ---------------------------------------------------------------------------
 // DatePicker — main exported component
@@ -180,48 +108,29 @@ export const DatePicker = <
 >(
   props: DatePickerProps<TParentData, TName, TFieldValidator, TFormValidator, TData>,
 ) => {
+  const bound = useBoundField(props);
   const {
     defaultValue,
     value: controlledValue,
     onChange,
     // oxlint-disable-next-line typescript/no-deprecated -- the deprecated alias is still honored until removed
     onValueChange,
-    form,
     placeholder = t('Select date'),
     minDate,
     maxDate,
     disabled,
-    mode,
-    name,
-    preserveValue,
-    validators,
     label,
-    labelProps,
-    error: errorProp,
     helperText,
     required,
     size,
     readOnly,
-    onBlur,
-    skeleton,
-    compact,
-    id: idProp,
-  } = useProps(props);
-
-  const { resolvedForm, knobProps, id } = useFormField({ form, id: idProp, compact });
-  const resolvedValidators = useResolvedValidators(required, validators, label, name);
+    knobProps,
+    id,
+  } = bound;
   const hasLabel = Boolean(label);
 
   const [open, setOpen] = useState(false);
-  const [selectedDate, setSelectedDate] = useState<Date | null>(() => coerceToDate(controlledValue ?? defaultValue));
-  // Sync external `value` changes (controlled standalone mode).
-  useEffect(() => {
-    if (controlledValue === undefined) {
-      return;
-    }
-    // oxlint-disable-next-line react/set-state-in-effect -- adopts the controlled `value` prop into display state
-    setSelectedDate(coerceToDate(controlledValue));
-  }, [controlledValue]);
+  const [selectedDate, setSelectedDate] = useControlledDate(controlledValue, defaultValue);
   // Axiom 11 VALUE IS DATA: the calendar opens at the selected value's
   // month, not today's — seed the display date from the current value and
   // re-seed on every open (see openCalendar / handleOpenChange).
@@ -229,14 +138,14 @@ export const DatePicker = <
   const popoverRef = useRef<Popover>(null);
 
   const closePopover = useCallback(() => {
+    // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- closes the popover whenever a value lands, including external field-value syncs
     setOpen(false);
     popoverRef.current?.close();
   }, []);
 
-  // oxlint-disable-next-line react-doctor/no-effect-chain -- closes the popover whenever a value lands, including external field-value syncs
   useEffect(() => {
     if (selectedDate) {
-      // oxlint-disable-next-line react-doctor/no-chain-state-updates, react/set-state-in-effect -- closes the popover whenever a value lands, including external field-value syncs
+      // oxlint-disable-next-line react/set-state-in-effect -- closes the popover whenever a value lands, including external field-value syncs
       closePopover();
     }
   }, [selectedDate, closePopover]);
@@ -258,7 +167,7 @@ export const DatePicker = <
       onValueChange?.(date);
       closePopover();
     },
-    [minDate, maxDate, setDisplayDate, closePopover, onChange, onValueChange],
+    [minDate, maxDate, setSelectedDate, setDisplayDate, closePopover, onChange, onValueChange],
   );
 
   const handleClearDate = useCallback(
@@ -269,7 +178,7 @@ export const DatePicker = <
       onChange?.(null);
       onValueChange?.(null);
     },
-    [setDisplayDate, onChange, onValueChange],
+    [setSelectedDate, setDisplayDate, onChange, onValueChange],
   );
 
   const calendarContent = (fieldChange?: (value: Date | null) => void) => (
@@ -374,85 +283,19 @@ export const DatePicker = <
     );
   };
 
-  // Render skeleton placeholder (after all hooks)
-  if (skeleton) {
-    return (
-      <FieldLayout
-        id={id}
-        label={label}
-        size={size}
-        knobProps={knobProps}>
-        <Skeleton
-          variant="rounded"
-          width="100%"
-          height={knobProps.sizeToken}
-        />
-      </FieldLayout>
-    );
-  }
-
-  if (resolvedForm == null || name == null || name === '') {
-    return (
-      <FieldLayout
-        id={id}
-        label={label}
-        labelProps={labelProps}
-        error={errorProp}
-        helperText={helperText}
-        required={required}
-        size={size}
-        knobProps={knobProps}
-        onBlur={onBlur}
-        // FieldLayout owns the dimWhole assembly dim (keepLabel pins
-        // the sibling label/helper readable) — it needs the disabled state.
-        disabled={disabled}>
-        <InputParts size={size ?? knobProps.sizeToken}>{renderPopover(Boolean(errorProp))}</InputParts>
-      </FieldLayout>
-    );
-  }
-
   return (
-    <Field
-      defaultValue={defaultValue}
-      form={resolvedForm}
-      mode={mode}
-      name={name}
-      preserveValue={preserveValue}
-      validators={resolvedValidators}>
-      {(field) => {
-        const resolvedError = getFieldError(field, errorProp);
-
-        return (
-          <>
-            {/* Form branch displays from `selectedDate` — keep it synced to
-                the live field value (late seeds / programmatic updates). */}
-            <DatePickerFieldValueSync
-              value={field.state.value}
-              onSync={setSelectedDate}
-            />
-            <FieldLayout
-              id={id}
-              label={label}
-              labelProps={labelProps}
-              error={resolvedError}
-              helperText={helperText}
-              required={required}
-              size={size}
-              knobProps={knobProps}
-              // See standalone branch — FieldLayout carries dimWhole.
-              disabled={disabled}>
-              <InputParts size={size ?? knobProps.sizeToken}>
-                {renderPopover(
-                  Boolean(resolvedError),
-                  mergeFieldHandler(field, 'handleBlur', onBlur),
-                  mergeFieldHandler(field, 'handleChange'),
-                )}
-              </InputParts>
-            </FieldLayout>
-          </>
-        );
-      }}
-    </Field>
+    <PickerFieldShell<Date | null>
+      bound={bound}
+      layoutOnBlur
+      inputSize={size ?? knobProps.sizeToken}
+      renderSync={(value) => (
+        <DatePickerFieldValueSync
+          value={value}
+          onSync={setSelectedDate}
+        />
+      )}
+      renderControl={renderPopover}
+    />
   );
 };
 

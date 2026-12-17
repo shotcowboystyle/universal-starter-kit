@@ -1,26 +1,20 @@
 /**
  * Native TimePicker — iOS time wheel / Android time dialog.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import { Pressable as RNPressable } from 'react-native';
 
 import { Field, FieldLayout } from '../../FieldLayout';
 import { Input as InputParts } from '../../InputParts';
 import { t } from '../../shared/t';
-import { getFieldError, mergeFieldHandler, useFormField, useResolvedValidators } from '../../shared/utils';
+import { getFieldError, mergeFieldHandler } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
 import { OsDateTimeSheet } from '../nativeDateTime/OsDateTimeSheet';
 
 import { TimePicker as CatalogTimePicker } from './catalog';
 import type { TimePickerProps } from './catalog';
-import {
-  TimePickerInputTrigger,
-  firstError,
-  formatTimeDisplay,
-  isValidTimeString,
-  parseTimeString,
-  toTimeString,
-} from './parts';
+import { TimePickerInputTrigger, firstError, formatTimeDisplay, parseTimeString, toTimeString } from './parts';
+import { useTimeFieldState } from './use-time-field-state';
 
 export type { TimePickerProps } from './catalog';
 
@@ -42,16 +36,12 @@ type FieldChange = (value: string) => void;
 const NativeTimePicker = (props: TimePickerProps) => {
   const {
     name,
-    form: formProp,
-    validators,
     label,
     labelProps,
     helperText,
     error,
     required,
     size,
-    id: idProp,
-    value: valueProp,
     defaultValue,
     onChange,
     onBlur,
@@ -62,27 +52,20 @@ const NativeTimePicker = (props: TimePickerProps) => {
     placeholder = t('Select time'),
     clockIcon,
     skeleton,
-    compact,
   } = props;
-  const { resolvedForm, knobProps, id } = useFormField({
-    form: formProp,
-    id: idProp,
-    compact,
-  });
-  const hasLabel = Boolean(label);
-  const resolvedValidators = useResolvedValidators(required, validators, label, name);
-  const [open, setOpen] = useState(false);
-  const [internalValue, setInternalValue] = useState<string>(() => valueProp ?? defaultValue ?? '');
-  useEffect(() => {
-    if (valueProp === undefined) {
-      return;
-    }
-    // oxlint-disable-next-line react/set-state-in-effect -- adopts the controlled `value` prop into display state
-    setInternalValue(valueProp);
-  }, [valueProp]);
-  const value = internalValue;
-  const valueIsInvalid = !!value.trim() && !isValidTimeString(value);
-  const formatError = valueIsInvalid ? t('Invalid time value') : undefined;
+  const {
+    resolvedForm,
+    knobProps,
+    id,
+    hasLabel,
+    resolvedValidators,
+    open,
+    setOpen,
+    value,
+    setValue: setInternalValue,
+    valueIsInvalid,
+    formatError,
+  } = useTimeFieldState(props);
 
   const commit = useCallback(
     (time: string, fieldChange?: FieldChange) => {
@@ -91,7 +74,7 @@ const NativeTimePicker = (props: TimePickerProps) => {
       onChange?.(time);
       setOpen(false);
     },
-    [onChange],
+    [onChange, setInternalValue, setOpen],
   );
 
   const renderControl = (current: string, hasError = false, fieldChange?: FieldChange, readonly = false) => (

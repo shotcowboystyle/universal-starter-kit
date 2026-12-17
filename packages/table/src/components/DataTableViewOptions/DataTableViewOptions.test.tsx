@@ -142,7 +142,7 @@ describe(DataTableViewOptions, () => {
     // Click the first checkbox row (Name)
     fireEvent.click(checkboxItems[0]);
 
-    expect(mockOnChange).toHaveBeenCalledWith();
+    expect(mockOnChange).toHaveBeenCalledWith('name', false);
   });
 
   it('handles empty columns array', () => {

@@ -25,7 +25,6 @@ export default defineConfig({
         'src/**/*.module.ts',
         'src/**/decorators/**',
         'src/**/guards/**/*.guard.ts',
-        'src/**/strategies/email.strategy.ts',
       ],
       thresholds: {
         statements: 80,

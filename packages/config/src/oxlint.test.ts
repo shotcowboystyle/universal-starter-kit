@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
+import plugin, {
   CHROME_PROPS,
   GEOMETRY_PROPS,
   LAYOUT_PROPS,
@@ -8,7 +8,6 @@ import {
   findHexEscapes,
   isPaletteModule,
   matchColorLiteral,
-  plugin,
 } from '../oxlint.mjs';
 
 type FixtureValue = string | number | boolean | FixtureNode | FixtureNode[] | null | undefined;

@@ -1,6 +1,5 @@
+import { TASK_KEYS } from '@repo/store';
 import { describe, it, expect } from 'vitest';
-
-import { TASK_KEYS } from '@/hooks/use-tasks';
 
 describe('useTasks constants', () => {
   it('should generate correct keys', () => {

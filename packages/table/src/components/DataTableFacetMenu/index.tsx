@@ -84,6 +84,23 @@ export interface DataTableFacetMenuItemProps {
   disabledReason?: string;
 }
 
+/** Spread props for the disabled state and its reason (absent when inactive so defaults apply). */
+interface DisabledProps {
+  disabled?: boolean;
+  disabledReason?: string;
+}
+
+const disabledProps = (disabled = false, disabledReason = '') => {
+  const props: DisabledProps = {};
+  if (disabled) {
+    props.disabled = true;
+  }
+  if (disabledReason !== '') {
+    props.disabledReason = disabledReason;
+  }
+  return props;
+};
+
 /**
  * One facet row — label, optional trailing count, checked when active.
  * Rides DropdownMenu.CheckboxItem so the menu stays open on press (COMPOSE)
@@ -100,12 +117,58 @@ const DataTableFacetMenuItem = ({
   <DropdownMenu.CheckboxItem
     checked={active}
     onCheckedChange={onPress}
-    {...(disabled ? { disabled } : {})}
-    {...(disabledReason !== undefined && disabledReason !== '' ? { disabledReason } : {})}
+    {...disabledProps(disabled, disabledReason)}
     // Trailing muted slot — the count reads as part of the row.
     {...(count === undefined ? {} : { shortcut: String(count) })}>
     {label}
   </DropdownMenu.CheckboxItem>
+);
+
+/**
+ * "toggle" adds/removes the pressed value; "replace" keeps one active value
+ * per facet — pressing the active row clears the facet.
+ */
+const nextActiveValues = (active: readonly string[], selection: 'toggle' | 'replace', value: string) => {
+  const isActive = active.includes(value);
+  if (selection === 'toggle') {
+    return isActive ? active.filter((v) => v !== value) : [...active, value];
+  }
+  return isActive ? [] : [value];
+};
+
+interface FacetOptionRowsInput {
+  options: readonly DataTableFacetOption[];
+  loading: boolean;
+  activeSet: Set<string>;
+  onPress: (option: DataTableFacetOption) => void;
+  emptyLabelProps: ReturnType<typeof useResolvedKnobs>['knobProps']['label'];
+}
+
+// A plain element builder (not a component): DropdownMenu.Content takes these rows as its direct children.
+const renderFacetOptionRows = ({ options, loading, activeSet, onPress, emptyLabelProps }: FacetOptionRowsInput) => (
+  <>
+    {options.map((option) => (
+      <DataTableFacetMenuItem
+        key={option.value}
+        label={option.label ?? option.value}
+        count={option.count}
+        active={activeSet.has(option.value)}
+        onPress={() => {
+          onPress(option);
+        }}
+      />
+    ))}
+    {options.length === 0 && !loading && (
+      <Text
+        {...emptyLabelProps}
+        fontWeight="400"
+        color="$color10"
+        paddingHorizontal="$3"
+        paddingVertical="$2">
+        {t('No options')}
+      </Text>
+    )}
+  </>
 );
 
 const DataTableFacetMenuComponent = ({
@@ -131,47 +194,20 @@ const DataTableFacetMenuComponent = ({
       if (!onActiveValuesChange) {
         return;
       }
-      const isActive = active.includes(option.value);
-      let next: string[];
-      if (selection === 'toggle') {
-        next = isActive ? active.filter((value) => value !== option.value) : [...active, option.value];
-      } else {
-        // "replace": one active value per facet; pressing
-        // the active row clears the facet.
-        next = isActive ? [] : [option.value];
-      }
-      onActiveValuesChange(next, option);
+      onActiveValuesChange(nextActiveValues(active, selection, option.value), option);
     },
     [active, onActiveValuesChange, selection],
   );
 
-  const optionList = options ?? [];
-  const showEmpty = optionList.length === 0 && !loading;
-  const rows = children ?? (
-    <>
-      {optionList.map((option) => (
-        <DataTableFacetMenuItem
-          key={option.value}
-          label={option.label ?? option.value}
-          count={option.count}
-          active={activeSet.has(option.value)}
-          onPress={() => {
-            handlePress(option);
-          }}
-        />
-      ))}
-      {showEmpty && (
-        <Text
-          {...knobProps.label}
-          fontWeight="400"
-          color="$color10"
-          paddingHorizontal="$3"
-          paddingVertical="$2">
-          {t('No options')}
-        </Text>
-      )}
-    </>
-  );
+  const rows =
+    children ??
+    renderFacetOptionRows({
+      options: options ?? [],
+      loading,
+      activeSet,
+      onPress: handlePress,
+      emptyLabelProps: knobProps.label,
+    });
 
   return (
     <DropdownMenu placement={placement}>
@@ -184,8 +220,7 @@ const DataTableFacetMenuComponent = ({
           iconAfter={<CaretDownIcon size={iconPx} />}
           aria-haspopup="menu"
           aria-label={label}
-          {...(disabled ? { disabled } : {})}
-          {...(disabledReason !== undefined && disabledReason !== '' ? { disabledReason } : {})}>
+          {...disabledProps(disabled, disabledReason)}>
           {activeCount > 0 ? `${label} (${activeCount})` : label}
         </Button>
       </DropdownMenu.Trigger>

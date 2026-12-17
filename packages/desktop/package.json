@@ -23,7 +23,7 @@
   },
   "scripts": {
     "build": "rm -rf types 2>/dev/null && tsc -p tsconfig.build.json",
-    "test": "vitest run --coverage --coverage.provider=v8 --coverage.reporter=text --coverage.reporter=lcov --coverage.reporter=html",
+    "test": "vitest run --coverage --coverage.provider=v8 --coverage.reporter=text --coverage.reporter=lcov --coverage.reporter=html --coverage.reporter=json",
     "typecheck": "tsgo --noEmit"
   },
   "devDependencies": {

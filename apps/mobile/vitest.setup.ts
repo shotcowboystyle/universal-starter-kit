@@ -1,39 +1,10 @@
+import { installMemoryLocalStorage } from '@repo/store/testing';
 import { vi, afterEach } from 'vitest';
 
 // Define __DEV__ — use type assertion to avoid conflict with global var declaration
 (globalThis as any).__DEV__ = true;
 
-// Node.js 24+ ships a built-in localStorage that shadows jsdom's Storage
-// implementation. Replace it with a proper in-memory mock.
-const localStorageMock = (() => {
-  const store = new Map<string, string>();
-  return {
-    getItem: (key: string) => store.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      store.set(key, value);
-    },
-    removeItem: (key: string) => {
-      store.delete(key);
-    },
-    clear: () => {
-      store.clear();
-    },
-    get length() {
-      return store.size;
-    },
-    key: (n: number) => [...store.keys()][n] ?? null,
-  };
-})();
-Object.defineProperty(globalThis, 'localStorage', {
-  value: localStorageMock,
-  writable: true,
-  configurable: true,
-});
-Object.defineProperty(window, 'localStorage', {
-  value: localStorageMock,
-  writable: true,
-  configurable: true,
-});
+installMemoryLocalStorage();
 
 // Mock expo-modules-core
 vi.mock('expo-modules-core', () => ({

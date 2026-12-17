@@ -34,9 +34,3 @@ export const markdownLinkColors = {
     hover: '$blue11',
   },
 } as const;
-
-export const markdownCommonColors = {
-  text: '$color12',
-  muted: '$color11',
-  divider: '$color6',
-} as const;

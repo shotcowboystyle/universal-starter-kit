@@ -51,6 +51,50 @@ import type { AnyFormApi } from '../types';
 
 import { Form, FormActions } from './index';
 
+const widgetDefaults = {
+  phone: '',
+  otp: '',
+  brandColor: '#3B82F6',
+  comment: { text: '', mentions: [] },
+  avatar: null,
+  acceptTerms: false,
+  notifications: true,
+  completion: 65,
+  rating: 0.6,
+  signature: '',
+  barcode: '',
+  location: JSON.stringify({ lat: 40.7128, lng: -74.006 }),
+  items: [] as Record<string, string | number>[],
+};
+
+// An array (not a fragment) so FormGrid's native child chunking sees two children.
+const themeAlignmentToggles = [
+  <ToggleGroup
+    key="theme"
+    label="Theme"
+    name="theme"
+    type="single"
+    orientation="vertical"
+    options={[
+      { label: 'Light', value: 'light' },
+      { label: 'Dark', value: 'dark' },
+      { label: 'Auto', value: 'auto' },
+    ]}
+  />,
+  <ToggleGroup
+    key="alignment"
+    label="Alignment"
+    name="alignment"
+    type="single"
+    orientation="horizontal"
+    options={[
+      { label: 'Left', value: 'left' },
+      { label: 'Center', value: 'center' },
+      { label: 'Right', value: 'right' },
+    ]}
+  />,
+];
+
 const meta: Meta<typeof Form> = {
   title: 'Forms/Form',
   component: Form,
@@ -686,19 +730,7 @@ export const AllFields = () => {
       richContent: '<p>Welcome to the <strong>rich text</strong> editor!</p>',
       markdownContent: '# Hello\n\nThis is **markdown** content.',
       features: [] as string[],
-      phone: '',
-      otp: '',
-      brandColor: '#3B82F6',
-      comment: { text: '', mentions: [] },
-      avatar: null,
-      acceptTerms: false,
-      notifications: true,
-      completion: 65,
-      rating: 0.6,
-      signature: '',
-      barcode: '',
-      location: JSON.stringify({ lat: 40.7128, lng: -74.006 }),
-      items: [] as Record<string, string | number>[],
+      ...widgetDefaults,
     },
     onSubmit: async ({ value }) => {
       action('onSubmit')(value);
@@ -900,28 +932,7 @@ export const AllFields = () => {
             ]}
             helperText="Select all that apply"
           />
-          <ToggleGroup
-            label="Theme"
-            name="theme"
-            type="single"
-            orientation="vertical"
-            options={[
-              { label: 'Light', value: 'light' },
-              { label: 'Dark', value: 'dark' },
-              { label: 'Auto', value: 'auto' },
-            ]}
-          />
-          <ToggleGroup
-            label="Alignment"
-            name="alignment"
-            type="single"
-            orientation="horizontal"
-            options={[
-              { label: 'Left', value: 'left' },
-              { label: 'Center', value: 'center' },
-              { label: 'Right', value: 'right' },
-            ]}
-          />
+          {themeAlignmentToggles}
         </FormGrid>
 
         <YStack paddingTop="$4">
@@ -1076,19 +1087,7 @@ const shortListDefaults = {
   birthDate: null as Date | null,
   startTime: '09:00',
   taskDuration: 3600,
-  phone: '',
-  otp: '',
-  brandColor: '#3B82F6',
-  comment: { text: '', mentions: [] },
-  avatar: null,
-  acceptTerms: false,
-  notifications: true,
-  completion: 65,
-  rating: 0.6,
-  signature: '',
-  barcode: '',
-  location: JSON.stringify({ lat: 40.7128, lng: -74.006 }),
-  items: [] as Record<string, string | number>[],
+  ...widgetDefaults,
 };
 
 export const AllFieldsShortLists = () => {
@@ -1163,29 +1162,7 @@ export const AllFieldsShortLists = () => {
           ]}
         />
 
-        <ToggleGroup
-          label="Theme"
-          name="theme"
-          type="single"
-          orientation="vertical"
-          options={[
-            { label: 'Light', value: 'light' },
-            { label: 'Dark', value: 'dark' },
-            { label: 'Auto', value: 'auto' },
-          ]}
-        />
-
-        <ToggleGroup
-          label="Alignment"
-          name="alignment"
-          type="single"
-          orientation="horizontal"
-          options={[
-            { label: 'Left', value: 'left' },
-            { label: 'Center', value: 'center' },
-            { label: 'Right', value: 'right' },
-          ]}
-        />
+        {themeAlignmentToggles}
 
         <Separator />
         <H3>Toggles</H3>

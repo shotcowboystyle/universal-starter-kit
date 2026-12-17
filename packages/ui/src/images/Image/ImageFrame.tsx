@@ -115,6 +115,43 @@ const pressA11yProps = (opts: {
   };
 };
 
+const SKELETON_PLACEHOLDERS = new Set<ImagePlaceholder>(['blur', 'skeleton']);
+
+const BlurPlaceholder = ({ src, objectFit }: { src: string; objectFit: ImageProps['objectFit'] }) => (
+  <TamaguiImage
+    src={src}
+    alt=""
+    width="100%"
+    height="100%"
+    objectFit={objectFit ?? 'cover'}
+    {...(isWeb ? { style: { filter: 'blur(12px)' } } : { blurRadius: 12 })}
+  />
+);
+
+const placeholderContent = (
+  placeholder: ImagePlaceholder,
+  placeholderSrc: string | undefined,
+  objectFit: ImageProps['objectFit'],
+): ReactNode => {
+  if (placeholder === 'blur' && hasText(placeholderSrc)) {
+    return (
+      <BlurPlaceholder
+        src={placeholderSrc}
+        objectFit={objectFit}
+      />
+    );
+  }
+  return SKELETON_PLACEHOLDERS.has(placeholder) ? (
+    <Skeleton
+      width="100%"
+      height="100%"
+      variant="rounded"
+    />
+  ) : (
+    placeholder
+  );
+};
+
 const ImagePlaceholderLayer = ({
   placeholder,
   placeholderSrc,
@@ -123,40 +160,17 @@ const ImagePlaceholderLayer = ({
   placeholder: ImagePlaceholder;
   placeholderSrc?: string;
   objectFit: ImageProps['objectFit'];
-}) => {
-  let content: ReactNode = placeholder;
-  if (placeholder === 'blur' && hasText(placeholderSrc)) {
-    content = (
-      <TamaguiImage
-        src={placeholderSrc}
-        alt=""
-        width="100%"
-        height="100%"
-        objectFit={objectFit ?? 'cover'}
-        {...(isWeb ? { style: { filter: 'blur(12px)' } } : { blurRadius: 12 })}
-      />
-    );
-  } else if (placeholder === 'blur' || placeholder === 'skeleton') {
-    content = (
-      <Skeleton
-        width="100%"
-        height="100%"
-        variant="rounded"
-      />
-    );
-  }
-  return (
-    <View
-      position="absolute"
-      top={0}
-      left={0}
-      right={0}
-      bottom={0}
-      pointerEvents="none">
-      {content}
-    </View>
-  );
-};
+}) => (
+  <View
+    position="absolute"
+    top={0}
+    left={0}
+    right={0}
+    bottom={0}
+    pointerEvents="none">
+    {placeholderContent(placeholder, placeholderSrc, objectFit)}
+  </View>
+);
 
 type KnobControl = ReturnType<typeof useResolvedKnobs>['control'];
 
@@ -208,33 +222,147 @@ const pressChromeProps = (opts: {
   } as const;
 };
 
-// oxlint-disable-next-line eslint/complexity -- one frame resolves size, radius, group position, press target and the placeholder/fallback states from the same props; the branches are mostly prop defaults
-export const ImageFrame = ({
-  children,
-  alt,
-  fill = false,
-  framed = false,
-  compact = false,
-  groupPosition,
-  groupOrientation = 'horizontal',
-  thumbnailPx: thumbnailPxProp,
-  size,
-  width,
-  height,
-  aspectRatio,
-  borderRadius: borderRadiusProp,
-  objectFit,
-  objectPosition: _objectPosition,
-  onPress,
-  disabled = false,
-  hasSource,
-  status,
-  placeholder = 'empty',
-  placeholderSrc,
+const activateFromKey = (e: FrameKeyEvent, onPress: ((...args: never[]) => void) | null | undefined) => {
+  e.preventDefault?.();
+  onPress?.();
+};
+
+const isActivationKey = (key: string | undefined) => key === 'Enter' || key === ' ';
+
+interface FrameKeyEvent {
+  key?: string;
+  preventDefault?: () => void;
+}
+
+const frameMetrics = (opts: {
+  thumbnailPxProp: number | undefined;
+  size: ImageProps['size'];
+  nestedPx: number;
+  compact: boolean;
+  width: ViewProps['width'];
+  height: ViewProps['height'];
+  hasPress: boolean;
+}) => {
+  const { thumbnailPxProp, size, nestedPx, compact, width, height, hasPress } = opts;
+  const thumbnailPx =
+    thumbnailPxProp ?? (hasThumbnailSize(size) ? resolveThumbnailPx(size, nestedPx, compact) : undefined);
+  const visualPx = resolveVisualPx(thumbnailPx, width, height);
+  return {
+    thumbnailPx,
+    visualPx,
+    needsHitSlop: hasPress && visualPx != null && visualPx < MIN_PRESS_TARGET,
+    minTarget: hasPress && visualPx == null ? pressTargetStyle() : undefined,
+  };
+};
+
+const frameFillProps = (fill: boolean) =>
+  fill
+    ? ({ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' } as const)
+    : ({ position: 'relative' } as const);
+
+const framePressProps = (opts: {
+  hasPress: boolean;
+  disabled: boolean;
+  pressA11y: ReturnType<typeof pressA11yProps>;
+  chromeless: object | null;
+  chrome: Parameters<typeof pressChromeProps>[0];
+}) => {
+  if (!opts.hasPress) {
+    return opts.pressA11y;
+  }
+  return {
+    ...pressChromeProps(opts.chrome),
+    ...opts.pressA11y,
+    ...(opts.disabled ? opts.chromeless : null),
+  };
+};
+
+const frameRadius = ({
+  position,
+  groupOrientation,
+  borderRadiusProp,
+  knobBorderRadius,
+}: {
+  position: GroupPosition | undefined;
+  groupOrientation: GroupOrientation;
+  borderRadiusProp: ViewProps['borderRadius'];
+  knobBorderRadius: ReturnType<typeof useResolvedKnobs>['knobProps']['borderRadius'];
+}) => {
+  const radiusValue = resolveRadiusValue(borderRadiusProp, knobBorderRadius.borderRadius);
+  return position
+    ? stackRadiusProps(position, radiusValue, groupOrientation)
+    : { ...knobBorderRadius, borderRadius: radiusValue };
+};
+
+// oxlint-disable-next-line typescript/promise-function-async -- ReactNode admits Promise in React 19 types; this renders synchronously and is never awaited
+const ImageFrameBody = ({
+  showFallback,
+  showPlaceholder,
   fallback,
-  ...props
-  // oxlint-disable-next-line sonarjs/cognitive-complexity -- see the complexity note above the component
-}: ImageFrameProps) => {
+  fallbackPx,
+  placeholder,
+  placeholderSrc,
+  objectFit,
+  children,
+}: {
+  showFallback: boolean;
+  showPlaceholder: boolean;
+  fallback: ReactNode;
+  fallbackPx: number;
+  placeholder: ImagePlaceholder;
+  placeholderSrc: string | undefined;
+  objectFit: ImageProps['objectFit'];
+  children: ReactNode;
+}) => {
+  if (showFallback) {
+    return fallback ?? <DefaultFallback px={fallbackPx} />;
+  }
+  return (
+    <>
+      {children}
+      {showPlaceholder ? (
+        <ImagePlaceholderLayer
+          placeholder={placeholder}
+          placeholderSrc={placeholderSrc}
+          objectFit={objectFit}
+        />
+      ) : null}
+    </>
+  );
+};
+
+/** The frame leaves object positioning to the media element it wraps. */
+const withoutObjectPosition = <T extends { objectPosition?: unknown }>({
+  objectPosition: _objectPosition,
+  ...rest
+}: T) => rest;
+
+export const ImageFrame = (allProps: ImageFrameProps) => {
+  const {
+    children,
+    alt,
+    fill = false,
+    framed = false,
+    compact = false,
+    groupPosition,
+    groupOrientation = 'horizontal',
+    thumbnailPx: thumbnailPxProp,
+    size,
+    width,
+    height,
+    aspectRatio,
+    borderRadius: borderRadiusProp,
+    objectFit,
+    onPress,
+    disabled = false,
+    hasSource,
+    status,
+    placeholder,
+    placeholderSrc,
+    fallback,
+    ...rest
+  } = allProps;
+  const props = withoutObjectPosition(rest);
   const { knobProps, control, disabledState } = useResolvedKnobs({
     component: 'Image',
     compact,
@@ -242,39 +370,35 @@ export const ImageFrame = ({
   const ctxPosition = useGroupPosition();
   const position = groupPosition ?? ctxPosition;
   const nestedPx = knobProps.nestedControl.px;
-  const thumbnailPx =
-    thumbnailPxProp ?? (hasThumbnailSize(size) ? resolveThumbnailPx(size, nestedPx, compact) : undefined);
   const hasPress = Boolean(onPress);
   const interactive = hasPress && !disabled;
-  const visualPx = resolveVisualPx(thumbnailPx, width, height);
-  const needsHitSlop = hasPress && visualPx != null && visualPx < MIN_PRESS_TARGET;
-  const minTarget = hasPress && visualPx == null ? pressTargetStyle() : undefined;
+  const { thumbnailPx, visualPx, needsHitSlop, minTarget } = frameMetrics({
+    thumbnailPxProp,
+    size,
+    nestedPx,
+    compact,
+    width,
+    height,
+    hasPress,
+  });
 
   // Live-media tile: unclamped scale radius. Never `containerRadius` /
   // `cardSurface` — those carry CONTAINER-CAP padding a tile does not have.
-  const radiusToken = knobProps.borderRadius.borderRadius;
-  const radiusValue = resolveRadiusValue(borderRadiusProp, radiusToken);
-  const radiusFragment = position
-    ? stackRadiusProps(position, radiusValue, groupOrientation)
-    : { ...knobProps.borderRadius, borderRadius: radiusValue };
+  const radiusFragment = frameRadius({
+    position,
+    groupOrientation,
+    borderRadiusProp,
+    knobBorderRadius: knobProps.borderRadius,
+  });
 
   const { dimensionProps, heightOnlyProps } = frameSizing({ fill, thumbnailPx, width, height, aspectRatio });
-  const fallbackPx = visualPx ?? nestedPx;
 
-  const showPlaceholder = status === 'loading' && placeholder != null && placeholder !== 'empty' && hasSource;
-  const showFallback = status === 'error' || !hasSource;
-
-  const handleKeyDown = (e: { key?: string; preventDefault?: () => void }) => {
-    if (!interactive) {
-      return;
-    }
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault?.();
-      onPress?.();
+  const handleKeyDown = (e: FrameKeyEvent) => {
+    if (interactive && isActivationKey(e.key)) {
+      activateFromKey(e, onPress);
     }
   };
 
-  const pressA11y = pressA11yProps({ hasPress, disabled, alt, onKeyDown: handleKeyDown });
   const painted = (
     <View
       data-image-frame=""
@@ -282,42 +406,37 @@ export const ImageFrame = ({
       data-nested-px={thumbnailPx === nestedPx ? nestedPx : undefined}
       data-group-position={position}
       overflow="hidden"
-      position={fill ? 'absolute' : 'relative'}
-      {...(fill ? { top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' } : null)}
+      {...frameFillProps(fill)}
       {...dimensionProps}
       {...heightOnlyProps}
       {...radiusFragment}
       {...(framed ? knobProps.surface : { borderWidth: 0 })}
-      {...(hasPress
-        ? {
-            ...pressChromeProps({
-              interactive,
-              disabled,
-              framed,
-              control,
-              onPress,
-              hitSlopPx: !isWeb && needsHitSlop ? (visualPx ?? nestedPx) : undefined,
-              minTarget,
-            }),
-            ...pressA11y,
-          }
-        : pressA11y)}
-      {...(disabled && hasPress ? disabledState.chromeKnobProps : null)}
+      {...framePressProps({
+        hasPress,
+        disabled,
+        pressA11y: pressA11yProps({ hasPress, disabled, alt, onKeyDown: handleKeyDown }),
+        chromeless: disabledState.chromeKnobProps,
+        chrome: {
+          interactive,
+          disabled,
+          framed,
+          control,
+          onPress,
+          hitSlopPx: !isWeb && needsHitSlop ? (visualPx ?? nestedPx) : undefined,
+          minTarget,
+        },
+      })}
       {...props}>
-      {showFallback ? (
-        (fallback ?? <DefaultFallback px={fallbackPx} />)
-      ) : (
-        <>
-          {children}
-          {showPlaceholder ? (
-            <ImagePlaceholderLayer
-              placeholder={placeholder}
-              placeholderSrc={placeholderSrc}
-              objectFit={objectFit}
-            />
-          ) : null}
-        </>
-      )}
+      <ImageFrameBody
+        showFallback={status === 'error' || !hasSource}
+        showPlaceholder={status === 'loading' && placeholder != null && placeholder !== 'empty' && hasSource}
+        fallback={fallback}
+        fallbackPx={visualPx ?? nestedPx}
+        placeholder={placeholder}
+        placeholderSrc={placeholderSrc}
+        objectFit={objectFit}>
+        {children}
+      </ImageFrameBody>
     </View>
   );
 

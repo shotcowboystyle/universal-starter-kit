@@ -33,7 +33,7 @@ import { Graph, layout as runDagre } from '@dagrejs/dagre';
 import type { NodeId, XY } from '../model/document';
 
 import { ensureStructuredClone } from './structured-clone-shim';
-import type { LayoutNodeInput, LayoutRequest, LayoutResult } from './types';
+import type { LayoutEdgeInput, LayoutNodeInput, LayoutOptions, LayoutRequest, LayoutResult } from './types';
 
 /** dagre's own defaults are 50 / 50; these are tuned for the node measures. */
 export const defaultLayoutSpacing = {
@@ -92,6 +92,49 @@ const topLeftOf = (out: DagreCentre | undefined, node: LayoutNodeInput): XY => {
   return Number.isFinite(x) && Number.isFinite(y) ? { x: x - node.width / 2, y: y - node.height / 2 } : node.position;
 };
 
+const createGraph = (options: LayoutOptions): Graph => {
+  const graph = new Graph({ multigraph: true, compound: false, directed: true });
+  graph.setGraph({
+    rankdir: options.direction ?? defaultLayoutSpacing.direction,
+    nodesep: options.nodeSpacing ?? defaultLayoutSpacing.nodeSpacing,
+    ranksep: options.rankSpacing ?? defaultLayoutSpacing.rankSpacing,
+    edgesep: options.edgeSpacing ?? defaultLayoutSpacing.edgeSpacing,
+    marginx: 0,
+    marginy: 0,
+  });
+  graph.setDefaultEdgeLabel(() => ({}));
+  return graph;
+};
+
+const fillGraph = (graph: Graph, moving: readonly LayoutNodeInput[], edges: readonly LayoutEdgeInput[]): void => {
+  const movingIds = new Set(moving.map((node) => node.id));
+  for (const node of moving) {
+    graph.setNode(node.id, { width: node.width, height: node.height });
+  }
+  // Only edges with BOTH ends in the moving set. An edge to a fixed node would
+  // otherwise reintroduce that node as a rank participant, which is the exact
+  // thing `subset` promises not to do.
+  // oxlint-disable-next-line unicorn/no-array-sort -- bundled into the layout worker, which runs on WebViews without Array#toSorted; the spread copy is what is sorted
+  for (const edge of [...edges].sort(byId)) {
+    if (movingIds.has(edge.source) && movingIds.has(edge.target)) {
+      graph.setEdge(edge.source, edge.target, {}, edge.id);
+    }
+  }
+};
+
+/** Top-left of every moving node as dagre placed it (or where it already was). */
+const readLaidOut = (graph: Graph, moving: readonly LayoutNodeInput[]): Record<NodeId, XY> => {
+  const laid: Record<NodeId, XY> = {};
+  for (const node of moving) {
+    // SAFETY: every moving node was registered via `setNode`, and dagre's
+    // positioning pass writes numeric `x`/`y` onto that same label object.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- graphlib types node labels as `any`; the fields are re-checked with Number.isFinite
+    const out = graph.node(node.id) as DagreCentre | undefined;
+    laid[node.id] = topLeftOf(out, node);
+  }
+  return laid;
+};
+
 export const layoutWithDagre = (request: LayoutRequest): LayoutResult => {
   // dagre 3.1.1 calls `structuredClone` on the positioning hot path, and
   // neither Hermes nor a pre-15.4 WKWebView has one. See the shim's header:
@@ -107,7 +150,6 @@ export const layoutWithDagre = (request: LayoutRequest): LayoutResult => {
   // request is not an error worth failing a tidy over.
   const wanted = options.subset ? new Set(options.subset) : undefined;
   const moving: LayoutNodeInput[] = wanted ? nodes.filter((node) => wanted.has(node.id)) : nodes;
-  const movingIds = new Set(moving.map((node) => node.id));
 
   const positions: Record<NodeId, XY> = {};
   for (const node of nodes) {
@@ -118,42 +160,11 @@ export const layoutWithDagre = (request: LayoutRequest): LayoutResult => {
     return { positions, moved: [], engine: 'dagre', ms: now() - started };
   }
 
-  const graph = new Graph({ multigraph: true, compound: false, directed: true });
-  graph.setGraph({
-    rankdir: options.direction ?? defaultLayoutSpacing.direction,
-    nodesep: options.nodeSpacing ?? defaultLayoutSpacing.nodeSpacing,
-    ranksep: options.rankSpacing ?? defaultLayoutSpacing.rankSpacing,
-    edgesep: options.edgeSpacing ?? defaultLayoutSpacing.edgeSpacing,
-    marginx: 0,
-    marginy: 0,
-  });
-  graph.setDefaultEdgeLabel(() => ({}));
-
-  for (const node of moving) {
-    graph.setNode(node.id, { width: node.width, height: node.height });
-  }
-  // Only edges with BOTH ends in the moving set. An edge to a fixed node would
-  // otherwise reintroduce that node as a rank participant, which is the exact
-  // thing `subset` promises not to do.
-  // oxlint-disable-next-line unicorn/no-array-sort -- bundled into the layout worker, which runs on WebViews without Array#toSorted; the spread copy is what is sorted
-  for (const edge of [...request.edges].sort(byId)) {
-    if (!movingIds.has(edge.source) || !movingIds.has(edge.target)) {
-      continue;
-    }
-    graph.setEdge(edge.source, edge.target, {}, edge.id);
-  }
-
+  const graph = createGraph(options);
+  fillGraph(graph, moving, request.edges);
   runDagre(graph);
 
-  const laid: Record<NodeId, XY> = {};
-  for (const node of moving) {
-    // SAFETY: every moving node was registered via `setNode` above, and dagre's
-    // positioning pass writes numeric `x`/`y` onto that same label object.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- graphlib types node labels as `any`; the fields are re-checked with Number.isFinite
-    const out = graph.node(node.id) as DagreCentre | undefined;
-    laid[node.id] = topLeftOf(out, node);
-  }
-
+  const laid = readLaidOut(graph, moving);
   const before = minPoint(moving.map((node) => node.position));
   const after = minPoint(moving.map((node) => laid[node.id]));
   const shiftX = before.x - after.x;

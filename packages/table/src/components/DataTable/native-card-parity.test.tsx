@@ -1,7 +1,7 @@
 /**
  * One card renderer, two platforms.
  *
- * DataTableRoot.tsx (web) and index.native.tsx (native) are separate roots
+ * DataTableRoot.tsx + grid-view.tsx (web) and index.native.tsx (native) are separate roots
  * because native virtualizes through FlashList. The CARD LIST is not part
  * of that split — a card has no platform-specific anatomy — so both roots
  * render the same DataTableMobileCards rather than each drawing a card.
@@ -77,7 +77,7 @@ describe('DataTable card renderer parity', () => {
   // native does not is how the card lost selection and the empty states in
   // the first place, so it is the drift worth failing a build over.
   it.each(['DataTableMobileCards', 'DataTableDocumentList'])('native passes every %s prop web passes', (component) => {
-    const web = propNames(read('DataTableRoot.tsx'), component);
+    const web = propNames(read('grid-view.tsx'), component);
     const native = propNames(read('index.native.tsx'), component);
     expect(web.size).toBeGreaterThan(0);
     expect([...web].filter((prop) => !native.has(prop)).toSorted()).toStrictEqual([]);

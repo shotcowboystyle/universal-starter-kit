@@ -183,6 +183,53 @@ const clamp255 = (value: number): number => Math.max(0, Math.min(255, Math.round
 
 const roundAlpha = (value: number): number => Math.round(Math.max(0, Math.min(1, value)) * 1000) / 1000;
 
+const HEX_COLOR = /^#(?<digits>[0-9a-fA-F]{3,8})$/u;
+const RGB_COLOR = /^rgba?\((?<channels>[^)]+)\)$/u;
+const HSL_COLOR = /^hsla?\((?<channels>[^)]+)\)$/u;
+const RGB_SEPARATORS = /[\s,/]+/u;
+const HSL_SEPARATORS = /[,/]+/u;
+
+/** `#rgb` / `#rgba` / `#rrggbb` / `#rrggbbaa` digits → [r, g, b]; the alpha digits are discarded. */
+const hexChannels = (digits: string): [number, number, number] | undefined => {
+  if (digits.length === 3 || digits.length === 4) {
+    const [r, g, b] = [0, 1, 2].map((index) => Number.parseInt(digits[index] + digits[index], 16));
+    return [r, g, b];
+  }
+  if (digits.length === 6 || digits.length === 8) {
+    const [r, g, b] = [0, 2, 4].map((index) => Number.parseInt(digits.slice(index, index + 2), 16));
+    return [r, g, b];
+  }
+  return undefined;
+};
+
+const hexWithAlpha = (text: string, alpha: number): string | undefined => {
+  const channels = hexChannels(HEX_COLOR.exec(text)?.groups?.digits ?? '');
+  if (!channels) {
+    return undefined;
+  }
+  const [r, g, b] = channels.map(clamp255);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+};
+
+/** `rgb()` / `hsl()` and their `a` forms: the first three channels pass through verbatim. */
+const functionWithAlpha = (
+  text: string,
+  pattern: RegExp,
+  separators: RegExp,
+  output: 'rgba' | 'hsla',
+  alpha: number,
+): string | undefined => {
+  const match = pattern.exec(text);
+  if (!match) {
+    return undefined;
+  }
+  const parts = (match.groups?.channels ?? '')
+    .split(separators)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return parts.length < 3 ? undefined : `${output}(${parts[0]}, ${parts[1]}, ${parts[2]}, ${alpha})`;
+};
+
 /**
  * The same color at a different alpha, as `rgba()` / `hsla()`.
  *
@@ -197,49 +244,11 @@ export const withAlpha = (color: string | undefined, alpha: number): string | un
   }
   const text = color.trim();
   const a = roundAlpha(alpha);
-
-  const hex = /^#(?<digits>[0-9a-fA-F]{3,8})$/u.exec(text);
-  if (hex) {
-    const digits = hex.groups?.digits ?? '';
-    let r: number;
-    let g: number;
-    let b: number;
-    if (digits.length === 3 || digits.length === 4) {
-      r = Number.parseInt(digits[0] + digits[0], 16);
-      g = Number.parseInt(digits[1] + digits[1], 16);
-      b = Number.parseInt(digits[2] + digits[2], 16);
-    } else if (digits.length === 6 || digits.length === 8) {
-      r = Number.parseInt(digits.slice(0, 2), 16);
-      g = Number.parseInt(digits.slice(2, 4), 16);
-      b = Number.parseInt(digits.slice(4, 6), 16);
-    } else {
-      return undefined;
-    }
-    return `rgba(${clamp255(r)}, ${clamp255(g)}, ${clamp255(b)}, ${a})`;
-  }
-
-  const rgb = /^rgba?\((?<channels>[^)]+)\)$/u.exec(text);
-  if (rgb) {
-    const parts = (rgb.groups?.channels ?? '').split(/[\s,/]+/u).filter(Boolean);
-    if (parts.length < 3) {
-      return undefined;
-    }
-    return `rgba(${parts[0]}, ${parts[1]}, ${parts[2]}, ${a})`;
-  }
-
-  const hsl = /^hsla?\((?<channels>[^)]+)\)$/u.exec(text);
-  if (hsl) {
-    const parts = (hsl.groups?.channels ?? '')
-      .split(/[,/]+/u)
-      .map((part) => part.trim())
-      .filter(Boolean);
-    if (parts.length < 3) {
-      return undefined;
-    }
-    return `hsla(${parts[0]}, ${parts[1]}, ${parts[2]}, ${a})`;
-  }
-
-  return undefined;
+  return (
+    hexWithAlpha(text, a) ??
+    functionWithAlpha(text, RGB_COLOR, RGB_SEPARATORS, 'rgba', a) ??
+    functionWithAlpha(text, HSL_COLOR, HSL_SEPARATORS, 'hsla', a)
+  );
 };
 
 /** `"$color9"` / `"color9"` resolve through the theme; anything else is already CSS. */

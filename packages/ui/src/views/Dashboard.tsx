@@ -1,3 +1,4 @@
+import { splitNestedControl } from '@repo/forms';
 import { formatCurrency, formatNumber, formatPercent, useResolvedKnobs } from '@repo/theme';
 import React, { useCallback, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -26,20 +27,6 @@ import { hasNode, isNonEmpty, isString, orDefault } from './guards';
  */
 const SECTION_HEADING_TAGS = { 2: H2, 3: H3, 4: H4, 5: H5, 6: H6 } as const;
 export type CardHeadingLevel = 2 | 3 | 4 | 5 | 6;
-
-const splitNestedControl = (nested: {
-  px: number;
-  hitSlop: { top: number; bottom: number; left: number; right: number };
-  width: number;
-  height: number;
-  minWidth: number;
-  maxWidth: number;
-  minHeight: number;
-  maxHeight: number;
-}) => {
-  const { px, hitSlop, ...box } = nested;
-  return { px, hitSlop, box };
-};
 
 const trendFill = (color: string): string => {
   if (color === componentColors.semantic.success) {
@@ -250,6 +237,8 @@ const useWidgetChrome = (onPress?: YStackProps['onPress']) => {
   return { knobProps, control, nested, interactive };
 };
 
+type WidgetChrome = ReturnType<typeof useWidgetChrome>;
+
 const NestedIconWell = ({
   color,
   box,
@@ -349,38 +338,153 @@ export const resolveTrendColor = (
   return trend === goodDirection ? componentColors.semantic.success : componentColors.semantic.error;
 };
 
+const KPITrendRow = ({
+  config,
+  symbol,
+  color,
+  px,
+  knobProps,
+  formatMetric,
+}: {
+  config: KPICardConfig;
+  symbol: string;
+  color: string;
+  px: number;
+  knobProps: WidgetChrome['knobProps'];
+  formatMetric: (num: number) => string;
+}) => {
+  const { t } = useTranslation();
+  const { previousValue } = config;
+  return (
+    <XStack
+      gap="$2"
+      alignItems="center"
+      flexWrap="wrap">
+      <TrendPill
+        symbol={symbol}
+        value={config.trendValue}
+        color={color}
+        px={px}
+        radius={knobProps.borderRadius}
+        label={knobProps.label}
+      />
+      {previousValue !== undefined && (
+        <Text
+          {...knobProps.label}
+          color={knobProps.textAccentColor}>
+          {t('vs {{previousValue}}', { previousValue: formatMetric(previousValue) })}
+        </Text>
+      )}
+    </XStack>
+  );
+};
+
+const TREND_SYMBOLS: Record<TrendDirection, string> = { up: '↑', down: '↓', neutral: '—' };
+
+/** A trend pill shows for any declared direction or a meaningful (non-empty, non-zero) trend value. */
+const hasTrendToShow = ({ trend, trendValue }: KPICardConfig): boolean =>
+  trend !== undefined || (trendValue !== undefined && trendValue !== '' && trendValue !== 0);
+
+const formatKpiMetric = (format: KPICardConfig['format'], currencySymbol: string | undefined, num: number): string => {
+  if (format === 'currency') {
+    return formatCurrency(num, { symbol: orDefault(currencySymbol, '$'), fractionDigits: 'auto' });
+  }
+  return format === 'percent' ? formatPercent(num) : formatNumber(num);
+};
+
+const activateOnEnterOrSpace = (event: React.KeyboardEvent<HTMLElement>) => {
+  if (event.key !== 'Enter' && event.key !== ' ') {
+    return;
+  }
+  event.preventDefault();
+  if (!event.repeat) {
+    event.currentTarget.click();
+  }
+};
+
+/** Web-only navigation props: a focusable, Enter/Space-activated card when it has a press handler. */
+const kpiNavigationProps = (id: string, hasPress: boolean) => {
+  if (!isWeb) {
+    return {};
+  }
+  return {
+    'data-mpo-kpi-navigation': id,
+    tabIndex: hasPress ? 0 : undefined,
+    onKeyDown: hasPress ? activateOnEnterOrSpace : undefined,
+  };
+};
+
+interface KPIHeaderProps {
+  config: KPICardConfig;
+  chrome: WidgetChrome;
+  /** Reserved space for the data-view action overlay; null when the card has no data view. */
+  actionSize: { width: number; height: number } | null;
+  /** Reports the measured header height (only while a data view reserves the action space). */
+  onHeaderHeight: (height: number) => void;
+}
+
+/** Title, icon well and the placeholder that keeps the title clear of the data-view action. */
+const KPIHeader = ({ config, chrome, actionSize, onHeaderHeight }: KPIHeaderProps) => {
+  const { knobProps, nested } = chrome;
+  return (
+    <XStack
+      justifyContent="space-between"
+      alignItems="center"
+      {...knobProps.gap}
+      onLayout={
+        actionSize
+          ? (event) => {
+              onHeaderHeight(event.nativeEvent.layout.height);
+            }
+          : undefined
+      }>
+      <Text
+        {...knobProps.label}
+        color={knobProps.textAccentColor}
+        flex={1}>
+        {config.title}
+      </Text>
+      {hasNode(config.icon) ? (
+        <NestedIconWell
+          color={config.color}
+          box={nested.box}
+          px={nested.px}
+          radius={knobProps.borderRadius}>
+          {config.icon}
+        </NestedIconWell>
+      ) : null}
+      {actionSize ? (
+        <YStack
+          width={actionSize.width}
+          height={actionSize.height}
+          pointerEvents="none"
+        />
+      ) : null}
+    </XStack>
+  );
+};
+
 /**
  * KPI card — number card + Grafana Stat + Polaris metric.
  * Nested icon well and trend pill use `nestedControl`; the value
  * never takes `sizeToken` as fontSize (that token is a control height).
  */
 export const KPICard = ({ config, ...stackProps }: KPICardProps) => {
-  const { t } = useTranslation();
   const { onPress: consumerOnPress, ...cardProps } = stackProps;
   const onPress = Object.hasOwn(stackProps, 'onPress') ? consumerOnPress : config.onClick;
-  const { knobProps, nested, interactive } = useWidgetChrome(onPress);
-  const { px, box } = nested;
+  const chrome = useWidgetChrome(onPress);
+  const { knobProps, nested, interactive } = chrome;
+  const { px } = nested;
   const [dataActionSize, setDataActionSize] = useState({ width: 0, height: 44 });
   const [dataHeaderHeight, setDataHeaderHeight] = useState(44);
   const { sparkline } = config;
   const hasDataView = Boolean(sparkline?.length);
-  const showTrend =
-    config.trend !== undefined ||
-    (config.trendValue !== undefined && config.trendValue !== '' && config.trendValue !== 0);
+
+  const showTrend = hasTrendToShow(config);
+  const { format, currencySymbol } = config;
   const formatMetric = useCallback(
-    (num: number) => {
-      if (config.format === 'currency') {
-        return formatCurrency(num, {
-          symbol: orDefault(config.currencySymbol, '$'),
-          fractionDigits: 'auto',
-        });
-      }
-      if (config.format === 'percent') {
-        return formatPercent(num);
-      }
-      return formatNumber(num);
-    },
-    [config.format, config.currencySymbol],
+    (num: number) => formatKpiMetric(format, currencySymbol, num),
+    [format, currencySymbol],
   );
   const formattedValue = useMemo(
     () => (isString(config.value) ? config.value : formatMetric(config.value)),
@@ -392,52 +496,16 @@ export const KPICard = ({ config, ...stackProps }: KPICardProps) => {
     [config.trend, config.goodDirection, knobProps.textAccentColor],
   );
 
-  const trendSymbol = useMemo(() => {
-    if (config.trend === 'up') {
-      return '↑';
-    }
-    if (config.trend === 'down') {
-      return '↓';
-    }
-    return '—';
-  }, [config.trend]);
+  const trendSymbol = TREND_SYMBOLS[config.trend ?? 'neutral'];
 
   const content = (
     <>
-      <XStack
-        justifyContent="space-between"
-        alignItems="center"
-        {...knobProps.gap}
-        onLayout={
-          hasDataView
-            ? (event) => {
-                setDataHeaderHeight(event.nativeEvent.layout.height);
-              }
-            : undefined
-        }>
-        <Text
-          {...knobProps.label}
-          color={knobProps.textAccentColor}
-          flex={1}>
-          {config.title}
-        </Text>
-        {hasNode(config.icon) ? (
-          <NestedIconWell
-            color={config.color}
-            box={box}
-            px={px}
-            radius={knobProps.borderRadius}>
-            {config.icon}
-          </NestedIconWell>
-        ) : null}
-        {hasDataView ? (
-          <YStack
-            width={dataActionSize.width}
-            height={dataActionSize.height}
-            pointerEvents="none"
-          />
-        ) : null}
-      </XStack>
+      <KPIHeader
+        config={config}
+        chrome={chrome}
+        actionSize={hasDataView ? dataActionSize : null}
+        onHeaderHeight={setDataHeaderHeight}
+      />
 
       <Text
         fontSize="$8"
@@ -446,9 +514,9 @@ export const KPICard = ({ config, ...stackProps }: KPICardProps) => {
         {formattedValue}
       </Text>
 
-      {config.sparkline && config.sparkline.length > 0 ? (
+      {hasDataView && sparkline ? (
         <Sparkline
-          data={config.sparkline}
+          data={sparkline}
           height={px}
           title={config.title}
           valueFormatter={formatMetric}
@@ -456,26 +524,14 @@ export const KPICard = ({ config, ...stackProps }: KPICardProps) => {
       ) : null}
 
       {showTrend && (
-        <XStack
-          gap="$2"
-          alignItems="center"
-          flexWrap="wrap">
-          <TrendPill
-            symbol={trendSymbol}
-            value={config.trendValue}
-            color={trendColor}
-            px={px}
-            radius={knobProps.borderRadius}
-            label={knobProps.label}
-          />
-          {config.previousValue !== undefined && (
-            <Text
-              {...knobProps.label}
-              color={knobProps.textAccentColor}>
-              {t('vs {{previousValue}}', { previousValue: formatMetric(config.previousValue) })}
-            </Text>
-          )}
-        </XStack>
+        <KPITrendRow
+          config={config}
+          symbol={trendSymbol}
+          color={trendColor}
+          px={px}
+          knobProps={knobProps}
+          formatMetric={formatMetric}
+        />
       )}
     </>
   );
@@ -508,22 +564,7 @@ export const KPICard = ({ config, ...stackProps }: KPICardProps) => {
               {...knobProps.containerRadius}
               {...interactive}
               focusable={Boolean(onPress)}
-              {...(isWeb
-                ? {
-                    'data-mpo-kpi-navigation': config.id,
-                    tabIndex: onPress ? 0 : undefined,
-                    onKeyDown: onPress
-                      ? (event: React.KeyboardEvent<HTMLElement>) => {
-                          if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault();
-                            if (!event.repeat) {
-                              event.currentTarget.click();
-                            }
-                          }
-                        }
-                      : undefined,
-                  }
-                : {})}>
+              {...kpiNavigationProps(config.id, Boolean(onPress))}>
               {content}
             </YStack>
             <YStack
@@ -750,6 +791,58 @@ export const ShortcutCard = ({ config, ...stackProps }: ShortcutCardProps) => {
   );
 };
 
+const ListCardRow = ({
+  item,
+  knobProps,
+  control,
+  px,
+  hitSlop,
+}: {
+  item: DashboardListItem;
+  knobProps: WidgetChrome['knobProps'];
+  control: WidgetChrome['control'];
+  px: number;
+  hitSlop: WidgetChrome['nested']['hitSlop'];
+}) => {
+  const handlePress = item.onClick;
+  const clickableProps = handlePress
+    ? {
+        cursor: 'pointer' as const,
+        hitSlop,
+        hoverStyle: control.hoverKnobProps,
+        pressStyle: control.pressKnobProps,
+        focusVisibleStyle: control.focusVisibleKnobProps,
+        role: 'button' as const,
+      }
+    : undefined;
+  return (
+    <XStack
+      height={px}
+      minHeight={px}
+      maxHeight={px}
+      alignItems="center"
+      justifyContent="space-between"
+      {...knobProps.gap}
+      data-nested-px={px}
+      {...clickableProps}
+      onPress={handlePress}>
+      <Text
+        {...knobProps.label}
+        flex={1}
+        numberOfLines={1}>
+        {item.label}
+      </Text>
+      {isNonEmpty(item.meta) ? (
+        <Text
+          {...knobProps.label}
+          color={knobProps.textAccentColor}>
+          {item.meta}
+        </Text>
+      ) : null}
+    </XStack>
+  );
+};
+
 export interface ListCardProps extends Omit<YStackProps, 'children'> {
   config: ListConfig;
   headingLevel?: CardHeadingLevel;
@@ -774,71 +867,91 @@ export const ListCard = ({ config, headingLevel = 2, ...stackProps }: ListCardPr
       <Card
         elevation={knobProps.elevation}
         {...knobProps.surface}>
-        {config.items.map((item) => {
-          const handlePress = item.onClick;
-          return (
-            <XStack
-              key={item.id}
-              height={px}
-              minHeight={px}
-              maxHeight={px}
-              alignItems="center"
-              justifyContent="space-between"
-              {...knobProps.gap}
-              data-nested-px={px}
-              cursor={item.onClick ? 'pointer' : undefined}
-              hitSlop={item.onClick ? hitSlop : undefined}
-              hoverStyle={item.onClick ? control.hoverKnobProps : undefined}
-              pressStyle={item.onClick ? control.pressKnobProps : undefined}
-              focusVisibleStyle={item.onClick ? control.focusVisibleKnobProps : undefined}
-              onPress={handlePress}
-              role={item.onClick ? 'button' : undefined}>
-              <Text
-                {...knobProps.label}
-                flex={1}
-                numberOfLines={1}>
-                {item.label}
-              </Text>
-              {isNonEmpty(item.meta) ? (
-                <Text
-                  {...knobProps.label}
-                  color={knobProps.textAccentColor}>
-                  {item.meta}
-                </Text>
-              ) : null}
-            </XStack>
-          );
-        })}
+        {config.items.map((item) => (
+          <ListCardRow
+            key={item.id}
+            item={item}
+            knobProps={knobProps}
+            control={control}
+            px={px}
+            hitSlop={hitSlop}
+          />
+        ))}
       </Card>
     </YStack>
   );
 };
 
-// oxlint-disable-next-line typescript/promise-function-async -- ReactNode includes Promise in React 19's types; this component is synchronous
-const DefaultWidget = ({ widget }: { widget: DashboardWidget }) => {
-  switch (widget.type) {
-    case 'kpi': {
-      return widget.kpiConfig ? <KPICard config={widget.kpiConfig} /> : null;
-    }
-    case 'chart': {
-      return widget.chartConfig ? <ChartCard config={widget.chartConfig} /> : null;
-    }
-    case 'progress': {
-      return widget.progressConfig ? <ProgressCard config={widget.progressConfig} /> : null;
-    }
-    case 'shortcut': {
-      return widget.shortcutConfig ? <ShortcutCard config={widget.shortcutConfig} /> : null;
-    }
-    case 'list': {
-      return widget.listConfig ? <ListCard config={widget.listConfig} /> : null;
-    }
-    case 'custom': {
-      return widget.content ?? null;
-    }
-    default: {
-      return null;
-    }
+// oxlint-disable typescript/promise-function-async -- ReactNode includes Promise in React 19's types; these renderers are synchronous
+const WIDGET_RENDERERS: Record<DashboardWidgetType, (widget: DashboardWidget) => ReactNode> = {
+  kpi: (w) => (w.kpiConfig ? <KPICard config={w.kpiConfig} /> : null),
+  chart: (w) => (w.chartConfig ? <ChartCard config={w.chartConfig} /> : null),
+  progress: (w) => (w.progressConfig ? <ProgressCard config={w.progressConfig} /> : null),
+  shortcut: (w) => (w.shortcutConfig ? <ShortcutCard config={w.shortcutConfig} /> : null),
+  list: (w) => (w.listConfig ? <ListCard config={w.listConfig} /> : null),
+  custom: (w) => w.content ?? null,
+};
+
+// Configs can arrive as untyped JSON: an unknown type renders nothing, as before, instead of throwing.
+const DefaultWidget = ({ widget }: { widget: DashboardWidget }) =>
+  Object.hasOwn(WIDGET_RENDERERS, widget.type) ? WIDGET_RENDERERS[widget.type](widget) : null;
+// oxlint-enable typescript/promise-function-async
+
+const DashboardHeader = ({ title, description }: Pick<DashboardProps, 'title' | 'description'>) => {
+  const { knobProps } = useResolvedKnobs();
+  if (!isNonEmpty(title) && !isNonEmpty(description)) {
+    return null;
   }
+  return (
+    <YStack {...knobProps.gap}>
+      {isNonEmpty(title) && (
+        <H3
+          margin={0}
+          {...knobProps.heading}>
+          {title}
+        </H3>
+      )}
+      {isNonEmpty(description) && (
+        <Text
+          {...knobProps.body}
+          {...knobProps.label}
+          color={knobProps.textAccentColor}>
+          {description}
+        </Text>
+      )}
+    </YStack>
+  );
+};
+
+const DashboardWidgetCell = ({
+  widget,
+  columns,
+  gap,
+  renderWidget,
+}: {
+  widget: DashboardWidget;
+  columns: number;
+  gap: number;
+  renderWidget: DashboardProps['renderWidget'];
+}) => {
+  const span = Math.min(widget.colSpan === undefined || widget.colSpan === 0 ? 1 : widget.colSpan, columns);
+  const widthPercent = (span / columns) * 100;
+  const adjustedWidth = `calc(${widthPercent}% - ${gap}px)`;
+
+  return (
+    <YStack
+      data-dashboard-widget={widget.type}
+      {...(isWeb
+        ? { gridColumn: `span ${span}`, minWidth: 0, width: '100%' }
+        : {
+            width: adjustedWidth,
+            minWidth: 200,
+            marginHorizontal: gap / 2,
+            marginBottom: gap,
+          })}>
+      {renderWidget ? renderWidget(widget) : <DefaultWidget widget={widget} />}
+    </YStack>
+  );
 };
 
 // ============================================================================
@@ -888,34 +1001,16 @@ export const Dashboard = ({
     ? webOnlyProps({ display: 'grid', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` })
     : { marginHorizontal: -gap / 2 };
 
-  const header =
-    isNonEmpty(title) || isNonEmpty(description) ? (
-      <YStack {...knobProps.gap}>
-        {isNonEmpty(title) && (
-          <H3
-            margin={0}
-            {...knobProps.heading}>
-            {title}
-          </H3>
-        )}
-        {isNonEmpty(description) && (
-          <Text
-            {...knobProps.body}
-            {...knobProps.label}
-            color={knobProps.textAccentColor}>
-            {description}
-          </Text>
-        )}
-      </YStack>
-    ) : null;
-
   return (
     <ScrollView>
       <YStack
         {...(paddingProp == null ? knobProps.panelPadding : { padding: paddingProp })}
         gap={gap}
         {...stackProps}>
-        {header}
+        <DashboardHeader
+          title={title}
+          description={description}
+        />
         <AsyncBoundary
           loading={!hasError && isLoading && widgets.length === 0}
           empty={!hasError && widgets.length === 0}
@@ -927,27 +1022,15 @@ export const Dashboard = ({
             flexWrap="wrap"
             gap={gap}
             {...gridProps}>
-            {widgets.map((widget) => {
-              const span = Math.min(widget.colSpan === undefined || widget.colSpan === 0 ? 1 : widget.colSpan, columns);
-              const widthPercent = (span / columns) * 100;
-              const adjustedWidth = `calc(${widthPercent}% - ${gap}px)`;
-
-              return (
-                <YStack
-                  key={widget.id}
-                  data-dashboard-widget={widget.type}
-                  {...(isWeb
-                    ? { gridColumn: `span ${span}`, minWidth: 0, width: '100%' }
-                    : {
-                        width: adjustedWidth,
-                        minWidth: 200,
-                        marginHorizontal: gap / 2,
-                        marginBottom: gap,
-                      })}>
-                  {renderWidget ? renderWidget(widget) : <DefaultWidget widget={widget} />}
-                </YStack>
-              );
-            })}
+            {widgets.map((widget) => (
+              <DashboardWidgetCell
+                key={widget.id}
+                widget={widget}
+                columns={columns}
+                gap={gap}
+                renderWidget={renderWidget}
+              />
+            ))}
           </XStack>
         </AsyncBoundary>
       </YStack>
@@ -986,6 +1069,14 @@ export const calculatePercentageChange = (current: number, previous: number): st
   return `${sign}${change.toFixed(1)}%`;
 };
 
+const sumOf = (values: number[]): number => values.reduce((a, b) => a + b, 0);
+
+const AGGREGATORS: Record<'count' | 'sum' | 'avg', (values: number[]) => number> = {
+  count: (values) => values.length,
+  sum: sumOf,
+  avg: (values) => sumOf(values) / values.length,
+};
+
 /**
  * Aggregate data for charts.
  */
@@ -1001,34 +1092,11 @@ export const aggregateData = <T,>(
   for (const item of data) {
     const key = String(item[groupByField]);
     groups[key] ??= [];
-
-    if (operation === 'count') {
-      groups[key].push(1);
-    } else {
-      const value = Number(item[valueField]) || 0;
-      groups[key].push(value);
-    }
+    groups[key].push(operation === 'count' ? 1 : Number(item[valueField]) || 0);
   }
 
   return Object.entries(groups).map(([label, values]) => {
-    let value: number;
-    switch (operation) {
-      case 'count': {
-        value = values.length;
-        break;
-      }
-      case 'sum': {
-        value = values.reduce((a, b) => a + b, 0);
-        break;
-      }
-      case 'avg': {
-        value = values.reduce((a, b) => a + b, 0) / values.length;
-        break;
-      }
-      default: {
-        value = values.length;
-      }
-    }
+    const value = AGGREGATORS[operation](values);
     return { label, value };
   });
 };

@@ -12,11 +12,15 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./testing": {
+      "types": "./src/testing.ts",
+      "default": "./src/testing.ts"
     }
   },
   "scripts": {
     "build": "tsgo --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --coverage"
   },
   "dependencies": {
     "@tanstack/react-store": "catalog:",
@@ -26,7 +30,7 @@
   },
   "devDependencies": {
     "@repo/config": "workspace:*",
-    "@repo/test-utils": "workspace:*",
+    "@tanstack/react-query": "catalog:",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@typescript/native-preview": "catalog:",
@@ -41,6 +45,7 @@
   },
   "peerDependencies": {
     "@react-native-async-storage/async-storage": "*",
+    "@tanstack/react-query": "^5.100.7",
     "react": "^19.1.0"
   },
   "peerDependenciesMeta": {

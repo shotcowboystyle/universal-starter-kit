@@ -606,6 +606,34 @@ const deriveAsyncView = (args: AsyncViewArgs): AsyncView => {
 // Component
 // ---------------------------------------------------------------------------
 
+const useSettledPaint = (
+  status: ReturnType<typeof resolveAsyncStatus>,
+  content: ReactNode,
+  emptyBody: ReactNode,
+  keepPrevious: boolean,
+) => {
+  const settledRef = useRef<SettledPaint | null>(null);
+  // oxlint-disable-next-line react/refs -- the last settled paint must be readable in this same render; an effect-updated ref would lag one render and flash the skeleton over kept data
+  settledRef.current = nextSettledPaint(settledRef.current, status, content, emptyBody);
+  // oxlint-disable-next-line react/refs -- same synchronous read of the settled paint recorded above
+  return keepPrevious ? settledRef.current : null;
+};
+
+const useEmptyChromeWarning = (status: ReturnType<typeof resolveAsyncStatus>, empty: AsyncBoundaryProps['empty']) => {
+  useEffect(() => {
+    if (status === 'error' && isActiveFlag(empty)) {
+      asyncDevWarn('empty-chrome-ignored-on-error', 'DG-ST-01: empty slot is ignored while error is set');
+    }
+  }, [status, empty]);
+};
+
+const asyncRootProps = (displayStatus: string, pending: boolean, stale: boolean, busy: boolean) => ({
+  'data-async-status': displayStatus,
+  'data-async-pending': pending ? 'true' : undefined,
+  'data-async-stale': stale ? 'true' : undefined,
+  'aria-busy': busy ? true : undefined,
+});
+
 /**
  * Renders exactly one of: error → loading → empty → data.
  *
@@ -625,23 +653,24 @@ const deriveAsyncView = (args: AsyncViewArgs): AsyncView => {
  * </AsyncBoundary>
  * ```
  */
-export const AsyncBoundary = ({
-  loading,
-  empty,
-  error,
-  data,
-  children,
-  layout = 'generic',
-  onRetry,
-  errorTitle = "Couldn't load data",
-  emptyTitle = 'No items found',
-  emptyDescription,
-  errorDescription,
-  compact = false,
-  chrome,
-  keepPrevious = true,
-  ...stackProps
-}: AsyncBoundaryProps) => {
+export const AsyncBoundary = (allProps: AsyncBoundaryProps) => {
+  const {
+    loading,
+    empty,
+    error,
+    data,
+    children,
+    layout = 'generic',
+    onRetry,
+    errorTitle = "Couldn't load data",
+    emptyTitle = 'No items found',
+    emptyDescription,
+    errorDescription,
+    compact = false,
+    chrome,
+    keepPrevious = true,
+    ...stackProps
+  } = allProps;
   const { t } = useTranslation();
   const { knobProps } = useResolvedKnobs({ compact });
   const status = resolveAsyncStatus({ loading, empty, error });
@@ -651,17 +680,8 @@ export const AsyncBoundary = ({
   const retryLabel = t('Retry');
 
   const emptyBody = defaultEmptyBody({ empty, compact, emptyTitle, emptyDescription });
-  const settledRef = useRef<SettledPaint | null>(null);
-  // oxlint-disable-next-line react/refs -- the last settled paint must be readable in this same render; an effect-updated ref would lag one render and flash the skeleton over kept data
-  settledRef.current = nextSettledPaint(settledRef.current, status, content, emptyBody);
-  // oxlint-disable-next-line react/refs -- same synchronous read of the settled paint recorded above
-  const settled = keepPrevious ? settledRef.current : null;
-
-  useEffect(() => {
-    if (status === 'error' && isActiveFlag(empty)) {
-      asyncDevWarn('empty-chrome-ignored-on-error', 'DG-ST-01: empty slot is ignored while error is set');
-    }
-  }, [status, empty]);
+  const settled = useSettledPaint(status, content, emptyBody, keepPrevious);
+  useEmptyChromeWarning(status, empty);
 
   const { body, displayStatus, pending, stale, showChrome } = deriveAsyncView({
     status,
@@ -694,11 +714,8 @@ export const AsyncBoundary = ({
   return (
     <AsyncBoundaryContext.Provider value={ctx}>
       <YStack
-        data-async-status={displayStatus}
-        {...(pending ? { 'data-async-pending': 'true' } : {})}
-        {...(stale ? { 'data-async-stale': 'true' } : {})}
+        {...asyncRootProps(displayStatus, pending, stale, pending || status === 'loading')}
         width="100%"
-        {...(pending || status === 'loading' ? { 'aria-busy': true } : {})}
         {...stackProps}>
         {/* Chrome (toolbars / badges) suppressed on blocking error so counts can't lie */}
         {showChrome ? chrome : null}

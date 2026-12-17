@@ -220,6 +220,74 @@ interface ReadContext {
   readonly edgeIds: Set<string>;
 }
 
+/** True when `kind` names nothing in the schema; reports it unless unknown kinds are being dropped. */
+const isUnknownKind = (
+  kind: string | undefined,
+  known: ReadonlySet<string>,
+  ctx: ReadContext,
+  path: string,
+  noun: 'node' | 'edge',
+): boolean => {
+  if (kind === undefined || known.has(kind)) {
+    return false;
+  }
+  if (!ctx.drop) {
+    fail(
+      ctx.collector,
+      `${path}.kind`,
+      `unknown-${noun}-kind`,
+      `the schema has no ${noun} kind ${JSON.stringify(kind)}`,
+    );
+  }
+  return true;
+};
+
+/** Reports a row with no `data` field, or an id already taken by an earlier row. */
+const checkDataAndId = (
+  entry: Record<string, unknown>,
+  id: string | undefined,
+  seenIds: ReadonlySet<string>,
+  path: string,
+  noun: 'node' | 'edge',
+  collector: Collector,
+): void => {
+  if (!('data' in entry)) {
+    fail(
+      collector,
+      `${path}.data`,
+      'missing-field',
+      `${noun === 'node' ? 'a node' : 'an edge'} carries its kind's data`,
+    );
+  }
+  if (id !== undefined && seenIds.has(id)) {
+    fail(collector, `${path}.id`, 'duplicate-id', `${noun} id ${JSON.stringify(id)} is used twice`);
+  }
+};
+
+/** False when an endpoint's node is gone and the edge should be dropped along with it. */
+const endpointsResolve = (
+  path: string,
+  ends: readonly (readonly ['source' | 'target', { node: string } | undefined])[],
+  ctx: ReadContext,
+): boolean => {
+  for (const [end, ref] of ends) {
+    if (ref && !ctx.nodeIds.has(ref.node)) {
+      // Under dropUnknownKinds the node may have been dropped on purpose,
+      // so the edge goes with it instead of reporting.
+      if (ctx.drop) {
+        return false;
+      }
+      fail(
+        ctx.collector,
+        `${path}.${end}.node`,
+        'dangling-edge-endpoint',
+        `no node ${JSON.stringify(ref.node)} in this document`,
+      );
+    }
+  }
+  return true;
+};
+
 const readNode = <N extends NodeKindDefs>(
   entry: unknown,
   index: number,
@@ -234,18 +302,10 @@ const readNode = <N extends NodeKindDefs>(
   const id = readString(entry, 'id', path, collector);
   const kind = readString(entry, 'kind', path, collector);
   const position = readXY(entry.position, `${path}.position`, collector);
-  if (kind !== undefined && !ctx.nodeKinds.has(kind)) {
-    if (!ctx.drop) {
-      fail(collector, `${path}.kind`, 'unknown-node-kind', `the schema has no node kind ${JSON.stringify(kind)}`);
-    }
+  if (isUnknownKind(kind, ctx.nodeKinds, ctx, path, 'node')) {
     return undefined;
   }
-  if (!('data' in entry)) {
-    fail(collector, `${path}.data`, 'missing-field', "a node carries its kind's data");
-  }
-  if (id !== undefined && ctx.nodeIds.has(id)) {
-    fail(collector, `${path}.id`, 'duplicate-id', `node id ${JSON.stringify(id)} is used twice`);
-  }
+  checkDataAndId(entry, id, ctx.nodeIds, path, 'node', collector);
   const size = 'size' in entry ? readSize(entry.size, `${path}.size`, collector) : undefined;
   if (id === undefined || kind === undefined || position === undefined) {
     return undefined;
@@ -281,35 +341,16 @@ const readEdge = <E extends EdgeKindDefs>(
   const kind = readString(entry, 'kind', path, collector);
   const source = readPortRef(entry.source, `${path}.source`, collector);
   const target = readPortRef(entry.target, `${path}.target`, collector);
-  if (kind !== undefined && !ctx.edgeKinds.has(kind)) {
-    if (!ctx.drop) {
-      fail(collector, `${path}.kind`, 'unknown-edge-kind', `the schema has no edge kind ${JSON.stringify(kind)}`);
-    }
+  if (isUnknownKind(kind, ctx.edgeKinds, ctx, path, 'edge')) {
     return undefined;
   }
-  if (!('data' in entry)) {
-    fail(collector, `${path}.data`, 'missing-field', "an edge carries its kind's data");
-  }
-  if (id !== undefined && ctx.edgeIds.has(id)) {
-    fail(collector, `${path}.id`, 'duplicate-id', `edge id ${JSON.stringify(id)} is used twice`);
-  }
-  for (const [end, ref] of [
+  checkDataAndId(entry, id, ctx.edgeIds, path, 'edge', collector);
+  const ends = [
     ['source', source],
     ['target', target],
-  ] as const) {
-    if (ref && !ctx.nodeIds.has(ref.node)) {
-      // Under dropUnknownKinds the node may have been dropped on purpose,
-      // so the edge goes with it instead of reporting.
-      if (ctx.drop) {
-        return undefined;
-      }
-      fail(
-        collector,
-        `${path}.${end}.node`,
-        'dangling-edge-endpoint',
-        `no node ${JSON.stringify(ref.node)} in this document`,
-      );
-    }
+  ] as const;
+  if (!endpointsResolve(path, ends, ctx)) {
+    return undefined;
   }
   if (id === undefined || kind === undefined || source === undefined || target === undefined) {
     return undefined;

@@ -15,14 +15,14 @@ import { Extension } from '@tiptap/core';
 import type { Editor } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 
-export interface MediaUploadHandlers {
+interface MediaUploadHandlers {
   /** Uploads a pasted/dropped image and resolves its URL */
   onImageUpload?: (file: File) => Promise<string>;
   /** Uploads a pasted/dropped non-image file and resolves its URL (+ display name) */
   onFileUpload?: (file: File) => Promise<{ url: string; name?: string }>;
 }
 
-export interface MediaUploadStorage {
+interface MediaUploadStorage {
   handlers: MediaUploadHandlers;
 }
 
@@ -96,6 +96,18 @@ const handleFiles = async (editor: Editor, files: File[], pos?: number): Promise
   }
 };
 
+/** The files worth handling: any image, or anything when the host supplied an upload handler. */
+const actionableFiles = (editor: Editor, files: File[]): boolean => {
+  const { handlers } = editor.storage.mediaUpload;
+  return files.some((f) => f.type.startsWith('image/') || handlers.onFileUpload !== undefined);
+};
+
+/** The transferred files when there is anything to upload, or null to leave the event to the default handler. */
+const filesToUpload = (editor: Editor, list: FileList | undefined): File[] | null => {
+  const files = [...(list ?? [])];
+  return files.length === 0 || !actionableFiles(editor, files) ? null : files;
+};
+
 export const MediaUpload = Extension.create({
   name: 'mediaUpload',
 
@@ -111,13 +123,8 @@ export const MediaUpload = Extension.create({
         key: new PluginKey('mediaUpload'),
         props: {
           handlePaste(_view, event) {
-            const files = [...(event.clipboardData?.files ?? [])];
-            if (files.length === 0) {
-              return false;
-            }
-            const { handlers } = editor.storage.mediaUpload;
-            const actionable = files.some((f) => f.type.startsWith('image/') || handlers.onFileUpload !== undefined);
-            if (!actionable) {
+            const files = filesToUpload(editor, event.clipboardData?.files);
+            if (!files) {
               return false;
             }
             event.preventDefault();
@@ -125,13 +132,8 @@ export const MediaUpload = Extension.create({
             return true;
           },
           handleDrop(view, event) {
-            const files = [...(event.dataTransfer?.files ?? [])];
-            if (files.length === 0) {
-              return false;
-            }
-            const { handlers } = editor.storage.mediaUpload;
-            const actionable = files.some((f) => f.type.startsWith('image/') || handlers.onFileUpload !== undefined);
-            if (!actionable) {
+            const files = filesToUpload(editor, event.dataTransfer?.files);
+            if (!files) {
               return false;
             }
             event.preventDefault();

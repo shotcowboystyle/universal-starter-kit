@@ -1,5 +1,6 @@
 import { Table } from '@repo/table-primitives';
 import type { TableProps } from '@repo/table-primitives';
+import { StoryGrid } from '@repo/table-primitives/story-grid';
 
 export default {
   title: 'Table/Table',
@@ -7,28 +8,16 @@ export default {
   parameters: { status: { type: 'beta' } },
 };
 
+const PEOPLE_HEADERS = ['Name', 'Age', 'City'];
+const JOHN = ['John Doe', '30', 'New York'];
+const JANE = ['Jane Smith', '25', 'Los Angeles'];
+
 const MainRender = (props: TableProps) => (
-  <Table {...props}>
-    <Table.Head>
-      <Table.Row>
-        <Table.HeaderCell>Name</Table.HeaderCell>
-        <Table.HeaderCell>Age</Table.HeaderCell>
-        <Table.HeaderCell>City</Table.HeaderCell>
-      </Table.Row>
-    </Table.Head>
-    <Table.Body>
-      <Table.Row>
-        <Table.Cell>John Doe</Table.Cell>
-        <Table.Cell>30</Table.Cell>
-        <Table.Cell>New York</Table.Cell>
-      </Table.Row>
-      <Table.Row>
-        <Table.Cell>Jane Smith</Table.Cell>
-        <Table.Cell>25</Table.Cell>
-        <Table.Cell>Los Angeles</Table.Cell>
-      </Table.Row>
-    </Table.Body>
-  </Table>
+  <StoryGrid
+    {...props}
+    headers={PEOPLE_HEADERS}
+    rows={[JOHN, JANE]}
+  />
 );
 
 export const main = {
@@ -40,28 +29,14 @@ export const main = {
 };
 
 export const withRowLocations = () => (
-  <Table>
-    <Table.Head>
-      <Table.Row>
-        <Table.HeaderCell>Status</Table.HeaderCell>
-        <Table.HeaderCell>Task</Table.HeaderCell>
-      </Table.Row>
-    </Table.Head>
-    <Table.Body>
-      <Table.Row rowLocation="first">
-        <Table.Cell>Done</Table.Cell>
-        <Table.Cell>Complete project setup</Table.Cell>
-      </Table.Row>
-      <Table.Row rowLocation="middle">
-        <Table.Cell>In Progress</Table.Cell>
-        <Table.Cell>Implement authentication</Table.Cell>
-      </Table.Row>
-      <Table.Row rowLocation="last">
-        <Table.Cell>Pending</Table.Cell>
-        <Table.Cell>Write documentation</Table.Cell>
-      </Table.Row>
-    </Table.Body>
-  </Table>
+  <StoryGrid
+    headers={['Status', 'Task']}
+    rows={[
+      { cells: ['Done', 'Complete project setup'], rowProps: { rowLocation: 'first' } },
+      { cells: ['In Progress', 'Implement authentication'], rowProps: { rowLocation: 'middle' } },
+      { cells: ['Pending', 'Write documentation'], rowProps: { rowLocation: 'last' } },
+    ]}
+  />
 );
 
 export const withCustomWidths = () => (
@@ -89,20 +64,10 @@ export const withCustomWidths = () => (
 );
 
 export const emptyTable = () => (
-  <Table>
-    <Table.Head>
-      <Table.Row>
-        <Table.HeaderCell>Name</Table.HeaderCell>
-        <Table.HeaderCell>Email</Table.HeaderCell>
-        <Table.HeaderCell>Status</Table.HeaderCell>
-      </Table.Row>
-    </Table.Head>
-    <Table.Body>
-      <Table.Row>
-        <Table.Cell>No data available</Table.Cell>
-      </Table.Row>
-    </Table.Body>
-  </Table>
+  <StoryGrid
+    headers={['Name', 'Email', 'Status']}
+    rows={[['No data available']]}
+  />
 );
 
 /**
@@ -112,57 +77,20 @@ export const emptyTable = () => (
  * so the story shows cards at any viewport.
  */
 export const cardLayout = () => (
-  <Table layout="cards">
-    <Table.Head>
-      <Table.Row>
-        <Table.HeaderCell>Name</Table.HeaderCell>
-        <Table.HeaderCell>Age</Table.HeaderCell>
-        <Table.HeaderCell>City</Table.HeaderCell>
-      </Table.Row>
-    </Table.Head>
-    <Table.Body>
-      <Table.Row>
-        <Table.Cell>John Doe</Table.Cell>
-        <Table.Cell>30</Table.Cell>
-        <Table.Cell>New York</Table.Cell>
-      </Table.Row>
-      <Table.Row error>
-        <Table.Cell>Jane Smith</Table.Cell>
-        <Table.Cell>25</Table.Cell>
-        <Table.Cell>Los Angeles</Table.Cell>
-      </Table.Row>
-      <Table.Row>
-        <Table.Cell>Sam Lee</Table.Cell>
-        <Table.Cell>41</Table.Cell>
-        <Table.Cell>Chicago</Table.Cell>
-      </Table.Row>
-    </Table.Body>
-  </Table>
+  <StoryGrid
+    layout="cards"
+    headers={PEOPLE_HEADERS}
+    rows={[JOHN, { cells: JANE, rowProps: { error: true } }, ['Sam Lee', '41', 'Chicago']]}
+  />
 );
 
 /** Responsive default: grid at desktop widths, cards below `$sm` (640). */
 export const responsiveAuto = () => (
-  <Table layout="auto">
-    <Table.Head>
-      <Table.Row>
-        <Table.HeaderCell>Name</Table.HeaderCell>
-        <Table.HeaderCell>Age</Table.HeaderCell>
-        <Table.HeaderCell>City</Table.HeaderCell>
-      </Table.Row>
-    </Table.Head>
-    <Table.Body>
-      <Table.Row>
-        <Table.Cell>John Doe</Table.Cell>
-        <Table.Cell>30</Table.Cell>
-        <Table.Cell>New York</Table.Cell>
-      </Table.Row>
-      <Table.Row>
-        <Table.Cell>Jane Smith</Table.Cell>
-        <Table.Cell>25</Table.Cell>
-        <Table.Cell>Los Angeles</Table.Cell>
-      </Table.Row>
-    </Table.Body>
-  </Table>
+  <StoryGrid
+    layout="auto"
+    headers={PEOPLE_HEADERS}
+    rows={[JOHN, JANE]}
+  />
 );
 
 /**
@@ -172,48 +100,26 @@ export const responsiveAuto = () => (
  * active theme in both light and dark mode.
  */
 export const allIntents = () => (
-  <Table>
-    <Table.Head>
-      <Table.Row>
-        <Table.HeaderCell>Intent</Table.HeaderCell>
-        <Table.HeaderCell>Event</Table.HeaderCell>
-        <Table.HeaderCell>Detail</Table.HeaderCell>
-      </Table.Row>
-    </Table.Head>
-    <Table.Body>
-      <Table.Row rowLocation="first">
-        <Table.Cell>none</Table.Cell>
-        <Table.Cell>Baseline row</Table.Cell>
-        <Table.Cell>Default surface</Table.Cell>
-      </Table.Row>
-      <Table.Row
-        accent
-        rowLocation="middle">
-        <Table.Cell>accent</Table.Cell>
-        <Table.Cell>Row selected</Table.Cell>
-        <Table.Cell>Highlighted for emphasis</Table.Cell>
-      </Table.Row>
-      <Table.Row
-        error
-        rowLocation="middle">
-        <Table.Cell>error</Table.Cell>
-        <Table.Cell>Sync failed</Table.Cell>
-        <Table.Cell>Record needs attention</Table.Cell>
-      </Table.Row>
-      <Table.Row
-        warning
-        rowLocation="middle">
-        <Table.Cell>warning</Table.Cell>
-        <Table.Cell>Quota near limit</Table.Cell>
-        <Table.Cell>Approaching threshold</Table.Cell>
-      </Table.Row>
-      <Table.Row
-        success
-        rowLocation="last">
-        <Table.Cell>success</Table.Cell>
-        <Table.Cell>Import complete</Table.Cell>
-        <Table.Cell>All rows processed</Table.Cell>
-      </Table.Row>
-    </Table.Body>
-  </Table>
+  <StoryGrid
+    headers={['Intent', 'Event', 'Detail']}
+    rows={[
+      { cells: ['none', 'Baseline row', 'Default surface'], rowProps: { rowLocation: 'first' } },
+      {
+        cells: ['accent', 'Row selected', 'Highlighted for emphasis'],
+        rowProps: { accent: true, rowLocation: 'middle' },
+      },
+      {
+        cells: ['error', 'Sync failed', 'Record needs attention'],
+        rowProps: { error: true, rowLocation: 'middle' },
+      },
+      {
+        cells: ['warning', 'Quota near limit', 'Approaching threshold'],
+        rowProps: { warning: true, rowLocation: 'middle' },
+      },
+      {
+        cells: ['success', 'Import complete', 'All rows processed'],
+        rowProps: { success: true, rowLocation: 'last' },
+      },
+    ]}
+  />
 );

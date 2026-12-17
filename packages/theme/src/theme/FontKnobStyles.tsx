@@ -76,22 +76,30 @@ interface RawFont {
   letterSpacing?: RawFontTable;
 }
 
-/**
- * Read a font registered in the Tamagui config (parsed form first, then the raw
- * `fonts` map). Returns undefined outside a configured Tamagui runtime.
- */
-const readRawFont = (key: string): RawFont | undefined => {
-  let config: ReturnType<typeof getConfig>;
+const currentConfig = (): ReturnType<typeof getConfig> | undefined => {
   try {
-    config = getConfig();
+    return getConfig();
   } catch {
+    // Safe to continue: outside a configured Tamagui runtime there is no font to read.
     return undefined;
   }
+};
+
+const lookupFont = (config: ReturnType<typeof getConfig>, key: string): RawFont | undefined => {
   // SAFETY: `fontsParsed` exists on the runtime Tamagui config but is missing from its public type.
   const { fontsParsed } = config as { fontsParsed?: ReturnType<typeof getConfig>['fonts'] };
   // SAFETY: Tamagui font objects carry the `family` / size tables read through RawFont.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Tamagui's font type is wider than the tables this module reads
   return (fontsParsed?.[`$${key}`] ?? config.fonts?.[key]) as RawFont | undefined;
+};
+
+/**
+ * Read a font registered in the Tamagui config (parsed form first, then the raw
+ * `fonts` map). Returns undefined outside a configured Tamagui runtime.
+ */
+const readRawFont = (key: string): RawFont | undefined => {
+  const config = currentConfig();
+  return config && lookupFont(config, key);
 };
 
 const unwrapFontNumber = (value: number | { val?: number }): number | undefined => {
@@ -107,14 +115,21 @@ const unwrapFontTable = (table: RawFontTable | undefined): Record<string, number
   if (table === undefined) {
     return undefined;
   }
-  const out: Record<string, number> = {};
-  for (const [key, value] of Object.entries(table)) {
+  const entries = Object.entries(table).flatMap(([key, value]): [string, number][] => {
     const num = unwrapFontNumber(value);
-    if (num !== undefined) {
-      out[key.replace(/^\$/u, '')] = num;
-    }
+    return num === undefined ? [] : [[key.replace(/^\$/u, ''), num]];
+  });
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+};
+
+const familyName = (family: RawFont['family']): string | undefined => {
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Tamagui font family is either a string or a Variable-like `{ val }`
+  if (typeof family === 'string') {
+    return family;
   }
-  return Object.keys(out).length > 0 ? out : undefined;
+  const value = family?.val;
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- untyped runtime config value, validated before use
+  return typeof value === 'string' ? value : undefined;
 };
 
 /**
@@ -124,16 +139,8 @@ const unwrapFontTable = (table: RawFontTable | undefined): Record<string, number
  * `--f-family` — live SHC console had the style tag and skipped the family).
  */
 // oxlint-disable-next-line react-doctor/only-export-components -- exported for unit tests and the font-resolver injection point
-export const getConfiguredFontFamily = (category: FontCategory): string | undefined => {
-  const family = readRawFont(category)?.family;
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Tamagui font family is either a string or a Variable-like `{ val }`
-  if (typeof family === 'string') {
-    return family;
-  }
-  const value = family?.val;
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- untyped runtime config value, validated before use
-  return typeof value === 'string' ? value : undefined;
-};
+export const getConfiguredFontFamily = (category: FontCategory): string | undefined =>
+  familyName(readRawFont(category)?.family);
 
 /**
  * Read the numeric size/lineHeight/letterSpacing tables of the `$heading` /
@@ -156,6 +163,26 @@ export const getConfiguredFontTables = (scope: 'heading' | 'body'): FontScopeTab
   return { size, lineHeight, letterSpacing: unwrapFontTable(font.letterSpacing) };
 };
 
+/** `--f-lineHeight-*` overrides raising each size's leading to the category's floor. */
+const leadingDecls = (tables: FontScopeTables, minRatio: number): string[] =>
+  Object.entries(tables.size).flatMap(([key, size]) => {
+    const baseLineHeight: number | undefined = tables.lineHeight[key];
+    if (baseLineHeight === undefined) {
+      return [];
+    }
+    const floored = flooredLineHeight(size, baseLineHeight, minRatio);
+    return floored > baseLineHeight ? [`--f-lineHeight-${key}: ${floored}px !important`] : [];
+  });
+
+// Inter's tracking-by-size curve (negative display tracking AND
+// positive caption tracking) is Inter-specific: fixed-pitch faces must
+// keep their pitch and connected scripts break when tracked apart, so
+// "neutral" zeroes every non-zero entry.
+const neutralTrackingDecls = (letterSpacing: Record<string, number>): string[] =>
+  Object.entries(letterSpacing).flatMap(([key, tracking]) =>
+    tracking === 0 ? [] : [`--f-letterSpacing-${key}: 0px !important`],
+  );
+
 /** Build the full override rule for one font scope (heading or body). */
 const buildScopeRule = (
   scope: 'heading' | 'body',
@@ -166,27 +193,9 @@ const buildScopeRule = (
   const metrics = fontCategoryMetrics[category];
   const decls = [`--f-family: ${family} !important`];
   if (tables !== undefined && metrics !== undefined) {
-    const minRatio = metrics[scope];
-    for (const [key, size] of Object.entries(tables.size)) {
-      const baseLineHeight: number | undefined = tables.lineHeight[key];
-      if (baseLineHeight === undefined) {
-        continue;
-      }
-      const floored = flooredLineHeight(size, baseLineHeight, minRatio);
-      if (floored > baseLineHeight) {
-        decls.push(`--f-lineHeight-${key}: ${floored}px !important`);
-      }
-    }
+    decls.push(...leadingDecls(tables, metrics[scope]));
     if (metrics.letterSpacing === 'neutral' && tables.letterSpacing !== undefined) {
-      // Inter's tracking-by-size curve (negative display tracking AND
-      // positive caption tracking) is Inter-specific: fixed-pitch faces must
-      // keep their pitch and connected scripts break when tracked apart, so
-      // "neutral" zeroes every non-zero entry.
-      for (const [key, tracking] of Object.entries(tables.letterSpacing)) {
-        if (tracking !== 0) {
-          decls.push(`--f-letterSpacing-${key}: 0px !important`);
-        }
-      }
+      decls.push(...neutralTrackingDecls(tables.letterSpacing));
     }
   }
   return `:root .font_${scope} { ${decls.join('; ')}; }`;
@@ -222,6 +231,38 @@ export const buildFontKnobCss = (
   return rules.join('\n');
 };
 
+const dropStyleTag = (): void => {
+  if (typeof document !== 'undefined') {
+    document.querySelector(`#${STYLE_TAG_ID}`)?.remove();
+  }
+};
+
+const mountedStyleTag = (): HTMLStyleElement => {
+  const existing = document.querySelector<HTMLStyleElement>(`#${STYLE_TAG_ID}`);
+  if (existing !== null) {
+    return existing;
+  }
+  const tag = document.createElement('style');
+  tag.id = STYLE_TAG_ID;
+  document.head.append(tag);
+  return tag;
+};
+
+/** Writes `css` into the single override `<style>` tag, dropping the tag when there is nothing to override. */
+const syncStyleTag = (css: string): void => {
+  if (typeof document === 'undefined') {
+    return;
+  }
+  if (css === '') {
+    dropStyleTag();
+    return;
+  }
+  const tag = mountedStyleTag();
+  if (tag.textContent !== css) {
+    tag.textContent = css;
+  }
+};
+
 /**
  * Mount ONCE near the root (inside the Preset/PresetContext provider). Reads
  * the active headingFont/bodyFont knobs and syncs a `<style>` override so all
@@ -234,33 +275,10 @@ export const FontKnobStyles = () => {
   const bodyFont = knobs.bodyFont ?? defaultKnobs.bodyFont;
 
   useEffect(() => {
-    if (typeof document === 'undefined') {
-      return;
-    }
-    const css = buildFontKnobCss(headingFont, bodyFont);
-    let tag = document.querySelector<HTMLStyleElement>(`#${STYLE_TAG_ID}`);
-    if (css === '') {
-      tag?.remove();
-      return;
-    }
-    if (tag === null) {
-      tag = document.createElement('style');
-      tag.id = STYLE_TAG_ID;
-      document.head.append(tag);
-    }
-    if (tag.textContent !== css) {
-      tag.textContent = css;
-    }
+    syncStyleTag(buildFontKnobCss(headingFont, bodyFont));
   }, [headingFont, bodyFont]);
 
-  useEffect(
-    () => () => {
-      if (typeof document !== 'undefined') {
-        document.querySelector(`#${STYLE_TAG_ID}`)?.remove();
-      }
-    },
-    [],
-  );
+  useEffect(() => dropStyleTag, []);
 
   return null;
 };

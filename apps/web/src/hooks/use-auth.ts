@@ -34,7 +34,7 @@ const loginForSession = async (email: string): Promise<Session> => {
   return createSession(await AuthService.getProfile());
 };
 
-export interface AuthState {
+interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;

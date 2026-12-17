@@ -16,6 +16,14 @@ import type { ContextualSaveBarProps, NavigationBlocker } from './index';
 const savebar = (root: ParentNode = document.body): HTMLElement | null =>
   root.querySelector('[data-mp-contextual-savebar]');
 
+const requireSavebar = (root: ParentNode): HTMLElement => {
+  const bar = savebar(root);
+  if (!bar) {
+    throw new Error('ContextualSaveBar did not render');
+  }
+  return bar;
+};
+
 const barButton = (label: string, root: ParentNode = document.body): HTMLElement => {
   const buttons = [...root.querySelectorAll('[role="button"], button')];
   const match = buttons.find((b) => b.textContent?.includes(label));
@@ -408,17 +416,15 @@ describe(ContextualSaveBar, () => {
         </Form>
       </Preset>,
     );
-    const bar = savebar(result.container);
-    expect(bar).toBeTruthy();
-    expect(bar?.dataset.mpSavebarRadiusClass).toBe('CONTAINER-CAP');
-    expect(bar?.dataset.mpSavebarDock).toBe('bottom');
-    expect(bar?.dataset.mpSavebarTopRadius).toBe('18');
-    expect(bar?.dataset.mpSavebarBottomRadius).toBe('0');
-    const cls = bar?.className ?? '';
-    expect(cls).not.toMatch(/t-radius-12/u);
-    const cs = bar ? getComputedStyle(bar) : null;
-    expect(cs?.borderBottomLeftRadius === '0px' || cs?.borderBottomLeftRadius === '0').toBe(true);
-    expect(cs?.borderBottomRightRadius === '0px' || cs?.borderBottomRightRadius === '0').toBe(true);
+    const bar = requireSavebar(result.container);
+    expect(bar.dataset.mpSavebarRadiusClass).toBe('CONTAINER-CAP');
+    expect(bar.dataset.mpSavebarDock).toBe('bottom');
+    expect(bar.dataset.mpSavebarTopRadius).toBe('18');
+    expect(bar.dataset.mpSavebarBottomRadius).toBe('0');
+    expect(bar.className).not.toMatch(/t-radius-12/u);
+    const cs = getComputedStyle(bar);
+    expect(['0px', '0']).toContain(cs.borderBottomLeftRadius);
+    expect(['0px', '0']).toContain(cs.borderBottomRightRadius);
   });
 
   it('large under space=small caps the top pair at pad 13; bottoms stay 0', () => {

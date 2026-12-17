@@ -15,7 +15,6 @@
     "test:watch": "vitest watch"
   },
   "dependencies": {
-    "@expo/vector-icons": "^15.1.1",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/datetimepicker": "^8.6.0",
     "@react-native-segmented-control/segmented-control": "^2.5.7",
@@ -27,6 +26,7 @@
     "@tamagui/config": "catalog:",
     "@tamagui/core": "catalog:",
     "@tanstack/react-query": "catalog:",
+    "date-fns": "^4.4.0",
     "expo": "~55.0.15",
     "expo-constants": "~55.0.14",
     "expo-font": "~55.0.6",
@@ -38,6 +38,7 @@
     "expo-secure-store": "^55.0.13",
     "expo-splash-screen": "~55.0.18",
     "expo-status-bar": "~55.0.5",
+    "expo-system-ui": "~55.0.22",
     "expo-web-browser": "~55.0.14",
     "i18next": "catalog:",
     "react": "19.2.0",
@@ -50,11 +51,9 @@
     "react-native-screens": "~4.23.0",
     "react-native-web": "catalog:",
     "react-native-worklets": "0.7.2",
-    "zod": "catalog:",
     "zustand": "catalog:"
   },
   "devDependencies": {
-    "@tamagui/metro-plugin": "catalog:",
     "@testing-library/jest-native": "^5.4.3",
     "@testing-library/react": "catalog:",
     "@testing-library/react-native": "^13.3.3",
@@ -62,6 +61,7 @@
     "@types/react": "~19.2.14",
     "@typescript/native-preview": "catalog:",
     "@vitest/coverage-v8": "catalog:",
+    "expo-modules-core": "~55.0.26",
     "happy-dom": "catalog:",
     "vitest": "catalog:"
   },

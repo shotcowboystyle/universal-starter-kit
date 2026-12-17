@@ -91,7 +91,7 @@ export type {
  * `xy.test.ts` asserts this equals the installed version, so it cannot drift
  * from reality — an upgrade that forgets it fails CI rather than a user.
  */
-export const xyflowVersion = '12.11.5';
+export const xyflowVersion = '12.12.0';
 
 /**
  * The class React Flow puts on its pane element.

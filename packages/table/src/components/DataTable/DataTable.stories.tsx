@@ -2,6 +2,7 @@ import { Button } from '@repo/forms';
 import { formatAbsoluteDate, formatCurrency } from '@repo/theme';
 import type { GuardrailSpecimenParameter } from '@repo/theme';
 import { Avatar } from '@repo/ui';
+import { useRtlDocument } from '@repo/ui/src/shared/use-rtl-document.ts';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { createColumnHelper } from '@tanstack/react-table';
 import React, { useMemo } from 'react';
@@ -634,17 +635,7 @@ export const WithColumnPinning: Story = {
 };
 
 const RtlDocument = ({ children }: { children: React.ReactElement }) => {
-  React.useEffect(() => {
-    const previous = document.documentElement.getAttribute('dir');
-    document.documentElement.setAttribute('dir', 'rtl');
-    return () => {
-      if (previous === null) {
-        document.documentElement.removeAttribute('dir');
-      } else {
-        document.documentElement.setAttribute('dir', previous);
-      }
-    };
-  }, []);
+  useRtlDocument();
   return children;
 };
 
@@ -850,6 +841,16 @@ interface EditablePerson {
   active: boolean;
 }
 
+// >5 options: shorter single-select lists trip `select-too-few-options` (DG-CTRL-01).
+const categoryOptions = [
+  { label: 'Electronics', value: 'electronics' },
+  { label: 'Clothing', value: 'clothing' },
+  { label: 'Food', value: 'food' },
+  { label: 'Books', value: 'books' },
+  { label: 'Toys', value: 'toys' },
+  { label: 'Garden', value: 'garden' },
+];
+
 const editableColumns: DataTableColumn<EditablePerson>[] = [
   {
     accessorKey: 'name',
@@ -868,14 +869,7 @@ const editableColumns: DataTableColumn<EditablePerson>[] = [
     field: 'select',
     fieldProps: {
       // >5 options: shorter single-select lists trip `select-too-few-options` (DG-CTRL-01).
-      options: [
-        { label: 'Electronics', value: 'electronics' },
-        { label: 'Clothing', value: 'clothing' },
-        { label: 'Food', value: 'food' },
-        { label: 'Books', value: 'books' },
-        { label: 'Toys', value: 'toys' },
-        { label: 'Garden', value: 'garden' },
-      ],
+      options: categoryOptions,
     },
   },
   {
@@ -1389,14 +1383,7 @@ const selectFieldColumns: DataTableColumn<SelectFieldRow>[] = [
     header: 'Category',
     field: 'select',
     fieldProps: {
-      options: [
-        { label: 'Electronics', value: 'electronics' },
-        { label: 'Clothing', value: 'clothing' },
-        { label: 'Food', value: 'food' },
-        { label: 'Books', value: 'books' },
-        { label: 'Toys', value: 'toys' },
-        { label: 'Garden', value: 'garden' },
-      ],
+      options: categoryOptions,
     },
   },
   {
@@ -2399,7 +2386,7 @@ const ServerSideSearchStory = () => {
           <DataTableToolbar
             {...props}
             onGlobalFilterChange={(value) => {
-              props.onGlobalFilterChange(value);
+              props.onGlobalFilterChange?.(value);
               handleSearch(value);
             }}
           />

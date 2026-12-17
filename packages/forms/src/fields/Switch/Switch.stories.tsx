@@ -7,6 +7,8 @@ import { Label, Paragraph, Switch as TamaguiSwitch, XStack, YStack } from 'tamag
 
 import { Button } from '../../Button';
 import { Form } from '../../Form';
+import { ComparisonLayout } from '../comparison-layout';
+import { disabledFieldArgs, errorFieldArgs } from '../field-story-fixtures';
 
 import { Switch } from './index';
 
@@ -88,18 +90,11 @@ export const Basic: Story = {
 };
 
 export const Disabled: Story = {
-  args: {
-    label: 'Disabled Field',
-    disabled: true,
-  },
+  args: disabledFieldArgs,
 };
 
 export const WithError: Story = {
-  args: {
-    label: 'Field with Error',
-    error: 'This field is required',
-    required: true,
-  },
+  args: errorFieldArgs,
 };
 
 export const Pointy: Story = {
@@ -228,18 +223,9 @@ const ComparisonExample = () => {
   const [customChecked, setCustomChecked] = useState(false);
   const [tamaguiChecked, setTamaguiChecked] = useState(false);
   return (
-    <XStack
-      gap="$6"
-      alignItems="flex-start"
-      padding="$4">
-      <YStack
-        gap="$3"
-        width={250}>
-        <Paragraph
-          size="$2"
-          color="$placeholderColor">
-          Custom Switch
-        </Paragraph>
+    <ComparisonLayout
+      customTitle="Custom Switch"
+      custom={
         <Switch
           label="Enable notifications"
           defaultValue={customChecked}
@@ -248,16 +234,9 @@ const ComparisonExample = () => {
             action('custom.onCheckedChange')(val);
           }}
         />
-      </YStack>
-
-      <YStack
-        gap="$3"
-        width={250}>
-        <Paragraph
-          size="$2"
-          color="$placeholderColor">
-          Tamagui Switch
-        </Paragraph>
+      }
+      foreignTitle="Tamagui Switch"
+      foreign={
         <XStack
           gap="$2"
           alignItems="center">
@@ -272,8 +251,8 @@ const ComparisonExample = () => {
           </TamaguiSwitch>
           <Label htmlFor="tamagui-sw">Enable notifications</Label>
         </XStack>
-      </YStack>
-    </XStack>
+      }
+    />
   );
 };
 

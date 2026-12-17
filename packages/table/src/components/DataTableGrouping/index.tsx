@@ -25,6 +25,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { Separator, Text, View, XStack, YStack, isWeb } from 'tamagui';
 
 import { iconSizeForToken } from '../../utils/chrome-icons';
+import { groupRows, readField } from '../../utils/group-data';
+import type { AggregationResult, GroupedData } from '../../utils/group-data';
 import { getViewLeafRows } from '../../utils/view-data';
 import { useDataTableState } from '../DataTable/data-table-state-context';
 
@@ -55,25 +57,7 @@ export interface GroupingColumn {
   type?: GroupingColumnType;
 }
 
-export interface AggregationResult {
-  count?: number;
-  sum?: number;
-  avg?: number;
-  min?: number;
-  max?: number;
-  custom?: unknown;
-}
-
-export interface GroupedData<T = unknown> {
-  key: string;
-  value: unknown;
-  count: number;
-  aggregations: Record<string, AggregationResult>;
-  items: T[];
-  children?: GroupedData<T>[];
-  level: number;
-  path: unknown[];
-}
+export type { GroupedData } from '../../utils/group-data';
 
 export interface DataTableGroupingProps<T = unknown> {
   data?: T[];
@@ -160,12 +144,6 @@ const groupStartRail = (borderWidth: number) => {
 const groupIndent = (space: string | undefined, level: number): number =>
   (groupIndentStepMap.get(space ?? 'medium') ?? 16) * Math.max(0, level);
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- generic row cells: T is unconstrained, so a field read has no schema at this layer
-const readField = (item: unknown, key: string): unknown =>
-  // SAFETY: grouping rows are caller-supplied records indexed by column accessor key; the value is consumed as unknown.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type -- generic row data has no schema at this layer
-  (item as Record<string, unknown>)[key];
-
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- cells of arbitrary row data; there is no parse boundary for a generic table
 const formatCellValue = (value: unknown): string => {
   if (value == null) {
@@ -232,38 +210,46 @@ const columnsFromTable = <TData,>(table: Table<TData>): GroupingColumn[] =>
 
 // Data Grouping Utilities
 
-export const groupData = <T,>(data: T[], groupByColumns: string[], aggregations: AggregationConfig[], maxDepth = 5) => {
-  if (!groupByColumns.length) {
-    return null;
-  }
+interface AggregationInput {
+  agg: AggregationConfig;
+  items: unknown[];
+  /** The column's non-null values. */
+  values: unknown[];
+  target: AggregationResult;
+}
 
-  const [firstColumn] = groupByColumns;
-  const grouped = new Map<string, { items: T[]; key: unknown; path: unknown[] }>();
+const sumOf = (values: unknown[]) => values.reduce<number>((acc, val) => acc + (Number(val) || 0), 0);
 
-  // Group data by the first column. Nullish coalescing (not ||) so falsy
-  // values like 0, false, and "" form their own groups instead of all
-  // collapsing into a shared "null" bucket.
-  for (const item of data) {
-    const firstGroupValue = readField(item, firstColumn);
-    // oxlint-disable-next-line typescript/no-base-to-string -- group keys stringify arbitrary row values by design
-    const key = String(firstGroupValue ?? 'null');
+// Skip non-numeric values (e.g. date strings) — one bad value must not poison
+// the whole aggregate with NaN.
+const extremeOf = (values: unknown[], pick: (...nums: number[]) => number) => {
+  const nums = finiteNumbers(values);
+  return nums.length > 0 ? pick(...nums) : 0;
+};
 
-    if (!grouped.has(key)) {
-      grouped.set(key, {
-        items: [],
-        key: firstGroupValue,
-        path: [firstGroupValue],
-      });
-    }
+const AGGREGATORS: Record<AggregationFunction, (input: AggregationInput) => void> = {
+  count: ({ target, items }) => {
+    target.count = items.length;
+  },
+  sum: ({ target, values }) => {
+    target.sum = sumOf(values);
+  },
+  avg: ({ target, values }) => {
+    target.avg = values.length > 0 ? Math.round((sumOf(values) / values.length) * 100) / 100 : 0;
+  },
+  min: ({ target, values }) => {
+    target.min = extremeOf(values, Math.min);
+  },
+  max: ({ target, values }) => {
+    target.max = extremeOf(values, Math.max);
+  },
+  custom: ({ target, agg, values }) => {
+    target.custom = agg.customFunction ? agg.customFunction(values) : null;
+  },
+};
 
-    const bucket = grouped.get(key);
-    if (bucket) {
-      bucket.items.push(item);
-    }
-  }
-
-  // Convert to GroupedData format
-  const result = [...grouped.entries()].map(([key, group]) => {
+export const groupData = <T,>(data: T[], groupByColumns: string[], aggregations: AggregationConfig[], maxDepth = 5) =>
+  groupRows(data, groupByColumns, maxDepth, (items) => {
     const aggregationsResult: Record<string, AggregationResult> = {};
 
     // Calculate aggregations
@@ -271,71 +257,14 @@ export const groupData = <T,>(data: T[], groupByColumns: string[], aggregations:
       const target = aggregationsResult[agg.column] ?? {};
       aggregationsResult[agg.column] = target;
 
-      const values = group.items.map((item) => readField(item, agg.column)).filter((val) => val != null);
-
-      switch (agg.function) {
-        case 'count': {
-          target.count = group.items.length;
-          break;
-        }
-        case 'sum': {
-          target.sum = values.reduce<number>((acc, val) => acc + (Number(val) || 0), 0);
-          break;
-        }
-        case 'avg': {
-          const total = values.reduce<number>((acc, val) => acc + (Number(val) || 0), 0);
-          target.avg = values.length > 0 ? Math.round((total / values.length) * 100) / 100 : 0;
-          break;
-        }
-        case 'min': {
-          // Skip non-numeric values (e.g. date strings) — one bad value must
-          // not poison the whole aggregate with NaN.
-          const nums = finiteNumbers(values);
-          target.min = nums.length > 0 ? Math.min(...nums) : 0;
-          break;
-        }
-        case 'max': {
-          const nums = finiteNumbers(values);
-          target.max = nums.length > 0 ? Math.max(...nums) : 0;
-          break;
-        }
-        case 'custom': {
-          target.custom = agg.customFunction ? agg.customFunction(values) : null;
-          break;
-        }
-        default: {
-          break;
-        }
-      }
+      const values = items.map((item) => readField(item, agg.column)).filter((val) => val != null);
+      // An unknown runtime function leaves the column's result empty.
+      const aggregate: ((input: AggregationInput) => void) | undefined = AGGREGATORS[agg.function];
+      aggregate?.({ agg, items, values, target });
     }
 
-    const groupedItem: GroupedData<T> = {
-      key,
-      value: group.key,
-      count: group.items.length,
-      aggregations: aggregationsResult,
-      items: group.items,
-      level: 0,
-      path: group.path,
-    };
-
-    // Recursively group children if more columns
-    if (groupByColumns.length > 1 && groupedItem.level < maxDepth - 1) {
-      const childGroups = groupData(group.items, groupByColumns.slice(1), aggregations, maxDepth);
-      if (childGroups) {
-        groupedItem.children = childGroups.map((child) => ({
-          ...child,
-          level: child.level + 1,
-          path: [group.key, ...child.path],
-        }));
-      }
-    }
-
-    return groupedItem;
+    return aggregationsResult;
   });
-
-  return result;
-};
 
 interface GroupFooterProps<T> {
   group: GroupedData<T>;
@@ -425,6 +354,59 @@ interface GroupHeaderProps<T> {
   stackEnd: boolean;
 }
 
+// oxlint-disable-next-line anti-slop/no-unknown-parameters, typescript/no-base-to-string -- group values are arbitrary row values shown as their own text
+const groupLabelOf = (value: unknown) => (value == null || value === '' ? 'No Value' : String(value));
+
+const aggregationLabel = (agg: AggregationConfig) => {
+  const name = agg.label ?? `${agg.function}(${agg.column})`;
+  return `${name}:`;
+};
+
+const groupCountLabel = (count: number) =>
+  `${formatNumber(count, { maximumFractionDigits: 0 })} item${count === 1 ? '' : 's'}`;
+
+const GroupCaret = ({ expanded, iconSize }: { expanded: boolean; iconSize: number }) => {
+  const CollapsedCaretIcon = useDirection() === 'rtl' ? CaretLeftIcon : CaretRightIcon;
+  return expanded ? <CaretDownIcon size={iconSize} /> : <CollapsedCaretIcon size={iconSize} />;
+};
+
+const GroupAggregates = <T,>({
+  group,
+  aggregations,
+  metaSize,
+}: {
+  group: GroupedData<T>;
+  aggregations: AggregationConfig[];
+  metaSize: ReturnType<typeof groupMetaSizeMap.get>;
+}) => {
+  const { knobProps } = useResolvedKnobs();
+  return (
+    <XStack
+      gap="$3"
+      flexWrap="wrap"
+      justifyContent="flex-end">
+      {aggregations.map((agg, index) => (
+        <XStack
+          // oxlint-disable-next-line react-doctor/no-array-index-as-key -- aggregation configs carry no id and the same aggregation may repeat
+          key={index}
+          alignItems="baseline"
+          gap="$1">
+          <Text
+            fontSize={metaSize}
+            color="$color11">
+            {aggregationLabel(agg)}
+          </Text>
+          <Text
+            {...knobProps.label}
+            fontWeight="400">
+            {formatAggregateValue(group.aggregations[agg.column]?.[agg.function], agg)}
+          </Text>
+        </XStack>
+      ))}
+    </XStack>
+  );
+};
+
 const GroupHeader = <T,>({
   group,
   level,
@@ -439,7 +421,6 @@ const GroupHeader = <T,>({
   stackEnd,
 }: GroupHeaderProps<T>) => {
   const { knobProps } = useResolvedKnobs();
-  const CollapsedCaretIcon = useDirection() === 'rtl' ? CaretLeftIcon : CaretRightIcon;
   const corners = stackEdgeRadius(knobProps.borderRadius.borderRadius, {
     start: stackStart,
     end: stackEnd,
@@ -447,9 +428,8 @@ const GroupHeader = <T,>({
   const iconSize = groupIconSize(knobProps.sizeToken);
   const metaSize = groupMetaSizeMap.get(knobProps.sizeToken) ?? '$3';
   const indent = groupIndent(knobProps.space, level);
-  // oxlint-disable-next-line typescript/no-base-to-string -- group values are arbitrary row values shown as their own text
-  const label = group.value == null || group.value === '' ? 'No Value' : String(group.value);
-  const countLabel = `${formatNumber(group.count, { maximumFractionDigits: 0 })} item${group.count === 1 ? '' : 's'}`;
+  const label = groupLabelOf(group.value);
+  const countLabel = groupCountLabel(group.count);
 
   if (renderCustomHeader) {
     return <View>{renderCustomHeader(group, level)}</View>;
@@ -479,8 +459,8 @@ const GroupHeader = <T,>({
       focusVisibleStyle={ensureFocusVisibleRing({ outlineOffset: -2 })}
       data-testid="data-table-group-header"
       data-group-position={position}
-      data-stack-start={stackStart ? 'true' : 'false'}
-      data-stack-end={stackEnd ? 'true' : 'false'}
+      data-stack-start={String(stackStart)}
+      data-stack-end={String(stackEnd)}
       onKeyDown={(e: React.KeyboardEvent) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -491,7 +471,12 @@ const GroupHeader = <T,>({
         width={indent + iconSize + 4}
         alignItems="center"
         paddingInlineStart={indent}>
-        {hasChildren && (isExpanded ? <CaretDownIcon size={iconSize} /> : <CollapsedCaretIcon size={iconSize} />)}
+        {hasChildren && (
+          <GroupCaret
+            expanded={isExpanded}
+            iconSize={iconSize}
+          />
+        )}
       </View>
 
       <XStack
@@ -519,32 +504,11 @@ const GroupHeader = <T,>({
         </XStack>
 
         {showAggregations && aggregations.length > 0 && (
-          <XStack
-            gap="$3"
-            flexWrap="wrap"
-            justifyContent="flex-end">
-            {aggregations.map((agg, index) => {
-              const aggLabel = agg.label ?? `${agg.function}(${agg.column})`;
-              return (
-                <XStack
-                  // oxlint-disable-next-line react-doctor/no-array-index-as-key -- aggregation configs carry no id and the same aggregation may repeat
-                  key={index}
-                  alignItems="baseline"
-                  gap="$1">
-                  <Text
-                    fontSize={metaSize}
-                    color="$color11">
-                    {`${aggLabel}:`}
-                  </Text>
-                  <Text
-                    {...knobProps.label}
-                    fontWeight="400">
-                    {formatAggregateValue(group.aggregations[agg.column]?.[agg.function], agg)}
-                  </Text>
-                </XStack>
-              );
-            })}
-          </XStack>
+          <GroupAggregates
+            group={group}
+            aggregations={aggregations}
+            metaSize={metaSize}
+          />
         )}
       </XStack>
     </XStack>
