@@ -10,6 +10,10 @@
     "MD024": {
       "siblings_only": true,
     },
+    // First line heading
+    "MD041": {
+      "front_matter_title": "^(^\\s*title\\s*[:=]).*|\"@exactly\\/[\\w-]+\": (major|minor|patch)$",
+    },
   },
   "ignores": [
     "**/node_modules",

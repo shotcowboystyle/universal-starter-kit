@@ -8,7 +8,7 @@ Swagger docs available at `/api/docs` when running locally.
 
 ## Key Files and Structure
 
-```
+```text
 apps/api/
 ├── src/
 │   ├── main.ts                          # Bootstrap, CORS, ValidationPipe, Swagger, HMR
