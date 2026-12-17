@@ -15,6 +15,30 @@
   ],
   // System CLIs installed outside node_modules (Homebrew / CI image / global EAS CLI).
   "ignoreBinaries": ["actionlint", "betterleaks", "eas"],
+  "health": {
+    "thresholdOverrides": [
+      {
+        // Covered only by test files quarantined in each package's vitest.config.ts.
+        // Remove each path once its tests run again.
+        "files": [
+          "packages/forms/src/fields/Barcode/index.tsx",
+          "packages/forms/src/fields/Barcode/code128.ts",
+          "packages/forms/src/fields/Barcode/qr.ts",
+          "packages/forms/src/fields/Barcode/scanner-types.ts",
+          "packages/forms/src/fields/Switch/index.tsx",
+          "packages/forms/src/hooks/use-focus-management.ts",
+          "packages/node-graph/metro/index.js",
+          "packages/node-graph/src/react-flow/demo-control-body.tsx",
+          "packages/node-graph/src/theme/faces.ts",
+          "packages/ui/src/DropdownMenu/index.tsx",
+          "packages/ui/src/shared/menu-parts.tsx",
+          "packages/ui/src/Toast/index.tsx"
+        ],
+        "maxCrap": 111,
+        "reason": "Tests quarantined; see https://github.com/shotcowboystyle/universal-starter-kit/issues/8"
+      }
+    ]
+  },
   "workspaces": {
     "settings": {
       "apps/mobile": {

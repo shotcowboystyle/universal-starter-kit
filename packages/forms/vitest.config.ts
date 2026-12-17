@@ -6,6 +6,7 @@ export default createVitestConfig({
   environment: 'happy-dom',
   // Quarantined: these files failed the first full CI run (inherited from the
   // upstream port, not from a code change). Fix each, then delete it from this list.
+  // Tracked in https://github.com/shotcowboystyle/universal-starter-kit/issues/8
   exclude: [
     ...configDefaults.exclude,
     'src/fields/Barcode/Barcode.test.tsx',
