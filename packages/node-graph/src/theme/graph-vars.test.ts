@@ -314,7 +314,7 @@ describe('the mirrored token tables', () => {
     expect(block, 'animationConfig is no longer an object literal in css.ts').not.toBeNull();
     const installed: Record<string, string> = {};
     // oxlint-disable-next-line sonarjs/super-linear-regex -- runs once over a trusted in-repo source file
-    for (const entry of block!.groups!.body.matchAll(/(?<name>\w+):\s*"(?<timing>[^"]+)"/gu)) {
+    for (const entry of block!.groups!.body.matchAll(/(?<name>\w+):\s*(?<quote>["'])(?<timing>[^"']+)\k<quote>/gu)) {
       const { name, timing } = entry.groups!;
       installed[name] = timing;
     }
