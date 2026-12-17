@@ -31,6 +31,7 @@
       "import": "./lib/index.mjs"
     },
     "./bin/multiplatform-one": {
+      "source": "./src/bin/multiplatform-one.ts",
       "types": "./types/bin/multiplatform-one.d.ts",
       "import": "./lib/bin/multiplatform-one.mjs"
     },
