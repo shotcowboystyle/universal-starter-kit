@@ -5,7 +5,6 @@
 import { Button } from '@repo/forms';
 import { useResolvedKnobs } from '@repo/theme';
 import { PopoverContent } from '@repo/ui';
-import { useCallback, useState } from 'react';
 import { Input, Popover, Text, XStack, YStack } from 'tamagui';
 
 import { t } from '../shared/t';
@@ -14,6 +13,7 @@ import type { RichEditorRef } from '../types';
 import { ImageIcon } from './icons';
 import { SHORTCUTS } from './shortcuts';
 import { ToolbarButton } from './ToolbarButton';
+import { useImageInsert } from './use-image-insert';
 
 // ===========================================================================
 // Types
@@ -32,17 +32,7 @@ export interface ImageDialogProps {
 
 export const ImageDialog = ({ editorRef, disabled }: ImageDialogProps) => {
   const { knobProps } = useResolvedKnobs();
-  const [open, setOpen] = useState(false);
-  const [imageUrl, setImageUrl] = useState('');
-
-  const handleInsert = useCallback(() => {
-    const trimmed = imageUrl.trim();
-    if (trimmed) {
-      editorRef.current?.executeCommand('image', { src: trimmed });
-      setImageUrl('');
-      setOpen(false);
-    }
-  }, [imageUrl, editorRef]);
+  const { open, setOpen, imageUrl, setImageUrl, handleInsert } = useImageInsert(editorRef);
 
   return (
     <Popover

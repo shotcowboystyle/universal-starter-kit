@@ -139,6 +139,12 @@ const axisSize = (vertical: boolean, rect: { width?: number; height?: number } |
   (vertical ? rect?.height : rect?.width) ?? 0;
 
 /** Pointer coordinates as DOM (`client*`) or native (`nativeEvent.page*`) events expose them. */
+interface DragSession {
+  start: number;
+  startFraction: number;
+  moved: boolean;
+}
+
 interface PointerLike {
   clientX?: number;
   clientY?: number;
@@ -353,7 +359,7 @@ const ResizablePanes = ({
   const [dragging, setDragging] = useState(false);
   const sizeRef = useRef(0);
   const rowRef = useRef<TamaguiElement>(null);
-  const dragRef = useRef<{ start: number; startFraction: number; moved: boolean } | null>(null);
+  const dragRef = useRef<DragSession | null>(null);
   const lastTapRef = useRef(0);
   const resizeCursor = vertical ? 'row-resize' : 'col-resize';
 
@@ -400,6 +406,14 @@ const ResizablePanes = ({
     }
   }, [reset]);
 
+  const dragTo = (session: DragSession, size: number, e: PointerLike) => {
+    const delta = (pointerPos(vertical, e) - session.start) * dirSign;
+    if (Math.abs(delta) > DRAG_THRESHOLD) {
+      session.moved = true;
+    }
+    commit(session.startFraction + delta / size);
+  };
+
   const onMove = useEffectEvent((e: PointerEvent) => {
     const session = dragRef.current;
     if (sizeRef.current <= 0) {
@@ -409,11 +423,7 @@ const ResizablePanes = ({
     if (session === null || size <= 0) {
       return;
     }
-    const delta = (pointerPos(vertical, e) - session.start) * dirSign;
-    if (Math.abs(delta) > DRAG_THRESHOLD) {
-      session.moved = true;
-    }
-    commit(session.startFraction + delta / size);
+    dragTo(session, size, e);
   });
 
   useEffect(
@@ -460,11 +470,7 @@ const ResizablePanes = ({
     if (size <= 0) {
       return;
     }
-    const delta = (pointerPos(vertical, e) - session.start) * dirSign;
-    if (Math.abs(delta) > DRAG_THRESHOLD) {
-      session.moved = true;
-    }
-    commit(session.startFraction + delta / size);
+    dragTo(session, size, e);
   };
 
   const onSashKeyDown = (e: SashKeyEvent) => {

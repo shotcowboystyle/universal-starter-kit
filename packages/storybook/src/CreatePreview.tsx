@@ -35,11 +35,11 @@ import { Theme, YStack, useTheme as useTamaguiTheme } from 'tamagui';
 
 export const themeColorsChannelEvent = 'theme-addon/theme-colors';
 export const themeColorsOppositeChannelEvent = 'theme-addon/theme-colors-opposite';
-export const baseThemeColorsChannelEvent = 'theme-addon/base-theme-colors';
-export const baseOppositeChannelEvent = 'theme-addon/base-colors-opposite';
-export const accentColorsChannelEvent = 'theme-addon/accent-colors';
-export const accentOppositeChannelEvent = 'theme-addon/accent-colors-opposite';
-export const animationNamesChannelEvent = 'theme-addon/animation-names';
+const baseThemeColorsChannelEvent = 'theme-addon/base-theme-colors';
+const baseOppositeChannelEvent = 'theme-addon/base-colors-opposite';
+const accentColorsChannelEvent = 'theme-addon/accent-colors';
+const accentOppositeChannelEvent = 'theme-addon/accent-colors-opposite';
+const animationNamesChannelEvent = 'theme-addon/animation-names';
 
 /**
  * Storybook 10 changed the `Preview` type to an opaque wrapper.

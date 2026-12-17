@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import Module from 'node:module';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { tamaguiPlugin } from '@tamagui/vite-plugin';
@@ -11,72 +11,17 @@ import { ensureTamaguiWorkspacePaths } from './tamagui-workspace-paths.ts';
 
 const pinReactRequireSetup = path.resolve(import.meta.dirname, '../pin-react-require.cjs');
 
-type ResolveFilename = (
-  request: string,
-  parent: Module | undefined,
-  isMain: boolean,
-  options?: { paths?: string[] },
-) => string;
-
-interface ResolverHooks {
-  _resolveFilename: ResolveFilename;
-  _mpoOneReact?: boolean;
-}
-
 interface ReactDirs {
   react: string;
   reactDom: string;
   scheduler: string;
 }
 
-/**
- * Where a CJS request for react / react-dom / scheduler is pinned to, if anywhere.
- */
-const pinnedReactTarget = (request: string, dirs: ReactDirs): string | null => {
-  if (request === 'react') {
-    return dirs.react;
-  }
-  if (request.startsWith('react/')) {
-    return path.join(dirs.react, request.slice('react/'.length));
-  }
-  if (request === 'react-dom') {
-    return dirs.reactDom;
-  }
-  if (request.startsWith('react-dom/')) {
-    return path.join(dirs.reactDom, request.slice('react-dom/'.length));
-  }
-  return request === 'scheduler' ? dirs.scheduler : null;
-};
-
-/**
- * CJS `require('react')` does not go through Vite aliases. `use-sync-external-store`
- * is a valid Node import, so Vitest leaves it external even when we ask to inline
- * it, and Node then loads the hoisted root copy — a different inode than the
- * `.pnpm` copy Vite binds. Patching Module._resolveFilename in the vitest
- * process (config eval + workers that re-load this factory) makes that
- * require land on the same physical copy as the aliases.
- */
-const pinNodeReactRequire = (dirs: ReactDirs): void => {
-  // SAFETY: Module._resolveFilename and Module._mpoOneReact are not in @types/node, but Node's CJS loader defines the former on every supported version and the latter is only ever written here.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- private Node loader hook that @types/node does not declare
-  const ctor = Module as typeof Module & ResolverHooks;
-  if (ctor._mpoOneReact) {
-    return;
-  }
-  ctor._mpoOneReact = true;
-  const orig = ctor._resolveFilename;
-  ctor._resolveFilename = function _resolveFilename(request, parent, isMain, options) {
-    const next = pinnedReactTarget(request, dirs);
-    if (next !== null) {
-      try {
-        return orig.call(this, next, parent, isMain, options);
-      } catch {
-        // package layout didn't match — keep Node's original lookup
-      }
-    }
-    return orig.call(this, request, parent, isMain, options);
-  };
-};
+// CJS `require('react')` does not go through Vite aliases; the same pin the workers load as a setup file is applied here, for the config-eval process.
+const nodeRequire = createRequire(import.meta.url);
+// SAFETY: the CJS module beside this file assigns `module.exports = { pinReactRequire }` with exactly this signature.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
+const { pinReactRequire } = nodeRequire('../pin-react-require.cjs') as { pinReactRequire: (dirs: ReactDirs) => void };
 
 export interface CreateVitestConfigOptions {
   /**
@@ -249,7 +194,7 @@ const dedupeReactAliases = (rootNodeModules: string) => {
   process.env.MPO_VITEST_REACT = reactDir;
   process.env.MPO_VITEST_REACT_DOM = reactDomDir;
   process.env.MPO_VITEST_SCHEDULER = schedulerDir;
-  pinNodeReactRequire({ react: reactDir, reactDom: reactDomDir, scheduler: schedulerDir });
+  pinReactRequire({ react: reactDir, reactDom: reactDomDir, scheduler: schedulerDir });
   return {
     react: reactDir,
     'react-dom': reactDomDir,
@@ -345,8 +290,10 @@ export const createVitestConfig = (options: CreateVitestConfigOptions = {}): Use
     testTimeout,
     coverage: {
       provider: 'v8' as const,
-      reporter: ['text', 'lcov', 'html'],
+      reporter: ['text', 'json', 'lcov', 'html'],
       reportsDirectory: './coverage',
+      // Write reports even when a test fails: fallow's CRAP scoring reads coverage-final.json.
+      reportOnFailure: true,
       all: true,
       clean: true,
       exclude: [

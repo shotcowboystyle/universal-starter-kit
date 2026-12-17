@@ -39,17 +39,7 @@ import { useLassoSelect } from '../interaction/use-lasso-select';
 import type { GraphInteractionMode, LassoLongPressOptions } from '../interaction/use-lasso-select';
 import { KnobEnvelopeProvider } from '../knobs/KnobEnvelopeProvider';
 import { useKnobEnvelope } from '../knobs/use-knob-envelope';
-import type {
-  ConnectionVerdict,
-  EdgeKindDefs,
-  GraphCommand,
-  GraphDocument,
-  GraphSchema,
-  NodeId,
-  NodeKindDefs,
-  NodeRect,
-  Viewport,
-} from '../model/index';
+import type { EdgeKindDefs, GraphCommand, GraphSchema, NodeId, NodeKindDefs, NodeRect, Viewport } from '../model/index';
 import { portConnectionRadius } from '../nodes/handle-geometry';
 import { defaultOverviewZoom } from '../nodes/lod';
 import type { GraphNodeSizeKnob } from '../nodes/node-measure';
@@ -66,6 +56,7 @@ import { GraphZoomVar } from './GraphZoomVar';
 import { LassoOverlay } from './LassoOverlay';
 import { SnapGuides } from './SnapGuides';
 import { defaultGraphNodeType, useGraphController } from './use-graph-controller';
+import type { GraphDocumentProps } from './use-graph-controller';
 import { ReactFlow, ReactFlowProvider, useReactFlow, useStore } from './xy';
 import type { NodeChange, NodeTypes } from './xy';
 
@@ -138,15 +129,7 @@ const FitOnFirstMeasure = ({ enabled }: { enabled: boolean }) => {
   return null;
 };
 
-export interface NodeGraphWebProps<N extends NodeKindDefs, E extends EdgeKindDefs> {
-  readonly schema: GraphSchema<N, E>;
-  /** Controlled. */
-  readonly document?: GraphDocument<N, E>;
-  /** Uncontrolled seed. */
-  readonly defaultDocument?: GraphDocument<N, E>;
-  readonly onDocumentChange?: (document: GraphDocument<N, E>, command: GraphCommand<N, E>) => void;
-  readonly onConnectionRefused?: (verdict: ConnectionVerdict) => void;
-  readonly readOnly?: boolean;
+export interface NodeGraphWebProps<N extends NodeKindDefs, E extends EdgeKindDefs> extends GraphDocumentProps<N, E> {
   /** Merged on top of the whole Preset chain, and carried across the bridge. */
   readonly knobs?: Partial<Knobs>;
   /** The name the host mounted `<Preset preset=…>` with. See `KnobEnvelope.presetName`. */

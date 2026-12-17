@@ -597,29 +597,24 @@ const shouldIgnoreTestWarning = (args: unknown[]) => {
   return false;
 };
 
+/** Pins the mock on every global the code under test might read it from. */
+const installIntersectionObserver = () => {
+  for (const target of [globalThis, typeof window === 'undefined' ? undefined : window]) {
+    if (target !== undefined) {
+      Object.defineProperty(target, 'IntersectionObserver', {
+        value: MockIntersectionObserver,
+        writable: true,
+        configurable: true,
+      });
+    }
+  }
+};
+
 let consoleWarnSpy: MockInstance<typeof console.warn> | null = null;
 let consoleErrorSpy: MockInstance<typeof console.error> | null = null;
 
 beforeEach(() => {
-  Object.defineProperty(globalThis, 'IntersectionObserver', {
-    value: MockIntersectionObserver,
-    writable: true,
-    configurable: true,
-  });
-  if (typeof window !== 'undefined') {
-    Object.defineProperty(window, 'IntersectionObserver', {
-      value: MockIntersectionObserver,
-      writable: true,
-      configurable: true,
-    });
-  }
-  if (typeof global !== 'undefined') {
-    Object.defineProperty(global, 'IntersectionObserver', {
-      value: MockIntersectionObserver,
-      writable: true,
-      configurable: true,
-    });
-  }
+  installIntersectionObserver();
   consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
     if (shouldIgnoreTestWarning(args)) {
       return;
@@ -635,18 +630,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  Object.defineProperty(globalThis, 'IntersectionObserver', {
-    value: MockIntersectionObserver,
-    writable: true,
-    configurable: true,
-  });
-  if (typeof window !== 'undefined') {
-    Object.defineProperty(window, 'IntersectionObserver', {
-      value: MockIntersectionObserver,
-      writable: true,
-      configurable: true,
-    });
-  }
+  installIntersectionObserver();
   consoleWarnSpy?.mockRestore();
   consoleErrorSpy?.mockRestore();
   consoleWarnSpy = null;

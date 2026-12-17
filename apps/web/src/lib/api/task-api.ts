@@ -1,3 +1,5 @@
+import { withTaskFilters } from '@repo/store';
+
 import { API_URL } from '@/constants/routes';
 import { fetchWithAuth } from '@/lib/api/fetch-with-auth';
 import type { Task } from '@/types/db-interface';
@@ -13,16 +15,7 @@ const TASKS_ENDPOINT = `${API_URL}/tasks`;
 export const taskApi = {
   // Get all tasks (with optional filters)
   async getTasks(projectId?: string, assigneeId?: string): Promise<Task[]> {
-    const params = new URLSearchParams();
-    if (projectId !== undefined && projectId !== '') {
-      params.append('projectId', projectId);
-    }
-    if (assigneeId !== undefined && assigneeId !== '') {
-      params.append('assigneeId', assigneeId);
-    }
-
-    const query = params.toString();
-    const url = query ? `${TASKS_ENDPOINT}?${query}` : TASKS_ENDPOINT;
+    const url = withTaskFilters(TASKS_ENDPOINT, projectId, assigneeId);
 
     return await fetchWithAuth(url, {}, true);
   },

@@ -4,15 +4,15 @@
  */
 
 import { ArrowSquareOutIcon, LinkBreakIcon, PencilSimpleIcon } from '@phosphor-icons/react';
-import { Button } from '@repo/forms';
 import { useResolvedKnobs } from '@repo/theme';
 import type { Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import { useCallback, useState } from 'react';
-import { Input, Text, XStack, YStack } from 'tamagui';
+import { Text, XStack } from 'tamagui';
 
 import { t } from '../shared/t';
 
+import { BubbleEditForm } from './BubbleEditForm';
 import { ToolbarButton } from './ToolbarButton';
 
 export interface LinkBubbleProps {
@@ -57,6 +57,10 @@ export const LinkBubble = ({ editor }: LinkBubbleProps) => {
     setEditing(false);
   }, [editor, editUrl]);
 
+  const cancelEditing = useCallback(() => {
+    setEditing(false);
+  }, []);
+
   const handleUnlink = useCallback(() => {
     if (!editor) {
       return;
@@ -84,36 +88,14 @@ export const LinkBubble = ({ editor }: LinkBubbleProps) => {
         alignItems="center"
         elevation={knobProps.elevation}>
         {editing ? (
-          <YStack gap="$1.5">
-            <Input
-              size="$2"
-              placeholder="https://example.com"
-              value={editUrl}
-              onChangeText={setEditUrl}
-              onSubmitEditing={handleSave}
-              autoFocus
-              minWidth={220}
-            />
-            <XStack
-              gap="$1"
-              justifyContent="flex-end">
-              <Button
-                size="$2"
-                onPress={() => {
-                  setEditing(false);
-                }}
-                aria-label={t('Cancel')}>
-                {t('Cancel')}
-              </Button>
-              <Button
-                size="$2"
-                theme="active"
-                onPress={handleSave}
-                aria-label={t('Save link')}>
-                {t('Save')}
-              </Button>
-            </XStack>
-          </YStack>
+          <BubbleEditForm
+            placeholder="https://example.com"
+            value={editUrl}
+            onChangeText={setEditUrl}
+            onSave={handleSave}
+            onCancel={cancelEditing}
+            saveLabel={t('Save link')}
+          />
         ) : (
           <>
             <Text

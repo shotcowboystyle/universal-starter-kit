@@ -1,12 +1,5 @@
-import {
-  useClick,
-  useDismiss,
-  useInteractions,
-  useListNavigation,
-  useRole,
-  useTypeahead,
-  FloatingFocusManager,
-} from '@floating-ui/react';
+import { useTypeahead, FloatingFocusManager } from '@floating-ui/react';
+import type { useInteractions } from '@floating-ui/react';
 import { CaretDownIcon, CheckIcon } from '@phosphor-icons/react';
 import type { useResolvedKnobs } from '@repo/theme';
 import {
@@ -19,7 +12,7 @@ import {
   wasKeyboardFocus,
   transitionProps,
 } from '@repo/theme';
-import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactNode, RefObject, UIEvent } from 'react';
+import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, RefObject, UIEvent } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, memo } from 'react';
 // `react-native` aliases to react-native-web on the web, and RNW 0.21 exports
 // no ActionSheetIOS at all — a NAMED import of it is a hard SyntaxError that
@@ -29,12 +22,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, mem
 // oxlint-disable-next-line sonarjs/no-wildcard-import -- the namespace import is deliberate: a named ActionSheetIOS import is a hard SyntaxError under react-native-web
 import * as ReactNative from 'react-native';
 import { Platform, Pressable as RNPressable } from 'react-native';
-import type { LabelProps, SizeTokens, TamaguiElement } from 'tamagui';
+import type { TamaguiElement } from 'tamagui';
 import { Paragraph, Text, View, YStack, isWeb, styled, useTheme } from 'tamagui';
 
+import type { BaseFieldProps } from '../../BoundFieldLayout';
 import { Chip } from '../../Chip';
 import type { ChipProps } from '../../Chip';
-import { Field, FieldLayout, useFieldA11y, useFieldDescribedBy } from '../../FieldLayout';
+import { ChoiceFieldShell } from '../../ChoiceFieldShell';
+import { useFieldA11y, useFieldDescribedBy } from '../../FieldLayout';
 import {
   FloatingPanel,
   useFloatingPanel,
@@ -42,25 +37,23 @@ import {
   panelViewportPadding,
   useViewportGtSm,
 } from '../../FloatingPanel';
+import { consumeArrowScroll, growPanelBox, resetPanelGrow, usePanelGrowRefs } from '../../FloatingPanel/panel-grow';
 import { PanelPortal } from '../../FloatingPanel/PanelPortal';
 import { Input as InputParts, FocusContext } from '../../InputParts';
 import { formCommonColors, formInputColors, formSelectedColors } from '../../shared/color-ramps';
 import { warnSelectTooFewOptions } from '../../shared/dev-warn';
 import { ScrollArrow } from '../../shared/floating-list';
+import { groupOptions } from '../../shared/group-options';
+import { toggleMultiValue, toValueArray } from '../../shared/multi-value';
 import { pickerTriggerContract } from '../../shared/picker-trigger-contract';
 import { t } from '../../shared/t';
 import { useIsInTableCell } from '../../shared/table-cell-context';
 import { useDragScroll } from '../../shared/use-drag-scroll';
-import {
-  getFieldError,
-  getFieldHeight,
-  mergeFieldHandler,
-  useFormField,
-  useResolvedValidators,
-} from '../../shared/utils';
+import { useLabelCache } from '../../shared/use-label-cache';
+import { useListboxInteractions } from '../../shared/use-listbox-interactions';
+import { getFieldHeight, useFormField, useResolvedValidators } from '../../shared/utils';
 import { zIndex } from '../../shared/z-index';
 import { Skeleton } from '../../Skeleton';
-import type { AnyFormApi } from '../../types';
 import { shouldUseIosNativeSelect } from '../native-select';
 import { orderOptionsBySelected } from '../selected-order';
 import type { SelectedOrder } from '../selected-order';
@@ -78,19 +71,7 @@ export interface SelectOption {
   group?: string;
 }
 
-export interface SelectProps {
-  name?: string;
-  form?: AnyFormApi;
-  validators?: Parameters<typeof useResolvedValidators>[1];
-  label?: ReactNode;
-  labelProps?: Omit<LabelProps, 'htmlFor' | 'ref'>;
-  helperText?: string;
-  error?: string | boolean;
-  required?: boolean;
-  disabled?: boolean;
-  readOnly?: boolean;
-  size?: SizeTokens;
-  id?: string;
+export interface SelectProps extends BaseFieldProps {
   value?: string | string[];
   defaultValue?: string | string[];
   /**
@@ -198,76 +179,6 @@ type DomAttributeBag = Record<string, unknown>;
 
 type SelectValue = string | string[] | undefined;
 
-interface GroupedOption {
-  type: 'option';
-  option: SelectOption;
-  flatIndex: number;
-}
-
-interface GroupHeaderItem {
-  type: 'header';
-  label: string;
-}
-
-type GroupedItem = GroupedOption | GroupHeaderItem;
-
-interface GroupedOptions {
-  items: GroupedItem[];
-  flatOptions: SelectOption[];
-}
-
-const groupOptions = (options: SelectOption[]): GroupedOptions => {
-  const hasGroups = options.some((o) => hasText(o.group));
-  if (!hasGroups) {
-    return {
-      items: options.map((option, index) => ({
-        type: 'option' as const,
-        option,
-        flatIndex: index,
-      })),
-      flatOptions: options,
-    };
-  }
-
-  // Separate ungrouped options and group the rest by group label
-  const ungrouped: SelectOption[] = [];
-  const groups = new Map<string, SelectOption[]>();
-  for (const option of options) {
-    const groupLabel = option.group;
-    if (!hasText(groupLabel)) {
-      ungrouped.push(option);
-      continue;
-    }
-    const bucket = groups.get(groupLabel);
-    if (bucket === undefined) {
-      groups.set(groupLabel, [option]);
-    } else {
-      bucket.push(option);
-    }
-  }
-
-  // Build result
-  const items: GroupedItem[] = [];
-  const flatOptions: SelectOption[] = [];
-
-  // Add ungrouped first
-  for (const option of ungrouped) {
-    items.push({ type: 'option', option, flatIndex: flatOptions.length });
-    flatOptions.push(option);
-  }
-
-  // Add grouped options with headers
-  for (const [groupLabel, members] of groups) {
-    items.push({ type: 'header', label: groupLabel });
-    for (const option of members) {
-      items.push({ type: 'option', option, flatIndex: flatOptions.length });
-      flatOptions.push(option);
-    }
-  }
-
-  return { items, flatOptions };
-};
-
 /** Selected-value chips sit one step below the control height they live in. */
 const chipSizeForControl = (sizeToken: string): ChipProps['size'] => {
   switch (sizeToken) {
@@ -284,13 +195,6 @@ const chipSizeForControl = (sizeToken: string): ChipProps['size'] => {
       return '$3';
     }
   }
-};
-
-const toValueArray = (value: SelectValue): string[] => {
-  if (Array.isArray(value)) {
-    return value;
-  }
-  return hasText(value) ? [value] : [];
 };
 
 /** Wraps around: forward past the last row lands on 0, backward past 0 on the last row. */
@@ -576,6 +480,107 @@ interface FloatingSelectCoreProps {
   dismissible?: boolean;
   native?: boolean;
 }
+interface SelectValueSlotProps {
+  knobProps: SelectKnobProps;
+  selectedValues: string[];
+  getLabel: (value: string) => string;
+  onDismiss: ((value: string) => void) | undefined;
+  selectedOption: SelectOption | undefined;
+  placeholder: string;
+  noUserSelect?: boolean;
+}
+
+/** The trigger's content slot: the chip strip for a multi-select, else the selected label or placeholder. */
+const SelectValueSlot = ({
+  knobProps,
+  selectedValues,
+  getLabel,
+  onDismiss,
+  selectedOption,
+  placeholder,
+  noUserSelect,
+}: SelectValueSlotProps) => {
+  const hydrationTouch = useTouchSurface();
+  const hasChips = selectedValues.length > 0;
+  const chipAlign = hasChips ? 'center' : 'flex-start';
+  return (
+    <View
+      flex={1}
+      // The Box owns the same horizontal inset as the option rows.
+      minWidth={0}
+      paddingVertical="$2"
+      justifyContent={chipAlign}
+      alignItems={chipAlign}>
+      {hasChips ? (
+        <View
+          flexDirection="row"
+          flexWrap="nowrap"
+          gap="$1.5"
+          alignItems="center"
+          maxHeight={getFieldHeight(knobProps.sizeToken, 1, hydrationTouch) * 0.75}
+          overflow="hidden"
+          overflowX="auto">
+          {selectedValues.map((v) => (
+            <Chip
+              key={v}
+              size={chipSizeForControl(knobProps.sizeToken)}
+              color="gray"
+              onDismiss={
+                onDismiss
+                  ? () => {
+                      onDismiss(v);
+                    }
+                  : undefined
+              }>
+              {getLabel(v)}
+            </Chip>
+          ))}
+        </View>
+      ) : (
+        <Text
+          {...knobProps.controlType}
+          fontFamily={knobProps.body.fontFamily}
+          fontWeight={knobProps.body.fontWeight}
+          color={selectedOption ? knobProps.textAccentColor : formCommonColors.muted}
+          numberOfLines={1}
+          userSelect={noUserSelect ? 'none' : undefined}>
+          {selectedOption?.label ?? placeholder}
+        </Text>
+      )}
+    </View>
+  );
+};
+
+/** Label cache, sorted multi-value list and chip-dismiss handler shared by the floating and sheet cores. */
+const useSelectedValues = ({
+  options,
+  value,
+  multiple,
+  onValueChange,
+}: Pick<FloatingSelectCoreProps, 'options' | 'value' | 'multiple' | 'onValueChange'>) => {
+  const getLabel = useLabelCache(options);
+
+  const selectedValues = useMemo<string[]>(() => {
+    if (!multiple) {
+      return [];
+    }
+    return toValueArray(value).toSorted((a, b) => getLabel(a).localeCompare(getLabel(b)));
+  }, [multiple, value, getLabel]);
+
+  const handleDismiss = useCallback(
+    (valueToRemove: string) => {
+      if (!multiple) {
+        return;
+      }
+      const next = toValueArray(value).filter((v) => v !== valueToRemove);
+      onValueChange?.(next);
+    },
+    [multiple, value, onValueChange],
+  );
+
+  return { getLabel, selectedValues, handleDismiss };
+};
+
 // oxlint-disable-next-line react-doctor/no-giant-component, eslint/complexity -- one cohesive floating-listbox state machine (positioning, drag-scroll, typeahead, keyboard); splitting it would scatter refs that must stay in lock-step
 const FloatingSelectCore = ({
   options,
@@ -594,7 +599,6 @@ const FloatingSelectCore = ({
   dismissible,
   // oxlint-disable-next-line sonarjs/cognitive-complexity -- see the component-level note: positioning and keyboard handling share state
 }: FloatingSelectCoreProps) => {
-  const hydrationTouch = useTouchSurface();
   const inTableCell = useIsInTableCell();
   const describedBy = useFieldDescribedBy();
   const glyphColor = useGlyphColor();
@@ -602,19 +606,7 @@ const FloatingSelectCore = ({
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [controlledScrolling, setControlledScrolling] = useState(false);
   const { kbTrigger, kbNav, setKbNav, onTriggerFocus, onTriggerBlur, onTriggerPointerDown } = useSelectKeyboardRing();
-
-  const labelCacheRef = useRef<Map<string, string>>(new Map());
-  for (const o of options) {
-    labelCacheRef.current.set(o.value, o.label);
-  }
-  const getLabel = useCallback((v: string) => labelCacheRef.current.get(v) ?? v, []);
-
-  const selectedValues = useMemo<string[]>(() => {
-    if (!multiple) {
-      return [];
-    }
-    return toValueArray(value).toSorted((a, b) => getLabel(a).localeCompare(getLabel(b)));
-  }, [multiple, value, getLabel]);
+  const { getLabel, selectedValues, handleDismiss } = useSelectedValues({ options, value, multiple, onValueChange });
 
   // Group options for rendering with headers
   const { items: groupedItems, flatOptions } = useMemo(() => groupOptions(options), [options]);
@@ -630,21 +622,8 @@ const FloatingSelectCore = ({
     [multiple, selectedValues, value],
   );
 
-  const handleDismiss = useCallback(
-    (valueToRemove: string) => {
-      if (!multiple) {
-        return;
-      }
-      const next = toValueArray(value).filter((v) => v !== valueToRemove);
-      onValueChange?.(next);
-    },
-    [multiple, value, onValueChange],
-  );
-
   const textColor = knobProps.textAccentColor;
   const markColor = useSelectedMarkColor();
-  const hasChips = multiple === true && selectedValues.length > 0;
-  const chipAlign = hasChips ? 'center' : 'flex-start';
 
   const listItemsRef = useRef<(HTMLElement | null)[]>([]);
   // oxlint-disable-next-line react-doctor/rerender-lazy-ref-init -- cheap map over the options; the effect below keeps it current
@@ -669,12 +648,7 @@ const FloatingSelectCore = ({
   }, [options, value, multiple, selectedOrder]);
 
   const programmaticScrollRef = useRef(0);
-  const pinnedTopRef = useRef(0);
-  const pinnedHeightRef = useRef(0);
-  const grownRef = useRef(false);
-  const growUpOnlyRef = useRef(false);
-  const growDownOnlyRef = useRef(false);
-  const lastScrollTopRef = useRef(0);
+  const growRefs = usePanelGrowRefs();
 
   const repositionRef = useRef<(() => void) | null>(null);
 
@@ -683,16 +657,11 @@ const FloatingSelectCore = ({
     onOpenChange: setOpen,
     disabled,
     repositionRef,
-    wheelGrowRef: selectedIndex >= 0 ? grownRef : undefined,
+    wheelGrowRef: selectedIndex >= 0 ? growRefs.grownRef : undefined,
     onBeforeOpen: () => {
       computeSortedOptions();
       overlayStyle.current = null;
-      pinnedTopRef.current = 0;
-      pinnedHeightRef.current = 0;
-      grownRef.current = false;
-      growUpOnlyRef.current = false;
-      growDownOnlyRef.current = false;
-      lastScrollTopRef.current = 0;
+      resetPanelGrow(growRefs);
       programmaticScrollRef.current = 0;
     },
   });
@@ -735,7 +704,7 @@ const FloatingSelectCore = ({
     }
   }, [open, selectedIndex]);
 
-  // oxlint-disable-next-line eslint/complexity, sonarjs/cognitive-complexity -- one imperative pass that pins/grows the overlay against the viewport; the branches share many locals
+  // oxlint-disable-next-line eslint/complexity -- one imperative pass that pins/grows the overlay against the viewport; the branches share many locals
   const repositionOverlay = useCallback(() => {
     const dropdownElement = panelRefs.floating.current;
     const selectedItemIndex = Math.max(selectedIndex, 0);
@@ -750,7 +719,7 @@ const FloatingSelectCore = ({
       dropdownElement.style.transition = 'none';
     }
 
-    if (pinnedTopRef.current === 0 && pinnedHeightRef.current === 0) {
+    if (growRefs.pinnedTopRef.current === 0 && growRefs.pinnedHeightRef.current === 0) {
       programmaticScrollRef.current += 1;
       dropdownElement.scrollTop = 0;
     }
@@ -785,41 +754,15 @@ const FloatingSelectCore = ({
     const pinnedBottom = Math.min(viewportHeight - panelViewportPadding, idealBottom);
     const pinnedHeight = Math.max(120, pinnedBottom - pinnedTop);
 
-    if (pinnedTopRef.current === 0 && pinnedHeightRef.current === 0) {
-      pinnedTopRef.current = pinnedTop;
-      pinnedHeightRef.current = pinnedHeight;
-    }
-
-    let top = pinnedTopRef.current;
-    let height = pinnedHeightRef.current;
-
-    if (grownRef.current) {
-      const canGrowDown = Math.max(0, viewportHeight - panelViewportPadding - (top + height));
-      height += canGrowDown;
-      const canGrowUp = Math.max(0, top - panelViewportPadding);
-      top -= canGrowUp;
-      height += canGrowUp;
-    }
-
-    if (growUpOnlyRef.current) {
-      const canGrowUp = Math.max(0, top - panelViewportPadding);
-      top -= canGrowUp;
-      height += canGrowUp;
-    }
-    if (growDownOnlyRef.current) {
-      const canGrowDown = Math.max(0, viewportHeight - panelViewportPadding - (top + height));
-      height += canGrowDown;
-    }
-
-    height = Math.min(height, viewportHeight - top - panelViewportPadding);
-    height = Math.min(height, totalContentHeight);
-    height = Math.max(120, height);
-
-    // When grown but content is shorter than viewport: anchor dropdown to bottom (gap above), dropup to top (gap below)
-    const availableViewport = viewportHeight - 2 * panelViewportPadding;
-    if ((grownRef.current || growUpOnlyRef.current || growDownOnlyRef.current) && height < availableViewport) {
-      top = placement.startsWith('top') ? panelViewportPadding : viewportHeight - panelViewportPadding - height;
-    }
+    const grownBox = growPanelBox(growRefs, {
+      pinnedTop,
+      pinnedHeight,
+      viewportHeight,
+      totalContentHeight,
+      isDropup: placement.startsWith('top'),
+    });
+    let { top } = grownBox;
+    const { height } = grownBox;
 
     const cachedOverlayStyle = overlayStyle.current;
 
@@ -831,7 +774,7 @@ const FloatingSelectCore = ({
       void dropdownElement.offsetHeight;
     }
 
-    if (!grownRef.current && !growUpOnlyRef.current && !growDownOnlyRef.current) {
+    if (!growRefs.grownRef.current && !growRefs.growUpOnlyRef.current && !growRefs.growDownOnlyRef.current) {
       const maxScrollTop = dropdownElement.scrollHeight - dropdownElement.clientHeight;
       if (selectedIndex >= 0) {
         // Row-over-trigger: row y (top + border + offsetTop − scroll) must
@@ -893,21 +836,6 @@ const FloatingSelectCore = ({
     [open, options, onValueChange],
   );
 
-  const click = useClick(panel.context, { event: 'mousedown', keyboardHandlers: false });
-  const dismiss = useDismiss(panel.context);
-  const role = useRole(panel.context, { role: 'listbox' });
-  const listNav = useListNavigation(panel.context, {
-    listRef: listItemsRef,
-    activeIndex: activeIndex ?? 0,
-    selectedIndex: selectedIndex >= 0 ? selectedIndex : undefined,
-    onNavigate: (index) => {
-      if (index !== null) {
-        setActiveIndex(index);
-      }
-    },
-    scrollItemIntoView: false,
-    focusItemOnHover: false,
-  });
   const typeahead = useTypeahead(panel.context, {
     listRef: listContentRef,
     onMatch,
@@ -918,13 +846,20 @@ const FloatingSelectCore = ({
     },
   });
 
-  const { getReferenceProps, getFloatingProps, getItemProps } = useInteractions([
-    click,
-    dismiss,
-    role,
-    listNav,
-    typeahead,
-  ]);
+  const { getReferenceProps, getFloatingProps, getItemProps } = useListboxInteractions(
+    panel.context,
+    {
+      listRef: listItemsRef,
+      activeIndex: activeIndex ?? 0,
+      selectedIndex: selectedIndex >= 0 ? selectedIndex : undefined,
+      onNavigate: (index) => {
+        if (index !== null) {
+          setActiveIndex(index);
+        }
+      },
+    },
+    [typeahead],
+  );
 
   useLayoutEffect(() => {
     if (open) {
@@ -980,20 +915,16 @@ const FloatingSelectCore = ({
         return;
       }
       if (multiple) {
-        const current = toValueArray(valueRef.current);
-        if (event?.shiftKey && lastSelectedIndexRef.current != null) {
-          const from = Math.min(lastSelectedIndexRef.current, index);
-          const to = Math.max(lastSelectedIndexRef.current, index);
-          const rangeValues = displayOptions.slice(from, to + 1).map((o) => o.value);
-          const merged = new Set([...current, ...rangeValues]);
-          onValueChange?.([...merged]);
-        } else {
-          const next = current.includes(option.value)
-            ? current.filter((v) => v !== option.value)
-            : [...current, option.value];
-          onValueChange?.(next);
-          lastSelectedIndexRef.current = index;
-        }
+        const { next, anchor } = toggleMultiValue({
+          current: toValueArray(valueRef.current),
+          rows: displayOptions,
+          index,
+          optionValue: option.value,
+          anchor: lastSelectedIndexRef.current,
+          shiftKey: event?.shiftKey === true,
+        });
+        onValueChange?.(next);
+        lastSelectedIndexRef.current = anchor;
       } else {
         onValueChange?.(option.value);
         setOpen(false);
@@ -1095,29 +1026,21 @@ const FloatingSelectCore = ({
         if (programmaticScrollRef.current > 0) {
           programmaticScrollRef.current -= 1;
         }
-        lastScrollTopRef.current = el.scrollTop;
+        growRefs.lastScrollTopRef.current = el.scrollTop;
         return;
       }
-      const arrowDir = arrowScrollDirRef.current;
-      if (arrowDir !== null) {
-        arrowScrollDirRef.current = null;
-        lastScrollTopRef.current = el.scrollTop;
-        if (arrowDir === 'down') {
-          growUpOnlyRef.current = true;
-        } else {
-          growDownOnlyRef.current = true;
-        }
+      if (consumeArrowScroll(arrowScrollDirRef, growRefs, el.scrollTop)) {
         repositionOverlay();
         return;
       }
-      const delta = el.scrollTop - lastScrollTopRef.current;
-      lastScrollTopRef.current = el.scrollTop;
+      const delta = el.scrollTop - growRefs.lastScrollTopRef.current;
+      growRefs.lastScrollTopRef.current = el.scrollTop;
       if (delta !== 0) {
-        grownRef.current = true;
+        growRefs.grownRef.current = true;
         repositionOverlay();
       }
     },
-    [updateArrows, repositionOverlay, initializingRef, arrowScrollDirRef],
+    [updateArrows, repositionOverlay, initializingRef, arrowScrollDirRef, growRefs],
   );
 
   const captureFocusProps = { onFocusCapture: onTriggerFocus };
@@ -1173,50 +1096,15 @@ const FloatingSelectCore = ({
         // Chromeless in cells.
         {...(inTableCell ? {} : { borderWidth: knobProps.borderRadius.borderWidth })}>
         <SyncKeyboardFocusToBox active={kbTrigger && !open} />
-        <View
-          flex={1}
-          // The Box owns the same horizontal inset as the option rows.
-          minWidth={0}
-          paddingVertical="$2"
-          justifyContent={chipAlign}
-          alignItems={chipAlign}>
-          {hasChips ? (
-            <View
-              flexDirection="row"
-              flexWrap="nowrap"
-              gap="$1.5"
-              alignItems="center"
-              maxHeight={getFieldHeight(knobProps.sizeToken, 1, hydrationTouch) * 0.75}
-              overflow="hidden"
-              overflowX="auto">
-              {selectedValues.map((v) => (
-                <Chip
-                  key={v}
-                  size={chipSizeForControl(knobProps.sizeToken)}
-                  color="gray"
-                  onDismiss={
-                    dismissible && !disabled
-                      ? () => {
-                          handleDismiss(v);
-                        }
-                      : undefined
-                  }>
-                  {getLabel(v)}
-                </Chip>
-              ))}
-            </View>
-          ) : (
-            <Text
-              {...knobProps.controlType}
-              fontFamily={knobProps.body.fontFamily}
-              fontWeight={knobProps.body.fontWeight}
-              color={selectedOption ? textColor : formCommonColors.muted}
-              numberOfLines={1}
-              userSelect="none">
-              {selectedOption?.label ?? placeholder}
-            </Text>
-          )}
-        </View>
+        <SelectValueSlot
+          knobProps={knobProps}
+          selectedValues={selectedValues}
+          getLabel={getLabel}
+          onDismiss={dismissible && !disabled ? handleDismiss : undefined}
+          selectedOption={selectedOption}
+          placeholder={placeholder}
+          noUserSelect
+        />
         <View
           flexShrink={0}
           alignSelf="center">
@@ -1369,7 +1257,6 @@ const NativeSelectCore = ({
   native,
   // oxlint-disable-next-line sonarjs/cognitive-complexity -- see the component-level note: three presentations of one selection state machine
 }: FloatingSelectCoreProps) => {
-  const hydrationTouch = useTouchSurface();
   const describedBy = useFieldDescribedBy();
   const fieldA11y = useFieldA11y();
   const inTableCell = useIsInTableCell();
@@ -1380,21 +1267,7 @@ const NativeSelectCore = ({
   const listboxId = `${id}-listbox`;
   const optionId = (index: number) => `${listboxId}-option-${index}`;
   const { kbTrigger, kbNav, setKbNav, onTriggerFocus, onTriggerBlur, onTriggerPointerDown } = useSelectKeyboardRing();
-
-  const labelCacheRef = useRef<Map<string, string>>(new Map());
-  for (const o of options) {
-    // oxlint-disable-next-line react/refs -- the label cache must absorb the current options in this same render so chips for values that left `options` keep their label
-    labelCacheRef.current.set(o.value, o.label);
-  }
-  const getLabel = useCallback((v: string) => labelCacheRef.current.get(v) ?? v, []);
-
-  const selectedValues = useMemo<string[]>(() => {
-    if (!multiple) {
-      return [];
-    }
-    // oxlint-disable-next-line react/refs -- getLabel reads the render-time label cache above
-    return toValueArray(value).toSorted((a, b) => getLabel(a).localeCompare(getLabel(b)));
-  }, [multiple, value, getLabel]);
+  const { getLabel, selectedValues, handleDismiss } = useSelectedValues({ options, value, multiple, onValueChange });
 
   const selectedOption = useMemo(
     () => (multiple ? undefined : options.find((o) => o.value === value)),
@@ -1406,17 +1279,6 @@ const NativeSelectCore = ({
     [multiple, selectedValues, value],
   );
 
-  const handleDismiss = useCallback(
-    (valueToRemove: string) => {
-      if (!multiple) {
-        return;
-      }
-      const next = toValueArray(value).filter((v) => v !== valueToRemove);
-      onValueChange?.(next);
-    },
-    [multiple, value, onValueChange],
-  );
-
   const displayOptions = useMemo(() => {
     if (!multiple) {
       return options;
@@ -1426,8 +1288,6 @@ const NativeSelectCore = ({
 
   const textColor = knobProps.textAccentColor;
   const markColor = useSelectedMarkColor();
-  const hasChips = multiple === true && selectedValues.length > 0;
-  const chipAlign = hasChips ? 'center' : 'flex-start';
   const sheetTransition = knobProps.transition ?? 'medium';
   const hasScrollableContent = displayOptions.length > 6;
 
@@ -1609,7 +1469,6 @@ const NativeSelectCore = ({
     </View>
   );
 
-  // oxlint-disable-next-line react/refs -- getLabel reads the render-time label cache
   const multipleText = selectedValues.length > 0 ? selectedValues.map(getLabel).join(', ') : placeholder;
   const triggerValueText = multiple ? multipleText : (selectedOption?.label ?? placeholder);
 
@@ -1744,50 +1603,14 @@ const NativeSelectCore = ({
             }
           }}>
           <SyncKeyboardFocusToBox active={kbTrigger && !open} />
-          <View
-            flex={1}
-            // The Box owns the same horizontal inset as the option rows.
-            minWidth={0}
-            paddingVertical="$2"
-            justifyContent={chipAlign}
-            alignItems={chipAlign}>
-            {hasChips ? (
-              <View
-                flexDirection="row"
-                flexWrap="nowrap"
-                gap="$1.5"
-                alignItems="center"
-                maxHeight={getFieldHeight(knobProps.sizeToken, 1, hydrationTouch) * 0.75}
-                overflow="hidden"
-                overflowX="auto">
-                {/* oxlint-disable-next-line react/refs -- getLabel reads the render-time label cache so chips keep labels for values that left `options` */}
-                {selectedValues.map((v) => (
-                  <Chip
-                    key={v}
-                    size={chipSizeForControl(knobProps.sizeToken)}
-                    color="gray"
-                    onDismiss={
-                      dismissible && !disabled
-                        ? () => {
-                            handleDismiss(v);
-                          }
-                        : undefined
-                    }>
-                    {getLabel(v)}
-                  </Chip>
-                ))}
-              </View>
-            ) : (
-              <Text
-                {...knobProps.controlType}
-                fontFamily={knobProps.body.fontFamily}
-                fontWeight={knobProps.body.fontWeight}
-                color={selectedOption ? textColor : formCommonColors.muted}
-                numberOfLines={1}>
-                {selectedOption?.label ?? placeholder}
-              </Text>
-            )}
-          </View>
+          <SelectValueSlot
+            knobProps={knobProps}
+            selectedValues={selectedValues}
+            getLabel={getLabel}
+            onDismiss={dismissible && !disabled ? handleDismiss : undefined}
+            selectedOption={selectedOption}
+            placeholder={placeholder}
+          />
           <View
             flexShrink={0}
             alignSelf="center">
@@ -1967,61 +1790,27 @@ export const Select = ({
     );
   };
 
-  if (resolvedForm == null || !hasText(name)) {
-    return (
-      <FieldLayout
-        id={id}
-        label={label}
-        labelProps={labelProps}
-        error={error}
-        helperText={helperText}
-        required={required}
-        size={sizeProp}
-        knobProps={knobProps}
-        // FieldLayout owns the dimWhole assembly dim (keepLabel pins
-        // the sibling label/helper readable) — it needs the disabled state.
-        disabled={disabled}
-        {...rest}>
-        <InputParts size={resolvedSize}>
-          {renderSelectContent(value ?? uncontrolledValue, isControlled ? undefined : setUncontrolledValue, onBlur)}
-        </InputParts>
-      </FieldLayout>
-    );
-  }
-
   return (
-    <Field
+    <ChoiceFieldShell
       form={resolvedForm}
       name={name}
       defaultValue={defaultValue}
-      validators={resolvedValidators}>
-      {(field) => {
-        const resolvedError = getFieldError(field, error);
-        return (
-          <FieldLayout
-            id={id}
-            label={label}
-            labelProps={labelProps}
-            error={resolvedError}
-            helperText={helperText}
-            required={required}
-            size={sizeProp}
-            knobProps={knobProps}
-            // See standalone branch — FieldLayout carries dimWhole.
-            disabled={disabled}
-            {...rest}>
-            <InputParts size={resolvedSize}>
-              {renderSelectContent(
-                field.state.value,
-                (val) => {
-                  field.handleChange(val);
-                },
-                mergeFieldHandler(field, 'handleBlur', onBlur),
-              )}
-            </InputParts>
-          </FieldLayout>
-        );
-      }}
-    </Field>
+      validators={resolvedValidators}
+      id={id}
+      label={label}
+      labelProps={labelProps}
+      error={error}
+      helperText={helperText}
+      required={required}
+      size={sizeProp}
+      knobProps={knobProps}
+      disabled={disabled}
+      onBlur={onBlur}
+      inputSize={resolvedSize}
+      standaloneValue={value ?? uncontrolledValue}
+      standaloneChange={isControlled ? undefined : setUncontrolledValue}
+      renderControl={renderSelectContent}
+      {...rest}
+    />
   );
 };

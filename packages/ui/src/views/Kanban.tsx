@@ -3,7 +3,6 @@ import {
   hairlineWidth,
   keyboardFocusRingProps,
   MIN_PRESS_TARGET,
-  radiusClassProps,
   useResolvedKnobs,
   ensureKeyboardModalityTracking,
   wasKeyboardFocus,
@@ -14,18 +13,19 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import React, { useCallback, useRef, useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ScrollView as RNScrollView } from 'react-native';
-import { AnimatePresence, ListItem, Text, View, XStack, YStack } from 'tamagui';
-import type { TamaguiElement, TransitionProp, YStackProps } from 'tamagui';
+import { AnimatePresence, Text, View, XStack, YStack } from 'tamagui';
+import type { TamaguiElement, TransitionProp } from 'tamagui';
 
 import { componentColors } from '../component-colors';
-import { AsyncBoundary, useAsyncCount } from '../layouts/AsyncBoundary';
+import { AsyncBoundary } from '../layouts/AsyncBoundary';
 import { EmptyState } from '../layouts/Page';
 import { ScrollView } from '../ScrollView';
 import { useTranslation } from '../shared/i18n';
 import { Card } from '../surfaces';
 
 import { isDomElement, useDomRefCallback, webOnlyProps } from './dom-interop';
-import { elementAt, isNonEmpty } from './guards';
+import { elementAt } from './guards';
+import { KanbanColumnHeader } from './kanban-column-header';
 import {
   autoScrollVelocity,
   describeCancel,
@@ -37,29 +37,18 @@ import {
   resolveDrop,
   siblingOffset,
 } from './kanban-dnd';
-import type {
-  KanbanAnnouncement,
-  KanbanBoardColumnSnapshot,
-  KanbanDropTarget,
-  KanbanMoveDirection,
-  RenderedCardMeasurement,
-} from './kanban-dnd';
+import type { KanbanAnnouncement, KanbanDropTarget, KanbanMoveDirection, RenderedCardMeasurement } from './kanban-dnd';
+import type { KanbanBaseProps, KanbanColumn } from './kanban-shared';
+import {
+  emitKanbanDrop,
+  kanbanBoardSnapshot,
+  kanbanBoardState,
+  useAutoScrollStop,
+  useKanbanBoardBasics,
+} from './kanban-shared';
+import { startLiftedPointerSession, useSettleWatch } from './lifted-drag-session';
 
-/**
- * A column definition for the Kanban board.
- *
- * @template T - The card item type
- */
-export interface KanbanColumn<T> {
-  /** Unique column identifier */
-  id: string;
-  /** Display title for the column header */
-  title: string;
-  /** Cards in this column */
-  items: T[];
-  /** Optional color for the column header */
-  color?: string;
-}
+export type { KanbanColumn } from './kanban-shared';
 
 /**
  * Configurable hotkey bindings for the Kanban component.
@@ -86,72 +75,13 @@ export interface KanbanHotkeys {
  *
  * @template T - The card item type
  */
-export interface KanbanProps<T> extends Omit<YStackProps, 'children'> {
-  /** Column definitions with their items */
-  columns: KanbanColumn<T>[];
-  /** Render function for each card */
-  renderCard: (item: T) => React.ReactNode;
-  /**
-   * Called when a card is moved between columns. `toIndex` is the insertion
-   * position inside the destination column (0-based).
-   */
-  onCardMove?: (item: T, fromColumn: string, toColumn: string, toIndex?: number) => void;
-  /**
-   * Called when a card is reordered inside its own column. Without this
-   * handler, same-column drops settle back to their origin.
-   */
-  onCardReorder?: (item: T, columnId: string, fromIndex: number, toIndex: number) => void;
-  /** Called when a card is selected via keyboard or click */
-  onCardSelect?: (item: T, columnId: string) => void;
-  /**
-   * Per-column actions (quick-add, column menu…) anchored in the column
-   * header after the count. Icon-only actions must carry their own
-   * accessible names — the board renders the slot as-is.
-   */
-  renderColumnActions?: (column: KanbanColumn<T>) => ReactNode;
-  /**
-   * Rendered after the last column inside the horizontal scroller — the
-   * anchored home for board-level affordances like "Add column" (never a
-   * detached toolbar strip).
-   */
-  boardEnd?: ReactNode;
-  /** Called when user scrolls near the bottom (infinite scroll) */
-  onLoadMore?: () => void;
-  /** Stable key extractor for virtualized cards (defaults to the item index) */
-  getItemKey?: (item: T, index: number) => string | number;
-  /** Human label for a card, used in screen-reader drag announcements */
-  getItemLabel?: (item: T) => string;
-  /** Whether more items are available */
-  hasMore?: boolean;
-  /** Whether data is loading */
-  isLoading?: boolean;
-  /**
-   * Failed board load. Wins over empty columns — never shows
-   * empty chrome; column count badges are suppressed.
-   */
-  error?: Error | ReactNode;
-  /** Retry handler for the default error UI. */
-  onRetry?: () => void;
-  /** Column width in pixels (default: 280) */
-  columnWidth?: number;
-  /** Minimum column height in pixels (default: 400) */
-  minColumnHeight?: number;
-  /** Estimated size of each card in pixels for virtualization (default: 80) */
-  estimateSize?: number;
-  /** Number of items to render outside visible area (default: 5) */
-  overscan?: number;
-  /** Message shown when a column has no items */
-  emptyColumnMessage?: string;
+export interface KanbanProps<T> extends KanbanBaseProps<T> {
   /** Configurable keyboard shortcut overrides */
   hotkeys?: KanbanHotkeys;
 }
 
 // ── Interaction constants (gesture recognition, not animation timing) ──
 
-/** Pixels of pointer travel before a press becomes a drag (clicks stay clicks below this). */
-const DRAG_THRESHOLD_PX = 4;
-/** Touch/pen hold before lift so vertical swipes still scroll the column. */
-const TOUCH_LONG_PRESS_MS = 200;
 /** Distance from a scroll edge where auto-scroll engages. */
 const AUTO_SCROLL_EDGE_PX = 48;
 /** Auto-scroll speed cap in px per frame; ramps with edge proximity. */
@@ -223,13 +153,6 @@ interface OverlayApi {
   setPointer: (x: number, y: number) => void;
 }
 
-/** Geometry per size-knob step: `$3` compact, `$5` roomy, anything else default. */
-const SIZE_STEPS = {
-  $3: { columnWidth: 240, minColumnHeight: 320, estimateSize: 64 },
-  $5: { columnWidth: 320, minColumnHeight: 480, estimateSize: 96 },
-  default: { columnWidth: 280, minColumnHeight: 400, estimateSize: 80 },
-} as const;
-
 type TranslateFn = ReturnType<typeof useTranslation>['t'];
 
 const kanbanAnnouncementText = (t: TranslateFn, a: KanbanAnnouncement): string => {
@@ -287,8 +210,6 @@ const KanbanColumnView = <T,>({
   const { knobProps } = useResolvedKnobs();
   const parentRef = useRef<HTMLElement | null>(null);
   const parentViewRef = useDomRefCallback(parentRef);
-  // Hide column counts when a parent AsyncBoundary is in error.
-  const itemCount = useAsyncCount(column.items.length);
 
   // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual's instance is stable and read fresh each render; no memoized child depends on its identity-unstable getters
   const virtualizer = useVirtualizer({
@@ -481,41 +402,9 @@ const KanbanColumnView = <T,>({
       {...knobProps.panelPadding}
       backgroundColor={isDropTarget || isActiveColumn ? componentColors.interactive.background : 'transparent'}
       data-kanban-column={column.id}>
-      <ListItem
-        title={column.title}
-        icon={
-          isNonEmpty(column.color) ? (
-            <YStack
-              {...radiusClassProps('R-PILL', 'Kanban column dot')}
-              width={8}
-              height={8}
-              borderRadius={4}
-              backgroundColor={column.color}
-              data-kanban-column-dot
-            />
-          ) : undefined
-        }
-        iconAfter={
-          itemCount !== undefined || renderColumnActions ? (
-            <XStack
-              alignItems="center"
-              {...knobProps.gap}>
-              {itemCount !== undefined && (
-                <Text
-                  color={knobProps.textAccentColor}
-                  {...knobProps.label}
-                  {...knobProps.textWeight}
-                  data-async-count>
-                  {itemCount}
-                </Text>
-              )}
-              {renderColumnActions?.(column)}
-            </XStack>
-          ) : undefined
-        }
-        size={knobProps.sizeToken}
-        borderBottomWidth={hairlineWidth}
-        borderBottomColor="$borderColor"
+      <KanbanColumnHeader
+        column={column}
+        renderColumnActions={renderColumnActions}
       />
 
       {/* Cards container — always rendered so empty columns stay drop targets. */}
@@ -862,14 +751,12 @@ export const Kanban = <T,>({
   hotkeys: hotkeyOverrides,
   ...stackProps
 }: KanbanProps<T>) => {
-  const { t } = useTranslation();
-  const emptyColumnMessage = emptyColumnMessageProp ?? t('No items');
-  const { knobProps } = useResolvedKnobs();
-  const sz = knobProps.sizeToken;
-  const steps = SIZE_STEPS[sz === '$3' || sz === '$5' ? sz : 'default'];
-  const columnWidth = columnWidthProp ?? steps.columnWidth;
-  const minColumnHeight = minColumnHeightProp ?? steps.minColumnHeight;
-  const estimateSize = estimateSizeProp ?? steps.estimateSize;
+  const { t, knobProps, emptyColumnMessage, columnWidth, minColumnHeight, estimateSize } = useKanbanBoardBasics({
+    columnWidth: columnWidthProp,
+    minColumnHeight: minColumnHeightProp,
+    estimateSize: estimateSizeProp,
+    emptyColumnMessage: emptyColumnMessageProp,
+  });
   const kanbanId = useId();
   const containerRef = useRef<HTMLElement | null>(null);
   const containerViewRef = useDomRefCallback(containerRef);
@@ -892,6 +779,9 @@ export const Kanban = <T,>({
   // ── Drag state ──────────────────────────────────────────────
   const [drag, setDrag] = useState<DragSession<T> | null>(null);
   const [settle, setSettle] = useState<SettleSession<T> | null>(null);
+  const clearSettle = useCallback(() => {
+    setSettle(null);
+  }, []);
   const [announcement, setAnnouncement] = useState('');
   const dragRef = useRef<DragSession<T> | null>(null);
   // oxlint-disable-next-line react/refs -- latest-value ref: handlers must see the committed drag state in the same render pass, never one commit behind
@@ -903,7 +793,7 @@ export const Kanban = <T,>({
   const hoverColumnRef = useRef<string | null>(null);
   const suppressClickRef = useRef(false);
   const sessionCleanupRef = useRef<(() => void) | null>(null);
-  const autoScrollRafRef = useRef<number | null>(null);
+  const { autoScrollRafRef, stopAutoScroll } = useAutoScrollStop();
 
   useEffect(() => () => sessionCleanupRef.current?.(), []);
 
@@ -915,10 +805,7 @@ export const Kanban = <T,>({
     }
   }, []);
 
-  const board = useMemo(
-    (): KanbanBoardColumnSnapshot[] => columns.map((c) => ({ id: c.id, title: c.title, count: c.items.length })),
-    [columns],
-  );
+  const board = useMemo(() => kanbanBoardSnapshot(columns), [columns]);
 
   const announce = useCallback(
     (a: KanbanAnnouncement) => {
@@ -1002,13 +889,6 @@ export const Kanban = <T,>({
 
   // ── Auto-scroll (velocity ramps with edge proximity) ────────
 
-  const stopAutoScroll = useCallback(() => {
-    if (autoScrollRafRef.current != null) {
-      cancelAnimationFrame(autoScrollRafRef.current);
-    }
-    autoScrollRafRef.current = null;
-  }, []);
-
   const startAutoScroll = useCallback(() => {
     stopAutoScroll();
     const tick = () => {
@@ -1061,7 +941,7 @@ export const Kanban = <T,>({
       autoScrollRafRef.current = requestAnimationFrame(tick);
     };
     autoScrollRafRef.current = requestAnimationFrame(tick);
-  }, [getBoardScrollEl, hitTest, stopAutoScroll]);
+  }, [autoScrollRafRef, getBoardScrollEl, hitTest, stopAutoScroll]);
 
   // ── Drop / cancel ───────────────────────────────────────────
 
@@ -1096,11 +976,7 @@ export const Kanban = <T,>({
 
       if (canCommit) {
         announce(describeDragState('drop', session, board, session.itemLabel));
-        if (crossColumn) {
-          onCardMove?.(session.item, resolved.from.columnId, resolved.to.columnId, resolved.to.index);
-        } else {
-          onCardReorder?.(session.item, resolved.from.columnId, resolved.from.index, resolved.to.index);
-        }
+        emitKanbanDrop(session.item, resolved, { onCardMove, onCardReorder });
       } else {
         announce(describeCancel(session, board, session.itemLabel));
       }
@@ -1108,41 +984,7 @@ export const Kanban = <T,>({
     [announce, board, gapRectInBoard, onCardMove, onCardReorder, stopAutoScroll],
   );
 
-  // Settle completion: watch the overlay transform until it stops changing
-  // (mechanical spring-rest detection — no timing constants). With
-  // animation=none the position lands in one frame and this exits immediately.
-  useEffect(() => {
-    let raf = 0;
-    if (settle) {
-      const el = containerRef.current?.querySelector<HTMLElement>('[data-kanban-overlay]');
-      if (!el || typeof requestAnimationFrame === 'undefined') {
-        setSettle(null);
-      } else {
-        let last: string | null = null;
-        let stableFrames = 0;
-        const check = () => {
-          const current = getComputedStyle(el).transform;
-          if (current === last) {
-            stableFrames += 1;
-          } else {
-            stableFrames = 0;
-            last = current;
-          }
-          if (stableFrames >= 3) {
-            setSettle(null);
-            return;
-          }
-          raf = requestAnimationFrame(check);
-        };
-        raf = requestAnimationFrame(check);
-      }
-    }
-    return () => {
-      if (raf !== 0) {
-        cancelAnimationFrame(raf);
-      }
-    };
-  }, [settle]);
+  useSettleWatch(settle !== null, clearSettle, containerRef, '[data-kanban-overlay]');
 
   // ── Pointer drag session ────────────────────────────────────
 
@@ -1202,145 +1044,33 @@ export const Kanban = <T,>({
       const startX = e.clientX;
       const startY = e.clientY;
       const pointerType = e.pointerType ?? 'mouse';
-      let lifted = false;
-      let longPressTimer: ReturnType<typeof setTimeout> | null = null;
-      let prevUserSelect = '';
-      let prevCursor = '';
-
-      const lift = (x: number, y: number) => {
-        if (lifted) {
-          return;
-        }
-        lifted = beginDrag(item, columnId, index, cardEl, x, y);
-        if (!lifted) {
-          return;
-        }
-        prevUserSelect = document.body.style.userSelect;
-        document.body.style.userSelect = 'none';
-        prevCursor = document.documentElement.style.cursor;
-        document.documentElement.style.cursor = 'grabbing';
-      };
-
-      // oxlint-disable eslint/no-use-before-define -- the session handlers reference one another (teardown detaches what onMove/onUp/onCancel call); none runs before all are defined
-      const teardown = () => {
-        if (longPressTimer != null) {
-          clearTimeout(longPressTimer);
-        }
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-        window.removeEventListener('pointercancel', onCancel);
-        window.removeEventListener('keydown', onKey, true);
-        window.removeEventListener('touchmove', onTouchMove);
-        window.removeEventListener('contextmenu', onContextMenu, true);
-        sessionCleanupRef.current = null;
-        if (lifted) {
-          document.body.style.userSelect = prevUserSelect;
-          document.documentElement.style.cursor = prevCursor;
-          suppressClickRef.current = true;
-          setTimeout(() => {
-            suppressClickRef.current = false;
-          }, 0);
-        }
-      };
-
-      const onMove = (me: PointerEvent) => {
-        pointerRef.current = { x: me.clientX, y: me.clientY };
-        if (!lifted) {
-          const traveled = Math.hypot(me.clientX - startX, me.clientY - startY);
-          if (pointerType === 'mouse') {
-            if (traveled >= DRAG_THRESHOLD_PX) {
-              lift(me.clientX, me.clientY);
-            }
-          } else if (traveled >= DRAG_THRESHOLD_PX) {
-            // Finger moved before the hold elapsed — this is a scroll, not a drag.
-            teardown();
-          }
-          if (!lifted) {
+      startLiftedPointerSession({
+        pointerType,
+        startX,
+        startY,
+        pointerRef,
+        suppressClickRef,
+        sessionCleanupRef,
+        beginLift: (x, y) => beginDrag(item, columnId, index, cardEl, x, y),
+        onDragMove: (me) => {
+          const containerRect = containerRef.current?.getBoundingClientRect();
+          overlayApiRef.current?.setPointer(
+            me.clientX - (containerRect?.left ?? 0) - grabOffsetRef.current.x,
+            me.clientY - (containerRect?.top ?? 0) - grabOffsetRef.current.y,
+          );
+          const session = dragRef.current;
+          if (!session) {
             return;
           }
-        }
-        const containerRect = containerRef.current?.getBoundingClientRect();
-        overlayApiRef.current?.setPointer(
-          me.clientX - (containerRect?.left ?? 0) - grabOffsetRef.current.x,
-          me.clientY - (containerRect?.top ?? 0) - grabOffsetRef.current.y,
-        );
-        const session = dragRef.current;
-        if (!session) {
-          return;
-        }
-        const target = hitTest(me.clientX, me.clientY, session);
-        setDrag((prev) =>
-          prev && (prev.target.columnId !== target.columnId || prev.target.index !== target.index)
-            ? { ...prev, target }
-            : prev,
-        );
-      };
-
-      const onUp = () => {
-        const wasLifted = lifted;
-        teardown();
-        if (wasLifted) {
-          endDrag(true);
-        }
-      };
-
-      const onCancel = () => {
-        const wasLifted = lifted;
-        teardown();
-        if (wasLifted) {
-          endDrag(false);
-        }
-      };
-
-      const onKey = (ke: KeyboardEvent) => {
-        if (ke.key !== 'Escape') {
-          return;
-        }
-        ke.stopPropagation();
-        const wasLifted = lifted;
-        teardown();
-        if (wasLifted) {
-          endDrag(false);
-        }
-      };
-
-      // While lifted, claim touch moves so the page/column does not scroll
-      // out from under the drag (registered non-passive on purpose).
-      const onTouchMove = (te: TouchEvent) => {
-        if (lifted) {
-          te.preventDefault();
-        }
-      };
-      const onContextMenu = (ce: Event) => {
-        if (lifted || longPressTimer != null) {
-          ce.preventDefault();
-        }
-      };
-
-      // oxlint-enable eslint/no-use-before-define
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
-      window.addEventListener('pointercancel', onCancel);
-      window.addEventListener('keydown', onKey, true);
-      // oxlint-disable-next-line github/require-passive-events -- non-passive on purpose: preventDefault must stop the page scrolling out from under a lifted drag
-      window.addEventListener('touchmove', onTouchMove, { passive: false });
-      window.addEventListener('contextmenu', onContextMenu, true);
-      sessionCleanupRef.current = () => {
-        const wasLifted = lifted;
-        teardown();
-        if (wasLifted) {
-          endDrag(false);
-        }
-      };
-
-      if (pointerType !== 'mouse') {
-        longPressTimer = setTimeout(() => {
-          longPressTimer = null;
-          const p = pointerRef.current;
-          lift(p.x || startX, p.y || startY);
-        }, TOUCH_LONG_PRESS_MS);
-        pointerRef.current = { x: startX, y: startY };
-      }
+          const target = hitTest(me.clientX, me.clientY, session);
+          setDrag((prev) =>
+            prev && (prev.target.columnId !== target.columnId || prev.target.index !== target.index)
+              ? { ...prev, target }
+              : prev,
+          );
+        },
+        endDrag,
+      });
     },
     [beginDrag, canDrag, endDrag, hitTest],
   );
@@ -1436,18 +1166,34 @@ export const Kanban = <T,>({
 
   const hotkeyOpts = { target: containerRef };
 
+  /** Move column focus, then clamp the focused card into the new column. */
+  const moveColumnFocus = (pickColumn: (prev: number) => number) => {
+    setFocusedCol((prev) => {
+      const next = pickColumn(prev);
+      const colItems = columns[next]?.items ?? [];
+      setFocusedCard((cardIdx) => (cardIdx < 0 ? 0 : Math.min(cardIdx, colItems.length - 1)));
+      return next;
+    });
+  };
+
+  /** Move card focus within the focused column (first press lands on the first card). */
+  const moveCardFocus = (pickCard: (prev: number, count: number) => number) => {
+    if (focusedCol < 0) {
+      setFocusedCol(0);
+      setFocusedCard(0);
+      return;
+    }
+    const colItems = columns[focusedCol]?.items ?? [];
+    setFocusedCard((prev) => pickCard(prev, colItems.length));
+  };
+
   useHotkey(
     hotkeyOverrides?.nextColumn ?? 'ArrowRight',
     () => {
       if (moveKeyboardDrag('right')) {
         return;
       }
-      setFocusedCol((prev) => {
-        const next = prev < 0 ? 0 : Math.min(prev + 1, columns.length - 1);
-        const colItems = columns[next]?.items ?? [];
-        setFocusedCard((cardIdx) => (cardIdx < 0 ? 0 : Math.min(cardIdx, colItems.length - 1)));
-        return next;
-      });
+      moveColumnFocus((prev) => (prev < 0 ? 0 : Math.min(prev + 1, columns.length - 1)));
     },
     hotkeyOpts,
   );
@@ -1458,12 +1204,7 @@ export const Kanban = <T,>({
       if (moveKeyboardDrag('left')) {
         return;
       }
-      setFocusedCol((prev) => {
-        const next = prev < 0 ? columns.length - 1 : Math.max(prev - 1, 0);
-        const colItems = columns[next]?.items ?? [];
-        setFocusedCard((cardIdx) => (cardIdx < 0 ? 0 : Math.min(cardIdx, colItems.length - 1)));
-        return next;
-      });
+      moveColumnFocus((prev) => (prev < 0 ? columns.length - 1 : Math.max(prev - 1, 0)));
     },
     hotkeyOpts,
   );
@@ -1474,13 +1215,7 @@ export const Kanban = <T,>({
       if (moveKeyboardDrag('down')) {
         return;
       }
-      if (focusedCol < 0) {
-        setFocusedCol(0);
-        setFocusedCard(0);
-        return;
-      }
-      const colItems = columns[focusedCol]?.items ?? [];
-      setFocusedCard((prev) => (prev < 0 ? 0 : Math.min(prev + 1, colItems.length - 1)));
+      moveCardFocus((prev, count) => (prev < 0 ? 0 : Math.min(prev + 1, count - 1)));
     },
     hotkeyOpts,
   );
@@ -1491,13 +1226,7 @@ export const Kanban = <T,>({
       if (moveKeyboardDrag('up')) {
         return;
       }
-      if (focusedCol < 0) {
-        setFocusedCol(0);
-        setFocusedCard(0);
-        return;
-      }
-      const colItems = columns[focusedCol]?.items ?? [];
-      setFocusedCard((prev) => (prev < 0 ? colItems.length - 1 : Math.max(prev - 1, 0)));
+      moveCardFocus((prev, count) => (prev < 0 ? count - 1 : Math.max(prev - 1, 0)));
     },
     hotkeyOpts,
   );
@@ -1542,9 +1271,7 @@ export const Kanban = <T,>({
     hotkeyOpts,
   );
 
-  const hasError = Boolean(error);
-  const boardLoading = !hasError && isLoading && columns.every((c) => c.items.length === 0);
-  const boardEmpty = !hasError && columns.length === 0;
+  const { boardLoading, boardEmpty } = kanbanBoardState(columns, error, isLoading);
 
   const dragContext: KanbanDragRenderContext | null = drag
     ? {

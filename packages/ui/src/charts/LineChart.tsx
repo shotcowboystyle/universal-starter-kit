@@ -2,12 +2,13 @@ import type { YStackProps } from 'tamagui';
 
 import { useTranslation } from '../shared/i18n';
 
-import { chartDatumText, describeChart, describeDatum } from './accessibility';
-import { XAxis, YAxis } from './Axis';
+import { chartDatumText, describeChart } from './accessibility';
+import { YAxis } from './Axis';
+import { CategoryXAxis } from './CategoryXAxis';
 import { ChartDataFrame } from './ChartDataView';
 import { ChartSurface } from './ChartSurface';
-import { computeCartesianPlot, thinCategories } from './compose-chart';
-import { createLinearScale, createPointScale, formatChartValue, getLinearTicks, valueDomain } from './math';
+import { datumEventProps, resolveCartesianPlot } from './compose-chart';
+import { createLinearScale, createPointScale, formatChartValue, valueDomain } from './math';
 import { AreaSeries, LineSeries } from './series';
 import type { ChartCurve, ChartDatum, ChartDatumEvents } from './types';
 import { useChartTheme } from './use-chart-theme';
@@ -82,7 +83,7 @@ export const LineChart = ({
       data,
       formatValue: valueFormatter,
     });
-  const interactive = onDatumPress !== undefined || onDatumHoverIn !== undefined || onDatumHoverOut !== undefined;
+  const datumProps = datumEventProps({ onDatumPress, onDatumHoverIn, onDatumHoverOut }, valueFormatter);
 
   return (
     <ChartDataFrame
@@ -104,15 +105,17 @@ export const LineChart = ({
         {...stackProps}>
         {(size) => {
           const domain = valueDomain(data.map((datum) => datum.value));
-          const marginScale = createLinearScale({ domain, range: [0, 1] });
-          const tickValues = getLinearTicks(marginScale, yTicks);
-          const plot = computeCartesianPlot(size, {
+          const plot = resolveCartesianPlot({
+            size,
+            domain,
+            yTicks,
             showXAxis,
             showYAxis,
-            yTickLabels: tickValues.map((value) => format(value)),
+            format,
             fontSize: labelFontSize,
+            count: data.length,
           });
-          if (plot.width <= 0 || plot.height <= 0 || data.length === 0) {
+          if (!plot) {
             return null;
           }
           const xScale = createPointScale({
@@ -157,20 +160,13 @@ export const LineChart = ({
                 curve={curve}
                 showPoints={showPoints}
                 bounds={size}
-                onDatumPress={onDatumPress}
-                onDatumHoverIn={onDatumHoverIn}
-                onDatumHoverOut={onDatumHoverOut}
-                datumLabel={interactive ? (datum) => describeDatum({ datum, formatValue: valueFormatter }) : undefined}
+                {...datumProps}
               />
               {showXAxis ? (
-                <XAxis
+                <CategoryXAxis
                   plot={plot}
                   scale={xScale}
-                  tickValues={thinCategories(
-                    data.map((datum) => datum.label),
-                    plot.width,
-                    labelFontSize,
-                  )}
+                  data={data}
                 />
               ) : null}
             </>

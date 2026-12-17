@@ -132,8 +132,15 @@ export const isEmptyImage = (opts: {
 
 const initialStatus = (hasSource: boolean): ImageStatus => (hasSource ? 'loading' : 'error');
 
-/** Load status that resets whenever the source (or its presence) changes. */
-export const useImageStatus = (hasSource: boolean, resolvedSrc: string | undefined) => {
+/**
+ * Load status that resets whenever the source (or its presence) changes, plus
+ * the load/error handlers that record it before forwarding to the caller.
+ */
+export const useImageStatus = (
+  hasSource: boolean,
+  resolvedSrc: string | undefined,
+  { onLoad, onError }: Pick<ImageProps, 'onLoad' | 'onError'>,
+) => {
   const sourceKey = `${hasSource}|${resolvedSrc ?? ''}`;
   const [state, setState] = useState({ sourceKey, status: initialStatus(hasSource) });
   const status = state.sourceKey === sourceKey ? state.status : initialStatus(hasSource);
@@ -143,7 +150,21 @@ export const useImageStatus = (hasSource: boolean, resolvedSrc: string | undefin
     },
     [sourceKey],
   );
-  return [status, setStatus] as const;
+  const handleLoad = useCallback(
+    (event?: Parameters<NonNullable<ImageProps['onLoad']>>[0]) => {
+      setStatus('loaded');
+      onLoad?.(event);
+    },
+    [onLoad, setStatus],
+  );
+  const handleError = useCallback(
+    (error: Parameters<NonNullable<ImageProps['onError']>>[0]) => {
+      setStatus('error');
+      onError?.(error);
+    },
+    [onError, setStatus],
+  );
+  return { status, handleLoad, handleError };
 };
 
 export const mediaFillProps = (opts: {

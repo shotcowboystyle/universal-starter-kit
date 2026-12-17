@@ -23,7 +23,7 @@
   },
   "scripts": {
     "build": "tsgo --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --coverage"
   },
   "dependencies": {
     "@tamagui/constants": "catalog:"

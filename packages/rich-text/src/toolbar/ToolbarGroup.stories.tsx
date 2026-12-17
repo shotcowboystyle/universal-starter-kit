@@ -16,7 +16,8 @@ import { XStack } from 'tamagui';
 import { RichEditorContext } from '../context';
 import { ToolbarFrame } from '../styled';
 
-import { BoldIcon, ItalicIcon, RedoIcon, StrikeIcon, UndoIcon } from './icons';
+import { BoldIcon, RedoIcon, StrikeIcon, UndoIcon } from './icons';
+import { BoldItalicButtons } from './toolbar-story-parts';
 import { ToolbarButton } from './ToolbarButton';
 import { ToolbarGroup } from './ToolbarGroup';
 
@@ -46,17 +47,7 @@ const HistoryButtons = () => (
 /** A formatting cluster: the group that follows history in the real toolbar. */
 const FormattingButtons = () => (
   <>
-    <ToolbarButton
-      active
-      onPress={() => action('onPress')('Bold')}
-      aria-label="Bold">
-      <BoldIcon>B</BoldIcon>
-    </ToolbarButton>
-    <ToolbarButton
-      onPress={() => action('onPress')('Italic')}
-      aria-label="Italic">
-      <ItalicIcon>I</ItalicIcon>
-    </ToolbarButton>
+    <BoldItalicButtons />
     <ToolbarButton
       onPress={() => action('onPress')('Strikethrough')}
       aria-label="Strikethrough">

@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
 // TentapEditor
 // ===========================================================================
 
-export interface TentapEditorProps extends RichEditorProps {
+export interface TentapEditorProps extends Omit<RichEditorProps, 'hasError'> {
   /** Fill the available space (fullscreen modal) instead of using minHeight */
   fill?: boolean;
   /** CSS font-family string for body text (resolved from knobs by RichEditor) */
@@ -251,7 +251,6 @@ export const TentapEditor = forwardRef(
       fill = false,
       bodyFontFamily,
       headingFontFamily,
-      hasError: _hasError,
     }: TentapEditorProps,
     ref: ForwardedRef<RichEditorRef>,
   ) => {

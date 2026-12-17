@@ -1,4 +1,4 @@
-import { Preset, Surface, useResolvedKnobs } from '@repo/theme';
+import { Surface, useResolvedKnobs } from '@repo/theme';
 import type { ReactNode } from 'react';
 import { forwardRef, useEffect, useLayoutEffect, useRef } from 'react';
 import { AlertDialog, Dialog, isWeb, Popover, Sheet, useDialogContext, View } from 'tamagui';
@@ -11,6 +11,7 @@ import type {
 
 import { DialogRegionContext } from './dialog-region-context';
 import type { DialogRegionContextValue } from './dialog-region-context';
+import { NestedScale } from './NestedScale';
 
 export { Card, CardFooter, CardHeader } from './Card';
 export type { CardFooterProps, CardHeaderProps, CardProps, SurfaceTier } from './Card';
@@ -29,19 +30,6 @@ export type { CardFooterProps, CardHeaderProps, CardProps, SurfaceTier } from '.
  * package export; the unthemed originals stay reachable via the
  * `tamagui` import path.
  */
-
-// ── Nested scale ─────────────────────────────────────────────────────────
-// Polaris / Primer: the deeper a surface nests, the tighter its padding
-// and control chrome. Compact density steps size+space down one level.
-// Never wrap `density: "comfortable"` inside a compact ancestor — that
-// would step nested controls UP.
-
-const NestedScale = ({ density, children }: { density: string; children: ReactNode }): ReactNode => {
-  if (density === 'compact') {
-    return children;
-  }
-  return <Preset overrides={{ density: 'compact' }}>{children}</Preset>;
-};
 
 // ── Overlay frame focus ──────────────────────────────────────────────────
 // Radix Dialog.Content / Primer Dialog are tabIndex=-1 and auto-focused on
@@ -437,10 +425,6 @@ export const Panel = forwardRef<TamaguiElement, ViewProps & { children?: ReactNo
 // The Knob prefix was a tautology (every house component is knob driven).
 // These aliases keep old imports working; a later sweep removes them.
 
-/** @deprecated Use `CardProps` instead. */
-export type { CardProps as KnobCardProps } from './Card';
-/** @deprecated Use `Card` instead. */
-export { Card as KnobCard } from './Card';
 /** @deprecated Use `DialogContent` instead. */
 export const KnobDialogContent = DialogContent;
 /** @deprecated Use `PopoverContent` instead. */

@@ -56,6 +56,22 @@ const BasicStory = () => {
   );
 };
 
+const ClosingItems = ({ items, onSelect }: { items: string[]; onSelect: () => void }) => (
+  <YStack>
+    {items.map((item) => (
+      <View
+        key={item}
+        paddingHorizontal="$3"
+        paddingVertical="$2.5"
+        hoverStyle={{ backgroundColor: '$backgroundHover' }}
+        cursor="pointer"
+        onPress={onSelect}>
+        <Text>{item}</Text>
+      </View>
+    ))}
+  </YStack>
+);
+
 const ScrollableContentStory = () => {
   const [open, setOpen] = useState(false);
   const items = Array.from({ length: 50 }, (_, i) => `Item ${i + 1}`);
@@ -72,21 +88,12 @@ const ScrollableContentStory = () => {
         onOpenChange={setOpen}
         scrollable
         trigger={<Button>{open ? 'Scrollable panel open' : 'Click for scrollable panel'}</Button>}>
-        <YStack>
-          {items.map((item) => (
-            <View
-              key={item}
-              paddingHorizontal="$3"
-              paddingVertical="$2.5"
-              hoverStyle={{ backgroundColor: '$backgroundHover' }}
-              cursor="pointer"
-              onPress={() => {
-                setOpen(false);
-              }}>
-              <Text>{item}</Text>
-            </View>
-          ))}
-        </YStack>
+        <ClosingItems
+          items={items}
+          onSelect={() => {
+            setOpen(false);
+          }}
+        />
       </FloatingPanel>
     </YStack>
   );
@@ -130,21 +137,12 @@ const FillSizingStory = () => {
         scrollable
         sizing="fill"
         trigger={<Button>{open ? 'Fill panel open' : 'Click for fill-sized panel'}</Button>}>
-        <YStack>
-          {items.map((item) => (
-            <View
-              key={item}
-              paddingHorizontal="$3"
-              paddingVertical="$2.5"
-              hoverStyle={{ backgroundColor: '$backgroundHover' }}
-              cursor="pointer"
-              onPress={() => {
-                setOpen(false);
-              }}>
-              <Text>{item}</Text>
-            </View>
-          ))}
-        </YStack>
+        <ClosingItems
+          items={items}
+          onSelect={() => {
+            setOpen(false);
+          }}
+        />
       </FloatingPanel>
     </YStack>
   );

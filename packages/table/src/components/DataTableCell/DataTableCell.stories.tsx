@@ -18,6 +18,7 @@ import { fn } from 'storybook/test';
 import { Text, View, XStack, YStack } from 'tamagui';
 
 import type { DataTableCellRenderContext, DataTableField, DataTableFieldProps } from '../../types';
+import { formatOptions, priorityOptions } from '../story-fixtures/field-options';
 
 import { DataTableCell } from './index';
 
@@ -199,18 +200,6 @@ const statusOptions = [
   { label: 'Failed', value: 'failed' },
   { label: 'Paused', value: 'paused' },
   { label: 'Archived', value: 'archived' },
-];
-
-const priorityOptions = [
-  { label: 'Low', value: 'low' },
-  { label: 'Medium', value: 'medium' },
-  { label: 'High', value: 'high' },
-];
-
-const formatOptions = [
-  { label: 'Bold', value: 'bold' },
-  { label: 'Italic', value: 'italic' },
-  { label: 'Underline', value: 'underline' },
 ];
 
 const mentionUsers = [

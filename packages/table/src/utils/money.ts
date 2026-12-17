@@ -87,21 +87,19 @@ export const isMoneyString = (raw: unknown): raw is string => {
   return !!match && !(match.groups?.whole === '' && (match.groups.fraction ?? '') === '');
 };
 
-/** `a + b`, exact, at the wider of the two scales. Amounts only — see the mixed-currency rule. */
-export const addMoney = (a: string, b: string): string => {
+/** Combine two amounts exactly, at the wider of the two scales. */
+const combineMoney = (a: string, b: string, op: (x: bigint, y: bigint) => bigint): string => {
   const x = scaleMoney(a);
   const y = scaleMoney(b);
   const scale = Math.max(x.scale, y.scale);
-  return renderScaled(atScale(x, scale) + atScale(y, scale), scale);
+  return renderScaled(op(atScale(x, scale), atScale(y, scale)), scale);
 };
 
+/** `a + b`, exact, at the wider of the two scales. Amounts only — see the mixed-currency rule. */
+export const addMoney = (a: string, b: string): string => combineMoney(a, b, (x, y) => x + y);
+
 /** `a - b`, exact, at the wider of the two scales. */
-export const subtractMoney = (a: string, b: string): string => {
-  const x = scaleMoney(a);
-  const y = scaleMoney(b);
-  const scale = Math.max(x.scale, y.scale);
-  return renderScaled(atScale(x, scale) - atScale(y, scale), scale);
-};
+export const subtractMoney = (a: string, b: string): string => combineMoney(a, b, (x, y) => x - y);
 
 /**
  * Exact sum of decimal strings, at the widest scale present. `[]` sums to

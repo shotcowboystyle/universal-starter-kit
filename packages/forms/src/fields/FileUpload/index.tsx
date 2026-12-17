@@ -12,6 +12,8 @@ import { Field, FieldLayout } from '../../FieldLayout';
 import type { FormFieldProps } from '../../FieldLayout';
 import { formCommonColors, formDropzoneColors, formInputColors } from '../../shared/color-ramps';
 import { t } from '../../shared/t';
+import { useDragDepth } from '../../shared/use-drag-depth';
+import { useKeyActivation } from '../../shared/use-key-activation';
 import {
   clampRadiusForLargeComponent,
   getFieldError,
@@ -303,7 +305,7 @@ export const FileUpload = <
 
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [transfers, setTransfers] = useState<TransferItem[]>([]);
-  const [isDragOver, setIsDragOver] = useState(false);
+  const { isDragOver, setIsDragOver, handleDragEnter, handleDragLeave, resetDrag } = useDragDepth(dragDrop);
   const [validationError, setValidationError] = useState<string | undefined>();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const zoneCleanupRef = useRef<(() => void) | null>(null);
@@ -589,20 +591,6 @@ export const FileUpload = <
     [onFileRemove, revokePreviewUrl, syncFieldValue],
   );
 
-  // Depth counter so dragenter/dragleave pairs from nested children don't cancel the highlight
-  const dragDepthRef = useRef(0);
-
-  const handleDragEnter = useCallback(
-    (e: DragEvent) => {
-      e.preventDefault();
-      if (dragDrop) {
-        dragDepthRef.current += 1;
-        setIsDragOver(true);
-      }
-    },
-    [dragDrop],
-  );
-
   const handleDragOver = useCallback(
     (e: DragEvent) => {
       e.preventDefault();
@@ -610,27 +598,18 @@ export const FileUpload = <
         setIsDragOver(true);
       }
     },
-    [dragDrop],
+    [dragDrop, setIsDragOver],
   );
-
-  const handleDragLeave = useCallback((e: DragEvent) => {
-    e.preventDefault();
-    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
-    if (dragDepthRef.current === 0) {
-      setIsDragOver(false);
-    }
-  }, []);
 
   const handleDrop = useCallback(
     (e: DragEvent, onValueChange?: (nextValue: TData) => void) => {
       e.preventDefault();
-      dragDepthRef.current = 0;
-      setIsDragOver(false);
+      resetDrag();
       if (dragDrop && e.dataTransfer.files != null) {
         handleFileSelect(e.dataTransfer.files, onValueChange, e.dataTransfer.files);
       }
     },
-    [dragDrop, handleFileSelect],
+    [dragDrop, handleFileSelect, resetDrag],
   );
 
   const openFileDialog = useCallback(() => {
@@ -698,23 +677,7 @@ export const FileUpload = <
     [isInteractiveChild, openFileDialog],
   );
 
-  const handleZoneKeyDown = useCallback(
-    (e: {
-      target: EventTarget | null;
-      currentTarget: EventTarget | null;
-      key?: string;
-      preventDefault?: () => void;
-    }) => {
-      if (e.target !== e.currentTarget) {
-        return;
-      }
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault?.();
-        openFileDialog();
-      }
-    },
-    [openFileDialog],
-  );
+  const handleZoneKeyDown = useKeyActivation(openFileDialog);
 
   const paintZoneRing = useCallback(() => {
     if (lastZoneInputWasKeyboardRef.current || wasKeyboardFocus()) {

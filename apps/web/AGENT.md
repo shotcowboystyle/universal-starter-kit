@@ -6,7 +6,7 @@ Next.js 16 App Router application — a kanban project manager with drag-and-dro
 
 ## Key Files and Structure
 
-```
+```text
 apps/web/
 ├── src/
 │   ├── app/
@@ -188,11 +188,11 @@ To add a new translation key: edit `packages/i18n/src/locales/en.json` and `de.j
 All data fetching in components uses hooks from `src/lib/api/*/queries.ts`, re-exported via `src/lib/api/*/index.ts`:
 
 ```typescript
-import { useBoards, useCreateBoard } from '@/lib/api/boards';
+import { useBoardsQuery, useCreateBoard } from '@/lib/api/boards';
 import { useTasks, useUpdateTask } from '@/lib/api/tasks';
 ```
 
-`useBoards` in `src/hooks/useBoards.ts` is a facade that wraps the raw query and splits the result into `myBoards` / `teamBoards` based on `userId` from `useWorkspaceStore`.
+`useBoards` in `src/hooks/use-boards.ts` is a facade that wraps the raw `useBoardsQuery` and splits the result into `myBoards` / `teamBoards` based on `userId` from `useWorkspaceStore`.
 
 ### Global defaults (set in `client-providers.tsx`)
 

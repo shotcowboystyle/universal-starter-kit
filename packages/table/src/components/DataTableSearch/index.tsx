@@ -5,6 +5,7 @@ import type React from 'react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Separator, Text, View, XStack, YStack, isWeb } from 'tamagui';
 
+import { initialSearchOptions } from '../../hooks/use-table-search';
 import { t } from '../../shared/t';
 import { bidiIsolate } from '../../utils/with-interp';
 import { useDataTableState } from '../DataTable/data-table-state-context';
@@ -296,7 +297,6 @@ const searchMaxWidthForToken = (token: string): number => {
   return 400;
 };
 
-// oxlint-disable-next-line eslint/complexity -- the branches are prop defaults, optional callbacks and status rendering
 export const DataTableSearch = <T = unknown,>(props: DataTableSearchProps<T>) => {
   const ctx = useDataTableState();
 
@@ -324,14 +324,9 @@ export const DataTableSearch = <T = unknown,>(props: DataTableSearchProps<T>) =>
 
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
-  const [searchOptions, setSearchOptions] = useState<SearchOptions>({
-    searchTerm: '',
-    columns: defaultSearchColumns ?? columns.map((col) => col.accessorKey ?? col.id ?? ''),
-    caseSensitive: false,
-    wholeWord: false,
-    regex: false,
-    highlightResults: true,
-  });
+  const [searchOptions, setSearchOptions] = useState<SearchOptions>(() =>
+    initialSearchOptions(columns, defaultSearchColumns),
+  );
 
   const compiled = useMemo(
     () => compileSearchPattern({ ...searchOptions, searchTerm: debouncedSearchTerm }),
@@ -475,7 +470,7 @@ export const DataTableSearch = <T = unknown,>(props: DataTableSearchProps<T>) =>
   );
 };
 
-export interface HighlightOptions {
+interface HighlightOptions {
   searchTerm: string;
   caseSensitive?: boolean;
   wholeWord?: boolean;
@@ -565,14 +560,9 @@ export const useFullTextSearch = <T = unknown,>({
 }: UseFullTextSearchOptions<T>): UseFullTextSearchReturn<T> => {
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
-  const [searchOptions, setSearchOptions] = useState<SearchOptions>({
-    searchTerm: '',
-    columns: defaultSearchColumns ?? columns.map((col) => col.accessorKey ?? col.id ?? ''),
-    caseSensitive: false,
-    wholeWord: false,
-    regex: false,
-    highlightResults: true,
-  });
+  const [searchOptions, setSearchOptions] = useState<SearchOptions>(() =>
+    initialSearchOptions(columns, defaultSearchColumns),
+  );
 
   useEffect(() => {
     const timer = setTimeout(() => {

@@ -1,4 +1,5 @@
 import { CheckIcon, WarningIcon } from '@phosphor-icons/react';
+import { splitNestedControl } from '@repo/forms';
 import {
   MIN_PRESS_TARGET,
   ensureKeyboardModalityTracking,
@@ -117,20 +118,6 @@ const stepState = (index: number, current: number, forcedCompleted = false): Ste
     return 'current';
   }
   return 'upcoming';
-};
-
-const splitNestedControl = (nested: {
-  px: number;
-  hitSlop: { top: number; bottom: number; left: number; right: number };
-  width: number;
-  height: number;
-  minWidth: number;
-  maxWidth: number;
-  minHeight: number;
-  maxHeight: number;
-}) => {
-  const { px, hitSlop, ...box } = nested;
-  return { px, hitSlop, box };
 };
 
 type Knobs = ReturnType<typeof useResolvedKnobs>;

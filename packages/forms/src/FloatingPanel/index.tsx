@@ -20,6 +20,7 @@ import { zIndex } from '../shared/z-index';
 
 import { isNestedPanelAction } from './nested-action';
 import type { PanelActionEvent } from './nested-action';
+import { consumeArrowScroll, growPanelBox, resetPanelGrow, usePanelGrowRefs } from './panel-grow';
 import { PanelPortal } from './PanelPortal';
 import { contextMenuPoint, pointOpensUp, pointPanelLeft, referenceCornerPoint } from './point-anchor';
 import type { ContextMenuEventLike, PanelPoint } from './point-anchor';
@@ -507,12 +508,7 @@ const FloatingPanelWeb = ({
   const isFill = sizing === 'fill';
   const isContextMenu = openOn === 'contextmenu';
   const overlayStyleRef = useRef<{ top: number; left?: number; maxHeight: number } | null>(null);
-  const pinnedTopRef = useRef(0);
-  const pinnedHeightRef = useRef(0);
-  const grownRef = useRef(false);
-  const growUpOnlyRef = useRef(false);
-  const growDownOnlyRef = useRef(false);
-  const lastScrollTopRef = useRef(0);
+  const growRefs = usePanelGrowRefs();
   const keyboardOpenRef = useRef(false);
   const contentRef = useRef<HTMLElement | null>(null);
   const anchorPointRef = useRef<PanelPoint | null>(null);
@@ -522,12 +518,7 @@ const FloatingPanelWeb = ({
 
   const resetPosition = () => {
     overlayStyleRef.current = null;
-    pinnedTopRef.current = 0;
-    pinnedHeightRef.current = 0;
-    grownRef.current = false;
-    growUpOnlyRef.current = false;
-    growDownOnlyRef.current = false;
-    lastScrollTopRef.current = 0;
+    resetPanelGrow(growRefs);
     pointPlacementRef.current = null;
   };
 
@@ -536,7 +527,7 @@ const FloatingPanelWeb = ({
     onOpenChange,
     disabled,
     repositionRef: repositionFnRef,
-    wheelGrowRef: isFill ? undefined : grownRef,
+    wheelGrowRef: isFill ? undefined : growRefs.grownRef,
     widthMode: widthMode ?? (isContextMenu && fitContent === undefined ? 'fit-content' : undefined),
     fitContent,
     compact,
@@ -561,7 +552,7 @@ const FloatingPanelWeb = ({
   const { refs: panelRefs, triggerRef, initializingRef, arrowScrollDirRef, updateArrows, placement, knobProps } = panel;
 
   /* oxlint-disable react/immutability -- imperative DOM positioning of the floating element, run from effects and handlers */
-  // oxlint-disable-next-line sonarjs/cognitive-complexity, eslint/complexity -- one layout pass over the shared overlay refs (fill and grow modes)
+  // oxlint-disable-next-line eslint/complexity -- one layout pass over the shared overlay refs (fill and grow modes)
   const repositionOverlay = useCallback(() => {
     const dropdownElement = panelRefs.floating.current;
     const trig = triggerRef.current;
@@ -574,7 +565,7 @@ const FloatingPanelWeb = ({
       dropdownElement.style.transition = 'none';
     }
 
-    if (pinnedTopRef.current === 0 && pinnedHeightRef.current === 0) {
+    if (growRefs.pinnedTopRef.current === 0 && growRefs.pinnedHeightRef.current === 0) {
       dropdownElement.scrollTop = 0;
     }
 
@@ -623,81 +614,30 @@ const FloatingPanelWeb = ({
     const belowTop = triggerBounds.bottom + gap;
     const aboveBottom = triggerBounds.top - gap;
 
+    let box: ReturnType<typeof growPanelBox>;
     if (isFill) {
       const available = isDropup
         ? aboveBottom - panelViewportPadding
         : viewportHeight - belowTop - panelViewportPadding;
-      let height = Math.min(totalContentHeight, Math.max(0, available));
-      height = Math.max(Math.min(120, Math.max(0, available)), height);
-      const top = isDropup ? aboveBottom - height : belowTop;
-      const cssTop = top - containingBlock.top;
-
-      const cached = overlayStyleRef.current;
-      if (!cached || cached.top !== cssTop || cached.left !== cssLeft || cached.maxHeight !== height) {
-        dropdownElement.style.top = `${cssTop}px`;
-        dropdownElement.style.maxHeight = `${height}px`;
-        dropdownElement.style.height = '';
-        overlayStyleRef.current = { top: cssTop, left: cssLeft, maxHeight: height };
-        void dropdownElement.offsetHeight;
-      }
-
-      initializingRef.current = false;
-      void dropdownElement.offsetHeight;
-      if (isInitial) {
-        dropdownElement.style.transition = liveTransition;
-      }
-      requestAnimationFrame(() => {
-        updateArrows(dropdownElement);
-        requestAnimationFrame(() => {
-          updateArrows(dropdownElement);
-        });
+      let fillHeight = Math.min(totalContentHeight, Math.max(0, available));
+      fillHeight = Math.max(Math.min(120, Math.max(0, available)), fillHeight);
+      box = { top: isDropup ? aboveBottom - fillHeight : belowTop, height: fillHeight };
+    } else {
+      const idealTop = isDropup ? aboveBottom - totalContentHeight : belowTop;
+      const idealBottom = idealTop + totalContentHeight;
+      const pinnedTop = Math.max(panelViewportPadding, idealTop);
+      const pinnedBottom = Math.min(viewportHeight - panelViewportPadding, idealBottom);
+      box = growPanelBox(growRefs, {
+        pinnedTop,
+        pinnedHeight: Math.max(120, pinnedBottom - pinnedTop),
+        viewportHeight,
+        totalContentHeight,
+        isDropup,
       });
-      return;
     }
 
-    const idealTop = isDropup ? aboveBottom - totalContentHeight : belowTop;
-    const idealBottom = idealTop + totalContentHeight;
-    const pinnedTop = Math.max(panelViewportPadding, idealTop);
-    const pinnedBottom = Math.min(viewportHeight - panelViewportPadding, idealBottom);
-    const pinnedHeight = Math.max(120, pinnedBottom - pinnedTop);
-
-    if (pinnedTopRef.current === 0 && pinnedHeightRef.current === 0) {
-      pinnedTopRef.current = pinnedTop;
-      pinnedHeightRef.current = pinnedHeight;
-    }
-
-    let top = pinnedTopRef.current;
-    let height = pinnedHeightRef.current;
-
-    if (grownRef.current) {
-      const canDown = Math.max(0, viewportHeight - panelViewportPadding - (top + height));
-      height += canDown;
-      const canUp = Math.max(0, top - panelViewportPadding);
-      top -= canUp;
-      height += canUp;
-    }
-
-    if (growUpOnlyRef.current) {
-      const canUp = Math.max(0, top - panelViewportPadding);
-      top -= canUp;
-      height += canUp;
-    }
-    if (growDownOnlyRef.current) {
-      const canDown = Math.max(0, viewportHeight - panelViewportPadding - (top + height));
-      height += canDown;
-    }
-
-    height = Math.min(height, viewportHeight - top - panelViewportPadding);
-    height = Math.min(height, totalContentHeight);
-    height = Math.max(120, height);
-
-    // When grown but content is shorter than viewport: anchor dropdown to bottom (gap above), dropup to top (gap below)
-    const availableViewport = viewportHeight - 2 * panelViewportPadding;
-    if ((grownRef.current || growUpOnlyRef.current || growDownOnlyRef.current) && height < availableViewport) {
-      top = isDropup ? panelViewportPadding : viewportHeight - panelViewportPadding - height;
-    }
-
-    const cssTop = top - containingBlock.top;
+    const { height } = box;
+    const cssTop = box.top - containingBlock.top;
     const cached = overlayStyleRef.current;
     if (!cached || cached.top !== cssTop || cached.left !== cssLeft || cached.maxHeight !== height) {
       dropdownElement.style.top = `${cssTop}px`;
@@ -718,8 +658,18 @@ const FloatingPanelWeb = ({
         updateArrows(dropdownElement);
       });
     });
-    // oxlint-disable-next-line react/memo-dependencies -- the other inputs are refs, which are stable and read only when the callback runs
-  }, [isFill, isContextMenu, placement, panelRefs, triggerRef, initializingRef, updateArrows, knobProps.transition]);
+    // oxlint-disable-next-line react/preserve-manual-memoization -- the other inputs are refs, which are stable and read only when the callback runs
+  }, [
+    isFill,
+    isContextMenu,
+    placement,
+    panelRefs,
+    triggerRef,
+    initializingRef,
+    updateArrows,
+    knobProps.transition,
+    growRefs,
+  ]);
 
   /* oxlint-enable react/immutability */
 
@@ -777,6 +727,7 @@ const FloatingPanelWeb = ({
     };
   }, [open, panel.mounted, isFill, repositionOverlay]);
 
+  /* oxlint-disable react/immutability -- growRefs bundles useRef objects; the scroll handler records the grow on them */
   const handleScroll = useCallback(
     (event: UIEvent) => {
       const el = event.target;
@@ -788,31 +739,24 @@ const FloatingPanelWeb = ({
         return;
       }
       if (initializingRef.current) {
-        lastScrollTopRef.current = el.scrollTop;
+        growRefs.lastScrollTopRef.current = el.scrollTop;
         return;
       }
-      const arrowDir = arrowScrollDirRef.current;
-      if (arrowDir !== null) {
-        arrowScrollDirRef.current = null;
-        lastScrollTopRef.current = el.scrollTop;
-        if (arrowDir === 'down') {
-          growUpOnlyRef.current = true;
-        } else {
-          growDownOnlyRef.current = true;
-        }
+      if (consumeArrowScroll(arrowScrollDirRef, growRefs, el.scrollTop)) {
         repositionFnRef.current?.();
         return;
       }
-      const delta = el.scrollTop - lastScrollTopRef.current;
-      lastScrollTopRef.current = el.scrollTop;
+      const delta = el.scrollTop - growRefs.lastScrollTopRef.current;
+      growRefs.lastScrollTopRef.current = el.scrollTop;
       if (delta !== 0) {
-        grownRef.current = true;
+        growRefs.grownRef.current = true;
         repositionFnRef.current?.();
       }
     },
     // oxlint-disable-next-line react/memo-dependencies -- the other inputs are refs, which are stable and read only when the event fires
-    [isFill, updateArrows, initializingRef, arrowScrollDirRef],
+    [isFill, updateArrows, initializingRef, arrowScrollDirRef, growRefs],
   );
+  /* oxlint-enable react/immutability */
 
   // animation=none → no CSS tween (same contract as knobProps.transition === undefined)
   const webTransition = knobProps.transition === undefined ? 'none' : panelTransition;

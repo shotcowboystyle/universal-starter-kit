@@ -32,10 +32,12 @@ import { componentColors } from '../component-colors';
 import { useDirection } from '../hooks/use-direction';
 import { EmptyState } from '../layouts/Page';
 import { useTranslation } from '../shared/i18n';
+import { findNodePath } from '../TreeSelect/tree-select-model';
 
 import { useDomRefCallback, webOnlyProps } from './dom-interop';
 import { hasNode, isNonEmpty } from './guards';
 import { autoScrollVelocity } from './kanban-dnd';
+import { startLiftedPointerSession, useSettleWatch } from './lifted-drag-session';
 import {
   applyTreeMove,
   describeTreeCancel,
@@ -220,10 +222,6 @@ const ENTER_RISE_PX = -4;
 // ── Reorder interaction constants (gesture recognition, not animation
 // timing — a documented exemption; values mirror Kanban) ──────────
 
-/** Pixels of pointer travel before a press becomes a drag (clicks stay clicks below this). */
-const DRAG_THRESHOLD_PX = 4;
-/** Touch/pen hold before lift so vertical swipes still scroll the list. */
-const TOUCH_LONG_PRESS_MS = 200;
 /** Distance from a scroll edge where auto-scroll engages. */
 const AUTO_SCROLL_EDGE_PX = 48;
 /** Auto-scroll speed cap in px per frame; ramps with edge proximity. */
@@ -273,22 +271,6 @@ const collectBranchIds = <T,>(items: TreeNode<T>[], into = new Set<string>()): S
     }
   }
   return into;
-};
-
-/** Ancestor ids of `id` (root → parent), or null when the node is absent. */
-const findNodePath = <T,>(items: TreeNode<T>[], id: string, trail: string[] = []): string[] | null => {
-  for (const node of items) {
-    if (node.id === id) {
-      return trail;
-    }
-    if (node.children !== undefined && node.children.length > 0) {
-      const found = findNodePath(node.children, id, [...trail, node.id]);
-      if (found !== null) {
-        return found;
-      }
-    }
-  }
-  return null;
 };
 
 type TranslateFn = ReturnType<typeof useTranslation>['t'];
@@ -904,6 +886,9 @@ export const TreeView = <T = unknown,>({
 
   const [dragUi, setDragUi] = useState<TreeDragUi<T> | null>(null);
   const [settle, setSettle] = useState<TreeSettle<T> | null>(null);
+  const clearSettle = useCallback(() => {
+    setSettle(null);
+  }, []);
   const [announcement, setAnnouncement] = useState('');
   // Scroll offset snapshot that re-renders the drop indicator while the list
   // scrolls mid-drag (the ref below is the always-current value).
@@ -1121,41 +1106,7 @@ export const TreeView = <T = unknown,>({
     }
   }, [flatNodes, getRowHeight]);
 
-  // Settle completion: watch the overlay transform until it stops changing
-  // (mechanical spring-rest detection — no timing constants). With
-  // animation=none the position lands in one frame and this exits instantly.
-  useEffect(() => {
-    let raf = 0;
-    if (settle) {
-      const el = containerRef.current?.querySelector<HTMLElement>('[data-treeview-overlay]');
-      if (!el || typeof requestAnimationFrame === 'undefined') {
-        setSettle(null);
-      } else {
-        let last: string | null = null;
-        let stableFrames = 0;
-        const check = () => {
-          const current = getComputedStyle(el).transform;
-          if (current === last) {
-            stableFrames += 1;
-          } else {
-            stableFrames = 0;
-            last = current;
-          }
-          if (stableFrames >= 3) {
-            setSettle(null);
-            return;
-          }
-          raf = requestAnimationFrame(check);
-        };
-        raf = requestAnimationFrame(check);
-      }
-    }
-    return () => {
-      if (raf !== 0) {
-        cancelAnimationFrame(raf);
-      }
-    };
-  }, [settle]);
+  useSettleWatch(settle !== null, clearSettle, containerRef, '[data-treeview-overlay]');
 
   // ── Pointer drag session (drag handle → window listeners) ──────────────
 
@@ -1219,152 +1170,40 @@ export const TreeView = <T = unknown,>({
       const startX = e.clientX;
       const startY = e.clientY;
       const pointerType = e.pointerType ?? 'mouse';
-      let lifted = false;
-      let longPressTimer: ReturnType<typeof setTimeout> | null = null;
-      let prevUserSelect = '';
-      let prevCursor = '';
-
-      const lift = (x: number, y: number) => {
-        if (lifted) {
-          return;
-        }
-        lifted = beginPointerDrag(flat, rowEl, x, y);
-        if (!lifted) {
-          return;
-        }
-        prevUserSelect = document.body.style.userSelect;
-        document.body.style.userSelect = 'none';
-        prevCursor = document.documentElement.style.cursor;
-        document.documentElement.style.cursor = 'grabbing';
-      };
-
-      // oxlint-disable eslint/no-use-before-define -- the session handlers reference one another (teardown detaches what onMove/onUp/onCancel call); none runs before all are defined
-      const teardown = () => {
-        if (longPressTimer !== null) {
-          clearTimeout(longPressTimer);
-        }
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-        window.removeEventListener('pointercancel', onCancel);
-        window.removeEventListener('keydown', onKey, true);
-        window.removeEventListener('touchmove', onTouchMove);
-        window.removeEventListener('contextmenu', onContextMenu, true);
-        sessionCleanupRef.current = null;
-        if (lifted) {
-          document.body.style.userSelect = prevUserSelect;
-          document.documentElement.style.cursor = prevCursor;
-          suppressClickRef.current = true;
-          setTimeout(() => {
-            suppressClickRef.current = false;
-          }, 0);
-        }
-      };
-
-      const onMove = (me: PointerEvent) => {
-        pointerPosRef.current = { x: me.clientX, y: me.clientY };
-        if (!lifted) {
-          const traveled = Math.hypot(me.clientX - startX, me.clientY - startY);
-          if (pointerType === 'mouse') {
-            if (traveled >= DRAG_THRESHOLD_PX) {
-              lift(me.clientX, me.clientY);
-            }
-          } else if (traveled >= DRAG_THRESHOLD_PX) {
-            // Finger moved before the hold elapsed — this is a scroll, not a drag.
-            teardown();
-          }
-          if (!lifted) {
+      startLiftedPointerSession({
+        pointerType,
+        startX,
+        startY,
+        pointerRef: pointerPosRef,
+        suppressClickRef,
+        sessionCleanupRef,
+        beginLift: (x, y) => beginPointerDrag(flat, rowEl, x, y),
+        onDragMove: (me) => {
+          const containerRect = containerRef.current?.getBoundingClientRect();
+          const ghost = {
+            x: me.clientX - (containerRect?.left ?? 0) - grabOffsetRef.current.x,
+            y: me.clientY - (containerRect?.top ?? 0) - grabOffsetRef.current.y,
+          };
+          const ui = dragUiRef.current;
+          if (!ui) {
             return;
           }
-        }
-        const containerRect = containerRef.current?.getBoundingClientRect();
-        const ghost = {
-          x: me.clientX - (containerRect?.left ?? 0) - grabOffsetRef.current.x,
-          y: me.clientY - (containerRect?.top ?? 0) - grabOffsetRef.current.y,
-        };
-        const ui = dragUiRef.current;
-        if (!ui) {
-          return;
-        }
-        const hit = hitTest(me.clientY, ui);
-        setDragUi((prev) =>
-          prev
-            ? {
-                ...prev,
-                ghost,
-                ...(hit && {
-                  session: { ...prev.session, target: hit.target },
-                  indicator: hit.indicator,
-                }),
-              }
-            : prev,
-        );
-      };
-
-      const onUp = () => {
-        const wasLifted = lifted;
-        teardown();
-        if (wasLifted) {
-          endDrag(true);
-        }
-      };
-
-      const onCancel = () => {
-        const wasLifted = lifted;
-        teardown();
-        if (wasLifted) {
-          endDrag(false);
-        }
-      };
-
-      const onKey = (ke: KeyboardEvent) => {
-        if (ke.key !== 'Escape') {
-          return;
-        }
-        ke.stopPropagation();
-        const wasLifted = lifted;
-        teardown();
-        if (wasLifted) {
-          endDrag(false);
-        }
-      };
-
-      // While lifted, claim touch moves so the page/list does not scroll out
-      // from under the drag (registered non-passive on purpose).
-      const onTouchMove = (te: TouchEvent) => {
-        if (lifted) {
-          te.preventDefault();
-        }
-      };
-      const onContextMenu = (ce: Event) => {
-        if (lifted || longPressTimer !== null) {
-          ce.preventDefault();
-        }
-      };
-
-      // oxlint-enable eslint/no-use-before-define
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
-      window.addEventListener('pointercancel', onCancel);
-      window.addEventListener('keydown', onKey, true);
-      // oxlint-disable-next-line github/require-passive-events -- non-passive on purpose: preventDefault must stop the page scrolling out from under a lifted drag
-      window.addEventListener('touchmove', onTouchMove, { passive: false });
-      window.addEventListener('contextmenu', onContextMenu, true);
-      sessionCleanupRef.current = () => {
-        const wasLifted = lifted;
-        teardown();
-        if (wasLifted) {
-          endDrag(false);
-        }
-      };
-
-      if (pointerType !== 'mouse') {
-        longPressTimer = setTimeout(() => {
-          longPressTimer = null;
-          const p = pointerPosRef.current;
-          lift(p.x || startX, p.y || startY);
-        }, TOUCH_LONG_PRESS_MS);
-        pointerPosRef.current = { x: startX, y: startY };
-      }
+          const hit = hitTest(me.clientY, ui);
+          setDragUi((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  ghost,
+                  ...(hit && {
+                    session: { ...prev.session, target: hit.target },
+                    indicator: hit.indicator,
+                  }),
+                }
+              : prev,
+          );
+        },
+        endDrag,
+      });
     },
     [beginPointerDrag, canReorder, endDrag, hitTest],
   );

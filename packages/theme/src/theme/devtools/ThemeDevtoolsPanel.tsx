@@ -45,7 +45,7 @@
 import { writeToClipboard } from '@repo/platform';
 import { storage } from '@repo/store';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 
 import { isObject, isString } from '../../type-guards';
 import {
@@ -377,6 +377,22 @@ const createStyles = (isDark: boolean) => ({
 const pinCheckboxClass = 'pin-checkbox';
 const pinCheckboxSelector = `.${pinCheckboxClass}`;
 
+/** Hover handlers that fade the pin checkbox in over an unpinned card and out again. */
+const pinRevealHandlers = (pinned = false) => ({
+  onMouseEnter: (e: MouseEvent<HTMLElement>) => {
+    const element = e.currentTarget.querySelector(pinCheckboxSelector);
+    if (element instanceof HTMLElement && !pinned) {
+      element.style.opacity = '0.5';
+    }
+  },
+  onMouseLeave: (e: MouseEvent<HTMLElement>) => {
+    const element = e.currentTarget.querySelector(pinCheckboxSelector);
+    if (element instanceof HTMLElement && !pinned) {
+      element.style.opacity = '0';
+    }
+  },
+});
+
 const PinCheckbox = ({ pinned, onToggle, isDark }: { pinned: boolean; onToggle: () => void; isDark: boolean }) => (
   // oxlint-disable-next-line jsx-a11y/label-has-associated-control, github/a11y-no-title-attribute -- the label wraps its checkbox; the hover title is this dev panel's tooltip
   <label
@@ -439,18 +455,7 @@ const Dropdown = <V extends string | number | boolean>({
   return (
     <div
       style={{ ...styles.card, position: 'relative' as const }}
-      onMouseEnter={(e) => {
-        const element = e.currentTarget.querySelector(pinCheckboxSelector);
-        if (element instanceof HTMLElement && !pinned) {
-          element.style.opacity = '0.5';
-        }
-      }}
-      onMouseLeave={(e) => {
-        const element = e.currentTarget.querySelector(pinCheckboxSelector);
-        if (element instanceof HTMLElement && !pinned) {
-          element.style.opacity = '0';
-        }
-      }}>
+      {...pinRevealHandlers(pinned)}>
       {onTogglePin && (
         <PinCheckbox
           pinned={!!pinned}
@@ -580,24 +585,12 @@ const IconGroup = <V extends string | number | boolean>({
   onUnset?: () => void;
   children?: ReactNode;
 }) => (
-  // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the hover handlers only reveal the pin checkbox; they carry no action
   <div
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a <fieldset> would add legend and border styling this card layout does not want
     role="group"
     aria-label={label}
     style={{ ...styles.card, position: 'relative' as const }}
-    onMouseEnter={(e) => {
-      const element = e.currentTarget.querySelector(pinCheckboxSelector);
-      if (element instanceof HTMLElement && !pinned) {
-        element.style.opacity = '0.5';
-      }
-    }}
-    onMouseLeave={(e) => {
-      const element = e.currentTarget.querySelector(pinCheckboxSelector);
-      if (element instanceof HTMLElement && !pinned) {
-        element.style.opacity = '0';
-      }
-    }}>
+    {...pinRevealHandlers(pinned)}>
     {onTogglePin && (
       <PinCheckbox
         pinned={!!pinned}

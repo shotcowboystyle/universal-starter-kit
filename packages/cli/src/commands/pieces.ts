@@ -13,7 +13,7 @@ const PIECE_DESCRIPTIONS: Record<InitAppPiece, string> = {
   webext: 'Browser extension target (MV3 popup + background)',
 };
 
-export const piecesRoot = (): string => path.join(cliRoot(), 'templates/pieces');
+const piecesRoot = (): string => path.join(cliRoot(), 'templates/pieces');
 
 interface TemplateVars {
   NAME: string;
@@ -77,7 +77,7 @@ export const isJsonObject = (value: JsonValue | undefined): value is JsonObject 
  * arrays union (base order first), scalars/type-mismatches take the
  * fragment value.
  */
-export const mergeJsonValues = (base: JsonValue, fragment: JsonValue): JsonValue => {
+const mergeJsonValues = (base: JsonValue, fragment: JsonValue): JsonValue => {
   if (Array.isArray(base) && Array.isArray(fragment)) {
     const merged = [...base];
     const seen = new Set(base.map((item) => JSON.stringify(item)));
@@ -225,7 +225,7 @@ export const pieceDescription = (piece: InitAppPiece): string => PIECE_DESCRIPTI
  * apps/<name>/src/app.ts for the selected backend pieces: each provider
  * adds one createApp key. Only written when a provider piece is selected.
  */
-export const composeAppTs = (pieces: InitAppPiece[]): string => {
+const composeAppTs = (pieces: InitAppPiece[]): string => {
   const lines: string[] = ['import { createApp } from "@repo/core";'];
   const keycloak = pieces.includes('keycloak');
   if (keycloak) {

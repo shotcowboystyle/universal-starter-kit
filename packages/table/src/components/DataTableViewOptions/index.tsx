@@ -83,6 +83,53 @@ interface ColumnVisibilitySectionProps {
  */
 const VISIBILITY_TOGGLE_TARGET = 44;
 
+interface ColumnVisibilityRowProps {
+  column: { id: string; label: string; visible: boolean };
+  Icon: typeof EyeIcon;
+  iconPx: number;
+  iconColor: string | undefined;
+  labelColor?: string;
+  onColumnVisibilityChange: (columnId: string, visible: boolean) => void;
+}
+
+const ColumnVisibilityRow = ({
+  column,
+  Icon,
+  iconPx,
+  iconColor,
+  labelColor,
+  onColumnVisibilityChange,
+}: ColumnVisibilityRowProps) => (
+  <XStack
+    alignItems="center"
+    justifyContent="space-between">
+    <XStack
+      alignItems="center"
+      gap="$2">
+      <Icon
+        size={iconPx}
+        color={iconColor}
+      />
+      <Text
+        fontSize="$3"
+        color={labelColor}>
+        {column.label}
+      </Text>
+    </XStack>
+    <Switch
+      minTargetHeight={VISIBILITY_TOGGLE_TARGET}
+      checked={column.visible}
+      onChange={(checked) => {
+        onColumnVisibilityChange(column.id, checked);
+      }}
+      // DG-A11Y-06 / Axiom 12: icon-less toggle needs a per-column name.
+      switchProps={{
+        'aria-label': t('Show {{column}} column', { column: column.label }),
+      }}
+    />
+  </XStack>
+);
+
 const ColumnVisibilitySection = ({
   visibleColumns,
   hiddenColumns,
@@ -118,31 +165,14 @@ const ColumnVisibilitySection = ({
           </Text>
           <YStack gap="$1">
             {visibleColumns.map((column) => (
-              <XStack
+              <ColumnVisibilityRow
                 key={column.id}
-                alignItems="center"
-                justifyContent="space-between">
-                <XStack
-                  alignItems="center"
-                  gap="$2">
-                  <EyeIcon
-                    size={iconPx}
-                    color={iconColor}
-                  />
-                  <Text fontSize="$3">{column.label}</Text>
-                </XStack>
-                <Switch
-                  minTargetHeight={VISIBILITY_TOGGLE_TARGET}
-                  checked={column.visible}
-                  onChange={(checked) => {
-                    onColumnVisibilityChange(column.id, checked);
-                  }}
-                  // DG-A11Y-06 / Axiom 12: icon-less toggle needs a per-column name.
-                  switchProps={{
-                    'aria-label': t('Show {{column}} column', { column: column.label }),
-                  }}
-                />
-              </XStack>
+                column={column}
+                Icon={EyeIcon}
+                iconPx={iconPx}
+                iconColor={iconColor}
+                onColumnVisibilityChange={onColumnVisibilityChange}
+              />
             ))}
           </YStack>
         </YStack>
@@ -159,34 +189,15 @@ const ColumnVisibilitySection = ({
           </Text>
           <YStack gap="$1">
             {hiddenColumns.map((column) => (
-              <XStack
+              <ColumnVisibilityRow
                 key={column.id}
-                alignItems="center"
-                justifyContent="space-between">
-                <XStack
-                  alignItems="center"
-                  gap="$2">
-                  <EyeSlashIcon
-                    size={iconPx}
-                    color={mutedIconColor}
-                  />
-                  <Text
-                    fontSize="$3"
-                    color="$color10">
-                    {column.label}
-                  </Text>
-                </XStack>
-                <Switch
-                  minTargetHeight={VISIBILITY_TOGGLE_TARGET}
-                  checked={column.visible}
-                  onChange={(checked) => {
-                    onColumnVisibilityChange(column.id, checked);
-                  }}
-                  switchProps={{
-                    'aria-label': t('Show {{column}} column', { column: column.label }),
-                  }}
-                />
-              </XStack>
+                column={column}
+                Icon={EyeSlashIcon}
+                iconPx={iconPx}
+                iconColor={mutedIconColor}
+                labelColor="$color10"
+                onColumnVisibilityChange={onColumnVisibilityChange}
+              />
             ))}
           </YStack>
         </YStack>

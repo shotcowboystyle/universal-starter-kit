@@ -3,7 +3,6 @@
  */
 
 import type { MentionItem } from '@repo/forms';
-import type { FontSizeTokens } from 'tamagui';
 
 // ===========================================================================
 // Mentions
@@ -265,13 +264,3 @@ export type ToolbarSection =
 // ===========================================================================
 // Context Value
 // ===========================================================================
-
-/** Values provided by RichEditorContext via createStyledContext */
-export interface RichEditorContextValue {
-  /** Size token for toolbar buttons and editor sizing */
-  size: FontSizeTokens;
-  /** Whether to use compact sizing */
-  compact: boolean;
-  /** Whether the editor is disabled */
-  disabled: boolean;
-}

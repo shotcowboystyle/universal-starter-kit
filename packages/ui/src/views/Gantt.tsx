@@ -1,7 +1,6 @@
 import { Button } from '@repo/forms';
 import {
   Intent,
-  MIN_PRESS_TARGET,
   ensureKeyboardModalityTracking,
   formatAbsoluteDate,
   formatDayOfMonth,
@@ -16,7 +15,7 @@ import {
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ScrollView as RNScrollView } from 'react-native';
-import type { GestureResponderEvent, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
+import type { GestureResponderEvent, LayoutChangeEvent } from 'react-native';
 import { Text, XStack, YStack, isWeb } from 'tamagui';
 import type { YStackProps } from 'tamagui';
 
@@ -29,7 +28,10 @@ import { useTranslation } from '../shared/i18n';
 import { withInterp } from '../shared/t';
 import { Skeleton } from '../Skeleton';
 
+import { resolveDensity, usePinnedAxisScroll } from './canvas-shared';
 import { holdClickSuppressionUntilRelease, webOnlyProps } from './dom-interop';
+import { dragSpread } from './drag-handlers';
+import type { DragHandlerProps } from './drag-handlers';
 import {
   addDays,
   barGeometry,
@@ -57,6 +59,7 @@ import {
 } from './gantt-math';
 import type { GanttOpenSpan, GanttRange, GanttResizeEdge, GanttSpan, GanttZoom } from './gantt-math';
 import { isNonEmpty } from './guards';
+import { DRAG_THRESHOLD_PX, TOUCH_LONG_PRESS_MS, TOUCH_SLOP_PX, startWebPointerSession } from './web-pointer-session';
 
 const ACCENT_BACKGROUND = '$accentBackground';
 
@@ -155,20 +158,7 @@ const liveTransformFor = (
   return activeResize && activeResize.edge === 'start' ? activeResize.logicalDx * dirSign : 0;
 };
 
-/** Pointer (web) or responder (native) handlers a bar or the marker handle spreads on. */
-interface BarDragProps {
-  onPointerDown?: (event: React.PointerEvent<HTMLElement>) => void;
-  onStartShouldSetResponder?: () => boolean;
-  onMoveShouldSetResponder?: () => boolean;
-  onResponderTerminationRequest?: () => boolean;
-  onResponderGrant?: (event: GestureResponderEvent) => void;
-  onResponderMove?: (event: GestureResponderEvent) => void;
-  onResponderRelease?: (event: GestureResponderEvent) => void;
-  onResponderTerminate?: () => void;
-}
-
-/** Pass drag handlers through a JSX spread: Tamagui's View prop type omits them, the host view accepts them. */
-const dragSpread = (props: BarDragProps): object => props;
+type BarDragProps = DragHandlerProps;
 
 interface NativeBarSession {
   task: GanttTask;
@@ -178,17 +168,6 @@ interface NativeBarSession {
   dragging: boolean;
   liftTimer: ReturnType<typeof setTimeout> | null;
 }
-
-/** Escape cancels an active session; the pointer is still down, so the trailing click stays suppressed. */
-const makeEscapeCancel =
-  (isActive: () => boolean, teardown: () => void, suppressRef: { current: boolean }) => (ke: KeyboardEvent) => {
-    if (ke.key !== 'Escape' || !isActive()) {
-      return;
-    }
-    ke.stopPropagation();
-    teardown();
-    holdClickSuppressionUntilRelease(suppressRef);
-  };
 
 /** Geometry per size-knob step: `$3` compact, `$5` roomy, anything else default. */
 const SIZE_STEPS = {
@@ -422,13 +401,6 @@ const resolveSpans = (task: GanttTask): GanttSpanRef[] => {
 };
 
 // ── Interaction constants (gesture recognition, not animation timing) ──
-
-/** Pixels of pointer travel before a press becomes a drag (clicks stay clicks below this). */
-const DRAG_THRESHOLD_PX = 4;
-/** Touch pointers lift after a hold instead of a travel threshold. */
-const TOUCH_LONG_PRESS_MS = 300;
-/** Touch travel allowed before a pending long-press yields to scrolling. */
-const TOUCH_SLOP_PX = 8;
 
 /**
  * Inline-END hairline rule for the label column edge (same SB-M-1215 pattern
@@ -750,11 +722,7 @@ export const GanttView = ({
   const [barKeyboardRing, setBarKeyboardRing] = useState(false);
 
   // ── Knob-derived geometry (size/space step the density) ──────────
-  const sz = knobProps.sizeToken;
-  const steps = SIZE_STEPS[sz === '$3' || sz === '$5' ? sz : 'default'];
-  const height = heightProp ?? steps.height;
-  // Row paint is the press target: never below 44px, even at compact.
-  const rowHeight = Math.max(MIN_PRESS_TARGET, steps.rowHeight);
+  const { step: steps, height, rowHeight } = resolveDensity(SIZE_STEPS, knobProps.sizeToken, heightProp);
   // Dual-level axis (month band + day numbers) — upper/lower header.
   const { axisHeight } = steps;
   const pxPerDay = steps.pxPerDay[zoom];
@@ -814,7 +782,7 @@ export const GanttView = ({
 
   // ── Scroll-to-date (mount + Today button) + pinned-axis sync ─────────────
   const hScrollRef = useRef<RNScrollView>(null);
-  const axisScrollRef = useRef<RNScrollView>(null);
+  const { axisScrollRef, handleCanvasScroll } = usePinnedAxisScroll();
   const canvasViewportRef = useRef<number | null>(null);
   // Re-anchor in either direction once the canvas viewport has been measured.
   const pendingAnchorRef = useRef<Date | null>(null);
@@ -836,7 +804,7 @@ export const GanttView = ({
       // don't emit onScroll.
       axisScrollRef.current?.scrollTo?.({ x, animated: false });
     },
-    [range.start, pxPerDay, labelWidth, rtl, chartWidth],
+    [range.start, pxPerDay, labelWidth, rtl, chartWidth, axisScrollRef],
   );
   const scrollToDateRef = useRef(scrollToDate);
   // oxlint-disable-next-line react/refs -- latest-value ref: the mount effect must call the newest scroll anchor without re-running on its identity
@@ -849,12 +817,6 @@ export const GanttView = ({
     // or the direction flips (the whole canvas mirrors).
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the effect reads the newest anchor through a ref; zoom/initialDate/rtl are the re-anchor triggers
   }, [zoom, initialDate, rtl]);
-
-  /** Canvas scroll drives the pinned axis strip (follower is not scrollable). */
-  const handleCanvasScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const x = event.nativeEvent.contentOffset?.x ?? 0;
-    axisScrollRef.current?.scrollTo?.({ x, animated: false });
-  }, []);
 
   const handleCanvasLayout = useCallback((event: LayoutChangeEvent) => {
     const { width } = event.nativeEvent.layout;
@@ -901,6 +863,24 @@ export const GanttView = ({
     }, 0);
   }, []);
 
+  /**
+   * Gate for a web press that starts a drag or resize session: needs web drag
+   * enabled, a bounded span and the primary button. Claims the press (a handle
+   * press must not also start a whole-bar move) and ends any running session.
+   */
+  const claimPrimaryPress = useCallback(
+    (ref: GanttSpanRef, e: { button?: number; stopPropagation?: () => void }): GanttSpan | null => {
+      const span = webDragEnabled ? boundedSpan(ref) : null;
+      if (!span || (e.button !== undefined && e.button !== 0)) {
+        return null;
+      }
+      e.stopPropagation?.();
+      dragCleanupRef.current?.();
+      return span;
+    },
+    [webDragEnabled],
+  );
+
   const commitDrag = useCallback(
     (task: GanttTask, ref: GanttSpanRef, span: GanttSpan, dayDelta: number) => {
       if (dayDelta !== 0) {
@@ -925,107 +905,44 @@ export const GanttView = ({
         stopPropagation?: () => void;
       },
     ) => {
-      if (!webDragEnabled) {
-        return;
-      }
-      const span = boundedSpan(ref);
+      const span = claimPrimaryPress(ref, e);
       if (!span) {
         return;
       }
-      if (e.button !== undefined && e.button !== 0) {
-        return;
-      }
-      e.stopPropagation?.();
-      dragCleanupRef.current?.();
 
-      const isTouch = e.pointerType === 'touch';
       const startX = e.clientX;
-      const startY = e.clientY;
-      let active = false;
-      let ended = false;
-      let liftArmed = !isTouch;
-      let prevUserSelect = '';
-      let longPressTimer: ReturnType<typeof setTimeout> | null = null;
-
       // Pointer dx is physical; the day delta is logical (inverts under RTL).
       const toDayDelta = (dx: number) => dirSignRef.current * dxToDayDelta(dx, pxPerDay);
-
-      const activate = (dx: number) => {
-        if (active) {
-          return;
-        }
-        active = true;
-        prevUserSelect = document.body.style.userSelect;
-        document.body.style.userSelect = 'none';
+      const preview = (x: number) => {
+        const dx = x - startX;
         setDrag({ key: ref.key, dx, dayDelta: toDayDelta(dx) });
       };
 
-      // oxlint-disable eslint/no-use-before-define -- the session handlers reference one another (teardown detaches what onMove/onUp/onKey call); none runs before all are defined
-      const teardown = () => {
-        if (ended) {
-          return;
-        }
-        ended = true;
-        if (longPressTimer !== null) {
-          clearTimeout(longPressTimer);
-        }
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-        window.removeEventListener('keydown', onKey, true);
-        if (active) {
-          document.body.style.userSelect = prevUserSelect;
-        }
-        setDrag(null);
-        dragCleanupRef.current = null;
-      };
-
-      const onMove = (me: PointerEvent) => {
-        const dx = me.clientX - startX;
-        if (!active) {
-          const travel = Math.hypot(me.clientX - startX, me.clientY - startY);
-          if (isTouch && !liftArmed) {
-            // Still waiting on the long press — a real swipe yields to scrolling.
-            if (travel > TOUCH_SLOP_PX) {
-              teardown();
-            }
-            return;
-          }
-          if (travel < DRAG_THRESHOLD_PX) {
-            return;
-          }
-          activate(dx);
-          return;
-        }
-        setDrag({ key: ref.key, dx, dayDelta: toDayDelta(dx) });
-      };
-
-      const onUp = (ue: PointerEvent) => {
-        const wasActive = active;
-        const dayDelta = toDayDelta(ue.clientX - startX);
-        teardown();
-        if (!wasActive) {
-          return;
-        }
-        suppressNextClick();
-        commitDrag(task, ref, span, dayDelta);
-      };
-
-      const onKey = makeEscapeCancel(() => active, teardown, suppressClickRef);
-
-      if (isTouch) {
-        longPressTimer = setTimeout(() => {
-          liftArmed = true;
-          activate(0);
-        }, TOUCH_LONG_PRESS_MS);
-      }
-
-      // oxlint-enable eslint/no-use-before-define
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
-      window.addEventListener('keydown', onKey, true);
-      dragCleanupRef.current = teardown;
+      dragCleanupRef.current = startWebPointerSession({
+        pointerType: e.pointerType,
+        startX,
+        startY: e.clientY,
+        onActivate: (pt) => {
+          preview(pt.x);
+        },
+        onMove: (pt) => {
+          preview(pt.x);
+        },
+        onCommit: (pt) => {
+          suppressNextClick();
+          commitDrag(task, ref, span, toDayDelta(pt.x - startX));
+        },
+        // The pointer is still down, so the trailing click stays suppressed.
+        onCancel: () => {
+          holdClickSuppressionUntilRelease(suppressClickRef);
+        },
+        onSettled: () => {
+          setDrag(null);
+          dragCleanupRef.current = null;
+        },
+      });
     },
-    [webDragEnabled, pxPerDay, commitDrag, suppressNextClick],
+    [claimPrimaryPress, pxPerDay, commitDrag, suppressNextClick],
   );
 
   // Native: responder-based horizontal drag. The move is a pure dx→dayDelta
@@ -1139,85 +1056,48 @@ export const GanttView = ({
         stopPropagation?: () => void;
       },
     ) => {
-      if (!webDragEnabled) {
-        return;
-      }
-      const span = boundedSpan(ref);
+      const span = claimPrimaryPress(ref, e);
       if (!span) {
         return;
       }
-      if (e.button !== undefined && e.button !== 0) {
-        return;
-      }
-      // A handle press must not start a whole-bar move session.
-      e.stopPropagation?.();
-      dragCleanupRef.current?.();
 
       const maxShrinkPx = (spanInclusiveDays(span) - 1) * pxPerDay;
       const startX = e.clientX;
       const sign = dirSignRef.current;
-      let active = false;
-      let ended = false;
-      let prevUserSelect = '';
-
       const clampLogicalDx = (dx: number) => {
         const logicalDx = dx * sign;
         return edge === 'start' ? Math.min(logicalDx, maxShrinkPx) : Math.max(logicalDx, -maxShrinkPx);
       };
 
       const toDayDelta = (dx: number) => clampResizeDayDelta(span, edge, dxToDayDelta(clampLogicalDx(dx), pxPerDay));
-
-      // oxlint-disable eslint/no-use-before-define -- the session handlers reference one another (teardown detaches what onMove/onUp/onKey call); none runs before all are defined
-      const teardown = () => {
-        if (ended) {
-          return;
-        }
-        ended = true;
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-        window.removeEventListener('keydown', onKey, true);
-        if (active) {
-          document.body.style.userSelect = prevUserSelect;
-        }
-        setResize(null);
-        dragCleanupRef.current = null;
-      };
-
-      const onMove = (me: PointerEvent) => {
-        const dx = me.clientX - startX;
-        if (!active) {
-          if (Math.abs(dx) < DRAG_THRESHOLD_PX) {
-            return;
-          }
-          active = true;
-          prevUserSelect = document.body.style.userSelect;
-          document.body.style.userSelect = 'none';
-        }
+      const preview = (x: number) => {
+        const dx = x - startX;
         setResize({ key: ref.key, edge, logicalDx: clampLogicalDx(dx), dayDelta: toDayDelta(dx) });
       };
 
-      const onUp = (ue: PointerEvent) => {
-        const wasActive = active;
-        const dayDelta = toDayDelta(ue.clientX - startX);
-        teardown();
-        if (!wasActive) {
-          return;
-        }
-        suppressNextClick();
-        if (dayDelta !== 0) {
-          onItemMove?.(task, resizeSpanByDays(span, edge, dayDelta), ref);
-        }
-      };
-
-      const onKey = makeEscapeCancel(() => active, teardown, suppressClickRef);
-
-      // oxlint-enable eslint/no-use-before-define
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
-      window.addEventListener('keydown', onKey, true);
-      dragCleanupRef.current = teardown;
+      dragCleanupRef.current = startWebPointerSession({
+        startX,
+        startY: e.clientY,
+        onMove: (pt) => {
+          preview(pt.x);
+        },
+        onCommit: (pt) => {
+          const dayDelta = toDayDelta(pt.x - startX);
+          suppressNextClick();
+          if (dayDelta !== 0) {
+            onItemMove?.(task, resizeSpanByDays(span, edge, dayDelta), ref);
+          }
+        },
+        onCancel: () => {
+          holdClickSuppressionUntilRelease(suppressClickRef);
+        },
+        onSettled: () => {
+          setResize(null);
+          dragCleanupRef.current = null;
+        },
+      });
     },
-    [webDragEnabled, pxPerDay, onItemMove, suppressNextClick],
+    [claimPrimaryPress, pxPerDay, onItemMove, suppressNextClick],
   );
 
   const getBarDragProps = useCallback(
@@ -1470,6 +1350,17 @@ export const GanttView = ({
       return withInterp(t('{{title}}, until {{end}}, no start'), { title, end: parts.end });
     }
     return withInterp(t('{{title}}, always, no dates'), { title });
+  };
+
+  /** A row is "selected" when any of ITS spans holds focus (single-span rows: `focusedBarId === task.id`). */
+  const rowStateFor = (task: GanttTask, index: number) => {
+    const refs = resolveSpans(task);
+    return {
+      refs,
+      selected: refs.some((ref) => ref.key === focusedBarId),
+      hovered: hoveredId === task.id,
+      last: index === tasks.length - 1,
+    };
   };
 
   // oxlint-disable-next-line eslint/complexity, sonarjs/cognitive-complexity -- one bar: live drag/resize geometry, open-end marks, handles and a11y derive from the same per-span values
@@ -1996,12 +1887,7 @@ export const GanttView = ({
               {...hairlineEnd}
               borderColor="$borderColor">
               {tasks.map((task, index) => {
-                const refs = resolveSpans(task);
-                // A row is "selected" when any of ITS spans holds focus — for
-                // a single-span row that is still `focusedBarId === task.id`.
-                const selected = refs.some((ref) => ref.key === focusedBarId);
-                const hovered = hoveredId === task.id;
-                const last = index === tasks.length - 1;
+                const { refs, selected, hovered, last } = rowStateFor(task, index);
                 const firstKey = refs[0]?.key ?? task.id;
                 return (
                   <XStack
@@ -2115,10 +2001,7 @@ export const GanttView = ({
                   {/* Task rows */}
                   {/* oxlint-disable-next-line react/refs -- bars read the session refs only inside event handlers, never while rendering */}
                   {tasks.map((task, index) => {
-                    const refs = resolveSpans(task);
-                    const selected = refs.some((ref) => ref.key === focusedBarId);
-                    const hovered = hoveredId === task.id;
-                    const last = index === tasks.length - 1;
+                    const { refs, selected, hovered, last } = rowStateFor(task, index);
                     return (
                       <XStack
                         key={task.id}

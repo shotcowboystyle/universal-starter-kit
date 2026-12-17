@@ -267,6 +267,20 @@ const walkFiles = (dir, onFile) => {
 };
 
 /**
+ * @param {FileVisitor} onFile called with every file under each public package's `src`
+ */
+const walkPublicSources = (onFile) => {
+  if (!existsSync(PUBLIC_DIR)) {
+    return;
+  }
+  for (const pkg of readdirSync(PUBLIC_DIR, { withFileTypes: true })) {
+    if (pkg.isDirectory() && !pkg.name.startsWith('.') && pkg.name !== 'node_modules') {
+      walkFiles(path.join(PUBLIC_DIR, pkg.name, 'src'), onFile);
+    }
+  }
+};
+
+/**
  * @param {string} absPath absolute path of a file under the apps directory
  * @returns {boolean} true when the file is exempt from the no-.css rule
  */
@@ -1098,23 +1112,26 @@ export const findSizeRecipeEscapes = (src) => {
 };
 
 /**
- * `sizeRecipeEscape` is the weakest escape and it had no
- * registry, so it grew silently: any file could write the marker and both the
- * SIZE-RECIPE ESCAPE check above and `no-raw-geometry` skipped it. Every escape site now
- * has to be declared in the spec's `## Size-recipe escapes` table by file and
- * by the exact reason it gives, and a declared row whose site is gone fails
- * too, so the table cannot rot into a blanket pass. The allowlist is read from
- * the spec, never from the code (the radius-identity-registry shape).
- *
- * Missing spec or missing section → skip, the same as the drawing registry.
+ * The shared body of the two escape-registry checks: every escape site the code
+ * writes must be a row in the spec table by file and exact reason, and a row
+ * with no site left is stale.
+ * @param {{
+ *   label: string,
+ *   read: (specPath: string) => { present: boolean, escapes: { file: string, reason: string }[] },
+ *   mayHaveSites: (src: string) => boolean,
+ *   find: (src: string) => { line: number, reason?: string }[],
+ *   marker: string,
+ *   siteNoun: string,
+ * }} options `label` names the registry in a read error; `mayHaveSites` is a cheap prefilter; `marker` and `siteNoun` word the violations
+ * @returns {string[]} one line per violation
  */
-const checkUndeclaredSizeRecipeEscapes = () => {
-  /** @type {ReturnType<typeof readSizeRecipeEscapeRegistry>} */
+const checkEscapeRegistry = ({ label, read, mayHaveSites, find, marker, siteNoun }) => {
+  /** @type {ReturnType<typeof read>} */
   let registry;
   try {
-    registry = readSizeRecipeEscapeRegistry(path.join(ROOT, SPEC_PATH));
+    registry = read(path.join(ROOT, SPEC_PATH));
   } catch (error) {
-    return [`size-recipe escape registry: ${error instanceof Error ? error.message : String(error)}`];
+    return [`${label}: ${error instanceof Error ? error.message : String(error)}`];
   }
   if (!registry.present) {
     return [];
@@ -1135,14 +1152,14 @@ const checkUndeclaredSizeRecipeEscapes = () => {
       return;
     }
     const src = readFileSync(filePath, 'utf-8');
-    if (!src.includes('sizeRecipeEscape') && !src.includes('size-recipe-escape:')) {
+    if (!mayHaveSites(src)) {
       return;
     }
     const rel = path.relative(ROOT, filePath).replaceAll('\\', '/');
-    for (const site of findSizeRecipeEscapes(src)) {
+    for (const site of find(src)) {
       const key = `${rel}\n${site.reason}`;
       if (site.reason === undefined || site.reason === '') {
-        violations.push(`${rel}:${site.line} — sizeRecipeEscape with no written reason`);
+        violations.push(`${rel}:${site.line} — ${marker} with no written reason`);
       } else if (declared.has(key)) {
         declared.set(key, true);
       } else {
@@ -1156,11 +1173,32 @@ const checkUndeclaredSizeRecipeEscapes = () => {
   for (const [key, seen] of declared) {
     if (!seen) {
       const [file, reason] = key.split('\n');
-      violations.push(`${file} — declared escape "${reason}" has no site in the code (stale row)`);
+      violations.push(`${file} — declared escape "${reason}" has no ${siteNoun} in the code (stale row)`);
     }
   }
   return violations;
 };
+
+/**
+ * `sizeRecipeEscape` is the weakest escape and it had no
+ * registry, so it grew silently: any file could write the marker and both the
+ * SIZE-RECIPE ESCAPE check above and `no-raw-geometry` skipped it. Every escape site now
+ * has to be declared in the spec's `## Size-recipe escapes` table by file and
+ * by the exact reason it gives, and a declared row whose site is gone fails
+ * too, so the table cannot rot into a blanket pass. The allowlist is read from
+ * the spec, never from the code (the radius-identity-registry shape).
+ *
+ * Missing spec or missing section → skip, the same as the drawing registry.
+ */
+const checkUndeclaredSizeRecipeEscapes = () =>
+  checkEscapeRegistry({
+    label: 'size-recipe escape registry',
+    read: readSizeRecipeEscapeRegistry,
+    mayHaveSites: (src) => src.includes('sizeRecipeEscape') || src.includes('size-recipe-escape:'),
+    find: findSizeRecipeEscapes,
+    marker: 'sizeRecipeEscape',
+    siteNoun: 'site',
+  });
 
 /**
  * `no-hex-literals` covers apps/, packages/ and features/, and a
@@ -1173,56 +1211,15 @@ const checkUndeclaredSizeRecipeEscapes = () => {
  *
  * Missing spec or missing section → skip, the same as the drawing registry.
  */
-const checkUndeclaredHexEscapes = () => {
-  /** @type {ReturnType<typeof readHexEscapeRegistry>} */
-  let registry;
-  try {
-    registry = readHexEscapeRegistry(path.join(ROOT, SPEC_PATH));
-  } catch (error) {
-    return [`color-literal escape registry: ${error instanceof Error ? error.message : String(error)}`];
-  }
-  if (!registry.present) {
-    return [];
-  }
-  /** @type {Map<string, boolean>} */
-  const declared = new Map();
-  for (const { file, reason } of registry.escapes) {
-    declared.set(`${file}\n${reason}`, false);
-  }
-  /** @type {string[]} */
-  const violations = [];
-  /** @type {FileVisitor} */
-  const scan = (filePath) => {
-    if (!/\.(?:tsx|ts|jsx|js)$/u.test(filePath) || filePath.endsWith('.d.ts')) {
-      return;
-    }
-    if (/\.(?:spec|test)\./u.test(filePath)) {
-      return;
-    }
-    const src = readFileSync(filePath, 'utf-8');
-    const rel = path.relative(ROOT, filePath).replaceAll('\\', '/');
-    for (const site of findHexEscapes(src)) {
-      const key = `${rel}\n${site.reason}`;
-      if (!site.reason) {
-        violations.push(`${rel}:${site.line} — hex-escape with no written reason`);
-      } else if (declared.has(key)) {
-        declared.set(key, true);
-      } else {
-        violations.push(`${rel}:${site.line} — undeclared escape "${site.reason}"`);
-      }
-    }
-  };
-  for (const dir of [PUBLIC_DIR, PACKAGES_DIR, APPS_DIR, FEATURES_DIR]) {
-    walkFiles(dir, scan);
-  }
-  for (const [key, seen] of declared) {
-    if (!seen) {
-      const [file, reason] = key.split('\n');
-      violations.push(`${file} — declared escape "${reason}" has no comment in the code (stale row)`);
-    }
-  }
-  return violations;
-};
+const checkUndeclaredHexEscapes = () =>
+  checkEscapeRegistry({
+    label: 'color-literal escape registry',
+    read: readHexEscapeRegistry,
+    mayHaveSites: () => true,
+    find: findHexEscapes,
+    marker: 'hex-escape',
+    siteNoun: 'comment',
+  });
 
 // ── Story file shape ──────────────────────────────────────────────────────
 
@@ -1784,9 +1781,6 @@ const NODE_BUILTIN_IMPORT_RE =
 const checkImportMetaInPublicSource = () => {
   /** @type {string[]} */
   const violations = [];
-  if (!existsSync(PUBLIC_DIR)) {
-    return violations;
-  }
   /** @type {FileVisitor} */
   const scan = (filePath) => {
     if (!IMPORT_META_SCANNED_RE.test(filePath)) {
@@ -1812,11 +1806,7 @@ const checkImportMetaInPublicSource = () => {
       }
     }
   };
-  for (const pkg of readdirSync(PUBLIC_DIR, { withFileTypes: true })) {
-    if (pkg.isDirectory() && !pkg.name.startsWith('.') && pkg.name !== 'node_modules') {
-      walkFiles(path.join(PUBLIC_DIR, pkg.name, 'src'), scan);
-    }
-  }
+  walkPublicSources(scan);
   return violations;
 };
 
@@ -1879,9 +1869,6 @@ const nonCommentOffsets = (src) => {
 const checkGraphVarsCoverage = () => {
   /** @type {string[]} */
   const violations = [];
-  if (!existsSync(PUBLIC_DIR)) {
-    return violations;
-  }
   /** @type {FileVisitor} */
   const scan = (filePath) => {
     if (!REACT_FLOW_SCANNED_RE.test(filePath)) {
@@ -1909,11 +1896,7 @@ const checkGraphVarsCoverage = () => {
       }
     }
   };
-  for (const pkg of readdirSync(PUBLIC_DIR, { withFileTypes: true })) {
-    if (pkg.isDirectory() && !pkg.name.startsWith('.') && pkg.name !== 'node_modules') {
-      walkFiles(path.join(PUBLIC_DIR, pkg.name, 'src'), scan);
-    }
-  }
+  walkPublicSources(scan);
   return violations;
 };
 

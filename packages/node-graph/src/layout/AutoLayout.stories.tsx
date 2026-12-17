@@ -41,18 +41,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SizableText, XStack, YStack } from 'tamagui';
 
 import type { GraphEventWire } from '../dom/wire';
-import type { BuiltinEdgeData } from '../edges/edge-kinds';
 import type { GraphInteractionMode } from '../interaction/use-lasso-select';
-import type { GraphDocument } from '../model/index';
 import { hasDomRealm } from '../native/DomOnlyStory';
 import { GraphToolbar } from '../native/GraphToolbar';
 import { NodeGraph } from '../NodeGraph';
 import { demoGraphSchema } from '../react-flow/demo-node-body';
-import type { DemoNodeData } from '../react-flow/fixtures';
+import { demoChainDocument } from '../react-flow/fixtures';
 import type { NodeGraphHandle } from '../react-flow/graph-handle';
 import { Background, Controls, reactFlowNodeSelector } from '../react-flow/xy';
-
-type Doc = GraphDocument<DemoNodeData, BuiltinEdgeData>;
 
 const schema = demoGraphSchema();
 
@@ -79,55 +75,9 @@ type Story = StoryObj<typeof NodeGraph>;
  * A graph nobody would keep. Every node is on a diagonal with the edges
  * crossing, so a tidy that did nothing would be obvious at a glance.
  */
-const scrambledData = (kind: 'source' | 'transform' | 'sink', index: number) => {
-  if (kind === 'source') {
-    return { table: `orders_${index}` };
-  }
-  if (kind === 'transform') {
-    return { expression: `row => row.${index}` };
-  }
-  return { target: `warehouse_${index}` };
-};
-
-const sourcePortOf = (kind: string): string | null => {
-  if (kind === 'source') {
-    return 'rows';
-  }
-  return kind === 'transform' ? 'ok' : null;
-};
-
-const scrambled = (count: number): Doc => {
-  const kinds = ['source', 'transform', 'sink'] as const;
-  const nodes = Array.from({ length: count }, (_, index) => {
-    const kind = kinds[index % kinds.length];
-    const data = scrambledData(kind, index);
-    return {
-      id: `n${index}`,
-      kind,
-      // A deterministic scatter: no Math.random, so two sessions compare.
-      position: { x: ((index * 137) % 900) - 200, y: ((index * 211) % 700) - 150 },
-      data,
-    };
-  }) as Doc['nodes'];
-
-  const edges: Doc['edges'][number][] = [];
-  for (let index = 0; index + 1 < count; index += 1) {
-    const from = nodes[index];
-    const to = nodes[index + 1];
-    const sourcePort = sourcePortOf(from.kind);
-    if (sourcePort === null) {
-      continue;
-    }
-    edges.push({
-      id: `${from.id}->${to.id}`,
-      kind: (['flow', 'data', 'error', 'conditional'] as const)[edges.length % 4],
-      source: { node: from.id, port: sourcePort },
-      target: { node: to.id, port: 'in' },
-      data: {},
-    } as Doc['edges'][number]);
-  }
-  return { version: 1, nodes, edges };
-};
+const scrambled = (count: number) =>
+  // A deterministic scatter: no Math.random, so two sessions compare.
+  demoChainDocument(count, (index) => ({ x: ((index * 137) % 900) - 200, y: ((index * 211) % 700) - 150 }));
 
 /** What the last `{ t: "layoutResult" }` said. */
 interface LayoutReading {

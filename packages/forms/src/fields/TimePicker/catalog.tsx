@@ -1,15 +1,14 @@
-import type { ComponentProps, ReactNode } from 'react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { LabelProps, SizeTokens } from 'tamagui';
+import type { ReactNode } from 'react';
+import { useCallback, useMemo } from 'react';
 import { isWeb } from 'tamagui';
 
+import type { StringFieldProps } from '../../BoundFieldLayout';
 import { Field, FieldLayout } from '../../FieldLayout';
 import { FloatingPanel } from '../../FloatingPanel';
 import { Input as InputParts } from '../../InputParts';
 import { t } from '../../shared/t';
-import { getFieldError, mergeFieldHandler, useFormField, useResolvedValidators } from '../../shared/utils';
+import { getFieldError, mergeFieldHandler } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
-import type { AnyFormApi } from '../../types';
 
 import {
   TimePanel,
@@ -20,28 +19,14 @@ import {
   isValidTimeString,
 } from './parts';
 import type { TimeFormat } from './parts';
+import { useTimeFieldState } from './use-time-field-state';
 
 export type { TimeFormat } from './parts';
 export { formatTimeDisplay, isValidTimeString, parseTimeString, toTimeString } from './parts';
 
-export interface TimePickerProps {
-  name?: string;
-  form?: AnyFormApi;
-  validators?: Parameters<typeof useResolvedValidators>[1];
-  label?: ReactNode;
-  labelProps?: Omit<LabelProps, 'htmlFor' | 'ref'>;
-  helperText?: string;
-  error?: string | boolean;
-  required?: boolean;
-  size?: SizeTokens;
-  id?: string;
+export interface TimePickerProps extends StringFieldProps {
   /** Time string in "HH:MM" or "HH:MM:SS" 24h format */
   value?: string;
-  defaultValue?: string;
-  onChange?: (value: string) => void;
-  onBlur?: ComponentProps<typeof FieldLayout>['onBlur'];
-  disabled?: boolean;
-  readOnly?: boolean;
   /** Display format (default "12h") */
   timeFormat?: TimeFormat;
   /** Minute step increment (default 5) */
@@ -91,25 +76,29 @@ export const TimePicker = ({
   skeleton,
   compact,
 }: TimePickerProps) => {
-  const { resolvedForm, knobProps, id } = useFormField({
+  const {
+    resolvedForm,
+    knobProps,
+    id,
+    hasLabel,
+    resolvedValidators,
+    open,
+    setOpen,
+    value,
+    setValue: setInternalValue,
+    valueIsInvalid,
+    formatError,
+  } = useTimeFieldState({
     form: formProp,
     id: idProp,
     compact,
+    label,
+    required,
+    validators,
+    name,
+    value: valueProp,
+    defaultValue,
   });
-  const hasLabel = Boolean(label);
-  const resolvedValidators = useResolvedValidators(required, validators, label, name);
-  const [open, setOpen] = useState(false);
-  const [internalValue, setInternalValue] = useState<string>(() => valueProp ?? defaultValue ?? '');
-  useEffect(() => {
-    if (valueProp === undefined) {
-      return;
-    }
-    // oxlint-disable-next-line react/set-state-in-effect -- adopts the controlled `value` prop into display state
-    setInternalValue(valueProp);
-  }, [valueProp]);
-  const value = internalValue;
-  const valueIsInvalid = !!value.trim() && !isValidTimeString(value);
-  const formatError = valueIsInvalid ? t('Invalid time value') : undefined;
 
   const displayValue = useMemo(
     () => (valueIsInvalid ? '' : formatTimeDisplay(value, timeFormat, showSeconds)),
@@ -122,7 +111,7 @@ export const TimePicker = ({
       fieldChange?.(time);
       onChange?.(time);
     },
-    [onChange],
+    [onChange, setInternalValue],
   );
 
   const handleClear = useCallback(

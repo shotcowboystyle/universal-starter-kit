@@ -1,8 +1,10 @@
 import { action } from '@repo/storybook';
 import { formatAbsoluteDate, resolveChartPalette } from '@repo/theme';
 import type { Meta } from '@storybook/react-native-web-vite';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Text, YStack } from 'tamagui';
+
+import { useRtlDocument } from '../shared/use-rtl-document';
 
 import { GanttView } from './Gantt';
 import type { GanttItemMoveRange, GanttSpanRef, GanttTask, GanttTaskSpan } from './Gantt';
@@ -145,17 +147,7 @@ const RTLDemo = () => {
   const [rtlTasks, setRtlTasks] = useState<GanttTask[]>(tasks);
   // Scope the direction flip to this story's mount (the canvas iframe
   // document), restoring whatever was set before.
-  useEffect(() => {
-    const previous = document.documentElement.getAttribute('dir');
-    document.documentElement.setAttribute('dir', 'rtl');
-    return () => {
-      if (previous === null) {
-        document.documentElement.removeAttribute('dir');
-      } else {
-        document.documentElement.setAttribute('dir', previous);
-      }
-    };
-  }, []);
+  useRtlDocument();
   return (
     <GanttView
       tasks={rtlTasks}

@@ -213,7 +213,10 @@ describe(DataTableGrouping, () => {
       />,
     );
 
-    expect(mockRenderGroupHeader).toHaveBeenCalledWith();
+    expect(mockRenderGroupHeader).toHaveBeenCalledWith(
+      expect.objectContaining({ count: 3, items: expect.arrayContaining([]) }),
+      0,
+    );
   });
 
   it('shows an expand affordance (aria-expanded) on single-level group headers', () => {
@@ -438,7 +441,10 @@ describe(DataTableGrouping, () => {
       />,
     );
 
-    expect(mockRenderGroupFooter).toHaveBeenCalledWith();
+    expect(mockRenderGroupFooter).toHaveBeenCalledWith(
+      expect.objectContaining({ count: 3, items: expect.arrayContaining([]) }),
+      0,
+    );
   });
 
   it('reorders group-by columns from the config popover', () => {

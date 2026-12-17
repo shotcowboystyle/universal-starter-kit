@@ -12,17 +12,16 @@ import {
 import type { BorderRadius } from '@repo/theme';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode, RefObject } from 'react';
-import type { LabelProps, SizeTokens, TamaguiElement, TransitionProp } from 'tamagui';
+import type { SizeTokens, TamaguiElement, TransitionProp } from 'tamagui';
 import { Text, View, XStack, YStack, isWeb, useTheme } from 'tamagui';
 
+import type { BaseFieldProps } from '../../BoundFieldLayout';
 import { Field, FieldLayout } from '../../FieldLayout';
 import { FloatingPanel } from '../../FloatingPanel';
 import { formInputColors } from '../../shared/color-ramps';
 import { t } from '../../shared/t';
 import { getFieldError, useFormField, useResolvedValidators } from '../../shared/utils';
-import type { FieldValidators } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
-import type { AnyFormApi } from '../../types';
 import type { DateRange } from '../DatePicker/DateRangePicker';
 
 import {
@@ -82,19 +81,7 @@ const NO_FRAMES: Date[] = [];
 const NO_ACTIVITY: ActivitySpan[] = [];
 const NO_KEYS: Date[] = [];
 
-export interface TimeRangeScrubberProps {
-  name?: string;
-  form?: AnyFormApi;
-  validators?: FieldValidators;
-  label?: ReactNode;
-  labelProps?: Omit<LabelProps, 'htmlFor' | 'ref'>;
-  helperText?: string;
-  error?: string | boolean;
-  required?: boolean;
-  disabled?: boolean;
-  readOnly?: boolean;
-  size?: SizeTokens;
-  id?: string;
+export interface TimeRangeScrubberProps extends BaseFieldProps {
   skeleton?: boolean;
   compact?: boolean;
   /** DateRangePicker value — `{ start: Date | null; end: Date | null }`. */
@@ -172,17 +159,21 @@ const describeRange = (range: DateRange): string =>
     end: range.end ? formatClock(range.end) : t('none'),
   });
 
-interface ScrubberKeyContext {
-  locked: boolean;
-  gridStepMs: number;
-  frames: Date[];
-  liftOriginRef: { current: Date | null };
+/** The scrub/range state and emitters every scrubber interaction (keyboard and pointer) works against. */
+interface ScrubberChannels {
   scrubRef: { current: Date };
   rangeRef: { current: DateRange | null };
   windowRef: { current: TimeWindow };
   emitScrub: (next: Date, nextSession: ScrubberSession) => Date;
   emitRange: (next: DateRange, nextSession: ScrubberSession) => DateRange;
   speak: (message: string) => void;
+}
+
+interface ScrubberKeyContext extends ScrubberChannels {
+  locked: boolean;
+  gridStepMs: number;
+  frames: Date[];
+  liftOriginRef: { current: Date | null };
 }
 
 /** The range a keyboard edit starts from: the value, or the whole window when none is set. */
@@ -832,14 +823,8 @@ const GripHandle = ({
   />
 );
 
-interface PointerDragInput {
+interface PointerDragInput extends ScrubberChannels {
   railRef: RefObject<TamaguiElement | null>;
-  scrubRef: { current: Date };
-  rangeRef: { current: DateRange | null };
-  windowRef: { current: TimeWindow };
-  emitScrub: (next: Date, nextSession: ScrubberSession) => Date;
-  emitRange: (next: DateRange, nextSession: ScrubberSession) => DateRange;
-  speak: (message: string) => void;
   locked: boolean;
   session: ScrubberSession;
   setSession: (next: ScrubberSession) => void;

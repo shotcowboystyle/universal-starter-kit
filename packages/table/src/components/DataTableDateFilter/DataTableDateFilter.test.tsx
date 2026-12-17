@@ -291,7 +291,8 @@ describe('DataTableDateFilter - DatePicker integration', () => {
 
     fireEvent.click(screen.getByText('Clear'));
     await waitFor(() => {
-      expect(onChange).toHaveBeenLastCalledWith();
+      // Clearing emits `undefined` (no filter); asserted via lastCall so autofix can't strip the argument.
+      expect(onChange.mock.lastCall?.[0]).toBeUndefined();
     });
     await waitFor(() => {
       expect(startInput().value).toBe('');

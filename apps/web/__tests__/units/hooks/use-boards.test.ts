@@ -2,12 +2,12 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useBoards } from '@/hooks/use-boards';
-import type { useBoards as UseApiBoards } from '@/lib/api/boards/queries';
+import type { useBoardsQuery as UseApiBoards } from '@/lib/api/boards/queries';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import type { Board } from '@/types/db-interface';
 
 vi.mock(import('@/lib/api/boards/queries'), () => ({
-  useBoards: vi.fn<typeof UseApiBoards>(),
+  useBoardsQuery: vi.fn<typeof UseApiBoards>(),
 }));
 
 describe(useBoards, () => {
@@ -27,7 +27,7 @@ describe(useBoards, () => {
   });
 
   it('should return empty arrays when no data is available', async () => {
-    const { useBoards: useApiBoards } = await import('@/lib/api/boards/queries');
+    const { useBoardsQuery: useApiBoards } = await import('@/lib/api/boards/queries');
     vi.mocked(useApiBoards).mockReturnValue({
       data: null,
       isLoading: false,
@@ -43,7 +43,7 @@ describe(useBoards, () => {
   });
 
   it('should split boards by ownership when receiving a flat array', async () => {
-    const { useBoards: useApiBoards } = await import('@/lib/api/boards/queries');
+    const { useBoardsQuery: useApiBoards } = await import('@/lib/api/boards/queries');
 
     const mockBoards: Board[] = [
       {
@@ -87,7 +87,7 @@ describe(useBoards, () => {
   });
 
   it('should use separate myBoards and teamBoards from API response', async () => {
-    const { useBoards: useApiBoards } = await import('@/lib/api/boards/queries');
+    const { useBoardsQuery: useApiBoards } = await import('@/lib/api/boards/queries');
 
     const mockMyBoards: Board[] = [
       {
@@ -134,7 +134,7 @@ describe(useBoards, () => {
   });
 
   it('should normalize boards with missing members and projects', async () => {
-    const { useBoards: useApiBoards } = await import('@/lib/api/boards/queries');
+    const { useBoardsQuery: useApiBoards } = await import('@/lib/api/boards/queries');
 
     const mockBoards: Partial<Board>[] = [
       {
@@ -165,7 +165,7 @@ describe(useBoards, () => {
   });
 
   it('should handle owner as object reference', async () => {
-    const { useBoards: useApiBoards } = await import('@/lib/api/boards/queries');
+    const { useBoardsQuery: useApiBoards } = await import('@/lib/api/boards/queries');
 
     const mockBoards: Board[] = [
       {
@@ -197,7 +197,7 @@ describe(useBoards, () => {
   });
 
   it('should return loading state', async () => {
-    const { useBoards: useApiBoards } = await import('@/lib/api/boards/queries');
+    const { useBoardsQuery: useApiBoards } = await import('@/lib/api/boards/queries');
 
     vi.mocked(useApiBoards).mockReturnValue({
       data: null,
@@ -212,7 +212,7 @@ describe(useBoards, () => {
   });
 
   it('should return error state', async () => {
-    const { useBoards: useApiBoards } = await import('@/lib/api/boards/queries');
+    const { useBoardsQuery: useApiBoards } = await import('@/lib/api/boards/queries');
 
     const mockError = new Error('Failed to fetch boards');
 
@@ -229,7 +229,7 @@ describe(useBoards, () => {
   });
 
   it('should provide refresh function', async () => {
-    const { useBoards: useApiBoards } = await import('@/lib/api/boards/queries');
+    const { useBoardsQuery: useApiBoards } = await import('@/lib/api/boards/queries');
 
     const mockRefetch = vi.fn<() => Promise<void>>();
 
@@ -248,7 +248,7 @@ describe(useBoards, () => {
   });
 
   it('should handle empty myBoards and teamBoards from API', async () => {
-    const { useBoards: useApiBoards } = await import('@/lib/api/boards/queries');
+    const { useBoardsQuery: useApiBoards } = await import('@/lib/api/boards/queries');
 
     vi.mocked(useApiBoards).mockReturnValue({
       data: { myBoards: [], teamBoards: [] },
@@ -266,7 +266,7 @@ describe(useBoards, () => {
   });
 
   it('should handle null values for myBoards and teamBoards from API', async () => {
-    const { useBoards: useApiBoards } = await import('@/lib/api/boards/queries');
+    const { useBoardsQuery: useApiBoards } = await import('@/lib/api/boards/queries');
 
     vi.mocked(useApiBoards).mockReturnValue({
       data: { myBoards: null, teamBoards: null },
@@ -284,7 +284,7 @@ describe(useBoards, () => {
   });
 
   it('should categorize boards by owner when receiving flat array', async () => {
-    const { useBoards: useApiBoards } = await import('@/lib/api/boards/queries');
+    const { useBoardsQuery: useApiBoards } = await import('@/lib/api/boards/queries');
 
     const mockBoards: Board[] = [
       {

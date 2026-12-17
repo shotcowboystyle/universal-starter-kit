@@ -20,6 +20,7 @@ import {
   useViewportGtSm,
   panelTransition,
   panelViewportPadding,
+  searchRowBoxProps,
   zIndex,
 } from '@repo/forms';
 import {
@@ -420,12 +421,7 @@ const SearchRow = ({
     <InputParts.Box
       data-search-row=""
       data-testid="tree-select-search"
-      borderWidth={0}
-      borderBottomWidth={1}
-      borderBottomColor={formCommonColors.divider}
-      borderRadius={0}
-      elevation={undefined}
-      {...(isWeb ? { className: 'mp-composite-ring' } : undefined)}>
+      {...searchRowBoxProps}>
       <InputParts.Section>
         <InputParts.Icon adornment="leading">
           <MagnifyingGlassIcon />
@@ -802,24 +798,8 @@ const useTreeSelectHandlers = ({
   return { handleCommit, handleSearchKeyDown, handleFilterChange, handleToggle };
 };
 
-const FloatingTreeSelect = ({
-  nodes,
-  value,
-  display,
-  placeholder,
-  searchPlaceholder,
-  emptyMessage,
-  disabled,
-  id,
-  labeled,
-  open,
-  onOpenChange,
-  onCommit,
-  defaultExpandedIds,
-  sizeToken,
-  loading,
-  accessibilityLabel,
-}: {
+/** Props both the floating and the sheet presentation receive from `TreeSelect`. */
+interface TreeSelectVariantProps {
   nodes: TreeNode[];
   value?: string;
   display?: string;
@@ -836,10 +816,38 @@ const FloatingTreeSelect = ({
   sizeToken: SizeTokens;
   loading?: boolean;
   accessibilityLabel?: string;
-}) => {
+}
+
+const useTreeSelectBase = ({
+  nodes,
+  value,
+  open,
+  defaultExpandedIds,
+}: Pick<TreeSelectVariantProps, 'nodes' | 'value' | 'open' | 'defaultExpandedIds'>) => {
   const treeId = useId();
   const searchRef = useRef<HTMLInputElement | null>(null);
   const state = useTreeSelectState({ nodes, value, open, defaultExpandedIds });
+  return { treeId, searchRef, state };
+};
+
+const FloatingTreeSelect = (props: TreeSelectVariantProps) => {
+  const {
+    value,
+    display,
+    placeholder,
+    searchPlaceholder,
+    emptyMessage,
+    disabled,
+    id,
+    labeled,
+    open,
+    onOpenChange,
+    onCommit,
+    sizeToken,
+    loading,
+    accessibilityLabel,
+  } = props;
+  const { treeId, searchRef, state } = useTreeSelectBase(props);
   const repositionRef = useRef<(() => void) | null>(null);
   const overlayStyle = useRef<{ top: number } | null>(null);
 
@@ -890,7 +898,7 @@ const FloatingTreeSelect = ({
     if (open && panel.mounted) {
       requestAnimationFrame(() => searchRef.current?.focus());
     }
-  }, [open, panel.mounted]);
+  }, [open, panel.mounted, searchRef]);
 
   const dismiss = useDismiss(panel.context, {
     outsidePressEvent: 'click',
@@ -992,44 +1000,11 @@ const FloatingTreeSelect = ({
   );
 };
 
-const SheetTreeSelect = ({
-  nodes,
-  value,
-  display,
-  placeholder,
-  searchPlaceholder,
-  emptyMessage,
-  disabled,
-  id,
-  labeled,
-  open,
-  onOpenChange,
-  onCommit,
-  defaultExpandedIds,
-  sizeToken,
-  loading,
-  accessibilityLabel,
-}: {
-  nodes: TreeNode[];
-  value?: string;
-  display?: string;
-  placeholder: string;
-  searchPlaceholder: string;
-  emptyMessage: string;
-  disabled: boolean;
-  id?: string;
-  labeled: boolean;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onCommit: (node: TreeNode) => void;
-  defaultExpandedIds?: string[];
-  sizeToken: SizeTokens;
-  loading?: boolean;
-  accessibilityLabel?: string;
-}) => {
-  const treeId = useId();
-  const searchRef = useRef<HTMLInputElement | null>(null);
-  const state = useTreeSelectState({ nodes, value, open, defaultExpandedIds });
+const SheetTreeSelect = (props: TreeSelectVariantProps) => {
+  const { open, onOpenChange, onCommit, value, disabled } = props;
+  const { display, placeholder, id, labeled, sizeToken, loading, accessibilityLabel } = props;
+  const { searchPlaceholder, emptyMessage } = props;
+  const { treeId, searchRef, state } = useTreeSelectBase(props);
   const triggerRef = useRef<HTMLElement | null>(null);
 
   const { handleCommit, handleSearchKeyDown, handleFilterChange, handleToggle } = useTreeSelectHandlers({

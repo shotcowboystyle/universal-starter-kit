@@ -37,7 +37,7 @@ import type { SuggestionRow } from './suggestion-popup';
 // Slash Command Items
 // ===========================================================================
 
-export interface SlashCommandItem {
+interface SlashCommandItem {
   /** Stable identifier (also the row key) */
   id: string;
   /** Translated display title */

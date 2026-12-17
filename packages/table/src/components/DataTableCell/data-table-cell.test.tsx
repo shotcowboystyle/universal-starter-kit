@@ -21,102 +21,92 @@ import type { DataTableFieldProps } from '../../types';
 import { DataTableCell } from './index';
 import type { DataTableCellProps } from './index';
 
-// ── Mock form components ──────────────────────────────────────
-
-const createMock = (name: string) => {
-  const Comp = ({ currency, ref }: { currency?: string; ref?: React.Ref<HTMLDivElement> }) =>
-    React.createElement('div', {
-      'data-testid': `mock-${name}`,
-      'data-component': name,
-      'data-currency': currency,
-      ref,
-    });
-  Comp.displayName = `Mock${name}`;
-  return Comp;
-};
-
 // Partial mock: real module first (module-scope exports like `zIndex` keep
 // resolving for transitive imports), field components faked on top — the
 // spec asserts ROUTING to fields, not the fields themselves.
 // oxlint-disable-next-line vitest/prefer-import-in-mock -- the field doubles are plain function components; the real Tamagui component types reject them in a typed factory
-vi.mock('@repo/forms', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  Checkbox: createMock('Checkbox'),
-  Switch: createMock('Switch'),
-  Select: createMock('Select'),
-  Combobox: createMock('Combobox'),
-  Input: createMock('Input'),
-  TextArea: createMock('TextArea'),
-  Slider: createMock('Slider'),
-  Progress: createMock('Progress'),
-  RadioGroup: createMock('RadioGroup'),
-  ToggleGroup: createMock('ToggleGroup'),
-  // Functional fake: trigger toggles open; children render only while open
-  // (the popover host CellOptionsEditor mounts option groups through it).
-  FloatingPanel: ({
-    open,
-    onOpenChange,
-    trigger,
-    children,
-    disabled,
-  }: {
-    open?: boolean;
-    onOpenChange?: (next: boolean) => void;
-    trigger?: React.ReactNode;
-    children?: React.ReactNode;
-    disabled?: boolean;
-  }) =>
-    React.createElement(
-      'div',
-      { 'data-testid': 'mock-FloatingPanel' },
+vi.mock('@repo/forms', async (importOriginal) => {
+  const doubles = await import('./__tests__/data-table-cell.doubles');
+  return {
+    ...(await importOriginal<object>()),
+    Checkbox: doubles.createMock('Checkbox'),
+    Switch: doubles.createMock('Switch'),
+    Select: doubles.createMock('Select'),
+    Combobox: doubles.createMock('Combobox'),
+    Input: doubles.createMock('Input'),
+    TextArea: doubles.createMock('TextArea'),
+    Slider: doubles.createMock('Slider'),
+    Progress: doubles.createMock('Progress'),
+    RadioGroup: doubles.createMock('RadioGroup'),
+    ToggleGroup: doubles.createMock('ToggleGroup'),
+    // Functional fake: trigger toggles open; children render only while open
+    // (the popover host CellOptionsEditor mounts option groups through it).
+    FloatingPanel: ({
+      open,
+      onOpenChange,
+      trigger,
+      children,
+      disabled,
+    }: {
+      open?: boolean;
+      onOpenChange?: (next: boolean) => void;
+      trigger?: React.ReactNode;
+      children?: React.ReactNode;
+      disabled?: boolean;
+    }) =>
       React.createElement(
         'div',
-        {
-          'data-testid': 'floating-panel-trigger',
-          onClick: () => {
-            if (disabled !== true) {
-              onOpenChange?.(!open);
-            }
+        { 'data-testid': 'mock-FloatingPanel' },
+        React.createElement(
+          'div',
+          {
+            'data-testid': 'floating-panel-trigger',
+            onClick: () => {
+              if (disabled !== true) {
+                onOpenChange?.(!open);
+              }
+            },
           },
-        },
-        trigger,
+          trigger,
+        ),
+        open === true ? React.createElement('div', { 'data-testid': 'floating-panel-content' }, children) : null,
       ),
-      open === true ? React.createElement('div', { 'data-testid': 'floating-panel-content' }, children) : null,
-    ),
-  DatePicker: createMock('DatePicker'),
-  DatetimePicker: createMock('DatetimePicker'),
-  TimePicker: createMock('TimePicker'),
-  DateRangePicker: createMock('DateRangePicker'),
-  MultiDatePicker: createMock('MultiDatePicker'),
-  Stepper: createMock('Stepper'),
-  Duration: createMock('Duration'),
-  PhoneInput: createMock('PhoneInput'),
-  Barcode: createMock('Barcode'),
-  BarcodePreview: createMock('BarcodePreview'),
-  MentionInput: createMock('MentionInput'),
-  OTPInput: createMock('OTPInput'),
-  Rating: createMock('Rating'),
-  FileUpload: createMock('FileUpload'),
-  ImageField: createMock('ImageField'),
-  Signature: createMock('Signature'),
-  Geolocation: createMock('Geolocation'),
-  ColorPicker: createMock('ColorPicker'),
-  Button: ({ children, onPress, ...props }: { children?: React.ReactNode; onPress?: () => void }) =>
-    React.createElement('button', { type: 'button', ...props, onClick: onPress }, children),
-  // Compact in-cell summary used by CellModalEditor; expose the routed field
-  // type so tests can assert which field the cell delegates to.
-  FieldDisplay: (props: { field?: string }) =>
-    React.createElement('div', {
-      'data-testid': 'mock-FieldDisplay',
-      'data-component': 'FieldDisplay',
-      'data-field': props.field,
-    }),
-}));
+    DatePicker: doubles.createMock('DatePicker'),
+    DatetimePicker: doubles.createMock('DatetimePicker'),
+    TimePicker: doubles.createMock('TimePicker'),
+    DateRangePicker: doubles.createMock('DateRangePicker'),
+    MultiDatePicker: doubles.createMock('MultiDatePicker'),
+    Stepper: doubles.createMock('Stepper'),
+    Duration: doubles.createMock('Duration'),
+    PhoneInput: doubles.createMock('PhoneInput'),
+    Barcode: doubles.createMock('Barcode'),
+    BarcodePreview: doubles.createMock('BarcodePreview'),
+    MentionInput: doubles.createMock('MentionInput'),
+    OTPInput: doubles.createMock('OTPInput'),
+    Rating: doubles.createMock('Rating'),
+    FileUpload: doubles.createMock('FileUpload'),
+    ImageField: doubles.createMock('ImageField'),
+    Signature: doubles.createMock('Signature'),
+    Geolocation: doubles.createMock('Geolocation'),
+    ColorPicker: doubles.createMock('ColorPicker'),
+    Button: ({ children, onPress, ...props }: { children?: React.ReactNode; onPress?: () => void }) =>
+      React.createElement('button', { type: 'button', ...props, onClick: onPress }, children),
+    // Compact in-cell summary used by CellModalEditor; expose the routed field
+    // type so tests can assert which field the cell delegates to.
+    FieldDisplay: (props: { field?: string }) =>
+      React.createElement('div', {
+        'data-testid': 'mock-FieldDisplay',
+        'data-component': 'FieldDisplay',
+        'data-field': props.field,
+      }),
+  };
+});
 
 // oxlint-disable-next-line vitest/prefer-import-in-mock -- @repo/rich-text ships no built type declarations, so a typed import() cannot resolve
-vi.mock('@repo/rich-text', () => ({
-  RichTextEditor: createMock('RichTextEditor'),
-}));
+vi.mock('@repo/rich-text', async () => {
+  const doubles = await import('./__tests__/data-table-cell.doubles');
+  return { RichTextEditor: doubles.createMock('RichTextEditor') };
+});
 
 // Partial mock (importOriginal): only the knobs hook is stubbed — real
 // module-scope exports (MIN_PRESS_TARGET, press-target helpers, formatters)

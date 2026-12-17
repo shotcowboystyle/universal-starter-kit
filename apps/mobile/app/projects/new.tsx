@@ -13,30 +13,9 @@ import {
   ScrollView,
 } from 'react-native';
 
+import { renderHeaderLeft, renderHeaderRight } from '@/components/header-buttons';
 import { useCreateProject, useUpdateProject, useProjects } from '@/hooks/use-projects';
 import { useAuthStore } from '@/stores/auth';
-
-const renderHeaderLeft = (label: string, onCancel: () => void) => (
-  <Pressable onPress={onCancel}>
-    <Text
-      fontWeight="500"
-      color="$primary">
-      {label}
-    </Text>
-  </Pressable>
-);
-
-const renderHeaderRight = (label: string, isPending: boolean, onSave: () => void) => (
-  <Pressable
-    onPress={onSave}
-    disabled={isPending}>
-    <Text
-      fontWeight="600"
-      color={isPending ? '$mutedForeground' : '$primary'}>
-      {label}
-    </Text>
-  </Pressable>
-);
 
 const ProjectFormScreen = () => {
   const { boardId, projectId } = useLocalSearchParams<{ boardId: string; projectId?: string }>();

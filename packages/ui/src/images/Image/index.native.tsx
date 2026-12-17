@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { Image as TamaguiImage, useStyle } from 'tamagui';
 import type { ViewProps } from 'tamagui';
@@ -152,22 +152,7 @@ export const Image = ({
   // SAFETY: only ViewProps-compatible style keys (width/height/aspectRatio and the rest-props) are read back via `style`.
   const style = useStyle({ width, height, aspectRatio: aspectRatioProp, ...props } as ViewProps);
 
-  const [status, setStatus] = useImageStatus(hasSource, resolvedSrc);
-
-  const handleLoad = useCallback(
-    (event?: Parameters<NonNullable<ImageProps['onLoad']>>[0]) => {
-      setStatus('loaded');
-      onLoad?.(event);
-    },
-    [onLoad, setStatus],
-  );
-  const handleError = useCallback(
-    (error: Parameters<NonNullable<ImageProps['onError']>>[0]) => {
-      setStatus('error');
-      onError?.(error);
-    },
-    [onError, setStatus],
-  );
+  const { status, handleLoad, handleError } = useImageStatus(hasSource, resolvedSrc, { onLoad, onError });
 
   const isSvg = useMemo(() => isSvgUri(resolvedSrc, svg), [resolvedSrc, svg]);
 

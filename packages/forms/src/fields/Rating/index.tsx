@@ -15,18 +15,16 @@ import type { ComponentProps, ComponentType, KeyboardEvent, PointerEvent, ReactN
 import { useMemo, useRef, useState } from 'react';
 // Named import (not default) — same interop hazard as fields/Signature.
 import { Path, Svg } from 'react-native-svg';
-import type { LabelProps, SizeTokens, TamaguiElement, TransitionProp } from 'tamagui';
+import type { SizeTokens, TamaguiElement, TransitionProp } from 'tamagui';
 import { getVariable, getVariableValue, isWeb, SizableText, styled, useTheme, View, XStack } from 'tamagui';
 
+import type { ValueFieldProps } from '../../BoundFieldLayout';
 import { Field, FieldLayout, useFieldA11y, useFieldDescribedBy } from '../../FieldLayout';
-import type { FieldLayoutProps } from '../../FieldLayout';
 import { formControlColors, formSelectedColors } from '../../shared/color-ramps';
 import { t } from '../../shared/t';
 import { useIsInTableCell } from '../../shared/table-cell-context';
 import { getFieldError, mergeFieldHandler, useFormField, useResolvedValidators } from '../../shared/utils';
-import type { FieldValidators } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
-import type { AnyFormApi } from '../../types';
 
 import { filledCount } from './rating-math';
 import { StarInk } from './StarInk';
@@ -621,23 +619,8 @@ const StarRow = ({
   );
 };
 
-export interface RatingProps {
-  name?: string;
-  form?: AnyFormApi;
-  validators?: FieldValidators;
-  label?: ReactNode;
-  labelProps?: Omit<LabelProps, 'htmlFor' | 'ref'>;
-  helperText?: string;
-  error?: string | boolean;
-  required?: boolean;
-  size?: SizeTokens;
-  id?: string;
+export interface RatingProps extends ValueFieldProps<number> {
   value?: number;
-  defaultValue?: number;
-  onChange?: (value: number) => void;
-  onBlur?: FieldLayoutProps['onBlur'];
-  disabled?: boolean;
-  readOnly?: boolean;
   maxStars?: number;
   /**
    * Star glyph renderer. Optional — bare use falls back to the package star

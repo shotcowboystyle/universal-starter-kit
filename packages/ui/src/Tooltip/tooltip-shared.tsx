@@ -3,10 +3,10 @@
  * Platform twins (index.tsx web / index.native.tsx) own open/close.
  */
 
-import { warnTooltipOnDisabled } from '@repo/theme';
+import { useResolvedKnobs, warnTooltipOnDisabled } from '@repo/theme';
 import type { ReactNode } from 'react';
 import React from 'react';
-import { Tooltip as TamaguiTooltip, Text, styled } from 'tamagui';
+import { Tooltip as TamaguiTooltip, Text, styled, useTheme } from 'tamagui';
 import type { GetProps, SpaceTokens } from 'tamagui';
 
 import { wrapBareTextChildren } from '../shared/text-rides-text';
@@ -184,3 +184,43 @@ export const warnIfTriggerDisabled = (children: ReactNode): void => {
     childDisabled,
   });
 };
+
+/** Surface fill, padding and size recipes the bubble reads, resolved once per Tooltip. */
+export const useTooltipChrome = () => {
+  const { knobProps } = useResolvedKnobs({ component: 'Tooltip' });
+  const theme = useTheme();
+  const surfaceFill = resolveThemeColor(theme.color1, '$color1');
+  const pad = resolveTooltipPadRecipe(knobProps.space);
+  const sizeRecipe = resolveTooltipSizeRecipe(knobProps.size);
+  return { knobProps, surfaceFill, pad, sizeRecipe };
+};
+
+export type TooltipChrome = ReturnType<typeof useTooltipChrome>;
+
+/** Controlled/uncontrolled open state; every close opens the skip-delay window for the next tooltip. */
+export const useTooltipOpen = ({
+  open: openProp,
+  onOpenChange: onOpenChangeProp,
+}: Pick<TooltipProps, 'open' | 'onOpenChange'>) => {
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(false);
+  const isControlled = openProp !== undefined;
+  const open = isControlled ? openProp : uncontrolledOpen;
+
+  const setOpen = React.useCallback(
+    (next: boolean) => {
+      if (!isControlled) {
+        setUncontrolledOpen(next);
+      }
+      onOpenChangeProp?.(next);
+      if (!next) {
+        noteTooltipClosed();
+      }
+    },
+    [isControlled, onOpenChangeProp],
+  );
+  return { open, setOpen };
+};
+
+export type TooltipContentProps = GetProps<typeof TooltipContent>;
+export type TooltipArrowProps = GetProps<typeof TooltipArrow>;
+export type TooltipTextProps = GetProps<typeof TooltipText>;

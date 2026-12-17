@@ -1,3 +1,4 @@
+import { isBareTextChild, wrapBareTextChildren } from '@repo/table-primitives';
 import { useResolvedKnobs } from '@repo/theme';
 import { Alert } from '@repo/ui';
 import type { AlertProps } from '@repo/ui';
@@ -8,7 +9,6 @@ import { Button, Paragraph, XStack, YStack } from 'tamagui';
 import type { GetProps } from 'tamagui';
 
 import { useCutoffGradientColors } from '../shared/cutoff-gradient';
-import { isBareTextChild, wrapBareTextChildren } from '../shared/text-rides-text';
 import { tokenPx } from '../shared/token-px';
 
 const zIndex = { localTop: 100 };

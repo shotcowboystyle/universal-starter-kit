@@ -154,7 +154,7 @@ const pinPathsToHead = async (
  * any other glob shape is refused, because a silently dead ignore rule is
  * the worst failure mode.
  */
-export const readPins = (projectDir: string): string[] => {
+const readPins = (projectDir: string): string[] => {
   const pins = ['pnpm-lock.yaml'];
   const updateignore = path.join(projectDir, '.updateignore');
   if (!existsSync(updateignore)) {

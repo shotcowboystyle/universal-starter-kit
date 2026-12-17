@@ -8,7 +8,7 @@ const FALLBACK_BACKGROUND = '#ffffff';
  * Convert a concrete CSS color into its fully transparent variant so a
  * LinearGradient can fade from transparent into the color.
  */
-export const toTransparent = (color: string): string => {
+const toTransparent = (color: string): string => {
   const fnGroups = COLOR_FUNCTION_REGEX.exec(color)?.groups;
   if (fnGroups) {
     const [a, b, c] = fnGroups.args.split(',').map((part) => part.trim());

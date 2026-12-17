@@ -185,22 +185,41 @@ export const Sizes: Story = {
   ),
 };
 
+/** A controlled Geolocation whose helper text echoes the parsed coordinates. */
+const CoordinateGeolocation = ({
+  label,
+  value,
+  setValue,
+}: {
+  label: string;
+  value: string;
+  setValue: (value: string) => void;
+}) => {
+  const parsed = parseGeoValue(value);
+  return (
+    <Geolocation
+      label={label}
+      helperText={`Lat: ${parsed?.lat.toFixed(4) ?? ''}, Lng: ${parsed?.lng.toFixed(4) ?? ''}`}
+      value={value}
+      onChange={(v) => {
+        setValue(v);
+        action('onChange')(v);
+      }}
+      locationIcon=<NavigationArrowIcon size={16} />
+    />
+  );
+};
+
 const InteractiveExample = () => {
   const [value, setValue] = useState(JSON.stringify({ lat: 40.7128, lng: -74.006 }));
-  const parsed = parseGeoValue(value);
   return (
     <YStack
       gap="$4"
       maxWidth={500}>
-      <Geolocation
+      <CoordinateGeolocation
         label="Pick Location"
-        helperText={`Lat: ${parsed?.lat.toFixed(4) ?? ''}, Lng: ${parsed?.lng.toFixed(4) ?? ''}`}
         value={value}
-        onChange={(v) => {
-          setValue(v);
-          action('onChange')(v);
-        }}
-        locationIcon=<NavigationArrowIcon size={16} />
+        setValue={setValue}
       />
       <Geolocation
         label="Disabled"
@@ -217,20 +236,14 @@ export const Interactive: Story = {
 
 const WithCoordinatesExample = () => {
   const [value, setValue] = useState(JSON.stringify({ lat: 37.7749, lng: -122.4194 }));
-  const parsed = parseGeoValue(value);
   return (
     <YStack
       gap="$4"
       maxWidth={500}>
-      <Geolocation
+      <CoordinateGeolocation
         label="Office Location"
-        helperText={`Lat: ${parsed?.lat.toFixed(4) ?? ''}, Lng: ${parsed?.lng.toFixed(4) ?? ''}`}
         value={value}
-        onChange={(v) => {
-          setValue(v);
-          action('onChange')(v);
-        }}
-        locationIcon=<NavigationArrowIcon size={16} />
+        setValue={setValue}
       />
     </YStack>
   );

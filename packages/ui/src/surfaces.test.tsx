@@ -20,7 +20,6 @@ import {
   DialogShowFocus,
   AlertDialogContent,
   AlertDialogOverlay,
-  KnobCard,
   KnobDialogContent,
   KnobPanel,
   KnobPopoverContent,
@@ -37,7 +36,6 @@ import {
   CardFooter as PkgCardFooter,
   CardHeader as PkgCardHeader,
   DialogContent as PkgDialogContent,
-  KnobCard as PkgKnobCard,
   KnobPanel as PkgKnobPanel,
   Panel as PkgPanel,
   PopoverContent as PkgPopoverContent,
@@ -73,12 +71,10 @@ describe('surfaces package exports', () => {
 
   // oxlint-disable typescript/no-deprecated -- this test exists to prove the deprecated Knob* aliases still resolve
   it('deprecated Knob* aliases still point at the renamed components', () => {
-    expect(KnobCard).toBe(Card);
     expect(KnobDialogContent).toBe(DialogContent);
     expect(KnobPopoverContent).toBe(PopoverContent);
     expect(KnobSheetFrame).toBe(SheetFrame);
     expect(KnobPanel).toBe(Panel);
-    expect(PkgKnobCard).toBe(Card);
     expect(PkgKnobPanel).toBe(Panel);
   });
   // oxlint-enable typescript/no-deprecated

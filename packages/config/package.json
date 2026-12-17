@@ -45,7 +45,7 @@
   },
   "scripts": {
     "build": "tsgo --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --coverage --coverage.reporter=text --coverage.reporter=json --coverage.reporter=lcov"
   },
   "dependencies": {
     "@repo/utils": "workspace:*",

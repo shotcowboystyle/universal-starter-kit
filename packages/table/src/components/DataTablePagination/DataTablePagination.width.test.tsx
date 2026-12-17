@@ -1,7 +1,6 @@
 import { renderWithProviders } from '@repo/test-utils';
 import { Preset } from '@repo/theme';
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import { createElement, forwardRef } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
 import type { View as TamaguiView, XStack as TamaguiXStack } from 'tamagui';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +14,8 @@ const observed = vi.hoisted(() => ({
 }));
 // oxlint-disable-next-line vitest/prefer-import-in-mock -- the factory swaps View/XStack for observing forwardRef wrappers whose type differs from the module's
 vi.mock('tamagui', async (importOriginal) => {
+  // vi.mock is hoisted above the spec's imports, so React is loaded here rather than from the import list.
+  const { createElement, forwardRef } = await import('react');
   const actual = await importOriginal<{ View: typeof TamaguiView; XStack: typeof TamaguiXStack }>();
   return {
     ...actual,

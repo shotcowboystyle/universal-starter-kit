@@ -30,17 +30,11 @@ export interface DataTableBulkActionsProps<T = unknown> {
 
 interface BulkActionsOverflowMenuProps<T = unknown> {
   actions: BulkAction<T>[];
-  selectedItems: T[];
   onExecuteAction: (action: BulkAction<T>) => void;
   isExecuting: string | null;
 }
 
-const BulkActionsOverflowMenu = <T,>({
-  actions,
-  selectedItems: _selectedItems,
-  onExecuteAction,
-  isExecuting,
-}: BulkActionsOverflowMenuProps<T>) => {
+const BulkActionsOverflowMenu = <T,>({ actions, onExecuteAction, isExecuting }: BulkActionsOverflowMenuProps<T>) => {
   const { knobProps } = useResolvedKnobs();
   const iconPx = iconSizeForToken(knobProps.sizeToken);
   return (
@@ -240,7 +234,6 @@ export const DataTableBulkActions = <T,>(props: DataTableBulkActionsProps<T>) =>
       {overflowActions.length > 0 && (
         <BulkActionsOverflowMenu
           actions={overflowActions}
-          selectedItems={selectedItems}
           onExecuteAction={(action) => {
             void handleExecuteAction(action);
           }}

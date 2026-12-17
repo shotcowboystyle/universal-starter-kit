@@ -1,22 +1,13 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { Separator, Text, View, XStack, YStack, useMedia } from 'tamagui';
 
 import { formCommonColors, formInputColors } from '../../shared/color-ramps';
 import { t } from '../../shared/t';
 
-import {
-  CalendarDays,
-  CalendarHeader,
-  CalendarPanelFrame,
-  CalendarViewSwitcher,
-  isSameDay,
-  useCalendarData,
-  useCalendarKnobs,
-  useDateNavigation,
-  yearPageSize,
-} from './parts';
-import type { CalendarData, ViewMode } from './parts';
+import { MonthPanel, useDualMonthNav } from './month-panel';
+import { CalendarDays, isSameDay, useCalendarKnobs, useDateNavigation } from './parts';
+import type { CalendarData } from './parts';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -190,53 +181,31 @@ const CalendarPanel = ({
   selectionCapped,
   showPrev = true,
   showNext = true,
-}: CalendarPanelProps) => {
-  const [viewMode, setViewMode] = useState<ViewMode>('day');
-  const calendarData = useCalendarData(displayDate);
-  const [yearPageStart, setYearPageStart] = useState(() => calendarData.year - (calendarData.year % yearPageSize));
-
-  return (
-    <CalendarViewSwitcher
-      calendarData={calendarData}
-      displayDate={displayDate}
-      onSetDisplayDate={onSetDisplayDate}
-      viewMode={viewMode}
-      setViewMode={setViewMode}
-      yearPageStart={yearPageStart}
-      setYearPageStart={setYearPageStart}>
-      <CalendarPanelFrame>
-        <CalendarHeader
-          year={calendarData.year}
-          monthName={calendarData.monthName}
-          onPrevMonth={() => {
-            onNavigateMonth(-1);
-          }}
-          onNextMonth={() => {
-            onNavigateMonth(1);
-          }}
-          showPrev={showPrev}
-          showNext={showNext}
-          onYearPress={() => {
-            setYearPageStart(calendarData.year - (calendarData.year % yearPageSize));
-            setViewMode('year');
-          }}
-          onMonthPress={() => {
-            setViewMode('month');
-          }}
-        />
-        <CalendarDayGrid
-          calendarData={calendarData}
-          selectedDates={selectedDates}
-          onDayPress={onDayPress}
-          mode={mode}
-          minDate={minDate}
-          maxDate={maxDate}
-          selectionCapped={selectionCapped}
-        />
-      </CalendarPanelFrame>
-    </CalendarViewSwitcher>
-  );
-};
+}: CalendarPanelProps) => (
+  <MonthPanel
+    displayDate={displayDate}
+    onSetDisplayDate={onSetDisplayDate}
+    onPrevMonth={() => {
+      onNavigateMonth(-1);
+    }}
+    onNextMonth={() => {
+      onNavigateMonth(1);
+    }}
+    showPrev={showPrev}
+    showNext={showNext}>
+    {(calendarData) => (
+      <CalendarDayGrid
+        calendarData={calendarData}
+        selectedDates={selectedDates}
+        onDayPress={onDayPress}
+        mode={mode}
+        minDate={minDate}
+        maxDate={maxDate}
+        selectionCapped={selectionCapped}
+      />
+    )}
+  </MonthPanel>
+);
 
 // ---------------------------------------------------------------------------
 // Calendar — inline calendar with optional mode tabs
@@ -331,29 +300,11 @@ export const Calendar = ({
     [mode, selectedDates, setSelectedDates, minDate, maxDate, limit],
   );
 
-  const handleNavigate = useCallback(
-    (months: number) => {
-      navigateMonth(months < 0 ? 'prev' : 'next');
-    },
-    [navigateMonth],
-  );
-
-  const handleSetDisplayForPrev = useCallback(
-    (date: Date) => {
-      const next = new Date(date);
-      next.setDate(1);
-      next.setMonth(next.getMonth() + 1);
-      setDisplayDate(next);
-    },
-    [setDisplayDate],
-  );
-
-  const prevMonthDate = useMemo(() => {
-    const date = new Date(displayDate);
-    date.setDate(1);
-    date.setMonth(date.getMonth() - 1);
-    return date;
-  }, [displayDate]);
+  const { prevMonthDate, handleNavigate, handleSetDisplayForPrev } = useDualMonthNav({
+    displayDate,
+    setDisplayDate,
+    navigateMonth,
+  });
 
   return (
     <YStack {...knobProps.gap}>

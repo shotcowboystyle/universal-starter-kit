@@ -1,9 +1,7 @@
-import type { Project } from '@repo/store';
+import type { BoardSliceState, Project, ProjectSliceState, UserSliceState } from '@repo/store';
 import type { StateCreator } from 'zustand';
 
 import { projectApi } from '@/lib/api/project-api';
-
-import type { BoardSliceState, ProjectSliceState, UserSliceState } from './types';
 
 export const createProjectSlice: StateCreator<
   ProjectSliceState & Pick<UserSliceState, 'userId'> & Pick<BoardSliceState, 'currentBoardId'>,

@@ -14,10 +14,9 @@
 import type { Meta } from '@storybook/react-native-web-vite';
 import { Paragraph, YStack } from 'tamagui';
 
-import type { DataTableColumn } from '../../types';
+import { CardTable, people } from './card-story-fixtures';
 
 import { DataTable } from './index';
-import type { DataTableRootProps } from './index';
 
 const meta: Meta = {
   title: 'Table/DataTableCardControls',
@@ -35,43 +34,6 @@ const meta: Meta = {
 };
 
 export default meta;
-
-interface Person {
-  id: number;
-  firstName: string;
-  lastName: string;
-  age: number;
-  email: string;
-}
-
-const people: Person[] = [
-  { id: 1, firstName: 'John', lastName: 'Doe', age: 28, email: 'john@example.com' },
-  { id: 2, firstName: 'Jane', lastName: 'Smith', age: 32, email: 'jane@example.com' },
-  { id: 3, firstName: 'Bob', lastName: 'Johnson', age: 45, email: 'bob@example.com' },
-  { id: 4, firstName: 'Alice', lastName: 'Williams', age: 22, email: 'alice@example.com' },
-];
-
-const columns: DataTableColumn<Person>[] = [
-  { accessorKey: 'firstName', header: 'First Name' },
-  { accessorKey: 'lastName', header: 'Last Name' },
-  { accessorKey: 'age', header: 'Age' },
-  { accessorKey: 'email', header: 'Email' },
-];
-
-const CardTable = (props: Partial<DataTableRootProps<Person>>) => (
-  <YStack
-    padding="$4"
-    width="100%"
-    maxWidth={520}>
-    <DataTable
-      data={people}
-      columns={columns}
-      layout="cards"
-      aria-label="People as cards"
-      {...props}
-    />
-  </YStack>
-);
 
 /** Default cards keep Filter and Sort together. */
 export const Default = {

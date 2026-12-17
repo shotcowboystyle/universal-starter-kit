@@ -33,6 +33,7 @@ import type { DataTableData, DataTableField } from '../../types';
 import { withInterp } from '../../utils/with-interp';
 
 import { rowIntentProps } from './data-table-chrome';
+import { RowSelectCheckbox } from './RowSelectCheckbox';
 
 /** The slice of a TanStack column definition the card body reads. */
 export interface CardColumnDef {
@@ -77,7 +78,7 @@ export const rowZebraAttr = (zebraOn: boolean, index: number): 'even' | 'odd' | 
  * header is a render function or a bare glyph (the liked heart) — without
  * it a card field row would print the raw column id (`_liked_by`).
  */
-export const getColumnLabel = (cell: CardCell): string => {
+const getColumnLabel = (cell: CardCell): string => {
   const { columnDef } = cell.column;
   const metaLabel = columnDef.meta?.label;
   if (metaLabel !== undefined && metaLabel !== '') {
@@ -107,7 +108,7 @@ const indicatorIds = new Set(['status', 'priority', 'workflow_state', 'state']);
 const dateLike = /^\d{4}-\d{2}-\d{2}(?:[T ]|$)|^\d{1,2}\/\d{1,2}\/\d{2,4}$/u;
 const numberLike = /^[+\-−]?[\d,\s]*\d(?:\.\d+)?%?$/u;
 
-export type CardFieldKind = 'skip' | 'control' | 'bare' | 'figure';
+type CardFieldKind = 'skip' | 'control' | 'bare' | 'figure';
 
 /**
  * Whether a card field prints the column's name, and where it goes.
@@ -130,7 +131,7 @@ export type CardFieldKind = 'skip' | 'control' | 'bare' | 'figure';
  *            these DO keep their label — inline beside the figure, not in a
  *            40%-wide column of its own.
  */
-export const classifyCardField = (cell: CardCell): CardFieldKind => {
+const classifyCardField = (cell: CardCell): CardFieldKind => {
   const def = cell.column.columnDef;
   const { id } = cell.column;
   const role = def.meta?.role;
@@ -275,23 +276,12 @@ export const DataTableMobileCards = <TData extends DataTableData, TRow extends C
                 }
               : {})}>
             {enableRowSelection && (
-              <Checkbox
-                checked={row.getIsSelected()}
-                onChange={(checked) => {
-                  if (disabled) {
-                    return;
-                  }
-                  row.toggleSelected?.(checked !== false);
-                }}
+              <RowSelectCheckbox
+                row={row}
+                index={index}
                 disabled={disabled}
-                checkboxProps={{
-                  'aria-label':
-                    selectRowLabel?.(row, index) ??
-                    withInterp(t('Select row {{row}}', { row: index + 1 }), {
-                      row: index + 1,
-                    }),
-                }}
                 compact={compact}
+                selectRowLabel={selectRowLabel}
               />
             )}
             {titleCell === undefined ? (

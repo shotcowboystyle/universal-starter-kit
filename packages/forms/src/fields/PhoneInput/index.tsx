@@ -5,17 +5,19 @@ import type { DeepKeys, DeepValue } from '@tanstack/form-core';
 import type { ComponentProps, FocusEventHandler, ReactNode } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { TamaguiElement, Input, SizeTokens } from 'tamagui';
-import { isWeb, useProps, Text, View, XStack } from 'tamagui';
+import { isWeb, Text, View, XStack } from 'tamagui';
 
 import { Field, FieldLayout } from '../../FieldLayout';
-import type { FieldLayoutProps, FormFieldProps } from '../../FieldLayout';
+import type { FieldLayoutProps } from '../../FieldLayout';
+import type { TanstackFieldProps } from '../../form-field-props';
 import { Input as InputParts } from '../../InputParts';
 import { formButtonColors, formCommonColors } from '../../shared/color-ramps';
 import { t } from '../../shared/t';
 import { useIsInTableCell } from '../../shared/table-cell-context';
-import { getFieldError, mergeFieldHandler, useFormField, useResolvedValidators } from '../../shared/utils';
+import { useBoundField } from '../../shared/use-bound-field';
+import { getFieldError, mergeFieldHandler } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
-import type { SimpleFieldApi, Validator, FieldComponentProps } from '../../types';
+import type { SimpleFieldApi, Validator } from '../../types';
 import { Combobox } from '../Combobox';
 
 import { dialCodes } from './dial-codes';
@@ -71,24 +73,16 @@ export type PhoneInputProps<
   TFieldValidator extends Validator<DeepValue<TParentData, TName>> = undefined,
   TFormValidator extends Validator<TParentData> = undefined,
   TData extends DeepValue<TParentData, TName> = DeepValue<TParentData, TName>,
-> = Omit<
-  FormFieldProps<TParentData, TName, TFieldValidator, TFormValidator, TData>,
-  'children' | 'field' | 'onChange'
-> &
-  Partial<
-    Omit<FieldComponentProps<TParentData, TName, TFieldValidator, TFormValidator, TData>, 'children' | 'validators'>
-  > & {
-    validators?: Parameters<typeof useResolvedValidators>[1];
-    readOnly?: boolean;
-    defaultCountry?: string;
-    showFlags?: boolean;
-    placeholder?: string;
-    inputProps?: Omit<ComponentProps<typeof Input>, 'value' | 'onChangeText' | 'ref'>;
-    value?: string;
-    onChange?: (value: string) => void;
-    skeleton?: boolean;
-    compact?: boolean;
-  };
+> = TanstackFieldProps<TParentData, TName, TFieldValidator, TFormValidator, TData> & {
+  defaultCountry?: string;
+  showFlags?: boolean;
+  placeholder?: string;
+  inputProps?: Omit<ComponentProps<typeof Input>, 'value' | 'onChangeText' | 'ref'>;
+  value?: string;
+  onChange?: (value: string) => void;
+  skeleton?: boolean;
+  compact?: boolean;
+};
 
 interface PhoneInputFieldRendererProps<TData> {
   field: SimpleFieldApi<TData>;
@@ -323,7 +317,6 @@ export const PhoneInput = <
 ) => {
   const {
     defaultValue,
-    form,
     inputProps,
     defaultCountry = 'US',
     showFlags = true,
@@ -331,7 +324,6 @@ export const PhoneInput = <
     mode,
     name,
     preserveValue,
-    validators,
     disabled,
     readOnly,
     label,
@@ -344,12 +336,11 @@ export const PhoneInput = <
     onChange,
     value: valueProp,
     skeleton,
-    compact,
-    id: idProp,
-  } = useProps(props);
-
-  const { resolvedForm, knobProps, id } = useFormField({ form, id: idProp, compact });
-  const resolvedValidators = useResolvedValidators(required, validators, label, name);
+    resolvedForm,
+    knobProps,
+    id,
+    resolvedValidators,
+  } = useBoundField(props);
   const inTableCell = useIsInTableCell();
   const countryOptions = useMemo(() => getCountryOptions(), []);
   const sizeToken = String(size ?? '') || knobProps.sizeToken;

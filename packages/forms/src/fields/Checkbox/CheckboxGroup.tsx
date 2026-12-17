@@ -1,20 +1,13 @@
 import type { ResolvedKnobs } from '@repo/theme';
 import type { ComponentProps, ReactNode } from 'react';
 import { useState } from 'react';
-import type {
-  CheckedState,
-  CheckboxProps as TamaguiCheckboxProps,
-  FontSizeTokens,
-  LabelProps,
-  SizeTokens,
-} from 'tamagui';
+import type { CheckedState, CheckboxProps as TamaguiCheckboxProps, FontSizeTokens, SizeTokens } from 'tamagui';
 import { View, XStack, YStack } from 'tamagui';
 
+import type { BaseFieldProps } from '../../BoundFieldLayout';
 import { Field, FieldLayout } from '../../FieldLayout';
 import { getFieldError, mergeFieldHandler, useFormField, useResolvedValidators } from '../../shared/utils';
-import type { FieldValidators } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
-import type { AnyFormApi } from '../../types';
 
 import { Checkbox, getCheckboxInlineGap } from './Checkbox';
 import { CheckboxGroupFlatContext } from './checkbox-group-context';
@@ -36,19 +29,7 @@ export interface CheckboxGroupOption {
   description?: string;
 }
 
-export interface CheckboxGroupProps {
-  name?: string;
-  form?: AnyFormApi;
-  validators?: FieldValidators;
-  label?: ReactNode;
-  labelProps?: Omit<LabelProps, 'htmlFor' | 'ref'>;
-  helperText?: string;
-  error?: string | boolean;
-  required?: boolean;
-  disabled?: boolean;
-  readOnly?: boolean;
-  size?: SizeTokens;
-  id?: string;
+export interface CheckboxGroupProps extends BaseFieldProps {
   value?: string[];
   defaultValue?: string[];
   /**

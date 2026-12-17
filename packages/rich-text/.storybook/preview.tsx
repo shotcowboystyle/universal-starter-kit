@@ -1,1 +1,1 @@
-export { default } from '../../ui/.storybook/preview';
+export { default } from '@repo/storybook/preview';

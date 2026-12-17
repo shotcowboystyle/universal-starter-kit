@@ -5,7 +5,7 @@ import {
   boardApi,
   useAddBoardMember,
   useBoard,
-  useBoards,
+  useBoardsQuery,
   useCreateBoard,
   useDeleteBoard,
   useUpdateBoard,
@@ -27,7 +27,7 @@ describe('boards/index exports', () => {
   });
 
   it.each([
-    ['useBoards', useBoards],
+    ['useBoardsQuery', useBoardsQuery],
     ['useBoard', useBoard],
     ['useCreateBoard', useCreateBoard],
     ['useUpdateBoard', useUpdateBoard],

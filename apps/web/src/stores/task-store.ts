@@ -1,9 +1,17 @@
-import type { CreateTaskInput, Project, Task, TaskStatus, UpdateTaskInput } from '@repo/store';
+import type {
+  BoardSliceState,
+  CreateTaskInput,
+  Project,
+  ProjectSliceState,
+  Task,
+  TaskSliceState,
+  TaskStatus,
+  UpdateTaskInput,
+  UserSliceState,
+} from '@repo/store';
 import type { StateCreator } from 'zustand';
 
 import { taskApi } from '@/lib/api/task-api';
-
-import type { BoardSliceState, ProjectSliceState, TaskSliceState, UserSliceState } from './types';
 
 const hasValue = (value: string | null | undefined): value is string =>
   value !== null && value !== undefined && value !== '';

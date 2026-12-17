@@ -9,6 +9,19 @@ export interface TableSearchOptions {
   highlightResults: boolean;
 }
 
+/** Default search options: search the given (or every) column, case-insensitive, highlighting on. */
+export const initialSearchOptions = (
+  columns: { accessorKey?: string; id?: string }[],
+  defaultSearchColumns?: string[],
+): TableSearchOptions => ({
+  searchTerm: '',
+  columns: defaultSearchColumns ?? columns.map((col) => col.accessorKey ?? col.id ?? ''),
+  caseSensitive: false,
+  wholeWord: false,
+  regex: false,
+  highlightResults: true,
+});
+
 export interface UseTableSearchOptions<T = unknown> {
   data?: T[];
   columns?: {
@@ -33,14 +46,9 @@ export const useTableSearch = <T = unknown>({
   defaultSearchColumns,
 }: UseTableSearchOptions<T> = {}): UseTableSearchReturn => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchOptions, setSearchOptions] = useState<TableSearchOptions>({
-    searchTerm: '',
-    columns: defaultSearchColumns ?? columns.map((col) => col.accessorKey ?? col.id ?? ''),
-    caseSensitive: false,
-    wholeWord: false,
-    regex: false,
-    highlightResults: true,
-  });
+  const [searchOptions, setSearchOptions] = useState<TableSearchOptions>(() =>
+    initialSearchOptions(columns, defaultSearchColumns),
+  );
 
   return {
     searchQuery,

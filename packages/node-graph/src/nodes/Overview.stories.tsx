@@ -24,10 +24,8 @@ import { Preset, Surface } from '@repo/theme';
 import { useState } from 'react';
 import { SizableText, View, XStack, YStack } from 'tamagui';
 
-import type { BuiltinEdgeData } from '../edges/edge-kinds';
-import type { GraphDocument } from '../model/index';
 import { demoGraphSchema } from '../react-flow/demo-node-body';
-import type { DemoNodeData } from '../react-flow/fixtures';
+import { demoChainDocument } from '../react-flow/fixtures';
 import { NodeGraphWeb } from '../react-flow/NodeGraphWeb';
 import { Background, Controls, MiniMap, useStore } from '../react-flow/xy';
 
@@ -46,68 +44,14 @@ export default {
   },
 };
 
-type Doc = GraphDocument<DemoNodeData, BuiltinEdgeData>;
-
 /**
  * 500 nodes on a 25-wide grid, chained into a long edge list.
  *
  * Deterministic, not random: a story whose graph changes between reloads
  * cannot be compared against a screenshot from five minutes ago.
  */
-const nodeData = (kind: 'source' | 'transform' | 'sink', index: number) => {
-  if (kind === 'source') {
-    return { table: `orders_${index}` };
-  }
-  if (kind === 'transform') {
-    return { expression: `row => row.${index}` };
-  }
-  return { target: `warehouse_${index}` };
-};
-
-/** Sinks have no outgoing port, so they end a chain. */
-const sourcePortOf = (kind: string) => {
-  if (kind === 'source') {
-    return 'rows';
-  }
-  if (kind === 'transform') {
-    return 'ok';
-  }
-  return null;
-};
-
-const bigDocument = (count = 500): Doc => {
-  const kinds = ['source', 'transform', 'sink'] as const;
-  const perRow = 25;
-  const nodes = Array.from({ length: count }, (_, index) => {
-    const kind = kinds[index % kinds.length];
-    const data = nodeData(kind, index);
-    return {
-      id: `n${index}`,
-      kind,
-      position: { x: (index % perRow) * 300, y: Math.floor(index / perRow) * 220 },
-      data,
-    } as Doc['nodes'][number];
-  });
-
-  const edgeKinds = ['flow', 'data', 'error', 'conditional'] as const;
-  const edges: Doc['edges'][number][] = [];
-  for (let index = 0; index + 1 < count; index += 1) {
-    const from = nodes[index];
-    const to = nodes[index + 1];
-    const sourcePort = sourcePortOf(from.kind);
-    if (!sourcePort) {
-      continue;
-    }
-    edges.push({
-      id: `${from.id}->${to.id}`,
-      kind: edgeKinds[edges.length % edgeKinds.length],
-      source: { node: from.id, port: sourcePort },
-      target: { node: to.id, port: 'in' },
-      data: {},
-    } as Doc['edges'][number]);
-  }
-  return { version: 1, nodes, edges };
-};
+const bigDocument = (count = 500) =>
+  demoChainDocument(count, (index) => ({ x: (index % 25) * 300, y: Math.floor(index / 25) * 220 }));
 
 const bigDoc = bigDocument(500);
 const schema = demoGraphSchema();

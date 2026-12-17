@@ -33,15 +33,7 @@ export interface FormGridProps {
 const resolveWideColumns = (columns: FormGridColumns, maxColumns: FormGridColumns): FormGridColumns =>
   columns < maxColumns ? columns : maxColumns;
 
-const FormGridWeb = ({
-  columns,
-  maxColumns,
-  gap,
-  gapFragment,
-  density,
-  size,
-  children,
-}: {
+interface FormGridImplProps {
   columns: FormGridColumns;
   maxColumns: FormGridColumns;
   gap: number | string;
@@ -49,7 +41,9 @@ const FormGridWeb = ({
   density: string;
   size: string;
   children: ReactNode;
-}) => {
+}
+
+const FormGridWeb = ({ columns, maxColumns, gap, gapFragment, density, size, children }: FormGridImplProps) => {
   const ref = useRef<TamaguiElement>(null);
   const [containerWide, setContainerWide] = useState(true);
 
@@ -116,23 +110,7 @@ const FormGridWeb = ({
   );
 };
 
-const FormGridNative = ({
-  columns,
-  maxColumns,
-  gap,
-  gapFragment,
-  density,
-  size,
-  children,
-}: {
-  columns: FormGridColumns;
-  maxColumns: FormGridColumns;
-  gap: number | string;
-  gapFragment: { gap: number | string };
-  density: string;
-  size: string;
-  children: ReactNode;
-}) => {
+const FormGridNative = ({ columns, maxColumns, gap, gapFragment, density, size, children }: FormGridImplProps) => {
   const media = useMedia();
   // React Native defines a `window` global without DOM event methods or
   // innerWidth, so bare `typeof window` checks are not enough — the resize

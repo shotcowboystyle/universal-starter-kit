@@ -82,7 +82,7 @@ describe('DataTable LC-71 row/cell rings', () => {
 
   it('Excel-mode keyboard nav rings exactly one cell, never every cell', () => {
     const { container } = renderGrid({ enableKeyboardNavigation: true });
-    const grid = container.querySelector('[data-table-grid="true"]') as HTMLElement;
+    const grid = container.querySelector<HTMLElement>('[data-table-grid="true"]')!;
     expect(grid).not.toBeNull();
 
     fireEvent.keyDown(grid, { key: 'ArrowDown' });

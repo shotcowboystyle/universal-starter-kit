@@ -1,18 +1,18 @@
 import { ClockIcon } from '@phosphor-icons/react';
 import { useTouchSurface, sizeRecipeForToken } from '@repo/theme';
 import type { KnobProps } from '@repo/theme';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
-import type { LabelProps, SizeTokens } from 'tamagui';
+import type { SizeTokens } from 'tamagui';
 import { Text, XStack, YStack, isWeb } from 'tamagui';
 
+import type { ValueFieldProps } from '../../BoundFieldLayout';
 import { Button } from '../../Button';
 import { Field, FieldLayout } from '../../FieldLayout';
 import { Input as InputParts } from '../../InputParts';
 import { formCommonColors } from '../../shared/color-ramps';
 import { t } from '../../shared/t';
 import { useIsInTableCell } from '../../shared/table-cell-context';
-import type { FieldValidators } from '../../shared/utils';
 import {
   getFieldError,
   getFieldHeight,
@@ -21,7 +21,6 @@ import {
   useResolvedValidators,
 } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
-import type { AnyFormApi } from '../../types';
 
 import {
   durationSegmentWidth,
@@ -40,8 +39,6 @@ export {
   partsToSeconds,
   secondsToParts,
 } from './duration-math';
-
-type BlurHandler = NonNullable<ComponentProps<typeof FieldLayout>['onBlur']>;
 
 /** Structural subset of the web key event this field reads (RN-web may omit parts). */
 interface KeyEventLike {
@@ -417,24 +414,9 @@ const DurationPresets = ({
   );
 };
 
-export interface DurationProps {
-  name?: string;
-  form?: AnyFormApi;
-  validators?: FieldValidators;
-  label?: ReactNode;
-  labelProps?: Omit<LabelProps, 'htmlFor' | 'ref'>;
-  helperText?: string;
-  error?: string | boolean;
-  required?: boolean;
-  size?: SizeTokens;
-  id?: string;
+export interface DurationProps extends ValueFieldProps<number> {
   /** Duration in seconds */
   value?: number;
-  defaultValue?: number;
-  onChange?: (value: number) => void;
-  onBlur?: BlurHandler;
-  disabled?: boolean;
-  readOnly?: boolean;
   /** Show seconds segment (default false) */
   showSeconds?: boolean;
   /**

@@ -2,12 +2,13 @@ import type { YStackProps } from 'tamagui';
 
 import { useTranslation } from '../shared/i18n';
 
-import { chartDatumText, describeChart, describeDatum } from './accessibility';
-import { XAxis, YAxis } from './Axis';
+import { chartDatumText, describeChart } from './accessibility';
+import { YAxis } from './Axis';
+import { CategoryXAxis } from './CategoryXAxis';
 import { ChartDataFrame } from './ChartDataView';
 import { ChartSurface } from './ChartSurface';
-import { computeCartesianPlot, resolveSeriesFills, thinCategories } from './compose-chart';
-import { createBandScale, createLinearScale, formatChartValue, getLinearTicks, valueDomain } from './math';
+import { datumEventProps, resolveCartesianPlot, resolveSeriesFills } from './compose-chart';
+import { createBandScale, createLinearScale, formatChartValue, valueDomain } from './math';
 import { BarSeries } from './series';
 import type { ChartDatum, ChartDatumEvents } from './types';
 import { useChartTheme } from './use-chart-theme';
@@ -75,7 +76,7 @@ export const BarChart = ({
   const fills = resolveSeriesFills(data, palette, { color, colors, categorical });
   const format = valueFormatter ?? formatChartValue;
   const ariaLabel = label ?? describeChart({ typeLabel: t('Bar chart'), title, data, formatValue: valueFormatter });
-  const interactive = onDatumPress !== undefined || onDatumHoverIn !== undefined || onDatumHoverOut !== undefined;
+  const datumProps = datumEventProps({ onDatumPress, onDatumHoverIn, onDatumHoverOut }, valueFormatter);
 
   return (
     <ChartDataFrame
@@ -100,17 +101,18 @@ export const BarChart = ({
           // Explicit domains stay literal (nice: false) so a shared 0–255
           // scale does not drift to 0–260. Auto domains still nice for ticks.
           const nice = domainProp ? false : undefined;
-          // Ticks come from the domain alone, so the margin scale needs no
-          // meaningful range yet — the plot rectangle depends on label widths.
-          const marginScale = createLinearScale({ domain, range: [0, 1], nice });
-          const tickValues = getLinearTicks(marginScale, yTicks);
-          const plot = computeCartesianPlot(size, {
+          const plot = resolveCartesianPlot({
+            size,
+            domain,
+            nice,
+            yTicks,
             showXAxis,
             showYAxis,
-            yTickLabels: tickValues.map((value) => format(value)),
+            format,
             fontSize: labelFontSize,
+            count: data.length,
           });
-          if (plot.width <= 0 || plot.height <= 0 || data.length === 0) {
+          if (!plot) {
             return null;
           }
           const xScale = createBandScale({
@@ -140,20 +142,13 @@ export const BarChart = ({
                 yScale={yScale}
                 plot={plot}
                 fills={fills}
-                onDatumPress={onDatumPress}
-                onDatumHoverIn={onDatumHoverIn}
-                onDatumHoverOut={onDatumHoverOut}
-                datumLabel={interactive ? (datum) => describeDatum({ datum, formatValue: valueFormatter }) : undefined}
+                {...datumProps}
               />
               {showXAxis ? (
-                <XAxis
+                <CategoryXAxis
                   plot={plot}
                   scale={xScale}
-                  tickValues={thinCategories(
-                    data.map((datum) => datum.label),
-                    plot.width,
-                    labelFontSize,
-                  )}
+                  data={data}
                 />
               ) : null}
             </>

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   useAddBoardMember,
   useBoard,
-  useBoards,
+  useBoardsQuery,
   useCreateBoard,
   useDeleteBoard,
   useUpdateBoard,
@@ -45,7 +45,7 @@ describe('Board Query Hooks', () => {
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
 
-  describe(useBoards, () => {
+  describe(useBoardsQuery, () => {
     it('should fetch boards successfully', async () => {
       const mockBoards = {
         myBoards: [{ _id: '1', title: 'Board 1' } as any],
@@ -53,7 +53,7 @@ describe('Board Query Hooks', () => {
       };
       boardApiMock.getBoards.mockResolvedValue(mockBoards);
 
-      const { result } = renderHook(() => useBoards(), { wrapper });
+      const { result } = renderHook(() => useBoardsQuery(), { wrapper });
 
       await waitFor(() => {
         expect(result.current.isSuccess).toBe(true);
@@ -67,9 +67,9 @@ describe('Board Query Hooks', () => {
       const mockError = new Error('Failed to fetch boards');
       boardApiMock.getBoards.mockRejectedValue(mockError);
 
-      const { result } = renderHook(() => useBoards(), { wrapper });
+      const { result } = renderHook(() => useBoardsQuery(), { wrapper });
 
-      // useBoards has retry: 3 with exponential backoff, so wait longer
+      // useBoardsQuery has retry: 3 with exponential backoff, so wait longer
       await waitFor(
         () => {
           expect(result.current.isError).toBe(true);

@@ -8,13 +8,13 @@
 
 import type { DataTableColumn, DataTableField } from '../../types';
 
-export type DocumentListSlot = 'title' | 'indicator' | 'meta' | 'actions' | 'skip';
+type DocumentListSlot = 'title' | 'indicator' | 'meta' | 'actions' | 'skip';
 
 const INDICATOR_FIELDS = new Set<DataTableField>(['select', 'combobox', 'togglegroup', 'radiogroup']);
 
 const INDICATOR_IDS = new Set(['status', 'priority', 'workflow_state', 'state']);
 
-export const classifyDocumentListSlot = (cell: { column: { id: string; columnDef: unknown } }): DocumentListSlot => {
+const classifyDocumentListSlot = (cell: { column: { id: string; columnDef: unknown } }): DocumentListSlot => {
   const { id } = cell.column;
   // SAFETY: every DataTable column def is built from a DataTableColumn
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see the SAFETY note above

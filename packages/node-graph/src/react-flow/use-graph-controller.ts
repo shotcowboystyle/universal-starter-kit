@@ -68,7 +68,8 @@ export const resetControllerWarnings = (): void => {
   warned.clear();
 };
 
-export interface UseGraphControllerOptions<N extends NodeKindDefs, E extends EdgeKindDefs> {
+/** The document-facing props `useGraphController` and `NodeGraphWeb` both take. */
+export interface GraphDocumentProps<N extends NodeKindDefs, E extends EdgeKindDefs> {
   readonly schema: GraphSchema<N, E>;
   /** Controlled. Wins over `defaultDocument`, with a warning, when both are passed. */
   readonly document?: GraphDocument<N, E>;
@@ -79,6 +80,12 @@ export interface UseGraphControllerOptions<N extends NodeKindDefs, E extends Edg
   readonly onConnectionRefused?: (verdict: ConnectionVerdict) => void;
   /** Selection still works; nothing else commits. */
   readonly readOnly?: boolean;
+}
+
+export interface UseGraphControllerOptions<N extends NodeKindDefs, E extends EdgeKindDefs> extends GraphDocumentProps<
+  N,
+  E
+> {
   readonly history?: HistoryOptions;
   /** The resolved `size` knob, for the node measure seed. */
   readonly size?: GraphNodeSizeKnob;

@@ -27,9 +27,7 @@ import { DataTableViewOptions } from '../DataTableViewOptions';
 
 import { DataTableRoot } from './DataTableRoot';
 
-export { DataTableContext } from './data-table-context';
-export { DataTableStateContext, useDataTableState } from './data-table-state-context';
-export type { DataTableStateContextValue } from './data-table-state-context';
+export { useDataTableState } from './data-table-state-context';
 export type { DataTableRootProps } from './DataTableRoot';
 
 export const DataTable = withStaticProperties(DataTableRoot, {
@@ -44,5 +42,3 @@ export const DataTable = withStaticProperties(DataTableRoot, {
   ViewOptions: DataTableViewOptions,
   Grouping: DataTableGrouping,
 });
-
-export type DataTableComponent = typeof DataTable;

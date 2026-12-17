@@ -3,9 +3,10 @@ import { transitionProps, useReadableTextOn } from '@repo/theme';
 import type { ResolvedKnobs } from '@repo/theme';
 import type { ComponentProps, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
-import type { CheckedState, CheckboxProps as TamaguiCheckboxProps, LabelProps, SizeTokens } from 'tamagui';
+import type { CheckedState, CheckboxProps as TamaguiCheckboxProps, SizeTokens } from 'tamagui';
 import { Checkbox as TamaguiCheckbox, Label, View, XStack, getVariable, isWeb, useTheme } from 'tamagui';
 
+import type { BaseFieldProps } from '../../BoundFieldLayout';
 import { Field, FieldLayout } from '../../FieldLayout';
 import { formCommonColors, formSelectedColors } from '../../shared/color-ramps';
 import { useIsInTableCell } from '../../shared/table-cell-context';
@@ -16,9 +17,8 @@ import {
   useFormField,
   useResolvedValidators,
 } from '../../shared/utils';
-import type { ElevationWrapperProps, FieldValidators } from '../../shared/utils';
+import type { ElevationWrapperProps } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
-import type { AnyFormApi } from '../../types';
 
 import { useCheckboxGroupSkipsElevation } from './checkbox-group-context';
 import {
@@ -37,19 +37,7 @@ import { CheckboxFieldFrame } from './CheckboxFieldFrame';
 type FrameProps = ComponentProps<typeof CheckboxFieldFrame>;
 type KnobProps = ResolvedKnobs['knobProps'];
 
-export interface CheckboxProps {
-  name?: string;
-  form?: AnyFormApi;
-  validators?: FieldValidators;
-  label?: ReactNode;
-  labelProps?: Omit<LabelProps, 'htmlFor' | 'ref'>;
-  helperText?: string;
-  error?: string | boolean;
-  required?: boolean;
-  disabled?: boolean;
-  readOnly?: boolean;
-  size?: SizeTokens;
-  id?: string;
+export interface CheckboxProps extends BaseFieldProps {
   checked?: CheckedState;
   defaultValue?: boolean | 'indeterminate';
   /**

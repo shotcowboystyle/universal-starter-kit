@@ -5,28 +5,18 @@
  * Exports the same interface as the web version.
  */
 
-import {
-  CaretDownIcon,
-  CaretLeftIcon,
-  CaretRightIcon,
-  CaretUpDownIcon,
-  PlusIcon,
-  TrashIcon,
-} from '@phosphor-icons/react';
+import { CaretDownIcon, CaretLeftIcon, CaretRightIcon, CaretUpDownIcon, PlusIcon } from '@phosphor-icons/react';
 import { Button, Field, useFormField } from '@repo/forms';
 import { Table } from '@repo/table-primitives';
-import { useResolvedKnobs } from '@repo/theme';
 import { AsyncBoundary, EmptyState, useDirection, ScrollView } from '@repo/ui';
 import { FlashList } from '@shopify/flash-list';
 import type { FlashListRef } from '@shopify/flash-list';
 import { flexRender } from '@tanstack/react-table';
 import type { Cell, ColumnDefTemplate, Row, SortDirection } from '@tanstack/react-table';
 import React, { useRef, useMemo, useCallback } from 'react';
-import { useTranslation } from 'react-i18next';
 import type { FontSizeTokens } from 'tamagui';
-import { Text, View, useMedia, withStaticProperties } from 'tamagui';
+import { Text, View, withStaticProperties } from 'tamagui';
 
-import { useDataTable } from '../../hooks/use-data-table';
 import type {
   BulkAction,
   DataTableColumn,
@@ -49,7 +39,7 @@ import { DataTableToolbar } from '../DataTableToolbar';
 import { DataTableViewOptions } from '../DataTableViewOptions';
 
 import { CellContent } from './CellContent';
-import { dataTableChrome, resolveDataTableIntent, rowIntentProps } from './data-table-chrome';
+import { rowIntentProps } from './data-table-chrome';
 import { DataTableContext } from './data-table-context';
 import { DataTableStateContext } from './data-table-state-context';
 import type { DataTableStateContextValue } from './data-table-state-context';
@@ -57,12 +47,18 @@ import { DataTableDocumentList } from './DataTableDocumentList';
 import { DataTableInfiniteTail } from './DataTableInfiniteTail';
 import { DataTableMobileCards, rowZebraAttr } from './DataTableMobileCards';
 import type { DataTableRootProps } from './DataTableRoot';
+import { DeleteRowButton, ExpandedSubRow, expandToggleLabel } from './DataTableRowParts';
 import { NativeInfiniteSentinel } from './NativeInfiniteSentinel';
 import { tableRowStateProps } from './row-state-chrome';
+import {
+  omitTableOnlyProps,
+  useDataTableRootChrome,
+  useDataTableRootTable,
+  useDisplayRows,
+} from './use-data-table-root';
+import { useDataTableRowActions } from './use-data-table-row-actions';
 
-export { DataTableContext } from './data-table-context';
-export { DataTableStateContext, useDataTableState } from './data-table-state-context';
-export type { DataTableStateContextValue } from './data-table-state-context';
+export { useDataTableState } from './data-table-state-context';
 export type { DataTableRootProps } from './DataTableRoot';
 
 /**
@@ -170,95 +166,73 @@ const readFirstCellValue = <TData,>(row: Row<TData>): unknown => {
   }
 };
 
+// Table-state options the native root never reads itself (useDataTableRootTable consumes them from the props).
+const NATIVE_TABLE_ONLY_KEYS = ['enableSorting', 'enableColumnOrdering', 'columnLayout', 'enableGrouping'] as const;
+
 // oxlint-disable-next-line eslint/complexity, react-doctor/no-giant-component -- the native root mirrors the web root's prop surface; branches are prop defaults and layout modes
-const DataTableRoot = <TData extends DataTableData = DataTableData>({
-  data,
-  columns,
-  initialState,
-  controlledState,
-  onStateChange,
-  onRetry,
-  isLoading: isLoadingProp,
-  isFetching: isFetchingProp,
-  syncWithUrl = false,
-  urlDebounceMs = 500,
-  urlStrategy,
-  manualFiltering = false,
-  manualPagination = false,
-  manualSorting = false,
-  enableFiltering = true,
-  filterableFields,
-  enableSorting = true,
-  enablePagination = true,
-  pageSizeOptions,
-  paginationMode = 'pages',
-  loadPage,
-  rowAccumulator,
-  enableColumnVisibility = true,
-  enableColumnOrdering = false,
-  enableColumnResizing = false,
-  enableGlobalSearch = true,
-  enableViews = false,
-  columnLayout = 'equal',
-  layout = 'auto',
-  enableVirtualization = false,
-  virtualizationHeight,
-  virtualizationOverscan = 5,
-  enableRowExpansion = false,
-  renderSubComponent,
-  getSubRows,
-  enableRowSelection = false,
-  selectAllScope: selectAllScopeProp,
-  bulkActions,
-  enableColumnPinning = false,
-  maxPinnedColumns = 3,
-  enableGrouping = false,
-  enableKeyboardNavigation: _enableKeyboardNavigation = false,
-  onRowPress,
-  rowLabel,
-  readOnly = false,
-  onCellChange,
-  name,
-  form: formProp,
-  showRowNumbers = false,
-  showAddRow = false,
-  showDeleteRow = false,
-  minRows = 0,
-  maxRows,
-  defaultRow,
-  onDataChange,
-  rowCount,
-  pageCount,
-  renderToolbar,
-  renderPagination,
-  renderFilters,
-  className: _className,
-  size,
-  compact = false,
-  disabled = false,
-  accent,
-  error,
-  warning,
-  success,
-  children,
-  'aria-label': ariaLabel,
-  'aria-describedby': ariaDescribedBy,
-  ...props
-  // oxlint-disable-next-line sonarjs/cognitive-complexity -- prop defaults, layout modes and form mode; split would only move the branches
-}: DataTableRootProps<TData>) => {
-  const { t } = useTranslation();
-  const { sm } = useMedia();
-  // Native: `list` is subject-led document rows (same as web). Cards stay
-  // the certified compact pattern; `table` pins the grid.
-  const showList = layout === 'list';
-  const showCards = !showList && (layout === 'cards' || (layout === 'auto' && !sm));
-  const intent = resolveDataTableIntent({ accent, error, warning, success });
-  const { knobProps, disabledState } = useResolvedKnobs({
-    intent,
-    component: 'DataTable',
+const DataTableRoot = <TData extends DataTableData = DataTableData>(rootProps: DataTableRootProps<TData>) => {
+  const {
+    data,
+    columns,
+    onRetry,
+    enableFiltering = true,
+    enablePagination = true,
+    pageSizeOptions,
+    enableColumnResizing = false,
+    enableGlobalSearch = true,
+    enableViews = false,
+    layout = 'auto',
+    enableVirtualization = false,
+    virtualizationHeight,
+    virtualizationOverscan = 5,
+    enableRowExpansion = false,
+    renderSubComponent,
+    enableRowSelection = false,
+    selectAllScope: selectAllScopeProp,
+    bulkActions,
+    enableColumnPinning = false,
+    maxPinnedColumns = 3,
+    // oxlint-disable-next-line sonarjs/no-unused-vars -- pulled out so it is not spread onto the host element
+    enableKeyboardNavigation: _enableKeyboardNavigation = false,
+    onRowPress,
+    rowLabel,
+    readOnly = false,
+    onCellChange,
+    name,
+    form: formProp,
+    showRowNumbers = false,
+    showAddRow = false,
+    showDeleteRow = false,
+    minRows = 0,
+    maxRows,
+    defaultRow,
+    onDataChange,
+    renderToolbar,
+    renderPagination,
+    renderFilters,
+    // oxlint-disable-next-line sonarjs/no-unused-vars -- pulled out so it is not spread onto the host element
+    className: _className,
+    size,
+    compact = false,
+    disabled = false,
+    accent,
+    error,
+    warning,
+    success,
+    children,
+    'aria-label': ariaLabel,
+    'aria-describedby': ariaDescribedBy,
+    ...props
+  } = rootProps;
+
+  const { t, sm, showList, showCards, knobProps, disabledState, chrome } = useDataTableRootChrome({
+    layout,
     compact,
+    accent,
+    error,
+    warning,
+    success,
   });
-  const chrome = dataTableChrome(knobProps.sizeToken);
   const bulkBarPlacement = knobProps.bulkBarPlacement === 'bottom' ? 'bottom' : 'top';
   // House selectAllScope knob (DG-TBL-03): prop overrides knob; default page.
   const selectAllScope: SelectAllScope =
@@ -274,47 +248,7 @@ const DataTableRoot = <TData extends DataTableData = DataTableData>({
 
   const isFormMode = name !== undefined && name !== '' && resolvedForm !== undefined;
 
-  const { table, state, actions, computed } = useDataTable({
-    data,
-    columns,
-    initialState,
-    controlledState,
-    onStateChange,
-    syncWithUrl,
-    urlDebounceMs,
-    urlStrategy,
-    manualFiltering,
-    manualPagination,
-    manualSorting,
-    enableFiltering,
-    filterableFields,
-    enableSorting,
-    enablePagination,
-    paginationMode,
-    loadPage,
-    rowAccumulator,
-    enableColumnVisibility,
-    enableColumnOrdering,
-    enableColumnResizing,
-    columnLayout,
-    enableGlobalSearch,
-    enableViews,
-    enableVirtualization,
-    virtualizationHeight,
-    virtualizationOverscan,
-    enableRowExpansion,
-    getSubRows,
-    renderSubComponent,
-    enableRowSelection,
-    enableColumnPinning,
-    maxPinnedColumns,
-    enableGrouping,
-    enableKeyboardNavigation: false,
-    rowCount,
-    pageCount,
-    isLoading: isLoadingProp,
-    isFetching: isFetchingProp,
-  });
+  const { table, state, actions, computed } = useDataTableRootTable(rootProps, { enableKeyboardNavigation: false });
 
   const resolvedBulkActions = bulkActions ?? noBulkActions;
 
@@ -337,23 +271,8 @@ const DataTableRoot = <TData extends DataTableData = DataTableData>({
 
   const cellHeight = cellHeightBySize[resolvedSize];
 
-  const headerGroups = table.getHeaderGroups();
-  const rowModelRows = table.getRowModel().rows;
-  // Infinite mode reveals accumulated pages only; loader mode's row model is
-  // already just the accumulated rows, so the slice is a no-op there.
   const { infinite } = computed;
-  const tableRows = infinite ? rowModelRows.slice(0, infinite.visibleRowCount) : rowModelRows;
-  const heldRowsRef = useRef(tableRows);
-  if (tableRows.length > 0) {
-    // oxlint-disable-next-line react/refs -- keep-previous-rows: the render-phase write is idempotent for a given row model
-    heldRowsRef.current = tableRows;
-  }
-  const tableQueryInFlight = state.isFetching === true || state.isPlaceholderData === true || state.isLoading === true;
-  const infiniteInFlight = infinite?.isAppending === true || infinite?.isInitialLoading === true;
-  const queryInFlight = tableQueryInFlight || infiniteInFlight;
-  // oxlint-disable-next-line react/refs -- keep-previous-rows: hold the last non-empty rows while a query is in flight
-  const holdRows = tableRows.length === 0 && queryInFlight && heldRowsRef.current.length > 0;
-  const displayRows = holdRows ? heldRowsRef.current : tableRows;
+  const { headerGroups, tableRows, displayRows, queryInFlight } = useDisplayRows({ table, state, infinite });
   const footerGroups = table.getFooterGroups();
 
   const flashListRef = useRef<FlashListRef<(typeof tableRows)[0]>>(null);
@@ -410,60 +329,21 @@ const DataTableRoot = <TData extends DataTableData = DataTableData>({
   const extraColumnsBefore = (showRowNumbers ? 1 : 0) + (enableRowExpansion ? 1 : 0);
   const extraColumnsAfter = showDeleteRow && !readOnly ? 1 : 0;
 
-  const handleCellChange = useCallback(
-    // oxlint-disable-next-line anti-slop/no-unknown-parameters -- cell values are arbitrary consumer data, handed through to onCellChange untouched
-    async (rowIndex: number, columnId: string, newValue: unknown) => {
-      if (readOnly || disabled) {
-        return;
-      }
-      const previousValue: unknown = data[rowIndex]?.[columnId];
-      // Bail on no-op commits so a field that re-emits the same primitive value
-      // (e.g. OTP sync effects) cannot force a new data array every render.
-      if (Object.is(previousValue, newValue)) {
-        return;
-      }
-      if (onCellChange) {
-        const result = await onCellChange(rowIndex, columnId, newValue, previousValue);
-        if (result === false) {
-          return;
-        }
-      }
-      if (!isFormMode && onDataChange) {
-        const newData = [...data];
-        newData[rowIndex] = { ...newData[rowIndex], [columnId]: newValue };
-        onDataChange(newData);
-      }
-    },
-    [readOnly, disabled, data, onCellChange, isFormMode, onDataChange],
-  );
+  const { handleCellChange, handleAddRow, handleDeleteRow } = useDataTableRowActions({
+    data,
+    onCellChange,
+    onDataChange,
+    defaultRow,
+    readOnly,
+    disabled,
+    isFormMode,
+    minRows,
+    maxRows,
+  });
 
   const atMaxRows = useCallback(
     (rowTotal: number) => maxRows !== undefined && maxRows !== 0 && rowTotal >= maxRows,
     [maxRows],
-  );
-
-  const handleAddRow = useCallback(() => {
-    if (readOnly || disabled || atMaxRows(data.length)) {
-      return;
-    }
-    // SAFETY: a new row is the consumer's defaultRow plus the idx counter; missing fields are filled by the editors
-    // oxlint-disable-next-line anti-slop/no-chained-type-assertions, typescript/no-unsafe-type-assertion -- Partial<TData> cannot be asserted to TData directly
-    const newRow = { ...defaultRow, idx: data.length + 1 } as unknown as TData;
-    if (!isFormMode && onDataChange) {
-      onDataChange([...data, newRow]);
-    }
-  }, [readOnly, disabled, atMaxRows, data, defaultRow, isFormMode, onDataChange]);
-
-  const handleDeleteRow = useCallback(
-    (rowIndex: number) => {
-      if (readOnly || disabled || data.length <= minRows) {
-        return;
-      }
-      if (!isFormMode && onDataChange) {
-        onDataChange(data.filter((_, idx) => idx !== rowIndex));
-      }
-    },
-    [readOnly, disabled, minRows, data, isFormMode, onDataChange],
   );
 
   const isCompact = resolvedSize === 'sm' || compact;
@@ -541,15 +421,7 @@ const DataTableRoot = <TData extends DataTableData = DataTableData>({
                   aria-disabled={disabled || undefined}
                   padding="$1"
                   aria-expanded={row.getIsExpanded()}
-                  aria-label={
-                    row.getIsExpanded()
-                      ? withInterp(t('Collapse row {{row}}', { row: rowIndex + 1 }), {
-                          row: rowIndex + 1,
-                        })
-                      : withInterp(t('Expand row {{row}}', { row: rowIndex + 1 }), {
-                          row: rowIndex + 1,
-                        })
-                  }>
+                  aria-label={expandToggleLabel(t, row.getIsExpanded(), rowIndex + 1)}>
                   <ExpandCaretIcon
                     size={chrome.iconPx}
                     style={{ transform: row.getIsExpanded() ? expandedCaretRotation : 'none' }}
@@ -581,17 +453,10 @@ const DataTableRoot = <TData extends DataTableData = DataTableData>({
               cellHeight={cellHeight}
               cellLocation="last"
               justifyContent="center">
-              <Button
-                chromeless
-                circular
-                icon={TrashIcon}
+              <DeleteRowButton
                 disabled={disabled || data.length <= minRows}
-                onPress={() => {
-                  handleDeleteRow(rowIndex);
-                }}
-                aria-label={withInterp(t('Delete row {{row}}', { row: rowIndex + 1 }), {
-                  row: rowIndex + 1,
-                })}
+                rowIndex={rowIndex}
+                onDelete={handleDeleteRow}
               />
             </Table.Cell>
           )}
@@ -866,16 +731,11 @@ const DataTableRoot = <TData extends DataTableData = DataTableData>({
           const showSubRow = enableRowExpansion && renderSubComponent !== undefined && row.getIsExpanded();
           const subRow =
             showSubRow && (row.subRows?.length ?? 0) === 0 ? (
-              <Table.Row
+              <ExpandedSubRow
                 key={`${row.id}-sub`}
-                backgroundColor="$color2">
-                <Table.Cell
-                  {...{
-                    colSpan: table.getVisibleLeafColumns().length + extraColumnsBefore + extraColumnsAfter,
-                  }}>
-                  {renderSubComponent(row)}
-                </Table.Cell>
-              </Table.Row>
+                colSpan={table.getVisibleLeafColumns().length + extraColumnsBefore + extraColumnsAfter}>
+                {renderSubComponent(row)}
+              </ExpandedSubRow>
             ) : null;
           return (
             <React.Fragment key={row.id}>
@@ -1106,7 +966,7 @@ const DataTableRoot = <TData extends DataTableData = DataTableData>({
                     pointerEvents: 'none' as const,
                   }
                 : {})}
-              {...props}>
+              {...omitTableOnlyProps(props, NATIVE_TABLE_ONLY_KEYS)}>
               {(enableGlobalSearch || enableFiltering || enableViews) && (
                 <View
                   width="100%"
@@ -1295,7 +1155,6 @@ const DataTableRoot = <TData extends DataTableData = DataTableData>({
     );
   }
 
-  // oxlint-disable-next-line react/refs -- renderTableInner reads heldRowsRef through displayRows; see holdRows
   return renderTableInner(data, onDataChange);
 };
 
@@ -1310,5 +1169,3 @@ export const DataTable = withStaticProperties(DataTableRoot, {
   ViewOptions: DataTableViewOptions,
   Grouping: DataTableGrouping,
 });
-
-export type DataTableComponent = typeof DataTable;

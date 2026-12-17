@@ -10,6 +10,14 @@ const MARK_COMPLETE = 'mark-complete';
 
 const noop = (): void => undefined;
 
+/** Bulk-action handler that logs the selection to the actions panel, then clears it. */
+const logAction =
+  (id: string): BulkAction<Task>['onExecute'] =>
+  (items, clearSelection) => {
+    action(id)(items);
+    clearSelection();
+  };
+
 // Define the data type
 interface Task {
   id: string;
@@ -63,28 +71,54 @@ const customActions: BulkAction<Task>[] = [
   {
     id: MARK_COMPLETE,
     label: 'Mark Complete',
-    onExecute: (items, clearSelection) => {
-      action(MARK_COMPLETE)(items);
-      clearSelection();
-    },
+    onExecute: logAction(MARK_COMPLETE),
   },
   {
     id: 'assign-to-me',
     label: 'Assign to Me',
-    onExecute: (items, clearSelection) => {
-      action('assign-to-me')(items);
-      clearSelection();
-    },
+    onExecute: logAction('assign-to-me'),
   },
   {
     id: 'change-priority',
     label: 'Change Priority',
-    onExecute: (items, clearSelection) => {
-      action('change-priority')(items);
-      clearSelection();
-    },
+    onExecute: logAction('change-priority'),
   },
 ];
+
+interface BulkDemoProps {
+  title: string;
+  initialSelection: Task[];
+  actions: BulkAction<Task>[];
+  maxVisibleActions?: number;
+  showSelectionCount?: boolean;
+}
+
+/** A titled DataTableBulkActions bar over a locally held selection that its clear button empties. */
+const BulkDemo = ({ title, initialSelection, actions, maxVisibleActions, showSelectionCount }: BulkDemoProps) => {
+  const [selectedItems, setSelectedItems] = React.useState<Task[]>(initialSelection);
+
+  return (
+    <YStack
+      gap="$4"
+      padding="$4">
+      <Text
+        fontSize="$4"
+        fontWeight="600">
+        {title}
+      </Text>
+
+      <DataTableBulkActions
+        selectedItems={selectedItems}
+        onClearSelection={() => {
+          setSelectedItems([]);
+        }}
+        actions={actions}
+        maxVisibleActions={maxVisibleActions}
+        showSelectionCount={showSelectionCount}
+      />
+    </YStack>
+  );
+};
 
 export default {
   title: 'Table/DataTableBulkActions',
@@ -141,8 +175,6 @@ export const Default = () => {
 
 Default.storyName = 'Main';
 export const WithConfirmation = () => {
-  const [selectedItems, setSelectedItems] = React.useState<Task[]>([sampleTasks[1]]);
-
   const actions: BulkAction<Task>[] = [
     {
       id: 'delete',
@@ -151,156 +183,84 @@ export const WithConfirmation = () => {
       requiresConfirmation: true,
       confirmTitle: 'Delete Selected Tasks',
       confirmMessage: 'Are you sure you want to delete these tasks? This action cannot be undone.',
-      onExecute: (items, clearSelection) => {
-        action('delete')(items);
-        clearSelection();
-      },
+      onExecute: logAction('delete'),
     },
   ];
 
   return (
-    <YStack
-      gap="$4"
-      padding="$4">
-      <Text
-        fontSize="$4"
-        fontWeight="600">
-        Bulk Actions with Confirmation
-      </Text>
-
-      <DataTableBulkActions
-        selectedItems={selectedItems}
-        onClearSelection={() => {
-          setSelectedItems([]);
-        }}
-        actions={actions}
-      />
-    </YStack>
+    <BulkDemo
+      title="Bulk Actions with Confirmation"
+      initialSelection={[sampleTasks[1]]}
+      actions={actions}
+    />
   );
 };
 
 export const ManyActions = () => {
-  const [selectedItems, setSelectedItems] = React.useState<Task[]>([sampleTasks[0], sampleTasks[1]]);
-
   const manyActions: BulkAction<Task>[] = [
     ...customActions,
     {
       id: 'archive',
       label: 'Archive',
-      onExecute: (items, clearSelection) => {
-        action('archive')(items);
-        clearSelection();
-      },
+      onExecute: logAction('archive'),
     },
     {
       id: 'export-json',
       label: 'Export JSON',
-      onExecute: (items, clearSelection) => {
-        action('export-json')(items);
-        clearSelection();
-      },
+      onExecute: logAction('export-json'),
     },
     {
       id: 'duplicate-multiple',
       label: 'Duplicate (x3)',
-      onExecute: (items, clearSelection) => {
-        action('duplicate-multiple')(items);
-        clearSelection();
-      },
+      onExecute: logAction('duplicate-multiple'),
     },
   ];
 
   return (
-    <YStack
-      gap="$4"
-      padding="$4">
-      <Text
-        fontSize="$4"
-        fontWeight="600">
-        Many Actions (Overflow Menu)
-      </Text>
-
-      <DataTableBulkActions
-        selectedItems={selectedItems}
-        onClearSelection={() => {
-          setSelectedItems([]);
-        }}
-        actions={manyActions}
-        maxVisibleActions={3}
-      />
-    </YStack>
+    <BulkDemo
+      title="Many Actions (Overflow Menu)"
+      initialSelection={[sampleTasks[0], sampleTasks[1]]}
+      actions={manyActions}
+      maxVisibleActions={3}
+    />
   );
 };
 
 export const NoSelectionCount = () => {
-  const [selectedItems, setSelectedItems] = React.useState<Task[]>([sampleTasks[0]]);
-
   const actions = customActions;
 
   return (
-    <YStack
-      gap="$4"
-      padding="$4">
-      <Text
-        fontSize="$4"
-        fontWeight="600">
-        Without Selection Count
-      </Text>
-
-      <DataTableBulkActions
-        selectedItems={selectedItems}
-        onClearSelection={() => {
-          setSelectedItems([]);
-        }}
-        actions={actions}
-        showSelectionCount={false}
-      />
-    </YStack>
+    <BulkDemo
+      title="Without Selection Count"
+      initialSelection={[sampleTasks[0]]}
+      actions={actions}
+      showSelectionCount={false}
+    />
   );
 };
 
 export const DisabledActions = () => {
-  const [selectedItems, setSelectedItems] = React.useState<Task[]>([sampleTasks[0], sampleTasks[1]]);
-
   const actions: BulkAction<Task>[] = [
     {
       id: 'enabled',
       label: 'Enabled Action',
-      onExecute: (items, clearSelection) => {
-        action('enabled')(items);
-        clearSelection();
-      },
+      onExecute: logAction('enabled'),
     },
     {
       id: 'disabled',
       label: 'Disabled Action',
       disabled: true,
       disabledReason: 'Needs the admin role',
-      onExecute: (items, clearSelection) => {
-        action('disabled')(items);
-        clearSelection();
-      },
+      onExecute: logAction('disabled'),
     },
   ];
 
   return (
-    <YStack
-      gap="$4"
-      padding="$4">
-      <Text
-        fontSize="$4"
-        fontWeight="600">
-        With Disabled Actions
-      </Text>
-
-      <DataTableBulkActions
-        selectedItems={selectedItems}
-        onClearSelection={() => {
-          setSelectedItems([]);
-        }}
-        actions={actions}
-      />
-    </YStack>
+    <BulkDemo
+      title="With Disabled Actions"
+      initialSelection={[sampleTasks[0], sampleTasks[1]]}
+      actions={actions}
+    />
   );
 };
 
@@ -314,10 +274,7 @@ export const WithRowSelectionHook = () => {
     {
       id: MARK_COMPLETE,
       label: 'Mark Complete',
-      onExecute: (items, clearSelection) => {
-        action(MARK_COMPLETE)(items);
-        clearSelection();
-      },
+      onExecute: logAction(MARK_COMPLETE),
     },
   ];
 

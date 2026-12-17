@@ -370,6 +370,52 @@ export const captureMatrixSnapshot = (): MatrixSnapshot => {
     return o;
   };
 
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- page.evaluate serializes this function alone, so every helper must live inside it
+  const rgbOfHex = (hex: string): [number, number, number] => [
+    Number.parseInt(hex.slice(1, 3), 16),
+    Number.parseInt(hex.slice(3, 5), 16),
+    Number.parseInt(hex.slice(5, 7), 16),
+  ];
+
+  /**
+   * Adds the blended fill / stroke inks one SVG drawable paints over `background`
+   * to `paints`, and the kinds that painted to `kinds`.
+   * @returns false when a paint cannot be read (a gradient, a keyword), true otherwise
+   */
+  const addInkPaints = (
+    drawable: Element,
+    style: CSSStyleDeclaration,
+    bounds: DOMRect,
+    background: [number, number, number],
+    paints: Set<string>,
+    kinds: Set<'fill' | 'stroke'>,
+  ): boolean => {
+    const strokeWidth = toFloat(style.strokeWidth);
+    const noStroke = Number.isNaN(strokeWidth) || strokeWidth <= 0;
+    const noFill = drawable.tagName.toLowerCase() === 'line' || bounds.width === 0 || bounds.height === 0;
+    // oxlint-disable-next-line sonarjs/too-many-break-or-continue-in-loop -- guard-clause continues keep this paint walk flat
+    for (const kind of ['fill', 'stroke'] as const) {
+      if ((kind === 'fill' && noFill) || (kind === 'stroke' && noStroke)) {
+        continue;
+      }
+      const raw = style[kind].trim().toLowerCase();
+      if (raw === NONE) {
+        continue;
+      }
+      const ink = parseCssColor(raw === 'currentcolor' ? style.color : raw);
+      if (!ink) {
+        return false;
+      }
+      const paintOpacity = alphaValue(kind === 'fill' ? style.fillOpacity : style.strokeOpacity);
+      ink[3] *= (Number.isFinite(paintOpacity) ? paintOpacity : 1) * effectiveOpacity(drawable);
+      if (ink[3] > 0) {
+        paints.add(toHex(blend(ink, background)));
+        kinds.add(kind);
+      }
+    }
+    return true;
+  };
+
   const visible = (node: Element): boolean => {
     const style = getComputedStyle(node);
     const rect = node.getBoundingClientRect();
@@ -547,11 +593,7 @@ export const captureMatrixSnapshot = (): MatrixSnapshot => {
       sample.unmeasurable = 'masked-or-filtered';
       return;
     }
-    const background: [number, number, number] = [
-      Number.parseInt(backdrop.hex.slice(1, 3), 16),
-      Number.parseInt(backdrop.hex.slice(3, 5), 16),
-      Number.parseInt(backdrop.hex.slice(5, 7), 16),
-    ];
+    const background = rgbOfHex(backdrop.hex);
     const paints = new Set<string>();
     const kinds = new Set<'fill' | 'stroke'>();
     // oxlint-disable-next-line sonarjs/too-many-break-or-continue-in-loop -- guard-clause continues keep this paint walk flat
@@ -589,30 +631,9 @@ export const captureMatrixSnapshot = (): MatrixSnapshot => {
         sample.unmeasurable = UNSUPPORTED_PAINT;
         return;
       }
-      const strokeWidth = toFloat(style.strokeWidth);
-      const noStroke = Number.isNaN(strokeWidth) || strokeWidth <= 0;
-      const noFill = drawable.tagName.toLowerCase() === 'line' || bounds.width === 0 || bounds.height === 0;
-      // oxlint-disable-next-line sonarjs/too-many-break-or-continue-in-loop -- guard-clause continues keep this paint walk flat
-      for (const kind of ['fill', 'stroke'] as const) {
-        if ((kind === 'fill' && noFill) || (kind === 'stroke' && noStroke)) {
-          continue;
-        }
-        const raw = style[kind].trim().toLowerCase();
-        if (raw === NONE) {
-          continue;
-        }
-        const ink = parseCssColor(raw === 'currentcolor' ? style.color : raw);
-        if (!ink) {
-          sample.unmeasurable = UNSUPPORTED_PAINT;
-          return;
-        }
-        const paintOpacity = alphaValue(kind === 'fill' ? style.fillOpacity : style.strokeOpacity);
-        ink[3] *= (Number.isFinite(paintOpacity) ? paintOpacity : 1) * effectiveOpacity(drawable);
-        if (ink[3] === 0) {
-          continue;
-        }
-        paints.add(toHex(blend(ink, background)));
-        kinds.add(kind);
+      if (!addInkPaints(drawable, style, bounds, background, paints, kinds)) {
+        sample.unmeasurable = UNSUPPORTED_PAINT;
+        return;
       }
     }
     sample.distinctPaints = paints.size;
@@ -863,7 +884,6 @@ export const captureMatrixSnapshot = (): MatrixSnapshot => {
       }
     }
 
-    // oxlint-disable-next-line eslint/complexity, sonarjs/cognitive-complexity -- one ordered list of unmeasurable-paint early exits before the paint is measured
     const paintSample = (drawable: Element, paintKey: string, label: string): MatrixChartPaint => {
       const item: MatrixChartPaint = { key: paintKey, label, background: backdrop.hex };
       if (drawable.closest('defs, clipPath, mask, pattern, marker, symbol')) {
@@ -903,33 +923,10 @@ export const captureMatrixSnapshot = (): MatrixSnapshot => {
       } catch {
         return { ...item, unmeasurable: UNSUPPORTED_PAINT };
       }
-      const background: [number, number, number] = [
-        Number.parseInt(backdrop.hex.slice(1, 3), 16),
-        Number.parseInt(backdrop.hex.slice(3, 5), 16),
-        Number.parseInt(backdrop.hex.slice(5, 7), 16),
-      ];
+      const background = rgbOfHex(backdrop.hex);
       const paints = new Set<string>();
-      const strokeWidth = toFloat(style.strokeWidth);
-      const noStroke = Number.isNaN(strokeWidth) || strokeWidth <= 0;
-      const noFill = drawable.tagName.toLowerCase() === 'line' || bounds.width === 0 || bounds.height === 0;
-      // oxlint-disable-next-line sonarjs/too-many-break-or-continue-in-loop -- guard-clause continues keep this paint walk flat
-      for (const kind of ['fill', 'stroke'] as const) {
-        if ((kind === 'fill' && noFill) || (kind === 'stroke' && noStroke)) {
-          continue;
-        }
-        const raw = style[kind].trim().toLowerCase();
-        if (raw === NONE) {
-          continue;
-        }
-        const ink = parseCssColor(raw === 'currentcolor' ? style.color : raw);
-        if (!ink) {
-          return { ...item, unmeasurable: UNSUPPORTED_PAINT };
-        }
-        const alpha = alphaValue(kind === 'fill' ? style.fillOpacity : style.strokeOpacity);
-        ink[3] *= (Number.isFinite(alpha) ? alpha : 1) * effectiveOpacity(drawable);
-        if (ink[3] > 0) {
-          paints.add(toHex(blend(ink, background)));
-        }
+      if (!addInkPaints(drawable, style, bounds, background, paints, new Set())) {
+        return { ...item, unmeasurable: UNSUPPORTED_PAINT };
       }
       if (paints.size !== 1) {
         return { ...item, unmeasurable: paints.size ? 'multicolor' : 'no-paint' };

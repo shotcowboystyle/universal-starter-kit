@@ -17,7 +17,8 @@ import { XStack } from 'tamagui';
 import { RichEditorContext } from '../context';
 import { ToolbarFrame } from '../styled';
 
-import { BoldIcon, ItalicIcon, RedoIcon, StrikeIcon, UndoIcon } from './icons';
+import { BoldIcon, RedoIcon, StrikeIcon, UndoIcon } from './icons';
+import { BoldItalicButtons } from './toolbar-story-parts';
 import { ToolbarButton, ToolbarDropdownButton } from './ToolbarButton';
 import { ToolbarGroup } from './ToolbarGroup';
 
@@ -205,17 +206,7 @@ export const Row: Story = {
           </ToolbarButton>
         </ToolbarGroup>
         <ToolbarGroup showSeparator={false}>
-          <ToolbarButton
-            active
-            onPress={() => action('onPress')('Bold')}
-            aria-label="Bold">
-            <BoldIcon>B</BoldIcon>
-          </ToolbarButton>
-          <ToolbarButton
-            onPress={() => action('onPress')('Italic')}
-            aria-label="Italic">
-            <ItalicIcon>I</ItalicIcon>
-          </ToolbarButton>
+          <BoldItalicButtons />
         </ToolbarGroup>
       </XStack>
     </ToolbarFrame>

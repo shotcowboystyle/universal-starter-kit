@@ -42,6 +42,24 @@ const fields = (
   </YStack>
 );
 
+const ServiceForm = ({ forceVisible }: { forceVisible?: boolean }) => (
+  <Form
+    saveBar={{ forceVisible, onSaved: action('onSaved'), onAutoCommit: action('onAutoCommit') }}
+    formOptions={{
+      defaultValues: {
+        name: 'svc',
+        agree: false,
+        env: 'prod',
+        live: false,
+      },
+    }}
+    onSubmit={async (values) => {
+      action('onSubmit')(values);
+    }}>
+    {fields}
+  </Form>
+);
+
 const meta: Meta<typeof ContextualSaveBar> = {
   title: 'Forms/ContextualSaveBar',
   component: ContextualSaveBar,
@@ -62,48 +80,12 @@ type Story = StoryObj<typeof ContextualSaveBar>;
 
 export const Main: Story = {
   name: 'Main',
-  render: () => (
-    <Form
-      saveBar={{
-        forceVisible: true,
-        onSaved: action('onSaved'),
-        onAutoCommit: action('onAutoCommit'),
-      }}
-      formOptions={{
-        defaultValues: {
-          name: 'svc',
-          agree: false,
-          env: 'prod',
-          live: false,
-        },
-      }}
-      onSubmit={async (values) => {
-        action('onSubmit')(values);
-      }}>
-      {fields}
-    </Form>
-  ),
+  render: () => <ServiceForm forceVisible />,
 };
 
 export const Dirty: Story = {
   name: 'Dirty',
-  render: () => (
-    <Form
-      saveBar={{ onSaved: action('onSaved'), onAutoCommit: action('onAutoCommit') }}
-      formOptions={{
-        defaultValues: {
-          name: 'svc',
-          agree: false,
-          env: 'prod',
-          live: false,
-        },
-      }}
-      onSubmit={async (values) => {
-        action('onSubmit')(values);
-      }}>
-      {fields}
-    </Form>
-  ),
+  render: () => <ServiceForm />,
 };
 
 export const NarrowRefusal: Story = {

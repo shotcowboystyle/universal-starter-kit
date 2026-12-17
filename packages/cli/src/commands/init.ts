@@ -30,7 +30,7 @@ export const SINGLETON_APPS = [
   'uxpin',
   'vocs',
 ] as const;
-export type SingletonApp = (typeof SINGLETON_APPS)[number];
+type SingletonApp = (typeof SINGLETON_APPS)[number];
 
 const SINGLETON_DESCRIPTIONS: Record<SingletonApp, string> = {
   ethereum: 'Hardhat chain + contracts',
@@ -68,7 +68,7 @@ const unique = (values: string[]): string[] => [...new Set(values)];
 
 const isSingletonApp = (service: string): service is SingletonApp => SINGLETON_APPS.some((known) => known === service);
 
-export const validateServices = (services: string[]): SingletonApp[] =>
+const validateServices = (services: string[]): SingletonApp[] =>
   unique(services)
     .toSorted()
     .map((service) => {

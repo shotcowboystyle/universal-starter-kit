@@ -10,7 +10,7 @@ import {
   useResolvedKnobs,
   wasKeyboardFocus,
 } from '@repo/theme';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ScrollView as RNScrollView } from 'react-native';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
@@ -25,6 +25,7 @@ import { useTranslation } from '../shared/i18n';
 import { withInterp } from '../shared/t';
 import { Skeleton } from '../Skeleton';
 
+import { resolveDensity, usePinnedAxisScroll } from './canvas-shared';
 import { formatRangeLabel } from './gantt-math';
 import { isNonEmpty } from './guards';
 import {
@@ -794,11 +795,8 @@ export const MatrixView = ({
   }
 
   // ── Knob-derived geometry (size/space step the density) ──────────
-  const sz = knobProps.sizeToken;
-  const steps = SIZE_STEPS[sz === '$3' || sz === '$5' ? sz : 'default'];
-  const height = heightProp ?? steps.height;
   // Cell paint is the press target: never below 44px on either axis.
-  const rowHeight = Math.max(MIN_PRESS_TARGET, steps.rowHeight);
+  const { step: steps, height, rowHeight } = resolveDensity(SIZE_STEPS, knobProps.sizeToken, heightProp);
   const columnWidth = Math.max(MIN_PRESS_TARGET, columnWidthProp ?? steps.columnWidth);
   const { axisHeight } = steps;
 
@@ -848,11 +846,7 @@ export const MatrixView = ({
   );
 
   // ── Pinned-axis sync (the Gantt follower) ────────────────────────────────
-  const axisScrollRef = useRef<RNScrollView>(null);
-  const handleCanvasScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const x = event.nativeEvent.contentOffset?.x ?? 0;
-    axisScrollRef.current?.scrollTo?.({ x, animated: false });
-  }, []);
+  const { axisScrollRef, handleCanvasScroll } = usePinnedAxisScroll();
 
   const hasError = Boolean(error);
   const showSkeleton = !hasError && isLoading && rows.length === 0;

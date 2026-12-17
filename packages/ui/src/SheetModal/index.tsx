@@ -9,7 +9,7 @@
  * on device). Dismissal: overlay tap / snap-to-bottom / Escape.
  */
 
-import { zIndex } from '@repo/forms';
+import { trapSheetFocus, zIndex } from '@repo/forms';
 import { useResolvedKnobs, wasKeyboardFocus } from '@repo/theme';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
@@ -36,9 +36,6 @@ export interface SheetModalProps {
    */
   fill?: boolean;
 }
-
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const noCleanup = (): void => undefined;
 
@@ -109,45 +106,9 @@ const useSheetFrameFocus = (open: boolean, frameRef: RefObject<TamaguiElement | 
       };
     }
 
-    const focusIn = () => {
-      if (frame.contains(document.activeElement)) {
-        return;
-      }
-      const first = frame.querySelector<HTMLElement>(FOCUSABLE);
-      (first ?? frame).focus(focusOptions(false));
-    };
-    let innerRaf = 0;
-    const raf = requestAnimationFrame(() => {
-      innerRaf = requestAnimationFrame(focusIn);
-    });
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Tab') {
-        return;
-      }
-      const focusables = [...frame.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-        (el) => el.offsetWidth > 0 || el.offsetHeight > 0,
-      );
-      if (!focusables.length) {
-        e.preventDefault();
-        return;
-      }
-      const [first, ...rest] = focusables;
-      const last = rest.at(-1) ?? first;
-      const current = document.activeElement;
-      if (e.shiftKey && (current === first || current === frame)) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && current === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    frame.addEventListener('keydown', onKeyDown);
+    const detach = trapSheetFocus(frame);
     return () => {
-      cancelAnimationFrame(raf);
-      cancelAnimationFrame(innerRaf);
-      frame.removeEventListener('keydown', onKeyDown);
+      detach();
       restoreAfterClose(restore);
     };
   }, [open, frameRef, prevFocus]);

@@ -4,29 +4,6 @@
 import type { AlignType, Heading as MdastHeading } from 'mdast';
 import type { ReactNode } from 'react';
 
-export type {
-  Root,
-  Heading,
-  Paragraph,
-  Text,
-  Emphasis,
-  Strong,
-  Delete,
-  InlineCode,
-  Code,
-  Link,
-  Image,
-  List,
-  ListItem,
-  Blockquote,
-  ThematicBreak,
-  Table,
-  TableRow,
-  TableCell,
-  Html,
-  Break,
-} from 'mdast';
-
 /**
  * Code theme for syntax highlighting. "auto" paints the house syntax theme,
  * whose inks are theme tokens that follow the scheme and tint; a named theme
@@ -189,11 +166,3 @@ export interface TableCellProps {
  * Props for line breaks
  */
 export type BreakProps = object;
-
-/**
- * Render context passed to renderer
- */
-export interface RenderContext {
-  components: MarkdownComponents;
-  codeTheme: string;
-}

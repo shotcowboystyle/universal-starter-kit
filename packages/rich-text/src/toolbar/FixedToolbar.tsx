@@ -8,13 +8,13 @@
  *   Subscript, Superscript | Alignment | Horizontal Rule, Clear Formatting
  */
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { XStack } from 'tamagui';
 
 import { isCommandInCapabilities } from '../editor/capabilities';
 import { t } from '../shared/t';
 import { ToolbarFrame } from '../styled';
-import type { EditorCapabilities, EditorCommand, EditorState, RichEditorRef, ToolbarSection } from '../types';
+import type { EditorCapabilities, EditorState, RichEditorRef, ToolbarSection } from '../types';
 import { defaultEditorState } from '../types';
 
 import { TextColorPicker, HighlightColorPicker } from './ColorPicker';
@@ -40,6 +40,7 @@ import { ToolbarButton } from './ToolbarButton';
 import { ToolbarGroup } from './ToolbarGroup';
 import { useHorizontalScroll, useHorizontalScrollArrows, HorizontalScrollArrow } from './use-horizontal-scroll';
 import { useRovingFocus } from './use-roving-focus';
+import { useToolbarCommands } from './use-toolbar-commands';
 
 // ===========================================================================
 // Types
@@ -67,17 +68,6 @@ export interface FixedToolbarProps {
   /** Called when the link-dialog open state changes */
   onLinkDialogOpenChange?: (open: boolean) => void;
 }
-
-// ===========================================================================
-// Helpers
-// ===========================================================================
-
-const isSectionVisible = (section: ToolbarSection, sections?: ToolbarSection[]): boolean => {
-  if (!sections) {
-    return true;
-  }
-  return sections.includes(section);
-};
 
 // ===========================================================================
 // FixedToolbar
@@ -124,14 +114,7 @@ export const FixedToolbar = ({
     };
   }, [updateArrows]);
 
-  const executeCommand = useCallback(
-    (command: EditorCommand) => {
-      editorRef.current?.executeCommand(command);
-    },
-    [editorRef],
-  );
-
-  const visible = (section: ToolbarSection) => isSectionVisible(section, sections);
+  const { executeCommand, visible } = useToolbarCommands(editorRef, sections);
 
   return (
     <ToolbarFrame hasError={hasError}>

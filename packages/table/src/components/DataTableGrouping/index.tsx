@@ -25,6 +25,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { Separator, Text, View, XStack, YStack, isWeb } from 'tamagui';
 
 import { iconSizeForToken } from '../../utils/chrome-icons';
+import { groupRows, readField } from '../../utils/group-data';
+import type { AggregationResult, GroupedData } from '../../utils/group-data';
 import { getViewLeafRows } from '../../utils/view-data';
 import { useDataTableState } from '../DataTable/data-table-state-context';
 
@@ -55,25 +57,7 @@ export interface GroupingColumn {
   type?: GroupingColumnType;
 }
 
-export interface AggregationResult {
-  count?: number;
-  sum?: number;
-  avg?: number;
-  min?: number;
-  max?: number;
-  custom?: unknown;
-}
-
-export interface GroupedData<T = unknown> {
-  key: string;
-  value: unknown;
-  count: number;
-  aggregations: Record<string, AggregationResult>;
-  items: T[];
-  children?: GroupedData<T>[];
-  level: number;
-  path: unknown[];
-}
+export type { GroupedData } from '../../utils/group-data';
 
 export interface DataTableGroupingProps<T = unknown> {
   data?: T[];
@@ -160,12 +144,6 @@ const groupStartRail = (borderWidth: number) => {
 const groupIndent = (space: string | undefined, level: number): number =>
   (groupIndentStepMap.get(space ?? 'medium') ?? 16) * Math.max(0, level);
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- generic row cells: T is unconstrained, so a field read has no schema at this layer
-const readField = (item: unknown, key: string): unknown =>
-  // SAFETY: grouping rows are caller-supplied records indexed by column accessor key; the value is consumed as unknown.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type -- generic row data has no schema at this layer
-  (item as Record<string, unknown>)[key];
-
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- cells of arbitrary row data; there is no parse boundary for a generic table
 const formatCellValue = (value: unknown): string => {
   if (value == null) {
@@ -232,38 +210,8 @@ const columnsFromTable = <TData,>(table: Table<TData>): GroupingColumn[] =>
 
 // Data Grouping Utilities
 
-export const groupData = <T,>(data: T[], groupByColumns: string[], aggregations: AggregationConfig[], maxDepth = 5) => {
-  if (!groupByColumns.length) {
-    return null;
-  }
-
-  const [firstColumn] = groupByColumns;
-  const grouped = new Map<string, { items: T[]; key: unknown; path: unknown[] }>();
-
-  // Group data by the first column. Nullish coalescing (not ||) so falsy
-  // values like 0, false, and "" form their own groups instead of all
-  // collapsing into a shared "null" bucket.
-  for (const item of data) {
-    const firstGroupValue = readField(item, firstColumn);
-    // oxlint-disable-next-line typescript/no-base-to-string -- group keys stringify arbitrary row values by design
-    const key = String(firstGroupValue ?? 'null');
-
-    if (!grouped.has(key)) {
-      grouped.set(key, {
-        items: [],
-        key: firstGroupValue,
-        path: [firstGroupValue],
-      });
-    }
-
-    const bucket = grouped.get(key);
-    if (bucket) {
-      bucket.items.push(item);
-    }
-  }
-
-  // Convert to GroupedData format
-  const result = [...grouped.entries()].map(([key, group]) => {
+export const groupData = <T,>(data: T[], groupByColumns: string[], aggregations: AggregationConfig[], maxDepth = 5) =>
+  groupRows(data, groupByColumns, maxDepth, (items) => {
     const aggregationsResult: Record<string, AggregationResult> = {};
 
     // Calculate aggregations
@@ -271,11 +219,11 @@ export const groupData = <T,>(data: T[], groupByColumns: string[], aggregations:
       const target = aggregationsResult[agg.column] ?? {};
       aggregationsResult[agg.column] = target;
 
-      const values = group.items.map((item) => readField(item, agg.column)).filter((val) => val != null);
+      const values = items.map((item) => readField(item, agg.column)).filter((val) => val != null);
 
       switch (agg.function) {
         case 'count': {
-          target.count = group.items.length;
+          target.count = items.length;
           break;
         }
         case 'sum': {
@@ -309,33 +257,8 @@ export const groupData = <T,>(data: T[], groupByColumns: string[], aggregations:
       }
     }
 
-    const groupedItem: GroupedData<T> = {
-      key,
-      value: group.key,
-      count: group.items.length,
-      aggregations: aggregationsResult,
-      items: group.items,
-      level: 0,
-      path: group.path,
-    };
-
-    // Recursively group children if more columns
-    if (groupByColumns.length > 1 && groupedItem.level < maxDepth - 1) {
-      const childGroups = groupData(group.items, groupByColumns.slice(1), aggregations, maxDepth);
-      if (childGroups) {
-        groupedItem.children = childGroups.map((child) => ({
-          ...child,
-          level: child.level + 1,
-          path: [group.key, ...child.path],
-        }));
-      }
-    }
-
-    return groupedItem;
+    return aggregationsResult;
   });
-
-  return result;
-};
 
 interface GroupFooterProps<T> {
   group: GroupedData<T>;

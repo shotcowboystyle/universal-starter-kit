@@ -15,20 +15,21 @@ import type { BorderRadius } from '@repo/theme';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ComponentProps, Dispatch, KeyboardEvent, ReactNode, RefObject, SetStateAction } from 'react';
 import { Slider as TamaguiSlider, Paragraph, View, XStack, isWeb, styled, useTheme } from 'tamagui';
-import type { LabelProps, SizeTokens, SliderProps as TamaguiSliderProps } from 'tamagui';
+import type { SizeTokens, SliderProps as TamaguiSliderProps } from 'tamagui';
 
+import type { BaseFieldProps } from '../../BoundFieldLayout';
 import { Field, FieldLayout, useFieldA11y, useFieldDescribedBy } from '../../FieldLayout';
 import { formCommonColors, formControlColors, formSelectedColors } from '../../shared/color-ramps';
 import { t } from '../../shared/t';
 import {
   getElevationWrapperProps,
   getFieldError,
+  hasErrorValue,
   mergeFieldHandler,
   useFormField,
   useResolvedValidators,
 } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
-import type { AnyFormApi } from '../../types';
 import { hasElevationProp, isNumber, isString, themeTokenValue } from '../field-helpers';
 
 import {
@@ -134,19 +135,7 @@ const valuesEqual = (a: number[] | undefined, b: number[] | undefined) => {
   return a.every((v, i) => v === b[i]);
 };
 
-export interface SliderProps {
-  name?: string;
-  form?: AnyFormApi;
-  validators?: Parameters<typeof useResolvedValidators>[1];
-  label?: ReactNode;
-  labelProps?: Omit<LabelProps, 'htmlFor' | 'ref'>;
-  helperText?: string;
-  error?: string | boolean;
-  required?: boolean;
-  disabled?: boolean;
-  readOnly?: boolean;
-  size?: SizeTokens;
-  id?: string;
+export interface SliderProps extends BaseFieldProps {
   value?: number[];
   defaultValue?: number[];
   /**
@@ -212,10 +201,6 @@ const rangePositionLabel = (thumbIndex: number, count: number): string => {
 };
 
 const hasText = (value: string | undefined): value is string => value !== undefined && value !== '';
-
-/** An error prop is set when it is a non-empty message or `true`. */
-const isErrorValue = (value: string | boolean | undefined): boolean =>
-  value !== undefined && value !== false && value !== '';
 
 /**
  * Per-thumb accessible names (values are announced via the aria-valuenow the
@@ -1083,7 +1068,7 @@ export const Slider = ({
         size={size}
         knobProps={knobProps}
         disabled={disabled}>
-        {control(value ?? defaultValue ?? [min], value !== undefined, undefined, onBlur, isErrorValue(error))}
+        {control(value ?? defaultValue ?? [min], value !== undefined, undefined, onBlur, hasErrorValue(error))}
       </FieldLayout>
     );
   }
@@ -1125,7 +1110,7 @@ export const Slider = ({
                 field.handleChange((values.length > 1 ? values : values[0]) as never);
               },
               mergeFieldHandler(field, 'handleBlur', onBlur),
-              isErrorValue(resolvedError),
+              hasErrorValue(resolvedError),
             )}
           </FieldLayout>
         );

@@ -2,7 +2,6 @@ import { ensureKeyboardModalityTracking, useResolvedKnobs, warnCancelDisabled, w
 import { useEffect } from 'react';
 import { Dialog, Paragraph, XStack } from 'tamagui';
 
-// oxlint-disable-next-line import/no-cycle -- Form renders the save bar, so any forms import that reaches Form closes the loop; splitting the context out would move exported modules
 import { Button } from '../Button';
 import { formCommonColors } from '../shared/color-ramps';
 import { DialogShowFocus, useReturnFocusOnClose } from '../shared/focus-management';

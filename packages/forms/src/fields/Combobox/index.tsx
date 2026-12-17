@@ -1,11 +1,5 @@
-import {
-  useClick,
-  useDismiss,
-  useInteractions,
-  useListNavigation,
-  useRole,
-  FloatingFocusManager,
-} from '@floating-ui/react';
+import { FloatingFocusManager } from '@floating-ui/react';
+import type { useInteractions } from '@floating-ui/react';
 import { CaretDownIcon, CheckIcon, MagnifyingGlassIcon, PlusIcon, XIcon } from '@phosphor-icons/react';
 import type { useResolvedKnobs } from '@repo/theme';
 import {
@@ -17,7 +11,7 @@ import {
   useGlyphColor,
   transitionProps,
 } from '@repo/theme';
-import type { ReactNode } from 'react';
+import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, memo } from 'react';
 import { Pressable as RNPressable } from 'react-native';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
@@ -27,7 +21,8 @@ import { Input as TInput, Text, View, XStack, YStack, isWeb, styled, useTheme } 
 import { Button } from '../../Button';
 import { Chip } from '../../Chip';
 import type { ChipProps } from '../../Chip';
-import { Field, FieldLayout, useFieldA11y, useFieldDescribedBy } from '../../FieldLayout';
+import { ChoiceFieldShell } from '../../ChoiceFieldShell';
+import { useFieldA11y, useFieldDescribedBy } from '../../FieldLayout';
 import {
   FloatingPanel,
   useFloatingPanel,
@@ -37,19 +32,18 @@ import {
 } from '../../FloatingPanel';
 import { PanelPortal } from '../../FloatingPanel/PanelPortal';
 import { Input as InputParts } from '../../InputParts';
+import { searchRowBoxProps } from '../../InputParts/search-row-props';
 import { formCommonColors, formInputColors, formSelectedColors } from '../../shared/color-ramps';
 import { SyncFocusToOpen, ScrollArrow } from '../../shared/floating-list';
+import { groupOptions } from '../../shared/group-options';
 import { useTranslation } from '../../shared/i18n';
+import { toggleMultiValue, toValueArray } from '../../shared/multi-value';
+import type { SelectionValue } from '../../shared/multi-value';
 import { pickerTriggerContract } from '../../shared/picker-trigger-contract';
 import { useIsInTableCell } from '../../shared/table-cell-context';
 import { useDragScroll } from '../../shared/use-drag-scroll';
-import {
-  getFieldError,
-  getFieldHeight,
-  mergeFieldHandler,
-  useFormField,
-  useResolvedValidators,
-} from '../../shared/utils';
+import { useListboxInteractions } from '../../shared/use-listbox-interactions';
+import { getFieldHeight, useFormField, useResolvedValidators } from '../../shared/utils';
 import { zIndex } from '../../shared/z-index';
 import { Skeleton } from '../../Skeleton';
 import { Spinner } from '../../Spinner';
@@ -57,22 +51,14 @@ import type { AnyFormApi } from '../../types';
 import { orderOptionsBySelected } from '../selected-order';
 import type { SelectedOrder } from '../selected-order';
 
+import { useComboboxCore } from './use-combobox-core';
+
 /** Buffer so we scroll before the item hits the scroll-arrow gradient (28px) */
 const scrollArrowBuffer = 28;
-
-type SelectionValue = string | string[] | undefined;
 
 const comboboxRowSelector = '[data-combobox-index]';
 
 const hasText = (text: string | undefined): text is string => text !== undefined && text !== '';
-
-/** Normalizes the string | string[] value into a list (empty string means no selection). */
-const toValueArray = (value: SelectionValue): string[] => {
-  if (Array.isArray(value)) {
-    return value;
-  }
-  return hasText(value) ? [value] : [];
-};
 
 /** Row fill: the active row wins over the selected row; otherwise `fallback`. */
 const rowBackground = (isActive: boolean, isSelected: boolean, fallback?: string) => {
@@ -345,69 +331,6 @@ export interface ComboboxProps {
 
 // ── Helper to group options ───────────────────────────────────
 
-interface GroupedComboboxOption {
-  type: 'option';
-  option: ComboboxOption;
-  flatIndex: number;
-}
-
-interface ComboboxGroupHeaderItem {
-  type: 'header';
-  label: string;
-}
-
-type GroupedComboboxItem = GroupedComboboxOption | ComboboxGroupHeaderItem;
-
-const groupComboboxOptions = (options: ComboboxOption[]) => {
-  const hasGroups = options.some((o) => hasText(o.group));
-  if (!hasGroups) {
-    const items: GroupedComboboxItem[] = options.map((option, index) => ({
-      type: 'option',
-      option,
-      flatIndex: index,
-    }));
-    return { items, flatOptions: options };
-  }
-
-  // Separate ungrouped options and bucket the rest by group label
-  const ungrouped: ComboboxOption[] = [];
-  const groups = new Map<string, ComboboxOption[]>();
-  for (const option of options) {
-    const groupLabel = option.group;
-    if (!hasText(groupLabel)) {
-      ungrouped.push(option);
-      continue;
-    }
-    const bucket = groups.get(groupLabel);
-    if (bucket === undefined) {
-      groups.set(groupLabel, [option]);
-    } else {
-      bucket.push(option);
-    }
-  }
-
-  // Build result
-  const items: GroupedComboboxItem[] = [];
-  const flatOptions: ComboboxOption[] = [];
-
-  // Add ungrouped first
-  for (const option of ungrouped) {
-    items.push({ type: 'option', option, flatIndex: flatOptions.length });
-    flatOptions.push(option);
-  }
-
-  // Add grouped options with headers
-  for (const [groupLabel, groupOptions] of groups) {
-    items.push({ type: 'header', label: groupLabel });
-    for (const option of groupOptions) {
-      items.push({ type: 'option', option, flatIndex: flatOptions.length });
-      flatOptions.push(option);
-    }
-  }
-
-  return { items, flatOptions };
-};
-
 // ── Memoized option row ──────────────────────────────────────
 
 type KnobProps = ReturnType<typeof useResolvedKnobs>['knobProps'];
@@ -541,6 +464,244 @@ const ComboboxItem = memo(function ComboboxItem({
 
 // ── Floating Combobox Core ────────────────────────────────────
 
+interface ComboboxTriggerValueProps {
+  showChips: boolean;
+  selectedValues: string[];
+  getLabel: (value: string) => string;
+  handleDismiss: (value: string) => void;
+  dismissible?: boolean;
+  disabled?: boolean;
+  knobProps: KnobProps;
+  hydrationTouch: boolean;
+  selectedOption?: ComboboxOption;
+  showsValueLabel: boolean;
+  textColor: string;
+  valueLabel?: string;
+  placeholder: string;
+  userSelect?: 'none';
+}
+
+/** The value area of the default trigger: dismissible chips in multi mode, otherwise the label text. */
+const ComboboxTriggerValue = ({
+  showChips,
+  selectedValues,
+  getLabel,
+  handleDismiss,
+  dismissible,
+  disabled,
+  knobProps,
+  hydrationTouch,
+  selectedOption,
+  showsValueLabel,
+  textColor,
+  valueLabel,
+  placeholder,
+  userSelect,
+}: ComboboxTriggerValueProps) => {
+  const chipAlign = showChips ? 'center' : 'flex-start';
+  return (
+    <View
+      flex={1}
+      paddingHorizontal="$3"
+      paddingVertical="$2"
+      justifyContent={chipAlign}
+      alignItems={chipAlign}>
+      {showChips ? (
+        <View
+          flexDirection="row"
+          flexWrap="nowrap"
+          gap="$1.5"
+          alignItems="center"
+          maxHeight={getFieldHeight(knobProps.sizeToken, 1, hydrationTouch) * 0.75}
+          overflow="hidden"
+          overflowX="auto">
+          {selectedValues.map((v) => (
+            <Chip
+              key={v}
+              size={chipSizeFor(knobProps.sizeToken)}
+              color="gray"
+              onDismiss={
+                dismissible && !disabled
+                  ? () => {
+                      handleDismiss(v);
+                    }
+                  : undefined
+              }>
+              {getLabel(v)}
+            </Chip>
+          ))}
+        </View>
+      ) : (
+        <Text
+          {...knobProps.controlType}
+          fontFamily={knobProps.body.fontFamily}
+          fontWeight={knobProps.body.fontWeight}
+          color={selectedOption !== undefined || showsValueLabel ? textColor : formCommonColors.muted}
+          numberOfLines={1}
+          userSelect={userSelect}>
+          {selectedOption?.label ?? (showsValueLabel ? valueLabel : placeholder)}
+        </Text>
+      )}
+    </View>
+  );
+};
+
+interface PanelKeyHandlers {
+  /** Whether Escape is also kept from bubbling to enclosing listeners. */
+  stopEscape: boolean;
+  onEscape: () => void;
+  onCommit: (key: string) => void;
+}
+
+/** Document-level Escape/Enter/Space handling shared by both panels; Space typed into a text field is left alone. */
+const dispatchPanelKey = (e: KeyboardEvent, { stopEscape, onEscape, onCommit }: PanelKeyHandlers) => {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    if (stopEscape) {
+      e.stopPropagation();
+    }
+    onEscape();
+    return;
+  }
+  if (e.key !== 'Enter' && e.key !== ' ') {
+    return;
+  }
+  if (e.key === ' ' && isTextEntryTarget(e.target)) {
+    return;
+  }
+  e.preventDefault();
+  e.stopPropagation();
+  onCommit(e.key);
+};
+
+interface ListStatusInput {
+  searchError?: string;
+  optionCount: number;
+  showCreateOption: boolean;
+  loading?: boolean;
+}
+
+/** Which single status the option list shows: the options, a create row, a loading row, or the empty message. */
+const deriveListStatus = ({ searchError, optionCount, showCreateOption, loading }: ListStatusInput) => {
+  const hasSearchError = hasText(searchError);
+  const showOptionList = !hasSearchError && optionCount > 0;
+  const showCreateOnly = !hasSearchError && !showOptionList && showCreateOption;
+  const showLoadingRow = !hasSearchError && !showOptionList && !showCreateOnly && loading === true;
+  const showEmptyMessage = !hasSearchError && !showOptionList && !showCreateOnly && loading !== true;
+  return { hasSearchError, showOptionList, showCreateOnly, showLoadingRow, showEmptyMessage };
+};
+
+interface ListStatusRowsProps {
+  showLoadingRow: boolean;
+  showEmptyMessage: boolean;
+  showLoadMore: boolean;
+  emptyMessage: string;
+  knobProps: KnobProps;
+}
+
+/** Loading, empty and load-more rows under the option list. */
+const ListStatusRows = ({
+  showLoadingRow,
+  showEmptyMessage,
+  showLoadMore,
+  emptyMessage,
+  knobProps,
+}: ListStatusRowsProps) => (
+  <>
+    {showLoadingRow && (
+      // Async search in flight with nothing loaded yet: a bounded loading
+      // row — never a premature "no results".
+      <View
+        {...knobProps.panelPadding}
+        alignItems="center">
+        <Spinner size="small" />
+      </View>
+    )}
+    {showEmptyMessage && (
+      <View
+        {...knobProps.panelPadding}
+        alignItems="center">
+        <Text
+          color={formCommonColors.muted}
+          fontSize={knobProps.sizeToken}
+          fontFamily={knobProps.body.fontFamily}
+          fontWeight={knobProps.body.fontWeight}>
+          {emptyMessage}
+        </Text>
+      </View>
+    )}
+    {showLoadMore && (
+      <View
+        padding="$2"
+        alignItems="center">
+        <Spinner size="small" />
+      </View>
+    )}
+  </>
+);
+
+interface TriggerStateInput {
+  multiple?: boolean;
+  value: SelectionValue;
+  valueLabel?: string;
+  clearable?: boolean;
+  disabled?: boolean;
+  selectedValues: string[];
+  inTableCell: boolean;
+  knobProps: KnobProps;
+}
+
+/** Flags that decide what the default trigger shows: label vs chips, the clear button, table-cell chrome. */
+const deriveTriggerState = ({
+  multiple,
+  value,
+  valueLabel,
+  clearable,
+  disabled,
+  selectedValues,
+  inTableCell,
+  knobProps,
+}: TriggerStateInput) => {
+  const canClear = clearable === true && !multiple && !disabled;
+  return {
+    showsValueLabel: !multiple && value !== undefined && value !== '' && hasText(valueLabel),
+    showClear: canClear && !Array.isArray(value) && hasText(value),
+    showChips: multiple === true && selectedValues.length > 0,
+    tableCellProps: inTableCell ? {} : { borderWidth: knobProps.borderRadius.borderWidth },
+  };
+};
+
+/** Icon + label shared by every "Create ..." row. */
+const CreateRowContent = ({ knobProps, label }: { knobProps: KnobProps; label: string }) => (
+  <>
+    <PlusIcon
+      size={14}
+      color={knobProps.textAccentColor}
+    />
+    <Text
+      fontFamily={knobProps.body.fontFamily}
+      fontWeight={knobProps.body.fontWeight}
+      color={knobProps.textAccentColor}
+      numberOfLines={1}
+      flex={1}>
+      {label}
+    </Text>
+  </>
+);
+
+/** Touch surface, translation and field context both cores read before anything else. */
+const useComboboxEnv = () => {
+  const hydrationTouch = useTouchSurface();
+  if (isWeb) {
+    ensureKeyboardModalityTracking();
+  }
+  const { t } = useTranslation();
+  const inTableCell = useIsInTableCell();
+  const describedBy = useFieldDescribedBy();
+  const glyphColor = useGlyphColor();
+  return { hydrationTouch, t, inTableCell, describedBy, glyphColor };
+};
+
 interface FloatingComboboxCoreProps {
   options: ComboboxOption[];
   value: SelectionValue;
@@ -614,124 +775,37 @@ const FloatingComboboxCore = ({
   onOpenChange,
   // oxlint-disable-next-line sonarjs/cognitive-complexity -- see the component note above
 }: FloatingComboboxCoreProps) => {
-  const hydrationTouch = useTouchSurface();
-  if (isWeb) {
-    ensureKeyboardModalityTracking();
-  }
-  const { t } = useTranslation();
-  const inTableCell = useIsInTableCell();
-  const describedBy = useFieldDescribedBy();
-  const glyphColor = useGlyphColor();
-  const [internalOpen, setInternalOpen] = useState(false);
-  // Use external open state when provided (controlled), otherwise use internal state
-  const open = openProp ?? internalOpen;
-  const setOpen = useCallback(
-    (nextOpen: boolean) => {
-      if (openProp === undefined) {
-        setInternalOpen(nextOpen);
-      } else {
-        onOpenChange?.(nextOpen);
-      }
-    },
-    [openProp, onOpenChange],
-  );
-  const [internalFilter, setInternalFilter] = useState('');
-  // Use external searchValue when provided, otherwise use internal filter
-  const filter = searchValue ?? internalFilter;
+  const { hydrationTouch, t, inTableCell, describedBy, glyphColor } = useComboboxEnv();
+  const {
+    open,
+    setOpen,
+    filter,
+    setInternalFilter,
+    getLabel,
+    selectedValues,
+    selectedOption,
+    selectedOptions,
+    isSelected,
+    handleDismiss,
+    filtered,
+    showCreateOption,
+    handleCreate,
+  } = useComboboxCore({
+    options,
+    value,
+    onValueChange,
+    multiple,
+    onSearch,
+    creatable,
+    onCreate,
+    searchValue,
+    open: openProp,
+    onOpenChange,
+  });
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
   const textColor = knobProps.textAccentColor;
   const markColor = useSelectedMarkColor();
-
-  const labelCacheRef = useRef<Map<string, string>>(new Map());
-  for (const o of options) {
-    // oxlint-disable-next-line react/refs -- label cache keeps labels of options that leave the list (async search) so selected values keep their text
-    labelCacheRef.current.set(o.value, o.label);
-  }
-  const getLabel = useCallback((v: string) => labelCacheRef.current.get(v) ?? v, []);
-
-  const selectedValues = useMemo<string[]>(() => {
-    if (!multiple) {
-      return [];
-    }
-    const vals = toValueArray(value);
-    // oxlint-disable-next-line react/refs -- label cache keeps labels of options that leave the list (async search) so selected values keep their text
-    return vals.toSorted((a, b) => getLabel(a).localeCompare(getLabel(b)));
-  }, [multiple, value, getLabel]);
-
-  const selectedOption = useMemo(
-    () => (multiple ? undefined : options.find((option) => option.value === value)),
-    [options, value, multiple],
-  );
-
-  const selectedOptions = useMemo(() => {
-    if (!multiple) {
-      return [];
-    }
-    const selectedSet = new Set(selectedValues);
-    return options.filter((o) => selectedSet.has(o.value));
-  }, [options, selectedValues, multiple]);
-
-  const isSelected = useCallback(
-    (optionValue: string) => (multiple ? selectedValues.includes(optionValue) : optionValue === value),
-    [multiple, selectedValues, value],
-  );
-
-  const handleDismiss = useCallback(
-    (valueToRemove: string) => {
-      if (!multiple) {
-        return;
-      }
-      const current = toValueArray(value);
-      const next = current.filter((v) => v !== valueToRemove);
-      onValueChange?.(next);
-    },
-    [multiple, value, onValueChange],
-  );
-
-  const filtered = useMemo(() => {
-    if (onSearch || !filter) {
-      return options;
-    }
-    const query = filter.trim().toLowerCase();
-    return options.filter(
-      (option) =>
-        option.label.toLowerCase().includes(query) ||
-        option.value.toLowerCase().includes(query) ||
-        option.keywords?.toLowerCase().includes(query) === true,
-    );
-  }, [options, filter, onSearch]);
-
-  // Show create option if creatable is enabled and filter doesn't exactly match an existing option
-  const showCreateOption = useMemo(() => {
-    if (!creatable || !filter.trim()) {
-      return false;
-    }
-    const trimmed = filter.trim().toLowerCase();
-    return !options.some((o) => o.label.toLowerCase() === trimmed || o.value.toLowerCase() === trimmed);
-  }, [creatable, filter, options]);
-
-  const handleCreate = useCallback(() => {
-    const typed = filter.trim();
-    if (!onCreate || !typed) {
-      return;
-    }
-    const newOption = onCreate(typed);
-    if (newOption && multiple) {
-      const current = toValueArray(value);
-      if (!current.includes(newOption.value)) {
-        onValueChange?.([...current, newOption.value]);
-      }
-    } else if (newOption) {
-      onValueChange?.(newOption.value);
-    }
-    // A void onCreate hands creation to the host (a dialog, a server round
-    // trip); a single-value panel left open would sit over that UI.
-    if (!multiple) {
-      setOpen(false);
-    }
-    setInternalFilter('');
-  }, [onCreate, filter, multiple, value, onValueChange, setOpen]);
 
   // Multi-select: selected at front ONLY when first opening. Never reorder when searching or selecting.
   const initialOrderRef = useRef<ComboboxOption[] | null>(null);
@@ -763,32 +837,14 @@ const FloatingComboboxCore = ({
   }, [filtered, filter, open, multiple, value, selectedOrder]);
 
   // Group for render. `activeIndex` indexes `navigableOptions` — selectable
-  // rows in that same order — not `sortedFiltered`. `groupComboboxOptions`
+  // rows in that same order — not `sortedFiltered`. `groupOptions`
   // clusters by group and assigns `flatIndex` on the reordered list; keeping
   // activeIndex on sortedFiltered while rendering headers silently breaks
   // ArrowUp/ArrowDown.
   const { items: groupedItems, flatOptions: navigableOptions } = useMemo(
-    () => groupComboboxOptions(sortedFiltered),
+    () => groupOptions(sortedFiltered),
     [sortedFiltered],
   );
-
-  const searchCleanupRef = useRef<(() => void) | null>(null);
-  useEffect(() => {
-    if (!onSearch || !open) {
-      // oxlint-disable-next-line unicorn/no-useless-undefined -- the effect returns a cleanup on other paths; a bare return trips consistent-return
-      return undefined;
-    }
-    const timerId = setTimeout(() => {
-      searchCleanupRef.current?.();
-      const cleanup = onSearch(filter);
-      searchCleanupRef.current = cleanup ?? null;
-    }, 200);
-    return () => {
-      clearTimeout(timerId);
-      searchCleanupRef.current?.();
-      searchCleanupRef.current = null;
-    };
-  }, [filter, onSearch, open]);
 
   const listItemsRef = useRef<(HTMLElement | null)[]>([]);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -857,21 +913,19 @@ const FloatingComboboxCore = ({
   useEffect(() => {
     if (open) {
       justResetFromFilterRef.current = true;
-      // oxlint-disable-next-line react/set-state-in-effect, react-doctor/no-adjust-state-on-prop-change, react-doctor/no-chain-state-updates -- open/close resets the transient panel state (highlight, filter, keyboard ring) in lock-step with `open`, which may be parent-controlled
+      // oxlint-disable-next-line react/set-state-in-effect, react-doctor/no-adjust-state-on-prop-change -- open/close resets the transient panel state (highlight, filter, keyboard ring) in lock-step with `open`, which may be parent-controlled
       setActiveIndex(0);
       hasSelectedSinceOpenRef.current = false;
     } else {
-      // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change, react-doctor/no-chain-state-updates -- open/close resets the transient panel state (highlight, filter, keyboard ring) in lock-step with `open`, which may be parent-controlled
       setInternalFilter('');
-      // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change, react-doctor/no-chain-state-updates -- open/close resets the transient panel state (highlight, filter, keyboard ring) in lock-step with `open`, which may be parent-controlled
+      // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- open/close resets the transient panel state (highlight, filter, keyboard ring) in lock-step with `open`, which may be parent-controlled
       setActiveIndex(null);
       lastMousePosRef.current = null;
       initialOrderRef.current = null;
       hasSearchedRef.current = false;
-      // oxlint-disable-next-line react-doctor/no-chain-state-updates -- open/close resets the transient panel state (highlight, filter, keyboard ring) in lock-step with `open`, which may be parent-controlled
       setKeyboardNav(false);
     }
-  }, [open, setKeyboardNav]);
+  }, [open, setKeyboardNav, setInternalFilter]);
 
   // Document-level Enter/Escape to close (catches keys when focus is on list, not just search)
   const activeIndexRef = useRef(activeIndex);
@@ -938,6 +992,35 @@ const FloatingComboboxCore = ({
       const coversTrigger = !multipleRef.current;
       let top: number;
 
+      const applyBox = (boxTop: number, height: number, onlyIfChanged: boolean) => {
+        const cached = overlayStyle.current;
+        if (onlyIfChanged && cached && cached.top === boxTop && cached.maxHeight === height) {
+          return;
+        }
+        dropdownElement.style.top = `${boxTop}px`;
+        dropdownElement.style.left = `${triggerBounds.left}px`;
+        dropdownElement.style.height = `${height}px`;
+        dropdownElement.style.maxHeight = '';
+        overlayStyle.current = { top: boxTop, maxHeight: height };
+      };
+      const refreshArrows = () => {
+        if (listScrollRef.current) {
+          updateArrows(listScrollRef.current);
+        }
+      };
+      const settleOverlay = (restoreTransition: boolean, doubleFrame: boolean) => {
+        void dropdownElement.offsetHeight;
+        if (restoreTransition && suppressTransition) {
+          dropdownElement.style.transition = panelTransition;
+        }
+        requestAnimationFrame(() => {
+          refreshArrows();
+          if (doubleFrame) {
+            requestAnimationFrame(refreshArrows);
+          }
+        });
+      };
+
       if (searchTopRef.current === null) {
         // The edge the panel hangs from: the trigger's far edge when it
         // covers, its near edge when it only attaches.
@@ -955,30 +1038,13 @@ const FloatingComboboxCore = ({
         let height = Math.min(contentHeight, maxAvailable);
         height = Math.max(120, height);
 
-        dropdownElement.style.top = `${top}px`;
-        dropdownElement.style.left = `${triggerBounds.left}px`;
-        dropdownElement.style.height = `${height}px`;
-        dropdownElement.style.maxHeight = '';
-        overlayStyle.current = { top, maxHeight: height };
+        applyBox(top, height, false);
 
         if (listScrollRef.current) {
           listScrollRef.current.scrollTop = 0;
         }
 
-        void dropdownElement.offsetHeight;
-        if (suppressTransition) {
-          dropdownElement.style.transition = panelTransition;
-        }
-        requestAnimationFrame(() => {
-          if (listScrollRef.current) {
-            updateArrows(listScrollRef.current);
-            requestAnimationFrame(() => {
-              if (listScrollRef.current) {
-                updateArrows(listScrollRef.current);
-              }
-            });
-          }
-        });
+        settleOverlay(true, true);
         return;
       } else if (source === 'wheel') {
         top = searchTopRef.current;
@@ -1025,21 +1091,8 @@ const FloatingComboboxCore = ({
         }
         searchTopRef.current = top;
 
-        const cached = overlayStyle.current;
-        if (!cached || cached.top !== top || cached.maxHeight !== height) {
-          dropdownElement.style.top = `${top}px`;
-          dropdownElement.style.left = `${triggerBounds.left}px`;
-          dropdownElement.style.height = `${height}px`;
-          dropdownElement.style.maxHeight = '';
-          overlayStyle.current = { top, maxHeight: height };
-        }
-
-        void dropdownElement.offsetHeight;
-        requestAnimationFrame(() => {
-          if (listScrollRef.current) {
-            updateArrows(listScrollRef.current);
-          }
-        });
+        applyBox(top, height, true);
+        settleOverlay(false, false);
         return;
       }
       top = searchTopRef.current;
@@ -1050,29 +1103,8 @@ const FloatingComboboxCore = ({
       let height = Math.min(contentHeight, maxAvailable);
       height = Math.max(120, height);
 
-      const cached = overlayStyle.current;
-      if (!cached || cached.top !== top || cached.maxHeight !== height) {
-        dropdownElement.style.top = `${top}px`;
-        dropdownElement.style.left = `${triggerBounds.left}px`;
-        dropdownElement.style.height = `${height}px`;
-        dropdownElement.style.maxHeight = '';
-        overlayStyle.current = { top, maxHeight: height };
-      }
-
-      void dropdownElement.offsetHeight;
-      if (suppressTransition) {
-        dropdownElement.style.transition = panelTransition;
-      }
-      requestAnimationFrame(() => {
-        if (listScrollRef.current) {
-          updateArrows(listScrollRef.current);
-          requestAnimationFrame(() => {
-            if (listScrollRef.current) {
-              updateArrows(listScrollRef.current);
-            }
-          });
-        }
-      });
+      applyBox(top, height, true);
+      settleOverlay(true, true);
     },
     // oxlint-disable-next-line react/preserve-manual-memoization -- repositionOverlay writes refs and DOM imperatively; the manual memo keeps its identity stable for the layout effect
     [panel.placement, updateArrows, popoverWidth, panelRefs, panelTriggerRef],
@@ -1154,6 +1186,19 @@ const FloatingComboboxCore = ({
   // Track mouse position when open. Use elementFromPoint as primary source for hover - mouseenter
   // lags behind React's async updates. Only sync when cursor is over OUR panel.
   // Sync synchronously (no rAF) so our update wins over any other handler.
+  // Highlight the row under the pointer (or keep the current one when the pointer is off the rows).
+  const syncActiveFromElement = useCallback((el: Element | null) => {
+    const row = el?.closest?.<HTMLElement>(comboboxRowSelector);
+    const actualIndex = row?.dataset.comboboxIndex;
+    const len = navigableOptionsRef.current.length + (showCreateOptionRef.current ? 1 : 0);
+    const activeIdx = activeIndexRef.current;
+    const n = actualIndex == null ? null : Number(actualIndex);
+    const next = n != null && n >= 0 && n < len ? n : activeIdx;
+    if (next !== activeIdx) {
+      setActiveIndex(next);
+    }
+  }, []);
+
   useEffect(() => {
     if (!open || typeof document === 'undefined') {
       // oxlint-disable-next-line unicorn/no-useless-undefined -- the effect returns a cleanup on other paths; a bare return trips consistent-return
@@ -1173,22 +1218,13 @@ const FloatingComboboxCore = ({
       if (!el || !floating.contains(el)) {
         return;
       }
-      const row = el.closest?.<HTMLElement>(comboboxRowSelector);
-      const actualIndex = row?.dataset.comboboxIndex;
-      const list = navigableOptionsRef.current;
-      const len = list.length + (showCreateOptionRef.current ? 1 : 0);
-      const activeIdx = activeIndexRef.current;
-      const n = actualIndex == null ? null : Number(actualIndex);
-      const next = n != null && n >= 0 && n < len ? n : activeIdx;
-      if (next !== activeIdx) {
-        setActiveIndex(next);
-      }
+      syncActiveFromElement(el);
     };
     document.addEventListener('mousemove', onMove);
     return () => {
       document.removeEventListener('mousemove', onMove);
     };
-  }, [open, panelRefs]);
+  }, [open, panelRefs, syncActiveFromElement]);
 
   // When filter/list changes: truncate refs, sync activeIndex with cursor.
   // Typing is keyboard-origin — do not drop the list ring on filter.
@@ -1222,10 +1258,7 @@ const FloatingComboboxCore = ({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- filter is the trigger: the list remounts per query and the highlight re-syncs to the cursor
   }, [filter, navigableOptions.length, showCreateOption]);
 
-  const click = useClick(panel.context, { event: 'mousedown', keyboardHandlers: false });
-  const dismiss = useDismiss(panel.context);
-  const role = useRole(panel.context, { role: 'listbox' });
-  const listNav = useListNavigation(panel.context, {
+  const { getReferenceProps, getFloatingProps, getItemProps } = useListboxInteractions(panel.context, {
     listRef: listItemsRef,
     activeIndex,
     onNavigate: (index) => {
@@ -1238,31 +1271,22 @@ const FloatingComboboxCore = ({
     },
     virtual: true,
     loop: true,
-    scrollItemIntoView: false,
-    // We use elementFromPoint in mousemove handlers - floating-ui's indexOf can be stale after filter
-    focusItemOnHover: false,
   });
-
-  const { getReferenceProps, getFloatingProps, getItemProps } = useInteractions([click, dismiss, role, listNav]);
 
   const handleSelect = useCallback(
     (option: ComboboxOption, index: number, event?: React.MouseEvent) => {
       hasSelectedSinceOpenRef.current = true;
       if (multiple) {
-        const current = toValueArray(value);
-        if (event?.shiftKey && lastSelectedIndexRef.current != null) {
-          const from = Math.min(lastSelectedIndexRef.current, index);
-          const to = Math.max(lastSelectedIndexRef.current, index);
-          const rangeValues = navigableOptions.slice(from, to + 1).map((o) => o.value);
-          const merged = new Set([...current, ...rangeValues]);
-          onValueChange?.([...merged]);
-        } else {
-          const next = current.includes(option.value)
-            ? current.filter((v) => v !== option.value)
-            : [...current, option.value];
-          onValueChange?.(next);
-          lastSelectedIndexRef.current = index;
-        }
+        const { next, anchor } = toggleMultiValue({
+          current: toValueArray(value),
+          rows: navigableOptions,
+          index,
+          optionValue: option.value,
+          anchor: lastSelectedIndexRef.current,
+          shiftKey: event?.shiftKey === true,
+        });
+        onValueChange?.(next);
+        lastSelectedIndexRef.current = anchor;
       } else {
         onValueChange?.(option.value);
         setOpen(false);
@@ -1279,16 +1303,7 @@ const FloatingComboboxCore = ({
       // Sync activeIndex from elementUnderCursor - list's own mousemove fires in correct context (works in iframes)
       if (!keyboardNavRef.current && typeof document !== 'undefined') {
         const el = document.elementFromPoint(clientX, clientY);
-        const row = el?.closest?.<HTMLElement>(comboboxRowSelector);
-        const actualIndex = row?.dataset.comboboxIndex;
-        const list = navigableOptionsRef.current;
-        const len = list.length + (showCreateOptionRef.current ? 1 : 0);
-        const activeIdx = activeIndexRef.current;
-        const n = actualIndex == null ? null : Number(actualIndex);
-        const next = n != null && n >= 0 && n < len ? n : activeIdx;
-        if (next !== activeIdx) {
-          setActiveIndex(next);
-        }
+        syncActiveFromElement(el);
       }
 
       const last = lastMousePosRef.current;
@@ -1303,7 +1318,7 @@ const FloatingComboboxCore = ({
       lastMousePosRef.current = { x: clientX, y: clientY };
       setKeyboardNav(false);
     },
-    [setKeyboardNav],
+    [setKeyboardNav, syncActiveFromElement],
   );
 
   const handlersRef = useRef<ComboboxItemHandlers | null>(null);
@@ -1342,18 +1357,13 @@ const FloatingComboboxCore = ({
       if (!inPanel) {
         return;
       }
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        setOpen(false);
-      } else if (e.key === 'Enter' || e.key === ' ') {
-        if (e.key === ' ' && isTextEntryTarget(e.target)) {
-          return;
-        }
-        e.preventDefault();
-        e.stopPropagation();
-        commitActive(e.key);
-      }
+      dispatchPanelKey(e, {
+        stopEscape: true,
+        onEscape: () => {
+          setOpen(false);
+        },
+        onCommit: commitActive,
+      });
     };
     document.addEventListener('keydown', onKeyDown, { capture: true });
     return () => {
@@ -1409,6 +1419,16 @@ const FloatingComboboxCore = ({
   const totalNavigableItems = navigableOptions.length + (showCreateOption ? 1 : 0);
   const createOptionIndex = showCreateOption ? navigableOptions.length : -1;
 
+  const stepHighlight = useCallback(
+    (isDown: boolean) => {
+      setKeyboardNav(true);
+      lastKeyboardNavTimeRef.current = Date.now();
+      lastMousePosRef.current = { ...currentMousePosRef.current };
+      setActiveIndex((prev) => stepActiveIndex(prev, isDown, totalNavigableItems));
+    },
+    [totalNavigableItems, setKeyboardNav],
+  );
+
   const handleItemKeyDown = useCallback(
     (e: React.KeyboardEvent, _index: number) => {
       const isDown = e.key === 'j';
@@ -1416,13 +1436,10 @@ const FloatingComboboxCore = ({
       if (isDown || isUp) {
         e.preventDefault();
         e.stopPropagation();
-        setKeyboardNav(true);
-        lastKeyboardNavTimeRef.current = Date.now();
-        lastMousePosRef.current = { ...currentMousePosRef.current };
-        setActiveIndex((prev) => stepActiveIndex(prev, isDown, totalNavigableItems));
+        stepHighlight(isDown);
       }
     },
-    [totalNavigableItems, setKeyboardNav],
+    [stepHighlight],
   );
 
   // oxlint-disable-next-line react/refs -- latest-value ref mirror, read only by listeners/rAF callbacks outside render
@@ -1443,10 +1460,7 @@ const FloatingComboboxCore = ({
       const isUp = event.key === 'ArrowUp' || event.key === 'k';
       if (isDown || isUp) {
         event.preventDefault();
-        setKeyboardNav(true);
-        lastKeyboardNavTimeRef.current = Date.now();
-        lastMousePosRef.current = { ...currentMousePosRef.current };
-        setActiveIndex((prev) => stepActiveIndex(prev, isDown, totalNavigableItems));
+        stepHighlight(isDown);
       } else if (event.key === 'Home') {
         event.preventDefault();
         setKeyboardNav(true);
@@ -1493,6 +1507,7 @@ const FloatingComboboxCore = ({
       showCreateOption,
       multiple,
       filter,
+      stepHighlight,
       setKeyboardNav,
       setOpen,
     ],
@@ -1548,17 +1563,22 @@ const FloatingComboboxCore = ({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- multiValueDep is a trigger: multi-select reorders the list on selection, so the scroll sync re-runs
   }, [activeIndex, multiValueDep]);
 
-  const showsValueLabel = !multiple && value !== undefined && value !== '' && hasText(valueLabel);
-  const hasSearchError = hasText(searchError);
-  const showOptionList = !hasSearchError && navigableOptions.length > 0;
-  const showCreateOnly = !hasSearchError && !showOptionList && showCreateOption;
-  const showLoadingRow = !hasSearchError && !showOptionList && !showCreateOnly && loading === true;
-  const showEmptyMessage = !hasSearchError && !showOptionList && !showCreateOnly && loading !== true;
-  const canClear = clearable === true && !multiple && !disabled;
-  const showClear = canClear && !Array.isArray(value) && hasText(value);
-  const showChips = multiple === true && selectedValues.length > 0;
-  const chipAlign = showChips ? 'center' : 'flex-start';
-  const tableCellProps = inTableCell ? {} : { borderWidth: knobProps.borderRadius.borderWidth };
+  const { hasSearchError, showOptionList, showCreateOnly, showLoadingRow, showEmptyMessage } = deriveListStatus({
+    searchError,
+    optionCount: navigableOptions.length,
+    showCreateOption,
+    loading,
+  });
+  const { showsValueLabel, showClear, showChips, tableCellProps } = deriveTriggerState({
+    multiple,
+    value,
+    valueLabel,
+    clearable,
+    disabled,
+    selectedValues,
+    inTableCell,
+    knobProps,
+  });
   const triggerContent = triggerRender ? (
     // Stretch so custom triggers (e.g. Awesomebar) can own their height
     // instead of collapsing inside a shrink-wrapped View (SB-M-1703).
@@ -1596,50 +1616,22 @@ const FloatingComboboxCore = ({
       // Chromeless in cells.
       {...tableCellProps}>
       <SyncFocusToOpen open={open} />
-      <View
-        flex={1}
-        paddingHorizontal="$3"
-        paddingVertical="$2"
-        justifyContent={chipAlign}
-        alignItems={chipAlign}>
-        {showChips ? (
-          <View
-            flexDirection="row"
-            flexWrap="nowrap"
-            gap="$1.5"
-            alignItems="center"
-            maxHeight={getFieldHeight(knobProps.sizeToken, 1, hydrationTouch) * 0.75}
-            overflow="hidden"
-            overflowX="auto">
-            {/* oxlint-disable-next-line react/refs -- label cache keeps labels of options that leave the list (async search) so selected values keep their text */}
-            {selectedValues.map((v) => (
-              <Chip
-                key={v}
-                size={chipSizeFor(knobProps.sizeToken)}
-                color="gray"
-                onDismiss={
-                  dismissible && !disabled
-                    ? () => {
-                        handleDismiss(v);
-                      }
-                    : undefined
-                }>
-                {getLabel(v)}
-              </Chip>
-            ))}
-          </View>
-        ) : (
-          <Text
-            {...knobProps.controlType}
-            fontFamily={knobProps.body.fontFamily}
-            fontWeight={knobProps.body.fontWeight}
-            color={selectedOption !== undefined || showsValueLabel ? textColor : formCommonColors.muted}
-            numberOfLines={1}
-            userSelect="none">
-            {selectedOption?.label ?? (showsValueLabel ? valueLabel : placeholder)}
-          </Text>
-        )}
-      </View>
+      <ComboboxTriggerValue
+        showChips={showChips}
+        selectedValues={selectedValues}
+        getLabel={getLabel}
+        handleDismiss={handleDismiss}
+        dismissible={dismissible}
+        disabled={disabled}
+        knobProps={knobProps}
+        hydrationTouch={hydrationTouch}
+        selectedOption={selectedOption}
+        showsValueLabel={showsValueLabel}
+        textColor={textColor}
+        valueLabel={valueLabel}
+        placeholder={placeholder}
+        userSelect="none"
+      />
       {showClear && (
         <Button
           size={knobProps.control.height}
@@ -1706,14 +1698,7 @@ const FloatingComboboxCore = ({
               data-testid="combobox-dropdown">
               {!hideSearch && (
                 <InputParts size={knobProps.sizeToken}>
-                  <InputParts.Box
-                    borderWidth={0}
-                    borderBottomWidth={1}
-                    borderBottomColor={formCommonColors.divider}
-                    borderRadius={0}
-                    elevation={undefined}
-                    // Search is text-entry — ring the whole row (magnifier included).
-                    {...(isWeb ? { className: 'mp-composite-ring' } : undefined)}>
+                  <InputParts.Box {...searchRowBoxProps}>
                     <InputParts.Section>
                       <InputParts.Icon adornment="leading">
                         <MagnifyingGlassIcon />
@@ -1835,18 +1820,10 @@ const FloatingComboboxCore = ({
                         }
                         onPress={handleCreate}
                         {...transitionProps(knobProps.transition)}>
-                        <PlusIcon
-                          size={14}
-                          color={knobProps.textAccentColor}
+                        <CreateRowContent
+                          knobProps={knobProps}
+                          label={createLabel.replace('{value}', filter.trim())}
                         />
-                        <Text
-                          fontFamily={knobProps.body.fontFamily}
-                          fontWeight={knobProps.body.fontWeight}
-                          color={textColor}
-                          numberOfLines={1}
-                          flex={1}>
-                          {createLabel.replace('{value}', filter.trim())}
-                        </Text>
                       </ComboboxRow>
                     )}
                   </Fragment>
@@ -1878,49 +1855,19 @@ const FloatingComboboxCore = ({
                     }
                     pressStyle={{ backgroundColor: formInputColors.background.focus }}
                     {...transitionProps(knobProps.transition)}>
-                    <PlusIcon
-                      size={14}
-                      color={knobProps.textAccentColor}
+                    <CreateRowContent
+                      knobProps={knobProps}
+                      label={createLabel.replace('{value}', filter.trim())}
                     />
-                    <Text
-                      fontFamily={knobProps.body.fontFamily}
-                      fontWeight={knobProps.body.fontWeight}
-                      color={textColor}
-                      numberOfLines={1}
-                      flex={1}>
-                      {createLabel.replace('{value}', filter.trim())}
-                    </Text>
                   </ComboboxRow>
                 )}
-                {showLoadingRow && (
-                  // Async search in flight with nothing loaded yet: a bounded
-                  // loading row — never a premature "no results".
-                  <View
-                    {...knobProps.panelPadding}
-                    alignItems="center">
-                    <Spinner size="small" />
-                  </View>
-                )}
-                {showEmptyMessage && (
-                  <View
-                    {...knobProps.panelPadding}
-                    alignItems="center">
-                    <Text
-                      color={formCommonColors.muted}
-                      fontSize={knobProps.sizeToken}
-                      fontFamily={knobProps.body.fontFamily}
-                      fontWeight={knobProps.body.fontWeight}>
-                      {emptyMessage}
-                    </Text>
-                  </View>
-                )}
-                {hasMore && loading && (
-                  <View
-                    padding="$2"
-                    alignItems="center">
-                    <Spinner size="small" />
-                  </View>
-                )}
+                <ListStatusRows
+                  showLoadingRow={showLoadingRow}
+                  showEmptyMessage={showEmptyMessage}
+                  showLoadMore={Boolean(hasMore && loading)}
+                  emptyMessage={emptyMessage}
+                  knobProps={knobProps}
+                />
                 <ScrollArrow
                   direction="down"
                   scrollRef={listScrollRef}
@@ -1989,65 +1936,155 @@ const comboboxSearchHeader = (
   </XStack>
 );
 
+/**
+ * Arrow/j/k/Home/End row navigation shared by the sheet's search field and list.
+ * Returns whether the key was handled; `onStep` runs before an arrow moves the highlight.
+ */
+const navigateByKey = (
+  e: React.KeyboardEvent,
+  totalItems: number,
+  setKeyboardNav: (next: boolean) => void,
+  setActiveIndex: Dispatch<SetStateAction<number | null>>,
+  onStep?: () => void,
+): boolean => {
+  const isDown = e.key === 'ArrowDown' || e.key === 'j';
+  const isUp = e.key === 'ArrowUp' || e.key === 'k';
+  if (!isDown && !isUp && e.key !== 'Home' && e.key !== 'End') {
+    return false;
+  }
+  e.preventDefault();
+  setKeyboardNav(true);
+  if (isDown) {
+    onStep?.();
+    setActiveIndex((prev) => {
+      const next = prev == null ? 0 : prev + 1;
+      return next >= totalItems ? 0 : next;
+    });
+  } else if (isUp) {
+    onStep?.();
+    setActiveIndex((prev) => {
+      const next = prev == null ? totalItems - 1 : prev - 1;
+      return next < 0 ? totalItems - 1 : next;
+    });
+  } else {
+    setActiveIndex(e.key === 'Home' ? 0 : Math.max(0, totalItems - 1));
+  }
+  return true;
+};
+
+interface NativeCreateRowProps {
+  id: string;
+  index: number;
+  activeIndex: number | null;
+  keyboardRing: boolean;
+  knobProps: KnobProps;
+  label: string;
+  onPress: () => void;
+  onHover: () => void;
+}
+
+/** The "Create ..." row in the sheet-mode list. */
+const NativeCreateRow = ({
+  id,
+  index,
+  activeIndex,
+  keyboardRing,
+  knobProps,
+  label,
+  onPress,
+  onHover,
+}: NativeCreateRowProps) => (
+  <View
+    flexDirection="row"
+    alignItems="center"
+    gap="$2"
+    paddingHorizontal="$3"
+    height={knobProps.control.height}
+    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- listbox row on a Tamagui element; native <option> is only valid inside <select>
+    role="option"
+    aria-selected={false}
+    id={id}
+    data-combobox-index={index}
+    data-active={index === activeIndex}
+    {...listItemRingProps(index === activeIndex && keyboardRing)}
+    onPress={onPress}
+    onMouseEnter={onHover}
+    hoverStyle={
+      activeIndex == null
+        ? { backgroundColor: formInputColors.background.focus }
+        : { backgroundColor: index === activeIndex ? formInputColors.background.focus : 'transparent' }
+    }
+    backgroundColor={index === activeIndex ? formInputColors.background.focus : 'transparent'}
+    pressStyle={{ backgroundColor: formInputColors.background.focus }}>
+    <CreateRowContent
+      knobProps={knobProps}
+      label={label}
+    />
+  </View>
+);
+
 // oxlint-disable-next-line react-doctor/no-giant-component, eslint/complexity -- sheet-mode twin of FloatingComboboxCore; one component owns the sheet's refs and keyboard state
 const NativeComboboxCore = ({
-  options,
-  value,
-  onValueChange,
-  onBlur,
-  placeholder,
-  searchPlaceholder,
-  emptyMessage,
-  onSearch,
-  loading,
-  searchError,
-  valueLabel,
-  clearable,
-  onLoadMore,
-  hasMore,
-  disabled,
-  id,
   'aria-label': ariaLabel,
+  clearable,
+  creatable,
+  createLabel = 'Create "{value}"',
+  disabled,
+  dismissible,
+  emptyMessage,
   hasLabel,
+  hasMore,
+  hideSearch,
+  id,
+  knobProps,
+  loading,
+  multiple,
+  onBlur,
+  onCreate,
+  onLoadMore,
+  onOpenChange,
+  onSearch,
+  onValueChange,
+  open: openProp,
+  options,
+  placeholder,
+  searchError,
+  searchPlaceholder,
+  searchValue,
+  selectedOrder,
   trigger: triggerRender,
   triggerSizing = 'stretch',
-  knobProps,
-  multiple,
-  selectedOrder,
-  dismissible,
-  creatable,
-  onCreate,
-  createLabel = 'Create "{value}"',
-  hideSearch,
-  searchValue,
-  open: openProp,
-  onOpenChange,
+  value,
+  valueLabel,
   // oxlint-disable-next-line sonarjs/cognitive-complexity -- see the component note above
 }: FloatingComboboxCoreProps) => {
-  const hydrationTouch = useTouchSurface();
-  if (isWeb) {
-    ensureKeyboardModalityTracking();
-  }
-  const { t } = useTranslation();
-  const inTableCell = useIsInTableCell();
-  const describedBy = useFieldDescribedBy();
-  const glyphColor = useGlyphColor();
-  const [internalOpen, setInternalOpen] = useState(false);
-  // Use external open state when provided (controlled), otherwise use internal state
-  const open = openProp ?? internalOpen;
-  const setOpen = useCallback(
-    (nextOpen: boolean) => {
-      if (openProp === undefined) {
-        setInternalOpen(nextOpen);
-      } else {
-        onOpenChange?.(nextOpen);
-      }
-    },
-    [openProp, onOpenChange],
-  );
-  const [internalFilter, setInternalFilter] = useState('');
-  // Use external searchValue when provided, otherwise use internal filter
-  const filter = searchValue ?? internalFilter;
+  const { hydrationTouch, t, inTableCell, describedBy, glyphColor } = useComboboxEnv();
+  const {
+    open,
+    setOpen,
+    filter,
+    setInternalFilter,
+    getLabel,
+    selectedValues,
+    selectedOption,
+    selectedOptions,
+    isSelected: isSelectedFn,
+    handleDismiss,
+    filtered,
+    showCreateOption,
+    handleCreate,
+  } = useComboboxCore({
+    value,
+    searchValue,
+    options,
+    open: openProp,
+    onValueChange,
+    onSearch,
+    onOpenChange,
+    onCreate,
+    multiple,
+    creatable,
+  });
   const [activeIndex, setActiveIndex] = useState<number | null>(0);
   const [listKeyboardRing, setListKeyboardRing] = useState(false);
   const setKeyboardNav = useCallback((next: boolean) => {
@@ -2061,95 +2098,6 @@ const NativeComboboxCore = ({
   const theme = useThemeTokens();
   const mutedColor = theme.color7?.val ?? '$color7';
   const markColor = useSelectedMarkColor();
-
-  const labelCacheRef = useRef<Map<string, string>>(new Map());
-  for (const o of options) {
-    labelCacheRef.current.set(o.value, o.label);
-  }
-  const getLabel = useCallback((v: string) => labelCacheRef.current.get(v) ?? v, []);
-
-  const selectedValues = useMemo<string[]>(() => {
-    if (!multiple) {
-      return [];
-    }
-    const vals = toValueArray(value);
-    return vals.toSorted((a, b) => getLabel(a).localeCompare(getLabel(b)));
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- options is a deliberate trigger: the label cache (a ref) refreshes from new options and the sort must re-run
-  }, [multiple, value, options, getLabel]);
-
-  const selectedOption = useMemo(
-    () => (multiple ? undefined : options.find((o) => o.value === value)),
-    [options, value, multiple],
-  );
-
-  const selectedOptions = useMemo(() => {
-    if (!multiple) {
-      return [];
-    }
-    const selectedSet = new Set(selectedValues);
-    return options.filter((o) => selectedSet.has(o.value));
-  }, [options, selectedValues, multiple]);
-
-  const isSelectedFn = useCallback(
-    (optionValue: string) => (multiple ? selectedValues.includes(optionValue) : optionValue === value),
-    [multiple, selectedValues, value],
-  );
-
-  const handleDismiss = useCallback(
-    (valueToRemove: string) => {
-      if (!multiple) {
-        return;
-      }
-      const current = toValueArray(value);
-      const next = current.filter((v) => v !== valueToRemove);
-      onValueChange?.(next);
-    },
-    [multiple, value, onValueChange],
-  );
-
-  const filtered = useMemo(() => {
-    if (onSearch || !filter) {
-      return options;
-    }
-    const query = filter.trim().toLowerCase();
-    return options.filter(
-      (option) =>
-        option.label.toLowerCase().includes(query) ||
-        option.value.toLowerCase().includes(query) ||
-        option.keywords?.toLowerCase().includes(query) === true,
-    );
-  }, [options, filter, onSearch]);
-
-  // Show create option if creatable is enabled and filter doesn't exactly match an existing option
-  const showCreateOption = useMemo(() => {
-    if (!creatable || !filter.trim()) {
-      return false;
-    }
-    const trimmed = filter.trim().toLowerCase();
-    return !options.some((o) => o.label.toLowerCase() === trimmed || o.value.toLowerCase() === trimmed);
-  }, [creatable, filter, options]);
-
-  const handleCreate = useCallback(() => {
-    const typed = filter.trim();
-    if (!onCreate || !typed) {
-      return;
-    }
-    const newOption = onCreate(typed);
-    if (newOption && multiple) {
-      const current = toValueArray(value);
-      if (!current.includes(newOption.value)) {
-        onValueChange?.([...current, newOption.value]);
-      }
-    } else if (newOption) {
-      onValueChange?.(newOption.value);
-    }
-    // A void onCreate hands creation to the host (a dialog, a server round
-    // trip); a single-value panel left open would sit over that UI.
-    if (!multiple) {
-      setOpen(false);
-    }
-    setInternalFilter('');
-  }, [onCreate, filter, multiple, value, onValueChange, setOpen]);
 
   // Async-search comboboxes (Awesomebar, Link fields) open with few or no
   // options and stream results as the user types — open the sheet tall
@@ -2170,39 +2118,20 @@ const NativeComboboxCore = ({
     return orderOptionsBySelected(filtered, current, selectedOrder);
   }, [filtered, value, filter, selectedOrder]);
 
-  // Same grouping the floating core uses (`groupComboboxOptions`, the mechanism
+  // Same grouping the floating core uses (`groupOptions`, the mechanism
   // mpo-floating-measured.md §2.3 names as ours): rows cluster by group so each
   // group gets exactly ONE header. Rendering source order here emitted a repeat
   // header for interleaved groups and disagreed with the desktop panel for
   // identical props. `activeIndex` indexes `navigableOptions`, which IS the
   // render order, so arrows still land on the row the user sees.
-  const { flatOptions: navigableOptions } = useMemo(() => groupComboboxOptions(sortedFiltered), [sortedFiltered]);
-
-  const searchCleanupRef = useRef<(() => void) | null>(null);
-  useEffect(() => {
-    if (!onSearch || !open) {
-      // oxlint-disable-next-line unicorn/no-useless-undefined -- the effect returns a cleanup on other paths; a bare return trips consistent-return
-      return undefined;
-    }
-    const timerId = setTimeout(() => {
-      searchCleanupRef.current?.();
-      const cleanup = onSearch(filter);
-      searchCleanupRef.current = cleanup ?? null;
-    }, 200);
-    return () => {
-      clearTimeout(timerId);
-      searchCleanupRef.current?.();
-      searchCleanupRef.current = null;
-    };
-  }, [filter, onSearch, open]);
+  const { flatOptions: navigableOptions } = useMemo(() => groupOptions(sortedFiltered), [sortedFiltered]);
 
   useEffect(() => {
     if (open) {
-      // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change, react-doctor/no-chain-state-updates -- open/close resets the transient panel state (highlight, filter, keyboard ring) in lock-step with `open`, which may be parent-controlled
+      // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- open/close resets the transient panel state (highlight, filter, keyboard ring) in lock-step with `open`, which may be parent-controlled
       setActiveIndex(0);
       requestAnimationFrame(() => (hideSearch ? listRef.current?.focus() : searchInputRef.current?.focus()));
     } else {
-      // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change, react-doctor/no-chain-state-updates -- open/close resets the transient panel state (highlight, filter, keyboard ring) in lock-step with `open`, which may be parent-controlled
       setInternalFilter('');
     }
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs on open toggles only; hideSearch just picks the focus target at open time
@@ -2210,13 +2139,28 @@ const NativeComboboxCore = ({
 
   useEffect(() => {
     if (open) {
-      // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change, react-doctor/no-chain-state-updates -- a new query re-homes the highlight to the first row
+      // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- a new query re-homes the highlight to the first row
       setActiveIndex(0);
     }
   }, [filter, open]);
 
   const totalItems = navigableOptions.length + (showCreateOption ? 1 : 0);
   const createOptionIndex = showCreateOption ? navigableOptions.length : -1;
+  const createRow = (
+    <NativeCreateRow
+      id={comboboxOptionId(id, createOptionIndex)}
+      index={createOptionIndex}
+      activeIndex={activeIndex}
+      keyboardRing={listKeyboardRing}
+      knobProps={knobProps}
+      label={createLabel.replace('{value}', filter.trim())}
+      onPress={handleCreate}
+      onHover={() => {
+        setKeyboardNav(false);
+        setActiveIndex(createOptionIndex);
+      }}
+    />
+  );
   const listboxId = comboboxListboxId(id);
   const activeDescendant =
     open && activeIndex != null && activeIndex >= 0 ? comboboxOptionId(id, activeIndex) : undefined;
@@ -2239,90 +2183,43 @@ const NativeComboboxCore = ({
 
   const handleSearchKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      const isDown = e.key === 'ArrowDown' || e.key === 'j';
-      const isUp = e.key === 'ArrowUp' || e.key === 'k';
-      if (isDown) {
-        e.preventDefault();
-        setKeyboardNav(true);
+      navigateByKey(e, totalItems, setKeyboardNav, setActiveIndex, () => {
         listRef.current?.focus();
-        setActiveIndex((prev) => {
-          const next = prev == null ? 0 : prev + 1;
-          return next >= totalItems ? 0 : next;
-        });
-      } else if (isUp) {
-        e.preventDefault();
-        setKeyboardNav(true);
-        listRef.current?.focus();
-        setActiveIndex((prev) => {
-          const next = prev == null ? totalItems - 1 : prev - 1;
-          return next < 0 ? totalItems - 1 : next;
-        });
-      } else if (e.key === 'Home') {
-        e.preventDefault();
-        setKeyboardNav(true);
-        setActiveIndex(0);
-      } else if (e.key === 'End') {
-        e.preventDefault();
-        setKeyboardNav(true);
-        setActiveIndex(Math.max(0, totalItems - 1));
-      }
+      });
     },
     [totalItems, setKeyboardNav],
   );
 
+  // Enter/Space on the highlighted row: create, or select (and close unless a multi-select Space).
+  const commitActive = useCallback(
+    (key: string): boolean => {
+      if (activeIndex === createOptionIndex && showCreateOption) {
+        handleCreate();
+        return true;
+      }
+      if (activeIndex != null && activeIndex >= 0 && navigableOptions[activeIndex] !== undefined) {
+        handleSelect(navigableOptions[activeIndex]);
+        if (key === 'Enter' || !multiple) {
+          setOpen(false);
+        }
+        return true;
+      }
+      return false;
+    },
+    [activeIndex, createOptionIndex, showCreateOption, navigableOptions, handleCreate, handleSelect, multiple, setOpen],
+  );
+
   const handleListKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if (totalItems === 0) {
+      if (totalItems === 0 || navigateByKey(e, totalItems, setKeyboardNav, setActiveIndex)) {
         return;
       }
-      const isDown = e.key === 'ArrowDown' || e.key === 'j';
-      const isUp = e.key === 'ArrowUp' || e.key === 'k';
-      if (isDown) {
+      if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        setKeyboardNav(true);
-        setActiveIndex((prev) => {
-          const next = prev == null ? 0 : prev + 1;
-          return next >= totalItems ? 0 : next;
-        });
-      } else if (isUp) {
-        e.preventDefault();
-        setKeyboardNav(true);
-        setActiveIndex((prev) => {
-          const next = prev == null ? totalItems - 1 : prev - 1;
-          return next < 0 ? totalItems - 1 : next;
-        });
-      } else if (e.key === 'Home') {
-        e.preventDefault();
-        setKeyboardNav(true);
-        setActiveIndex(0);
-      } else if (e.key === 'End') {
-        e.preventDefault();
-        setKeyboardNav(true);
-        setActiveIndex(Math.max(0, totalItems - 1));
-      } else if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        if (activeIndex === createOptionIndex && showCreateOption) {
-          handleCreate();
-        } else if (activeIndex != null && activeIndex >= 0 && navigableOptions[activeIndex] !== undefined) {
-          handleSelect(navigableOptions[activeIndex]);
-          if (e.key === 'Enter' || !multiple) {
-            setOpen(false);
-          }
-        }
+        commitActive(e.key);
       }
     },
-    [
-      totalItems,
-      createOptionIndex,
-      showCreateOption,
-      activeIndex,
-      navigableOptions,
-      handleCreate,
-      handleSelect,
-      multiple,
-      setKeyboardNav,
-      setOpen,
-    ],
+    [totalItems, setKeyboardNav, commitActive],
   );
 
   // Document-level Enter/Space/Escape (sheet mode - catches keys when focus is on search or list)
@@ -2332,42 +2229,23 @@ const NativeComboboxCore = ({
       return undefined;
     }
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setOpen(false);
-      } else if (e.key === 'Enter' || e.key === ' ') {
-        if (e.key === ' ' && isTextEntryTarget(e.target)) {
-          return;
-        }
-        e.preventDefault();
-        e.stopPropagation();
-        if (activeIndex === createOptionIndex && showCreateOption) {
-          handleCreate();
-        } else if (activeIndex != null && activeIndex >= 0 && navigableOptions[activeIndex] !== undefined) {
-          handleSelect(navigableOptions[activeIndex]);
-          if (e.key === 'Enter' || !multiple) {
+      dispatchPanelKey(e, {
+        stopEscape: false,
+        onEscape: () => {
+          setOpen(false);
+        },
+        onCommit: (key) => {
+          if (!commitActive(key)) {
             setOpen(false);
           }
-        } else {
-          setOpen(false);
-        }
-      }
+        },
+      });
     };
     document.addEventListener('keydown', onKeyDown, { capture: true });
     return () => {
       document.removeEventListener('keydown', onKeyDown, { capture: true });
     };
-  }, [
-    open,
-    activeIndex,
-    createOptionIndex,
-    showCreateOption,
-    navigableOptions,
-    handleCreate,
-    handleSelect,
-    multiple,
-    setOpen,
-  ]);
+  }, [open, commitActive, setOpen]);
 
   const handleOpenChange = useCallback(
     (val: boolean) => {
@@ -2393,11 +2271,12 @@ const NativeComboboxCore = ({
         searchInputRef,
       );
 
-  const hasSearchError = hasText(searchError);
-  const showOptionList = !hasSearchError && navigableOptions.length > 0;
-  const showCreateOnly = !hasSearchError && !showOptionList && showCreateOption;
-  const showLoadingRow = !hasSearchError && !showOptionList && !showCreateOnly && loading === true;
-  const showEmptyMessage = !hasSearchError && !showOptionList && !showCreateOnly && loading !== true;
+  const { hasSearchError, showOptionList, showCreateOnly, showLoadingRow, showEmptyMessage } = deriveListStatus({
+    searchError,
+    optionCount: navigableOptions.length,
+    showCreateOption,
+    loading,
+  });
 
   // role="listbox" is a valid ARIA role but outside RN's `Role` union; this web-only bag forwards it to the DOM node.
   // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, anti-slop/no-known-value-widening -- untyped on purpose: the spread bypasses RN's Role union for a valid web-only ARIA role
@@ -2541,122 +2420,17 @@ const NativeComboboxCore = ({
               </View>
             );
           })}
-          {showCreateOption && (
-            <View
-              flexDirection="row"
-              alignItems="center"
-              gap="$2"
-              paddingHorizontal="$3"
-              height={knobProps.control.height}
-              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- listbox row on a Tamagui element; native <option> is only valid inside <select>
-              role="option"
-              aria-selected={false}
-              id={comboboxOptionId(id, createOptionIndex)}
-              data-combobox-index={createOptionIndex}
-              data-active={createOptionIndex === activeIndex}
-              {...listItemRingProps(createOptionIndex === activeIndex && listKeyboardRing)}
-              onPress={handleCreate}
-              onMouseEnter={() => {
-                setKeyboardNav(false);
-                setActiveIndex(createOptionIndex);
-              }}
-              hoverStyle={
-                activeIndex == null
-                  ? { backgroundColor: formInputColors.background.focus }
-                  : {
-                      backgroundColor:
-                        createOptionIndex === activeIndex ? formInputColors.background.focus : 'transparent',
-                    }
-              }
-              backgroundColor={createOptionIndex === activeIndex ? formInputColors.background.focus : 'transparent'}
-              pressStyle={{ backgroundColor: formInputColors.background.focus }}>
-              <PlusIcon
-                size={14}
-                color={textColor}
-              />
-              <Text
-                fontFamily={knobProps.body.fontFamily}
-                fontWeight={knobProps.body.fontWeight}
-                color={textColor}
-                numberOfLines={1}
-                flex={1}>
-                {createLabel.replace('{value}', filter.trim())}
-              </Text>
-            </View>
-          )}
+          {showCreateOption && createRow}
         </>
       )}
-      {showCreateOnly && (
-        <View
-          flexDirection="row"
-          alignItems="center"
-          gap="$2"
-          paddingHorizontal="$3"
-          height={knobProps.control.height}
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- listbox row on a Tamagui element; native <option> is only valid inside <select>
-          role="option"
-          aria-selected={false}
-          id={comboboxOptionId(id, createOptionIndex)}
-          data-combobox-index={createOptionIndex}
-          data-active={createOptionIndex === activeIndex}
-          {...listItemRingProps(createOptionIndex === activeIndex && listKeyboardRing)}
-          onPress={handleCreate}
-          onMouseEnter={() => {
-            setKeyboardNav(false);
-            setActiveIndex(createOptionIndex);
-          }}
-          hoverStyle={
-            activeIndex == null
-              ? { backgroundColor: formInputColors.background.focus }
-              : {
-                  backgroundColor: createOptionIndex === activeIndex ? formInputColors.background.focus : 'transparent',
-                }
-          }
-          backgroundColor={createOptionIndex === activeIndex ? formInputColors.background.focus : 'transparent'}
-          pressStyle={{ backgroundColor: formInputColors.background.focus }}>
-          <PlusIcon
-            size={14}
-            color={textColor}
-          />
-          <Text
-            fontFamily={knobProps.body.fontFamily}
-            fontWeight={knobProps.body.fontWeight}
-            color={textColor}
-            numberOfLines={1}
-            flex={1}>
-            {createLabel.replace('{value}', filter.trim())}
-          </Text>
-        </View>
-      )}
-      {showLoadingRow && (
-        // Async search in flight with nothing loaded yet: a bounded loading
-        // row — never a premature "no results".
-        <View
-          {...knobProps.panelPadding}
-          alignItems="center">
-          <Spinner size="small" />
-        </View>
-      )}
-      {showEmptyMessage && (
-        <View
-          {...knobProps.panelPadding}
-          alignItems="center">
-          <Text
-            color={formCommonColors.muted}
-            fontSize={knobProps.sizeToken}
-            fontFamily={knobProps.body.fontFamily}
-            fontWeight={knobProps.body.fontWeight}>
-            {emptyMessage}
-          </Text>
-        </View>
-      )}
-      {hasMore && loading && (
-        <View
-          padding="$2"
-          alignItems="center">
-          <Spinner size="small" />
-        </View>
-      )}
+      {showCreateOnly && createRow}
+      <ListStatusRows
+        showLoadingRow={showLoadingRow}
+        showEmptyMessage={showEmptyMessage}
+        showLoadMore={Boolean(hasMore && loading)}
+        emptyMessage={emptyMessage}
+        knobProps={knobProps}
+      />
     </View>
   );
 
@@ -2697,12 +2471,16 @@ const NativeComboboxCore = ({
     },
   };
 
-  const showsValueLabel = !multiple && value !== undefined && value !== '' && hasText(valueLabel);
-  const canClear = clearable === true && !multiple && !disabled;
-  const showClear = canClear && !Array.isArray(value) && hasText(value);
-  const showChips = multiple === true && selectedValues.length > 0;
-  const chipAlign = showChips ? 'center' : 'flex-start';
-  const tableCellProps = inTableCell ? {} : { borderWidth: knobProps.borderRadius.borderWidth };
+  const { showsValueLabel, showClear, showChips, tableCellProps } = deriveTriggerState({
+    multiple,
+    value,
+    valueLabel,
+    clearable,
+    disabled,
+    selectedValues,
+    inTableCell,
+    knobProps,
+  });
   const triggerContent = triggerRender ? (
     <View
       data-testid="combobox-trigger"
@@ -2736,48 +2514,21 @@ const NativeComboboxCore = ({
       // Chromeless in cells.
       {...tableCellProps}
       {...triggerProps}>
-      <View
-        flex={1}
-        paddingHorizontal="$3"
-        paddingVertical="$2"
-        justifyContent={chipAlign}
-        alignItems={chipAlign}>
-        {showChips ? (
-          <View
-            flexDirection="row"
-            flexWrap="nowrap"
-            gap="$1.5"
-            alignItems="center"
-            maxHeight={getFieldHeight(knobProps.sizeToken, 1, hydrationTouch) * 0.75}
-            overflow="hidden"
-            overflowX="auto">
-            {selectedValues.map((v) => (
-              <Chip
-                key={v}
-                size={chipSizeFor(knobProps.sizeToken)}
-                color="gray"
-                onDismiss={
-                  dismissible && !disabled
-                    ? () => {
-                        handleDismiss(v);
-                      }
-                    : undefined
-                }>
-                {getLabel(v)}
-              </Chip>
-            ))}
-          </View>
-        ) : (
-          <Text
-            {...knobProps.controlType}
-            fontFamily={knobProps.body.fontFamily}
-            fontWeight={knobProps.body.fontWeight}
-            color={selectedOption !== undefined || showsValueLabel ? textColor : formCommonColors.muted}
-            numberOfLines={1}>
-            {selectedOption?.label ?? (showsValueLabel ? valueLabel : placeholder)}
-          </Text>
-        )}
-      </View>
+      <ComboboxTriggerValue
+        showChips={showChips}
+        selectedValues={selectedValues}
+        getLabel={getLabel}
+        handleDismiss={handleDismiss}
+        dismissible={dismissible}
+        disabled={disabled}
+        knobProps={knobProps}
+        hydrationTouch={hydrationTouch}
+        selectedOption={selectedOption}
+        showsValueLabel={showsValueLabel}
+        textColor={textColor}
+        valueLabel={valueLabel}
+        placeholder={placeholder}
+      />
       <View
         paddingInlineEnd="$2"
         alignSelf="center">
@@ -3046,65 +2797,27 @@ export const Combobox = ({
     );
   }
 
-  if (!resolvedForm || !hasText(name)) {
-    return (
-      <FieldLayout
-        id={id}
-        label={label}
-        labelProps={labelProps}
-        error={error}
-        helperText={helperText}
-        required={required}
-        size={sizeProp}
-        knobProps={knobProps}
-        // FieldLayout owns the dimWhole assembly dim (keepLabel pins
-        // the sibling label/helper readable) — it needs the disabled state.
-        disabled={disabled}
-        {...rest}>
-        <InputParts size={sizeProp ?? knobProps.sizeToken}>
-          {renderComboboxContent(
-            valueProp ?? uncontrolledValue,
-            isControlled ? undefined : setUncontrolledValue,
-            onBlur,
-          )}
-        </InputParts>
-      </FieldLayout>
-    );
-  }
-
   return (
-    <Field
+    <ChoiceFieldShell
       form={resolvedForm}
       name={name}
       defaultValue={defaultValue}
-      validators={resolvedValidators}>
-      {(field) => {
-        const resolvedError = getFieldError(field, error);
-        return (
-          <FieldLayout
-            id={id}
-            label={label}
-            labelProps={labelProps}
-            error={resolvedError}
-            helperText={helperText}
-            required={required}
-            size={sizeProp}
-            knobProps={knobProps}
-            // See standalone branch — FieldLayout carries dimWhole.
-            disabled={disabled}
-            {...rest}>
-            <InputParts size={sizeProp ?? knobProps.sizeToken}>
-              {renderComboboxContent(
-                field.state.value,
-                (value) => {
-                  field.handleChange(value);
-                },
-                mergeFieldHandler(field, 'handleBlur', onBlur),
-              )}
-            </InputParts>
-          </FieldLayout>
-        );
-      }}
-    </Field>
+      validators={resolvedValidators}
+      id={id}
+      label={label}
+      labelProps={labelProps}
+      error={error}
+      helperText={helperText}
+      required={required}
+      size={sizeProp}
+      knobProps={knobProps}
+      disabled={disabled}
+      onBlur={onBlur}
+      inputSize={sizeProp ?? knobProps.sizeToken}
+      standaloneValue={valueProp ?? uncontrolledValue}
+      standaloneChange={isControlled ? undefined : setUncontrolledValue}
+      renderControl={renderComboboxContent}
+      {...rest}
+    />
   );
 };

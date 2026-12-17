@@ -1,15 +1,21 @@
-import { CheckIcon, LightningIcon, TagIcon } from '@phosphor-icons/react';
-import { action } from '@repo/storybook';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { useState } from 'react';
 import { Text, XStack, YStack } from 'tamagui';
 
-import { Chip } from './index';
-import type { ChipColor, ChipSize, ChipVariantProp } from './index';
+import {
+  ColorsDemo,
+  DismissAndDisabledSections,
+  DismissibleDemo,
+  DismissibleSizesDemo,
+  DisabledDemo,
+  FilledGhostOutlinedSection,
+  FilterDemo,
+  SelectedDemo,
+  SizesDemo,
+  VariantsDemo,
+  WithIconDemo,
+} from './chip-story-demos';
 
-const noop = (): void => {
-  // inert handler: the story only needs the affordance to render
-};
+import { Chip } from './index';
 
 const meta: Meta<typeof Chip> = {
   title: 'Forms/Chip',
@@ -34,245 +40,64 @@ export const Default: Story = {
 };
 
 export const Variants: Story = {
-  render: () => {
-    const variants: ChipVariantProp[] = ['subtle', 'solid', 'outline'];
-    return (
-      <YStack gap="$3">
-        {variants.map((variant) => (
-          <XStack
-            key={variant}
-            gap="$2"
-            alignItems="center">
-            <Text
-              width={80}
-              fontSize="$2"
-              color="$color10">
-              {variant}
-            </Text>
-            <Chip variant={variant}>Chip</Chip>
-            <Chip
-              variant={variant}
-              color="blue">
-              Blue
-            </Chip>
-          </XStack>
-        ))}
-      </YStack>
-    );
-  },
+  render: () => (
+    <VariantsDemo
+      Chip={Chip}
+      variants={['subtle', 'solid', 'outline']}
+    />
+  ),
 };
 
 export const Colors: Story = {
-  render: () => {
-    const colors: ChipColor[] = ['gray', 'red', 'green', 'blue', 'yellow', 'orange', 'purple'];
-    return (
-      <YStack gap="$4">
-        {(['subtle', 'outline', 'solid'] as ChipVariantProp[]).map((variant) => (
-          <YStack
-            key={variant}
-            gap="$2">
-            <Text
-              fontWeight="400"
-              fontSize="$2">
-              {variant}
-            </Text>
-            <XStack
-              gap="$2"
-              flexWrap="wrap">
-              {colors.map((color) => (
-                <Chip
-                  key={color}
-                  variant={variant}
-                  color={color}>
-                  {color}
-                </Chip>
-              ))}
-            </XStack>
-          </YStack>
-        ))}
-      </YStack>
-    );
-  },
+  render: () => (
+    <ColorsDemo
+      Chip={Chip}
+      variants={['subtle', 'outline', 'solid']}
+    />
+  ),
 };
 
 export const Sizes: Story = {
-  render: () => {
-    const sizes: ChipSize[] = ['$2', '$3', '$4', '$5'];
-    return (
-      <XStack
-        gap="$2"
-        alignItems="center">
-        {sizes.map((size) => (
-          <Chip
-            key={size}
-            size={size}>
-            Size {size}
-          </Chip>
-        ))}
-      </XStack>
-    );
-  },
+  render: () => <SizesDemo Chip={Chip} />,
 };
 
 export const Selected: Story = {
   render: () => (
-    <XStack
-      gap="$2"
-      flexWrap="wrap"
-      alignItems="center">
-      <Chip
-        variant="outline"
-        selected={false}
-        onPress={() => action('press')('idle')}>
-        Idle
-      </Chip>
-      <Chip
-        variant="outline"
-        selected
-        onPress={() => action('press')('on')}>
-        Selected
-      </Chip>
-      <Chip
-        variant="outline"
-        selected
-        onPress={() => action('press')('blue')}
-        color="blue">
-        Blue selected
-      </Chip>
-    </XStack>
+    <SelectedDemo
+      Chip={Chip}
+      outlined="outline"
+    />
   ),
 };
 
-const FilterDemo = () => {
-  const [on, setOn] = useState<Record<string, boolean>>({
-    Fire: true,
-    Water: false,
-    Grass: true,
-    Electric: false,
-  });
-  return (
-    <XStack
-      gap="$2"
-      flexWrap="wrap">
-      {Object.keys(on).map((label) => (
-        <Chip
-          key={label}
-          variant="outline"
-          selected={on[label]}
-          onPress={() => {
-            setOn((s) => ({ ...s, [label]: !s[label] }));
-          }}>
-          {label}
-        </Chip>
-      ))}
-    </XStack>
-  );
-};
-
 export const Filter: Story = {
-  render: FilterDemo,
+  render: () => (
+    <FilterDemo
+      Chip={Chip}
+      outlined="outline"
+    />
+  ),
 };
 
 export const WithIcon: Story = {
   render: () => (
-    <XStack
-      gap="$2"
-      flexWrap="wrap"
-      alignItems="center">
-      <Chip icon=<TagIcon />>Tagged</Chip>
-      <Chip
-        icon=<LightningIcon />
-        color="yellow"
-        variant="solid">
-        Electric
-      </Chip>
-      <Chip
-        icon=<CheckIcon />
-        color="green"
-        selected
-        onPress={noop}>
-        Ready
-      </Chip>
-      <Chip
-        icon=<TagIcon />
-        onDismiss={() => action('onDismiss')('Tagged')}
-        color="purple">
-        Removable
-      </Chip>
-    </XStack>
+    <WithIconDemo
+      Chip={Chip}
+      filled="solid"
+    />
   ),
 };
 
 export const Dismissible: Story = {
-  render: () => (
-    <XStack
-      gap="$2"
-      flexWrap="wrap">
-      <Chip onDismiss={() => action('onDismiss')('React')}>React</Chip>
-      <Chip
-        onDismiss={() => action('onDismiss')('TypeScript')}
-        color="blue">
-        TypeScript
-      </Chip>
-      <Chip
-        onDismiss={() => action('onDismiss')('Tamagui')}
-        color="purple">
-        Tamagui
-      </Chip>
-    </XStack>
-  ),
+  render: () => <DismissibleDemo Chip={Chip} />,
 };
 
 export const DismissibleSizes: Story = {
-  render: () => (
-    <XStack
-      gap="$2"
-      flexWrap="wrap"
-      alignItems="center">
-      <Chip
-        size="$2"
-        onDismiss={() => action('onDismiss')('$2')}>
-        Size $2
-      </Chip>
-      <Chip
-        size="$3"
-        onDismiss={() => action('onDismiss')('$3')}
-        color="blue">
-        Size $3
-      </Chip>
-      <Chip
-        size="$4"
-        onDismiss={() => action('onDismiss')('$4')}
-        color="green">
-        Size $4
-      </Chip>
-      <Chip
-        size="$5"
-        onDismiss={() => action('onDismiss')('$5')}
-        color="purple">
-        Size $5
-      </Chip>
-    </XStack>
-  ),
+  render: () => <DismissibleSizesDemo Chip={Chip} />,
 };
 
 export const Disabled: Story = {
-  render: () => (
-    <XStack gap="$2">
-      <Chip disabled>Disabled</Chip>
-      <Chip
-        disabled
-        onDismiss={noop}>
-        Disabled Dismissible
-      </Chip>
-      <Chip
-        disabled
-        selected
-        onPress={noop}>
-        Disabled selected
-      </Chip>
-    </XStack>
-  ),
+  render: () => <DisabledDemo Chip={Chip} />,
 };
 
 /** stacked-group corners — forms Chip only; Components/Chip has no groupPosition. */
@@ -311,38 +136,11 @@ export const AllStates: Story = {
           <Chip variant="outline">Outline</Chip>
         </XStack>
       </YStack>
-      <YStack gap="$2">
-        <Text fontWeight="400">Aliases</Text>
-        <XStack
-          gap="$2"
-          flexWrap="wrap">
-          <Chip variant="filled">Filled</Chip>
-          <Chip variant="ghost">Ghost</Chip>
-          <Chip variant="outlined">Outlined</Chip>
-        </XStack>
-      </YStack>
-      <YStack gap="$2">
-        <Text fontWeight="400">Dismissible</Text>
-        <XStack gap="$2">
-          <Chip onDismiss={() => action('dismiss')()}>Dismissible</Chip>
-          <Chip
-            onDismiss={() => action('dismiss')()}
-            color="blue">
-            Blue Dismissible
-          </Chip>
-        </XStack>
-      </YStack>
-      <YStack gap="$2">
-        <Text fontWeight="400">Disabled</Text>
-        <XStack gap="$2">
-          <Chip disabled>Disabled</Chip>
-          <Chip
-            disabled
-            onDismiss={noop}>
-            Disabled with dismiss
-          </Chip>
-        </XStack>
-      </YStack>
+      <FilledGhostOutlinedSection
+        Chip={Chip}
+        title="Aliases"
+      />
+      <DismissAndDisabledSections Chip={Chip} />
     </YStack>
   ),
 };

@@ -4,6 +4,7 @@ import type { ColumnPinningState, Table as ReactTable } from '@tanstack/react-ta
 import { useCallback, useMemo, useState } from 'react';
 import { Text, View, isWeb, styled } from 'tamagui';
 
+import { pinColumnInState } from '../../hooks/use-table-column-pinning';
 import { t } from '../../shared/t';
 import { iconSizeForToken } from '../../utils/chrome-icons';
 import { useDataTableState } from '../DataTable/data-table-state-context';
@@ -382,18 +383,7 @@ export const useColumnPinning = <TData,>(
   const pinColumn = useCallback(
     (columnId: string, position: 'left' | 'right') => {
       setPinnedState((prev) => {
-        const newState = { ...prev };
-        // Remove from other position if exists
-        newState.left = prev.left.filter((id) => id !== columnId);
-        newState.right = prev.right.filter((id) => id !== columnId);
-
-        // Add to new position
-        if (position === 'left') {
-          newState.left = [...newState.left, columnId];
-        } else {
-          newState.right = [...newState.right, columnId];
-        }
-
+        const newState = pinColumnInState(prev, columnId, position);
         table.setColumnPinning(newState);
         return newState;
       });

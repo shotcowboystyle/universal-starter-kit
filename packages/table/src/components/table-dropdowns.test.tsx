@@ -178,7 +178,7 @@ const componentSources = (dir: string): string[] =>
     if (statSync(entryPath).isDirectory()) {
       return componentSources(entryPath);
     }
-    return /\.tsx?$/u.test(entry) && !/\.(?:spec|stories)\.tsx?$/u.test(entry) ? [entryPath] : [];
+    return /\.tsx?$/u.test(entry) && !/\.(?:spec|test|stories)\.tsx?$/u.test(entry) ? [entryPath] : [];
   });
 
 describe('no Tamagui Popover in the table (MPO-221)', () => {

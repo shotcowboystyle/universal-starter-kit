@@ -1,3 +1,4 @@
+import { wrapBareTextChildren } from '@repo/table-primitives';
 import {
   MIN_PRESS_TARGET,
   ensureFocusVisibleRing,
@@ -18,7 +19,7 @@ import { getSize } from '@tamagui/get-token';
 import { getElevation, themeableVariants } from '@tamagui/stacks';
 import type { SizeTokens, VariantSpreadExtras } from '@tamagui/web';
 import { Store, useSelector } from '@tanstack/react-store';
-import { Children, createElement, isValidElement, useCallback, useId, useState } from 'react';
+import { createElement, isValidElement, useCallback, useId, useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import type { GestureResponderEvent } from 'react-native';
 import {
@@ -41,7 +42,6 @@ import { formButtonColors, formCommonColors } from '../shared/color-ramps';
 import { warnBareDisabled, warnPositiveTabIndex, warnSizeRecipeEscape } from '../shared/dev-warn';
 import { useControlGrouped } from '../shared/group-context';
 import { pressSlopProps } from '../shared/press-slop-props';
-// oxlint-disable-next-line import/no-cycle -- the cycle runs through shared/utils and files outside this directory; it is reported for the owner of those paths
 import { useFormField } from '../shared/utils';
 import { Spinner } from '../Spinner';
 import type { AnyFormApi } from '../types';
@@ -185,45 +185,6 @@ const lowAccentInk = (pressing: boolean, hovering: boolean) => {
     return textAccentLow.press;
   }
   return hovering ? textAccentLow.hover : textAccentLow.default;
-};
-
-/** TEXT-RIDES-TEXT: bare string/number children are legal only inside Text. */
-const isBareTextChild = <T,>(child: T): child is T & (string | number) =>
-  typeof child === 'string' || typeof child === 'number';
-
-/**
- * TEXT-RIDES-TEXT (catalog arm): multi-child arrays are the trap — the
- * singleton auto-wrap misses `{label}{cond ? suffix : ""}` (TWO string
- * children), which web renders and native rejects ("Text strings must be
- * rendered within a <Text> component"), silently dropping the label. Each run
- * of adjacent bare string/number children coalesces into one concatenated
- * label handed to the same Text wrapper the singleton path uses; element
- * children pass through untouched, order preserved (keys via Children.toArray).
- */
-const wrapBareTextChildren = (
-  children: ReturnType<typeof Children.toArray>,
-  renderLabel: (label: string, key: string) => ReactNode,
-): ReactNode[] => {
-  const out: ReactNode[] = [];
-  let run: string | null = null;
-  let runIndex = 0;
-  const flushRun = () => {
-    if (run !== null && run !== '') {
-      out.push(renderLabel(run, `lc35-run-${runIndex}`));
-      runIndex += 1;
-    }
-    run = null;
-  };
-  for (const child of children) {
-    if (isBareTextChild(child)) {
-      run = (run ?? '') + String(child);
-    } else {
-      flushRun();
-      out.push(child);
-    }
-  }
-  flushRun();
-  return out;
 };
 
 const dummyStore = new Store({ isValid: true });
@@ -608,8 +569,8 @@ export const Button = ({
   const resolvedRole: ButtonActionRole | undefined = actionRole ?? (accent ? 'primary' : undefined);
   const labelFromParts = children == null && verb != null ? formatActionLabel({ verb, noun }) : null;
   const resolvedChildren: ReactNode = children ?? labelFromParts;
-  // oxlint-disable-next-line typescript/no-unsafe-assignment -- the type-aware linter cannot resolve the inherited Tamagui aria prop type (tsc types it); the value is only compared against literals below
-  const ariaPressedProp = props['aria-pressed'];
+  // Read as unknown: app tsconfigs resolve Tamagui's prop types without the aria index (TS7053); only compared against literals below.
+  const ariaPressedProp: unknown = 'aria-pressed' in props ? props['aria-pressed'] : undefined;
   const isSelected = selected ?? (ariaPressedProp === true || ariaPressedProp === 'true' ? true : undefined);
   const selectedFill = Boolean(isSelected) && !isDisabled;
   const iconSize = nested
@@ -648,20 +609,8 @@ export const Button = ({
   );
   // TEXT-RIDES-TEXT: wrap ALL bare string/number children — the
   // array path (coalesced runs), not just the singleton case.
-  // oxlint-disable-next-line react/no-react-children -- toArray assigns the stable keys the coalesced label runs rely on
-  const flattenedChildren = Array.isArray(resolvedChildren) ? Children.toArray(resolvedChildren) : null;
-  const renderTextContent = (): ReactNode => {
-    if (loading) {
-      return <Spinner size="small" />;
-    }
-    if (isBareTextChild(resolvedChildren)) {
-      return renderLabelText(resolvedChildren);
-    }
-    if (flattenedChildren?.some(isBareTextChild)) {
-      return wrapBareTextChildren(flattenedChildren, renderLabelText);
-    }
-    return resolvedChildren;
-  };
+  const renderTextContent = (): ReactNode =>
+    loading ? <Spinner size="small" /> : wrapBareTextChildren(resolvedChildren, renderLabelText);
   const textContent = renderTextContent();
 
   const hasIconStart = Boolean(icon);

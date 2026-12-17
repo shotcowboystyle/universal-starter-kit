@@ -1,4 +1,3 @@
-import { useCallback } from 'react';
 import { Image as TamaguiImage } from 'tamagui';
 
 import { ImageFrame } from './ImageFrame';
@@ -68,22 +67,7 @@ export const Image = ({
   const objectFit = resolveObjectFit(objectFitProp, fill || thumbnail);
   const loading = priority ? 'eager' : (loadingProp ?? 'lazy');
 
-  const [status, setStatus] = useImageStatus(hasSource, resolvedSrc);
-
-  const handleLoad = useCallback(
-    (event?: Parameters<NonNullable<ImageProps['onLoad']>>[0]) => {
-      setStatus('loaded');
-      onLoad?.(event);
-    },
-    [onLoad, setStatus],
-  );
-  const handleError = useCallback(
-    (error: Parameters<NonNullable<ImageProps['onError']>>[0]) => {
-      setStatus('error');
-      onError?.(error);
-    },
-    [onError, setStatus],
-  );
+  const { status, handleLoad, handleError } = useImageStatus(hasSource, resolvedSrc, { onLoad, onError });
 
   // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, anti-slop/no-known-value-widening -- handlers are RN-shaped (ImageProps) but the underlying <img>/RN Image events differ; no shared event type exists to key this by
   const loadHandlers: Record<string, unknown> = { onError: handleError, onLoad: handleLoad };

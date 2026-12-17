@@ -12,6 +12,7 @@ const hasObjectUrls = (): boolean =>
   URL.createObjectURL != null &&
   URL.revokeObjectURL != null;
 
+// fallow-ignore-next-line unused-export -- web twin of the .native file; fallow resolves `./x` to the .native variant only
 export const saveFile = async (options: FileSaveOptions): Promise<FileSaveResult> => {
   const input = prepareFileSave(options);
   if (!hasDomDownloads() || !hasObjectUrls()) {

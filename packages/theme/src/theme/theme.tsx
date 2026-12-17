@@ -1,18 +1,17 @@
 import { ToastProvider } from '@tamagui/toast';
-import { useContext, useEffect, useInsertionEffect, useMemo, useRef } from 'react';
+import { useEffect, useInsertionEffect, useMemo, useRef } from 'react';
 import type { PropsWithChildren } from 'react';
 import { useCookies } from 'react-cookie';
 import { TamaguiProvider, useDidFinishSSR } from 'tamagui';
-import type { createTamagui, CreateTamaguiProps, TamaguiProviderProps } from 'tamagui';
+import type { CreateTamaguiProps } from 'tamagui';
 
 import { animationDurations } from './animations/css';
 import { getCookieWatchList, readOverridesCookie, readPresetCookie } from './cookies';
-import { CornerSmoothingStyles } from './corner-smoothing';
-import { FontKnobStyles } from './FontKnobStyles';
-import { PresetContext } from './preset-context';
 import type { PresetContextValue } from './preset-context';
 import { defaultPreset } from './presets';
 import { getPreset } from './shared';
+import { KnobContextBoundary } from './theme-provider-shared';
+import type { ThemeProviderProps } from './theme-provider-shared';
 
 /**
  * Animate a DOM mutation (typically a theme/scheme switch) using the View
@@ -45,18 +44,7 @@ export const startThemeTransition = (apply: () => void): void => {
   }, transitionMs + 50);
 };
 
-// ---------------------------------------------------------------------------
-// ThemeProviderProps (simplified — knob-based theming)
-// ---------------------------------------------------------------------------
-
-export interface ThemeProviderProps<T extends CreateTamaguiProps = CreateTamaguiProps> extends PropsWithChildren<
-  Omit<TamaguiProviderProps, 'config' | 'defaultTheme'>
-> {
-  config?: {
-    tamagui: ReturnType<typeof createTamagui<T>>;
-  };
-  systemTheme?: 'light' | 'dark';
-}
+export type { ThemeProviderProps } from './theme-provider-shared';
 
 /**
  * Internal bridge that reads the preset name + knob overrides from cookies
@@ -78,8 +66,6 @@ export interface ThemeProviderProps<T extends CreateTamaguiProps = CreateTamagui
  * still self-mounts on module load.
  */
 const KnobBridge = ({ children }: PropsWithChildren) => {
-  const existingCtx = useContext(PresetContext);
-
   const isCookieDisabled = typeof process !== 'undefined' && process.env?.COOKIE_POLICY?.toLowerCase() === 'disabled';
   const watchList = isCookieDisabled ? [] : getCookieWatchList();
   const [cookie] = useCookies<string, Record<string, string>>(watchList);
@@ -108,19 +94,7 @@ const KnobBridge = ({ children }: PropsWithChildren) => {
 
   // Inside the provider (or the Storybook ancestor context) so the
   // heading/body CSS vars follow the same cookie path as useResolvedKnobs.
-  const tree = (
-    <>
-      <FontKnobStyles />
-      <CornerSmoothingStyles />
-      {children}
-    </>
-  );
-
-  if (existingCtx) {
-    return tree;
-  }
-
-  return <PresetContext.Provider value={presetCtxValue}>{tree}</PresetContext.Provider>;
+  return <KnobContextBoundary value={presetCtxValue}>{children}</KnobContextBoundary>;
 };
 
 // ---------------------------------------------------------------------------

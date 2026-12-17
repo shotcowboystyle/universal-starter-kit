@@ -39,6 +39,19 @@ const meta: Meta<typeof AdaptivePopup> = {
 export default meta;
 type Story = StoryObj<typeof AdaptivePopup>;
 
+const CancelSaveFooter = ({ onClose }: { onClose: () => void }) => (
+  <XStack
+    gap="$2"
+    justifyContent="flex-end">
+    <Button
+      chromeless
+      onPress={onClose}>
+      Cancel
+    </Button>
+    <Button onPress={onClose}>Save</Button>
+  </XStack>
+);
+
 const MainExample = () => {
   const [open, setOpen] = useState(false);
   return (
@@ -49,23 +62,11 @@ const MainExample = () => {
       description="Make changes to your profile here."
       trigger={<Button>Open Popup</Button>}
       footer={
-        <XStack
-          gap="$2"
-          justifyContent="flex-end">
-          <Button
-            chromeless
-            onPress={() => {
-              setOpen(false);
-            }}>
-            Cancel
-          </Button>
-          <Button
-            onPress={() => {
-              setOpen(false);
-            }}>
-            Save
-          </Button>
-        </XStack>
+        <CancelSaveFooter
+          onClose={() => {
+            setOpen(false);
+          }}
+        />
       }>
       <YStack gap="$3">
         <Input
@@ -97,23 +98,11 @@ const DrawerExample = () => {
       description="Keep the page in view while you edit."
       trigger={<Button>Open Drawer</Button>}
       footer={
-        <XStack
-          gap="$2"
-          justifyContent="flex-end">
-          <Button
-            chromeless
-            onPress={() => {
-              setOpen(false);
-            }}>
-            Cancel
-          </Button>
-          <Button
-            onPress={() => {
-              setOpen(false);
-            }}>
-            Save
-          </Button>
-        </XStack>
+        <CancelSaveFooter
+          onClose={() => {
+            setOpen(false);
+          }}
+        />
       }>
       <YStack gap="$3">
         <Input

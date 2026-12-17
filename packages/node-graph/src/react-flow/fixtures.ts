@@ -163,7 +163,15 @@ const demoNodeData = (kind: 'source' | 'transform' | 'sink', index: number) => {
 /** The port a demo kind emits on; a sink emits nothing. */
 const demoSourcePort = { source: 'rows', transform: 'ok', sink: null } as const;
 
-export const demoDocumentLarge = (count = 12): Doc => {
+/**
+ * `count` nodes cycling source, transform, sink, each chained to the next by a
+ * cycle of all four edge kinds. Deterministic, so two sessions compare; only the
+ * node placement differs between the stories that use it.
+ * @param count how many nodes
+ * @param position where node `index` sits
+ * @returns the document
+ */
+export const demoChainDocument = (count: number, position: (index: number) => { x: number; y: number }): Doc => {
   const kinds = ['source', 'transform', 'sink'] as const;
   const nodes: Doc['nodes'] = Array.from({ length: count }, (_, index) => {
     const kind = kinds[index % kinds.length];
@@ -173,7 +181,7 @@ export const demoDocumentLarge = (count = 12): Doc => {
     return {
       id: `n${index}`,
       kind,
-      position: { x: (index % 4) * 280, y: Math.floor(index / 4) * 200 },
+      position: position(index),
       data,
     } as Doc['nodes'][number];
   });
@@ -198,3 +206,6 @@ export const demoDocumentLarge = (count = 12): Doc => {
   }
   return { version: 1, nodes, edges };
 };
+
+export const demoDocumentLarge = (count = 12): Doc =>
+  demoChainDocument(count, (index) => ({ x: (index % 4) * 280, y: Math.floor(index / 4) * 200 }));

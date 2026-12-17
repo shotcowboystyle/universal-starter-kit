@@ -6,6 +6,7 @@ import { Wheel } from '../Wheel';
 import type { WheelHighlightEdges } from '../Wheel';
 
 import { t } from './t';
+import { to24Hour } from './to-24-hour';
 
 export type TimeFormat = '12h' | '24h';
 
@@ -30,14 +31,6 @@ const to12Hour = (h24: number): Hour12 => ({
   h: h24 % 12 === 0 ? 12 : h24 % 12,
   period: h24 >= 12 ? 'PM' : 'AM',
 });
-
-const to24Hour = (displayH: number, period: 'AM' | 'PM'): number => {
-  const wrapped = ((displayH - 1) % 12) + 1;
-  if (period === 'AM') {
-    return wrapped === 12 ? 0 : wrapped;
-  }
-  return wrapped === 12 ? 12 : wrapped + 12;
-};
 
 const hours24 = generateRange(0, 23);
 const hours12 = generateRange(1, 12);

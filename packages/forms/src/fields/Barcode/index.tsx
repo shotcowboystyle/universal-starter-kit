@@ -3,31 +3,23 @@ import { ensureFocusVisibleRing } from '@repo/theme';
 import type { KnobProps } from '@repo/theme';
 import type { KeyboardEvent, ReactNode, RefObject } from 'react';
 import { useRef, useState } from 'react';
-import type { LabelProps, SizeTokens } from 'tamagui';
 import { Text } from 'tamagui';
 
-import { Field, FieldLayout } from '../../FieldLayout';
-import type { FieldLayoutProps } from '../../FieldLayout';
+import { BoundFieldLayout } from '../../BoundFieldLayout';
+import type { StringFieldProps } from '../../BoundFieldLayout';
+import { FieldLayout } from '../../FieldLayout';
 import { Input as InputParts } from '../../InputParts';
 import { formButtonColors, formCommonColors } from '../../shared/color-ramps';
 import { t } from '../../shared/t';
 import { useIsInTableCell } from '../../shared/table-cell-context';
-import { getFieldError, mergeFieldHandler, useFormField, useResolvedValidators } from '../../shared/utils';
-import type { FieldValidators } from '../../shared/utils';
+import { hasContent, hasErrorValue, useFormField, useResolvedValidators } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
-import type { AnyFormApi } from '../../types';
 
 import { BarcodePreview } from './BarcodePreview';
 import { BarcodeScanner, preflightCamera } from './BarcodeScanner';
 import type { CameraPreflightResult } from './scanner-types';
 
 const adornmentRing = ensureFocusVisibleRing({ outlineOffset: -2 });
-
-/** True when a ReactNode would actually render something (React drops null/undefined/booleans/empty string). */
-const hasContent = (node: ReactNode): boolean => node != null && node !== false && node !== '' && node !== 0;
-
-const hasErrorValue = (error: string | boolean | undefined): boolean =>
-  error !== undefined && error !== false && error !== '';
 
 /** One pre-flight at a time: undefined means one was already in flight and this call did nothing. */
 const preflightOnce = async (inFlight: RefObject<boolean>): Promise<CameraPreflightResult | undefined> => {
@@ -282,23 +274,7 @@ const BarcodeInput = ({
   );
 };
 
-export interface BarcodeProps {
-  name?: string;
-  form?: AnyFormApi;
-  validators?: FieldValidators;
-  label?: ReactNode;
-  labelProps?: Omit<LabelProps, 'htmlFor' | 'ref'>;
-  helperText?: string;
-  error?: string | boolean;
-  required?: boolean;
-  size?: SizeTokens;
-  id?: string;
-  value?: string;
-  defaultValue?: string;
-  onChange?: (value: string) => void;
-  onBlur?: FieldLayoutProps['onBlur'];
-  disabled?: boolean;
-  readOnly?: boolean;
+export interface BarcodeProps extends StringFieldProps {
   enableScan?: boolean;
   formats?: string[];
   /**
@@ -426,50 +402,44 @@ export const Barcode = ({
   }
 
   return (
-    <Field
+    <BoundFieldLayout
       form={resolvedForm}
       name={name}
       defaultValue={defaultValue}
-      validators={resolvedValidators}>
-      {(field) => {
-        const resolvedError = getFieldError(field, error);
-        return (
-          <FieldLayout
-            id={id}
-            label={label}
-            labelProps={labelProps}
-            error={resolvedError}
-            helperText={helperText}
-            required={required}
-            size={size}
-            knobProps={knobProps}
-            onBlur={mergeFieldHandler(field, 'handleBlur', onBlur)}
-            // See standalone branch — FieldLayout carries dimWhole.
-            disabled={disabled}>
-            <BarcodeInput
-              value={field.state.value ?? ''}
-              onValueChange={(v) => {
-                if (disabled || readOnly) {
-                  return;
-                }
-                field.handleChange(v);
-                onChange?.(v);
-              }}
-              disabled={!!disabled}
-              readOnly={!!readOnly}
-              enableScan={enableScan}
-              formats={formats}
-              compact={compact}
-              knobProps={knobProps}
-              required={required}
-              hasError={hasErrorValue(resolvedError)}
-              id={id}
-              hasLabel={hasContent(label)}
-              {...iconProps}
-            />
-          </FieldLayout>
-        );
-      }}
-    </Field>
+      validators={resolvedValidators}
+      id={id}
+      label={label}
+      labelProps={labelProps}
+      error={error}
+      helperText={helperText}
+      required={required}
+      size={size}
+      knobProps={knobProps}
+      onBlur={onBlur}
+      disabled={disabled}>
+      {(field, resolvedError) => (
+        <BarcodeInput
+          value={field.state.value ?? ''}
+          onValueChange={(v) => {
+            if (disabled || readOnly) {
+              return;
+            }
+            field.handleChange(v);
+            onChange?.(v);
+          }}
+          disabled={!!disabled}
+          readOnly={!!readOnly}
+          enableScan={enableScan}
+          formats={formats}
+          compact={compact}
+          knobProps={knobProps}
+          required={required}
+          hasError={hasErrorValue(resolvedError)}
+          id={id}
+          hasLabel={hasContent(label)}
+          {...iconProps}
+        />
+      )}
+    </BoundFieldLayout>
   );
 };

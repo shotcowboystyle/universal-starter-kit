@@ -38,7 +38,7 @@ export const defaultSpecPath = (cwd = process.cwd()) => path.join(cwd, 'docs/the
  * @param {string} text a table cell
  * @returns {string[]} the bolded member names
  */
-const parseMembers = (text) => {
+export const parseMembers = (text) => {
   const rest = /Members:(?<rest>.*)$/iu.exec(text)?.groups?.rest;
   if (rest === undefined) {
     return [];

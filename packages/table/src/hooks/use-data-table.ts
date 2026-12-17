@@ -101,6 +101,34 @@ const createOneStackUrlStrategy = (debounceMs?: number): UrlStateStrategy => {
   return { getState: useOneStackUrlState, debounceMs };
 };
 
+/**
+ * Shared URL-backed table state: parse once from `searchParams`, and write
+ * updates back through `commit` (router-specific navigation).
+ */
+const useUrlTableState = <T extends object>(
+  searchParams: URLSearchParams,
+  defaultValue: T,
+  commit: (params: URLSearchParams) => void,
+): [T, (value: UrlStateUpdate<T>) => void] => {
+  // oxlint-disable-next-line react/hook-use-state -- the URL is the source of truth; the parsed state is read once and never set locally
+  const [state] = useState<T>(() => readTableStateParam(searchParams.get(TABLE_STATE_PARAM), defaultValue));
+
+  const updateUrl = useCallback(
+    (newState: UrlStateUpdate<T>) => {
+      try {
+        const newSearchParams = new URLSearchParams(searchParams);
+        newSearchParams.set(TABLE_STATE_PARAM, encodeURIComponent(JSON.stringify(newState)));
+        commit(newSearchParams);
+      } catch (error) {
+        console.warn(URL_UPDATE_FAILED, error);
+      }
+    },
+    [searchParams, commit],
+  );
+
+  return [state, updateUrl];
+};
+
 // React Router strategy
 const createReactRouterUrlStrategy = (
   useRouterSearchParams: ReactRouterSearchParamsHook,
@@ -108,23 +136,7 @@ const createReactRouterUrlStrategy = (
 ): UrlStateStrategy => {
   const useReactRouterUrlState = <T extends object>(defaultValue: T): [T, (value: UrlStateUpdate<T>) => void] => {
     const [searchParams, setSearchParams] = useRouterSearchParams();
-    // oxlint-disable-next-line react/hook-use-state -- the URL is the source of truth; the parsed state is read once and never set locally
-    const [state] = useState<T>(() => readTableStateParam(searchParams.get(TABLE_STATE_PARAM), defaultValue));
-
-    const updateUrl = useCallback(
-      (newState: UrlStateUpdate<T>) => {
-        try {
-          const newSearchParams = new URLSearchParams(searchParams);
-          newSearchParams.set(TABLE_STATE_PARAM, encodeURIComponent(JSON.stringify(newState)));
-          setSearchParams(newSearchParams);
-        } catch (error) {
-          console.warn(URL_UPDATE_FAILED, error);
-        }
-      },
-      [searchParams, setSearchParams],
-    );
-
-    return [state, updateUrl];
+    return useUrlTableState(searchParams, defaultValue, setSearchParams);
   };
   return { getState: useReactRouterUrlState, debounceMs };
 };
@@ -138,23 +150,13 @@ const createNextJsAppRouterStrategy = (
   const useNextJsUrlState = <T extends object>(defaultValue: T): [T, (value: UrlStateUpdate<T>) => void] => {
     const searchParams = useNextSearchParams();
     const router = useNextRouter();
-    // oxlint-disable-next-line react/hook-use-state -- the URL is the source of truth; the parsed state is read once and never set locally
-    const [state] = useState<T>(() => readTableStateParam(searchParams.get(TABLE_STATE_PARAM), defaultValue));
-
-    const updateUrl = useCallback(
-      (newState: UrlStateUpdate<T>) => {
-        try {
-          const newSearchParams = new URLSearchParams(searchParams);
-          newSearchParams.set(TABLE_STATE_PARAM, encodeURIComponent(JSON.stringify(newState)));
-          router.replace(`?${newSearchParams.toString()}`, { scroll: false });
-        } catch (error) {
-          console.warn(URL_UPDATE_FAILED, error);
-        }
+    const commit = useCallback(
+      (params: URLSearchParams) => {
+        router.replace(`?${params.toString()}`, { scroll: false });
       },
-      [searchParams, router],
+      [router],
     );
-
-    return [state, updateUrl];
+    return useUrlTableState(searchParams, defaultValue, commit);
   };
   return { getState: useNextJsUrlState, debounceMs };
 };
@@ -542,6 +544,7 @@ export const useDataTable = <TData extends DataTableData = DataTableData>({
     };
 
     const serialized = serializeTableState(currentState);
+    // oxlint-disable-next-line react-doctor/no-pass-live-state-to-parent -- writes to the URL (an external store), not parent React state
     setUrlState(serialized);
   }, [
     syncWithUrl,

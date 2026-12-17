@@ -14,20 +14,20 @@
 
 import { clampRadiusForLargeComponent } from '@repo/forms';
 import { useResolvedKnobs } from '@repo/theme';
-import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Ref, RefObject } from 'react';
 import type { FontSizeTokens, SizeTokens } from 'tamagui';
 import { getConfig, withStaticProperties } from 'tamagui';
 
 import { RichEditorContext } from './context';
+import { delegatedEditorMethods, useEditorShell } from './editor-shell';
 import { TiptapEditor } from './editor/TiptapEditor';
 import { EditorFrame } from './styled';
 import { BubbleToolbar } from './toolbar/BubbleToolbar';
 import { FixedToolbar } from './toolbar/FixedToolbar';
 import { ResizeHandle } from './toolbar/ResizeHandle';
 import { StatusBar } from './toolbar/StatusBar';
-import type { EditorMode, EditorState, RichEditorProps, RichEditorRef, ToolbarSection } from './types';
-import { defaultEditorState } from './types';
+import type { EditorMode, RichEditorProps, RichEditorRef, ToolbarSection } from './types';
 
 // ===========================================================================
 // Combined Props
@@ -201,34 +201,21 @@ const RichEditorImpl = ({
 }: RichEditorCombinedProps & { ref?: Ref<RichEditorRef> }) => {
   const internalRef = useRef<RichEditorRef>(null);
   const frameRef = useRef<HTMLElement>(null);
-  const [editorState, setEditorState] = useState<EditorState>(defaultEditorState);
   const [editorMode, setEditorMode] = useState<EditorMode>('richtext');
-  const [internalFullscreen, setInternalFullscreen] = useState(defaultFullscreen);
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
 
-  const fullscreen = fullscreenProp ?? internalFullscreen;
+  const { editorState, fullscreen, handleStateChange, handleFullscreenChange } = useEditorShell({
+    fullscreen: fullscreenProp,
+    defaultFullscreen,
+    onStateChange,
+    onFullscreenChange,
+  });
 
   const { knobProps } = useResolvedKnobs({
     component: 'RichEditor',
     size,
     compact,
   });
-
-  const handleStateChange = useCallback(
-    (state: EditorState) => {
-      setEditorState(state);
-      onStateChange?.(state);
-    },
-    [onStateChange],
-  );
-
-  const handleFullscreenChange = useCallback(
-    (next: boolean) => {
-      setInternalFullscreen(next);
-      onFullscreenChange?.(next);
-    },
-    [onFullscreenChange],
-  );
 
   useEscapeExitsFullscreen(fullscreen, () => {
     handleFullscreenChange(false);
@@ -246,8 +233,7 @@ const RichEditorImpl = ({
   useImperativeHandle(
     ref,
     () => ({
-      executeCommand: (command, payload) => internalRef.current?.executeCommand(command, payload),
-      getState: () => internalRef.current?.getState() ?? defaultEditorState,
+      ...delegatedEditorMethods(internalRef),
       getHTML: () => internalRef.current?.getHTML() ?? '',
       // oxlint-disable-next-line typescript/no-unsafe-return -- getJSON is `any` in the public RichEditorRef contract
       getJSON: () => internalRef.current?.getJSON() ?? null,
@@ -256,8 +242,6 @@ const RichEditorImpl = ({
       setJSON: (json) => internalRef.current?.setJSON(json),
       setMarkdown: (markdown) => internalRef.current?.setMarkdown(markdown),
       focus: () => internalRef.current?.focus(),
-      // oxlint-disable-next-line github/no-blur -- forwards the editor API's blur(), not a DOM element blur
-      blur: () => internalRef.current?.blur(),
     }),
     [],
   );
@@ -313,7 +297,6 @@ const RichEditorImpl = ({
           capabilities={capabilities}
           editable={editable}
           onStateChange={handleStateChange}
-          hasError={false}
           showBubbleToolbar={showBubbleToolbar}
           bodyFontFamily={bodyFontFamily}
           headingFontFamily={headingFontFamily}

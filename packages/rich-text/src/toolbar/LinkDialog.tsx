@@ -2,17 +2,16 @@
  * Link dialog popover for inserting and editing links
  */
 
-import { Button } from '@repo/forms';
 import { useResolvedKnobs } from '@repo/theme';
 import { PopoverContent } from '@repo/ui';
 import { useCallback, useState } from 'react';
 import { Input, Popover, Text, XStack, YStack } from 'tamagui';
 
 import { t } from '../shared/t';
-import { normalizeUrl } from '../shared/url';
 import type { EditorState, RichEditorRef } from '../types';
 
 import { LinkIcon } from './icons';
+import { LinkActionButtons, useLinkCommands } from './link-dialog-parts';
 import { SHORTCUTS } from './shortcuts';
 import { ToolbarButton } from './ToolbarButton';
 
@@ -50,21 +49,7 @@ export const LinkDialog = ({ editorRef, state, disabled, open: openProp, onOpenC
     },
     [onOpenChange],
   );
-  const [linkUrl, setLinkUrl] = useState('');
-
-  const handleSubmit = useCallback(() => {
-    const normalized = normalizeUrl(linkUrl);
-    if (normalized) {
-      editorRef.current?.executeCommand('link', { href: normalized });
-    }
-    setLinkUrl('');
-    setOpen(false);
-  }, [linkUrl, editorRef, setOpen]);
-
-  const handleRemove = useCallback(() => {
-    editorRef.current?.executeCommand('link', { href: null });
-    setOpen(false);
-  }, [editorRef, setOpen]);
+  const { linkUrl, setLinkUrl, handleSubmit, handleRemove } = useLinkCommands(editorRef, setOpen);
 
   return (
     <Popover
@@ -107,23 +92,12 @@ export const LinkDialog = ({ editorRef, state, disabled, open: openProp, onOpenC
           <XStack
             gap="$2"
             justifyContent="flex-end">
-            {state.isLink && (
-              <Button
-                size="$2"
-                error
-                onPress={handleRemove}
-                aria-label={t('Remove link')}>
-                {t('Remove')}
-              </Button>
-            )}
-            <Button
-              size="$2"
-              theme="active"
-              onPress={handleSubmit}
-              disabled={!linkUrl.trim()}
-              aria-label={state.isLink ? t('Update link') : t('Add link')}>
-              {state.isLink ? t('Update') : t('Add')}
-            </Button>
+            <LinkActionButtons
+              isLink={state.isLink}
+              linkUrl={linkUrl}
+              onRemove={handleRemove}
+              onSubmit={handleSubmit}
+            />
           </XStack>
         </YStack>
       </PopoverContent>

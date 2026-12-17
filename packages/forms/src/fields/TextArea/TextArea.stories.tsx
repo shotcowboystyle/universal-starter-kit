@@ -2,10 +2,11 @@ import { action } from '@repo/storybook';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useForm } from '@tanstack/react-form';
 import { useState } from 'react';
-import { Paragraph, TextArea as TamaguiTextArea, XStack, YStack } from 'tamagui';
+import { Paragraph, TextArea as TamaguiTextArea, YStack } from 'tamagui';
 
 import { Button } from '../../Button';
 import { Form } from '../../Form';
+import { ComparisonLayout } from '../comparison-layout';
 
 import { TextArea } from './index';
 
@@ -227,18 +228,10 @@ const ComparisonExample = () => {
   const [customVal, setCustomVal] = useState('');
   const [tamaguiVal, setTamaguiVal] = useState('');
   return (
-    <XStack
-      gap="$6"
-      alignItems="flex-start"
-      padding="$4">
-      <YStack
-        gap="$3"
-        width={300}>
-        <Paragraph
-          size="$2"
-          color="$placeholderColor">
-          Custom TextArea
-        </Paragraph>
+    <ComparisonLayout
+      columnWidth={300}
+      customTitle="Custom TextArea"
+      custom={
         <TextArea
           textAreaProps={{ placeholder: 'Type here...' }}
           value={customVal}
@@ -247,16 +240,9 @@ const ComparisonExample = () => {
             action('custom.onChangeText')(text);
           }}
         />
-      </YStack>
-
-      <YStack
-        gap="$3"
-        width={300}>
-        <Paragraph
-          size="$2"
-          color="$placeholderColor">
-          Tamagui TextArea
-        </Paragraph>
+      }
+      foreignTitle="Tamagui TextArea"
+      foreign={
         <TamaguiTextArea
           placeholder="Type here..."
           value={tamaguiVal}
@@ -265,8 +251,8 @@ const ComparisonExample = () => {
             action('tamagui.onChangeText')(text);
           }}
         />
-      </YStack>
-    </XStack>
+      }
+    />
   );
 };
 

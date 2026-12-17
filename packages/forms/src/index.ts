@@ -88,6 +88,8 @@ export type { ButtonProps, ButtonActionRole } from './Button';
 export { Input } from './fields/Input';
 export type { InputProps } from './fields/Input';
 export { Input as InputParts } from './InputParts';
+export { splitNestedControl } from './shared/split-nested-control';
+export { searchRowBoxProps } from './InputParts/search-row-props';
 
 export { SearchInput } from './fields/SearchInput';
 export type { SearchInputProps } from './fields/SearchInput';
@@ -226,7 +228,13 @@ export type { EditMode } from './FieldDisplay/edit-mode';
 export { formatDateText, formatNumericText } from './FieldDisplay/formatters';
 export type { DateFormatOptions, NumericFormatOptions } from './FieldDisplay/formatters';
 
+export { trapSheetFocus } from './shared/focus-management';
+export { useDetentSheet } from './shared/use-detent-sheet';
+export { useHoverScrollLoop } from './shared/use-hover-scroll-loop';
+export { useKeyboardInset } from './shared/use-keyboard-inset';
+
 // ── Table Primitives (re-exported from @repo/table-primitives) ─
+export { isBareTextChild, wrapBareTextChildren } from '@repo/table-primitives';
 export { Table } from './Table';
 export type {
   TableProps,
@@ -334,6 +342,16 @@ export { formCommonColors, formDropzoneColors } from './shared/color-ramps';
 
 // ── Chip, Skeleton, Wheel (used by forms; re-exported for components consumers) ─
 export { Chip, ChipFrame, ChipText, chipIconSize } from './Chip';
+export {
+  CHIP_RECIPE_FAMILY,
+  asKeyDownProp,
+  chipDismissHandlers,
+  chipFrameSizeVariants,
+  chipFrameVariants,
+  chipTextSizeVariants,
+  chipTextVariants,
+  resolveDismissRadius,
+} from './Chip/chip-shared';
 export type { ChipProps, ChipVariant, ChipColor, ChipSize, ChipFrameProps } from './Chip';
 export { Skeleton, SkeletonText, SkeletonCircle } from './Skeleton';
 export type { SkeletonProps, SkeletonVariant, SkeletonFrameProps } from './Skeleton';

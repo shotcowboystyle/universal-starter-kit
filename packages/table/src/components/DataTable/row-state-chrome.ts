@@ -7,9 +7,7 @@
  */
 
 import { tablePressFill, tableZebraFill } from '@repo/table-primitives';
-import { ensureFocusVisibleRing, keyboardFocusRingProps } from '@repo/theme';
-
-export const tableRowFocusVisibleStyle = ensureFocusVisibleRing({ outlineOffset: -2 });
+import { keyboardFocusRingProps } from '@repo/theme';
 
 export const tableRowStateProps = (opts: {
   selected?: boolean;

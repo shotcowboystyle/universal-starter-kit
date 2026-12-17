@@ -135,7 +135,7 @@ describe(CellOptionsEditor, () => {
 
   it('the face paints no ring of its own — the parent cell owns the one ring (LC-71)', () => {
     const { container } = renderEditor();
-    const face = container.querySelector('[role="button"]')!;
+    const face = container.querySelector<HTMLElement>('[role="button"]')!;
     expect(face.style.outlineWidth === '' || face.style.outlineWidth === '0px').toBe(true);
   });
 });

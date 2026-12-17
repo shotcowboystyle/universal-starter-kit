@@ -33,6 +33,19 @@ const meta: Meta<typeof TreeView> = {
 export default meta;
 type Story = StoryObj<typeof TreeView>;
 
+/** Odd rows render taller with a detail line, so the 500-item fixtures have variable heights. */
+const renderVariableHeightNode = (node: TreeNode) => {
+  const index = Number(node.id.replace('item-', ''));
+  return (
+    <YStack
+      minHeight={Number.isFinite(index) && index % 2 ? 80 : 32}
+      justifyContent="center">
+      <Text>{node.label}</Text>
+      {Number.isFinite(index) && index % 2 === 1 && <Text fontSize="$2">Additional detail</Text>}
+    </YStack>
+  );
+};
+
 const RevealFixture = (args: TreeViewProps) => {
   const [nodes, setNodes] = useState(folders);
   const [expandedIds, setExpandedIds] = useState<string[]>(['other']);
@@ -156,17 +169,7 @@ const RevealFixture = (args: TreeViewProps) => {
           onNodeSelect={(node) => {
             setSelectedId(node.id);
           }}
-          renderNode={(node) => {
-            const index = Number(node.id.replace('item-', ''));
-            return (
-              <YStack
-                minHeight={Number.isFinite(index) && index % 2 ? 80 : 32}
-                justifyContent="center">
-                <Text>{node.label}</Text>
-                {Number.isFinite(index) && index % 2 === 1 && <Text fontSize="$2">Additional detail</Text>}
-              </YStack>
-            );
-          }}
+          renderNode={renderVariableHeightNode}
         />
       </YStack>
     </YStack>
@@ -290,17 +293,7 @@ const RetainedScrollFixture = (args: TreeViewProps) => {
               setRevealRequest((pending) => (pending?.requestId === request.requestId ? undefined : pending));
               args.onRevealComplete?.(request);
             }}
-            renderNode={(node) => {
-              const index = Number(node.id.replace('item-', ''));
-              return (
-                <YStack
-                  minHeight={Number.isFinite(index) && index % 2 ? 80 : 32}
-                  justifyContent="center">
-                  <Text>{node.label}</Text>
-                  {Number.isFinite(index) && index % 2 === 1 && <Text fontSize="$2">Additional detail</Text>}
-                </YStack>
-              );
-            }}
+            renderNode={renderVariableHeightNode}
           />
         )}
       </YStack>

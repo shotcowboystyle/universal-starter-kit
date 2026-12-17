@@ -47,7 +47,10 @@ import {
 } from './calendar-math';
 import type { CalendarRange } from './calendar-math';
 import { holdClickSuppressionUntilRelease, webOnlyProps } from './dom-interop';
+import { dragSpread } from './drag-handlers';
+import type { DragHandlerProps } from './drag-handlers';
 import { orDefault } from './guards';
+import { DRAG_THRESHOLD_PX, startWebPointerSession } from './web-pointer-session';
 
 /**
  * Calendar view type.
@@ -431,21 +434,10 @@ export const findDayKeyAtPoint = (
   return null;
 };
 
-/** Pointer (web) or responder (native) handlers an event chip or block spreads on. */
-interface EventDragProps {
+/** Drag handlers an event chip or block spreads on, plus its event marker. */
+interface EventDragProps extends DragHandlerProps {
   'data-calendar-event': string;
-  onPointerDown?: (event: React.PointerEvent<HTMLElement>) => void;
-  onStartShouldSetResponder?: () => boolean;
-  onMoveShouldSetResponder?: () => boolean;
-  onResponderTerminationRequest?: () => boolean;
-  onResponderGrant?: (event: GestureResponderEvent) => void;
-  onResponderMove?: (event: GestureResponderEvent) => void;
-  onResponderRelease?: (event: GestureResponderEvent) => void;
-  onResponderTerminate?: () => void;
 }
-
-/** Pass drag handlers through a JSX spread: Tamagui's View prop type omits them, the host view accepts them. */
-const dragSpread = (props: EventDragProps): object => props;
 
 /** The slice of a pointer event the drag/resize/create sessions read. */
 interface PointerLike {
@@ -509,12 +501,6 @@ const isTimedEvent = (event: CalendarEvent): boolean =>
   isSameDay(event.start, event.end) &&
   event.allDay !== true;
 
-/** Pixels of pointer travel before a press becomes a drag (clicks stay clicks below this). */
-const DRAG_THRESHOLD_PX = 4;
-/** Touch pointers lift after a hold instead of a travel threshold. */
-const TOUCH_LONG_PRESS_MS = 300;
-/** Touch travel allowed before a pending long-press yields to scrolling. */
-const TOUCH_SLOP_PX = 8;
 /** Single-light lift shadow shared with FloatingPanel (Axiom 14 overlay tier). */
 const LIFT_SHADOW = '0px 8px 28px rgba(0,0,0,0.18), 0px 2px 6px rgba(0,0,0,0.08)';
 /** Minimum rendered height for a timed block (short events stay visible). */
@@ -597,138 +583,6 @@ const formatHour = (hour: number): string => formatTimeOfDay(new Date(2000, 0, 1
 const weekdayNames = getWeekdayNames();
 const monthNames = getMonthNames();
 const hours = getHours();
-
-// ---------------------------------------------------------------------------
-// Shared web pointer session runner
-// ---------------------------------------------------------------------------
-
-interface WebPointerSessionOptions {
-  pointerType?: string;
-  startX: number;
-  startY: number;
-  /** Travel needed before the session activates (mouse/pen). */
-  thresholdPx?: number;
-  /** Session became live (lift). */
-  onActivate: (pt: { x: number; y: number }) => void;
-  /** Pointer moved while live. */
-  onMove: (pt: { x: number; y: number }) => void;
-  /** Pointer released while live. */
-  onCommit: (pt: { x: number; y: number }) => void;
-  /** Escape pressed while live (pointer may still be down). */
-  onCancel: () => void;
-  /** Pointer released before the session activated (plain tap/click). */
-  onTapInstead?: () => void;
-  /** Session fully torn down (always fires exactly once). */
-  onSettled?: (activated: boolean, escaped: boolean) => void;
-}
-
-/**
- * Window-level pointer session with threshold (mouse/pen) or long-press
- * (touch) activation, Escape cancellation, and text-selection locking.
- * Returns a cleanup that cancels the session.
- */
-const startWebPointerSession = (options: WebPointerSessionOptions): (() => void) => {
-  const threshold = options.thresholdPx ?? DRAG_THRESHOLD_PX;
-  const isTouch = options.pointerType === 'touch';
-  let active = false;
-  let ended = false;
-  let escaped = false;
-  let liftArmed = !isTouch;
-  let last = { x: options.startX, y: options.startY };
-  let prevUserSelect = '';
-  let longPressTimer: ReturnType<typeof setTimeout> | null = null;
-
-  const preventTouchScroll = (te: TouchEvent) => {
-    if (active) {
-      te.preventDefault();
-    }
-  };
-
-  const activate = (pt: { x: number; y: number }) => {
-    if (active) {
-      return;
-    }
-    active = true;
-    prevUserSelect = document.body.style.userSelect;
-    document.body.style.userSelect = 'none';
-    options.onActivate(pt);
-  };
-
-  // oxlint-disable eslint/no-use-before-define -- the session handlers reference one another (teardown detaches what onMove/onUp/onKey call); none runs before all are defined
-  const teardown = () => {
-    if (ended) {
-      return;
-    }
-    ended = true;
-    if (longPressTimer !== null) {
-      clearTimeout(longPressTimer);
-    }
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onUp);
-    window.removeEventListener('keydown', onKey, true);
-    window.removeEventListener('touchmove', preventTouchScroll);
-    if (active) {
-      document.body.style.userSelect = prevUserSelect;
-    }
-    options.onSettled?.(active, escaped);
-  };
-
-  const onMove = (me: PointerEvent) => {
-    last = { x: me.clientX, y: me.clientY };
-    if (!active) {
-      const travel = Math.hypot(me.clientX - options.startX, me.clientY - options.startY);
-      if (isTouch && !liftArmed) {
-        // Still waiting on the long press — a real swipe yields to scrolling.
-        if (travel > TOUCH_SLOP_PX) {
-          teardown();
-        }
-        return;
-      }
-      if (travel < threshold) {
-        return;
-      }
-      activate(last);
-    }
-    options.onMove(last);
-  };
-
-  const onUp = (ue: PointerEvent) => {
-    last = { x: ue.clientX, y: ue.clientY };
-    const wasActive = active;
-    teardown();
-    if (wasActive) {
-      options.onCommit(last);
-    } else {
-      options.onTapInstead?.();
-    }
-  };
-
-  const onKey = (ke: KeyboardEvent) => {
-    if (ke.key !== 'Escape' || !active) {
-      return;
-    }
-    ke.stopPropagation();
-    escaped = true;
-    const cancel = options.onCancel;
-    teardown();
-    cancel();
-  };
-
-  // oxlint-enable eslint/no-use-before-define
-  if (isTouch) {
-    longPressTimer = setTimeout(() => {
-      liftArmed = true;
-      activate(last);
-    }, TOUCH_LONG_PRESS_MS);
-    // oxlint-disable-next-line github/require-passive-events -- non-passive on purpose: preventDefault must stop the page scrolling out from under a lifted drag
-    window.addEventListener('touchmove', preventTouchScroll, { passive: false });
-  }
-
-  window.addEventListener('pointermove', onMove);
-  window.addEventListener('pointerup', onUp);
-  window.addEventListener('keydown', onKey, true);
-  return teardown;
-};
 
 // ---------------------------------------------------------------------------
 // Now indicator (week/day time grid)

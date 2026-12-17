@@ -14,19 +14,26 @@ import { ensureFocusVisibleRing, ensureKeyboardModalityTracking, wasKeyboardFocu
 import type { DisabledSurfaceProps, KnobProps } from '@repo/theme';
 import type { ComponentProps, DragEvent, ReactNode, RefObject } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { LabelProps, SizeTokens } from 'tamagui';
 import { Image, Text, View, YStack, isWeb, styled } from 'tamagui';
 
+import type { BaseFieldProps } from '../../BoundFieldLayout';
 import { Button } from '../../Button';
 import { Field, FieldLayout, useFieldA11y, useFieldDescribedBy } from '../../FieldLayout';
 import type { FieldLayoutProps } from '../../FieldLayout';
 import { formCommonColors, formInputColors } from '../../shared/color-ramps';
 import { t } from '../../shared/t';
 import { useIsInTableCell } from '../../shared/table-cell-context';
-import { getFieldError, mergeFieldHandler, useFormField, useResolvedValidators } from '../../shared/utils';
-import type { FieldValidators } from '../../shared/utils';
+import { useDragDepth } from '../../shared/use-drag-depth';
+import { useKeyActivation } from '../../shared/use-key-activation';
+import {
+  getFieldError,
+  hasContent,
+  hasErrorValue,
+  mergeFieldHandler,
+  useFormField,
+  useResolvedValidators,
+} from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
-import type { AnyFormApi } from '../../types';
 
 const IMAGE_EXT = /\.(?:avif|bmp|gif|heic|heif|jpe?g|png|svg|webp)$/iu;
 const CAPTION_MIN_EDGE = 56;
@@ -34,19 +41,7 @@ const CAPTION_MIN_EDGE = 56;
 type ImageValue = string | File | null;
 type ObjectFit = 'cover' | 'contain' | 'fill' | 'none';
 
-export interface ImageFieldProps {
-  name?: string;
-  form?: AnyFormApi;
-  validators?: FieldValidators;
-  label?: ReactNode;
-  labelProps?: Omit<LabelProps, 'htmlFor' | 'ref'>;
-  helperText?: string;
-  error?: string | boolean;
-  required?: boolean;
-  disabled?: boolean;
-  readOnly?: boolean;
-  size?: SizeTokens;
-  id?: string;
+export interface ImageFieldProps extends BaseFieldProps {
   /** Current value - can be a URL string or File object */
   value?: ImageValue;
   defaultValue?: ImageValue;
@@ -136,12 +131,6 @@ const isImageFile = (file: File, accept: string): boolean => {
   });
 };
 
-/** True when a ReactNode would actually render something. */
-const hasContent = (node: ReactNode): boolean => node != null && node !== false && node !== '' && node !== 0;
-
-const hasErrorValue = (error: string | boolean | undefined): boolean =>
-  error !== undefined && error !== false && error !== '';
-
 const nonEmpty = (text: string | undefined): string | undefined => (text === '' ? undefined : text);
 
 // oxlint-disable-next-line anti-slop/no-runtime-typeof -- ReactNode has no discriminant; only a string label is usable as alt/aria text
@@ -220,38 +209,16 @@ const useFilePreview = (currentValue: ImageValue | undefined) => {
 
 /** Drag-over tracking for the frame; depth counting keeps child enter/leave pairs from flickering it. */
 const useFrameDrop = (canInteract: boolean, onFile: (file: File) => void) => {
-  const [isDragOver, setIsDragOver] = useState(false);
-  const dragDepthRef = useRef(0);
-
-  const handleDragEnter = useCallback(
-    (e: DragEvent) => {
-      e.preventDefault();
-      if (!canInteract) {
-        return;
-      }
-      dragDepthRef.current += 1;
-      setIsDragOver(true);
-    },
-    [canInteract],
-  );
+  const { isDragOver, handleDragEnter, handleDragLeave, resetDrag } = useDragDepth(canInteract);
 
   const handleDragOver = useCallback((e: DragEvent) => {
     e.preventDefault();
   }, []);
 
-  const handleDragLeave = useCallback((e: DragEvent) => {
-    e.preventDefault();
-    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
-    if (dragDepthRef.current === 0) {
-      setIsDragOver(false);
-    }
-  }, []);
-
   const handleDrop = useCallback(
     (e: DragEvent) => {
       e.preventDefault();
-      dragDepthRef.current = 0;
-      setIsDragOver(false);
+      resetDrag();
       if (!canInteract) {
         return;
       }
@@ -260,7 +227,7 @@ const useFrameDrop = (canInteract: boolean, onFile: (file: File) => void) => {
         onFile(file);
       }
     },
-    [canInteract, onFile],
+    [canInteract, onFile, resetDrag],
   );
 
   return { isDragOver, handleDragEnter, handleDragOver, handleDragLeave, handleDrop };
@@ -415,18 +382,7 @@ const useImageFileActions = ({
     [openFileDialog],
   );
 
-  const handleFrameKeyDown = useCallback(
-    (e: { target: unknown; currentTarget: unknown; key?: string; preventDefault?: () => void }) => {
-      if (e.target !== e.currentTarget) {
-        return;
-      }
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault?.();
-        openFileDialog();
-      }
-    },
-    [openFileDialog],
-  );
+  const handleFrameKeyDown = useKeyActivation(openFileDialog);
 
   const handleRemove = useCallback(() => {
     setBroken(false);

@@ -139,9 +139,8 @@ export const tamaguiConfig = createTamagui({
   },
 });
 
-export default tamaguiConfig;
 
-export type AppConfig = typeof tamaguiConfig;
+type AppConfig = typeof tamaguiConfig;
 declare module '@tamagui/core' {
   // oxlint-disable-next-line typescript/no-empty-object-type, typescript/no-empty-interface -- Required by Tamagui for type augmentation
   interface TamaguiCustomConfig extends AppConfig {}

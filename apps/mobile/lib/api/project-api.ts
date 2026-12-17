@@ -4,7 +4,7 @@ import { API_ROUTES } from '@/constants/routes';
 
 import { fetchWithAuth } from './fetch-with-auth';
 
-export interface CreateProjectInput {
+interface CreateProjectInput {
   title: string;
   description?: string | null;
   boardId: string;
@@ -12,7 +12,7 @@ export interface CreateProjectInput {
   orderInBoard?: number;
 }
 
-export interface UpdateProjectInput {
+interface UpdateProjectInput {
   title?: string;
   description?: string | null;
   orderInBoard?: number;

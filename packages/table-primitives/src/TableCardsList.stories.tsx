@@ -1,4 +1,4 @@
-import { Table } from './index';
+import { StoryGrid } from './story-grid';
 
 export default {
   title: 'Table/TableCardsList',
@@ -16,27 +16,11 @@ export default {
 export const main = {
   name: 'Main',
   render: () => (
-    <Table layout="cards">
-      <Table.Caption>Monthly sales, Q3</Table.Caption>
-      <Table.Head>
-        <Table.Row>
-          <Table.HeaderCell>Name</Table.HeaderCell>
-          <Table.HeaderCell>Age</Table.HeaderCell>
-          <Table.HeaderCell>City</Table.HeaderCell>
-        </Table.Row>
-      </Table.Head>
-      <Table.Body>
-        <Table.Row>
-          <Table.Cell>John Doe</Table.Cell>
-          <Table.Cell>30</Table.Cell>
-          <Table.Cell>New York</Table.Cell>
-        </Table.Row>
-        <Table.Row error>
-          <Table.Cell>Jane Smith</Table.Cell>
-          <Table.Cell>25</Table.Cell>
-          <Table.Cell>Los Angeles</Table.Cell>
-        </Table.Row>
-      </Table.Body>
-    </Table>
+    <StoryGrid
+      layout="cards"
+      caption="Monthly sales, Q3"
+      headers={['Name', 'Age', 'City']}
+      rows={[['John Doe', '30', 'New York'], { cells: ['Jane Smith', '25', 'Los Angeles'], rowProps: { error: true } }]}
+    />
   ),
 };

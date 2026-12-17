@@ -2,28 +2,19 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View as RNView } from 'react-native';
 import { useTheme } from 'tamagui';
 
+import { hexToRgb } from '../fields/ColorPicker/color';
+
+const FUNCTIONAL_COLOR = /^(?<model>rgb|hsl)a?\((?<args>[^)]+)\)$/iu;
+
+/** The fully transparent variant of `color`, so a gradient can fade from it without a gray band. */
 const toTransparent = (color: string): string => {
-  const fnMatch = /^(?<fn>rgb|hsl)a?\((?<args>[^)]+)\)$/iu.exec(color)?.groups;
-  if (fnMatch) {
-    const parts = fnMatch.args.split(',').map((part) => part.trim());
-    const [a, b, c] = parts;
-    return `${fnMatch.fn.toLowerCase()}a(${a}, ${b}, ${c}, 0)`;
+  const groups = FUNCTIONAL_COLOR.exec(color)?.groups;
+  if (groups) {
+    const [first, second, third] = groups.args.split(',').map((part) => part.trim());
+    return `${groups.model.toLowerCase()}a(${first}, ${second}, ${third}, 0)`;
   }
-  const hexMatch = /^#(?<hex>[0-9a-f]{3}|[0-9a-f]{6})$/iu.exec(color)?.groups;
-  if (hexMatch) {
-    let { hex } = hexMatch;
-    if (hex.length === 3) {
-      hex = hex
-        .split('')
-        .map((char) => char + char)
-        .join('');
-    }
-    const r = Number.parseInt(hex.slice(0, 2), 16);
-    const g = Number.parseInt(hex.slice(2, 4), 16);
-    const b = Number.parseInt(hex.slice(4, 6), 16);
-    return `rgba(${r}, ${g}, ${b}, 0)`;
-  }
-  return 'transparent';
+  const rgb = color.startsWith('#') ? hexToRgb(color) : null;
+  return rgb ? `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0)` : 'transparent';
 };
 
 const styles = StyleSheet.create({

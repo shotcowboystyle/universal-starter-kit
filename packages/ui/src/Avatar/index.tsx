@@ -594,5 +594,3 @@ export const Avatar = withStaticProperties(AvatarRoot, {
   Fallback: TamaguiAvatar.Fallback,
   Group: AvatarGroup,
 });
-
-export type { AvatarProps as AvatarFrameProps };

@@ -13,40 +13,16 @@ import {
 import { defaultKnobs } from './knobs';
 import type { Knobs } from './knobs';
 import { getPreset } from './shared';
+import { mergeKnobChanges } from './use-theme-shared';
 
-// ---------------------------------------------------------------------------
-// Scheme type (lives here since it's orthogonal to knobs)
-// ---------------------------------------------------------------------------
-
-export type ThemeScheme = 'system' | 'dark' | 'light';
+export type { ThemeScheme } from './use-theme-shared';
 
 const presetKnobs = (name: string | undefined): Knobs | undefined =>
   name === undefined || name === '' ? undefined : getPreset(name)?.knobs;
 
-const knobKeysOf = (partial: Partial<Knobs>) =>
-  // SAFETY: a Partial<Knobs> only carries keys declared on Knobs.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.keys widens to string[]
-  Object.keys(partial) as (keyof Knobs)[];
-
-/** Merge `partial` over `current`, deep-comparing object values so equal updates are no-ops. */
-const mergeKnobChanges = (current: Knobs, partial: Partial<Knobs>) => {
-  let hasChanges = false;
-  const updated = { ...current };
-  for (const key of knobKeysOf(partial)) {
-    const newValue = partial[key];
-    if (newValue === undefined) {
-      continue;
-    }
-    const oldValue = current[key];
-    const changed =
-      newValue instanceof Object ? JSON.stringify(newValue) !== JSON.stringify(oldValue) : newValue !== oldValue;
-    if (changed) {
-      Object.assign(updated, { [key]: newValue });
-      hasChanges = true;
-    }
-  }
-  return { updated, hasChanges };
-};
+/** Deep-compares object values so equal updates are no-ops. */
+const knobValueChanged = (newValue: Knobs[keyof Knobs], oldValue: Knobs[keyof Knobs]) =>
+  newValue instanceof Object ? JSON.stringify(newValue) !== JSON.stringify(oldValue) : newValue !== oldValue;
 
 // ---------------------------------------------------------------------------
 // useTheme hook — knob-aware
@@ -163,7 +139,7 @@ export const useTheme = (): [
       }
 
       const { current } = knobsRef;
-      const { updated, hasChanges } = mergeKnobChanges(current, partial);
+      const { updated, hasChanges } = mergeKnobChanges(current, partial, knobValueChanged);
 
       const shouldSave = hasChanges || !themeSavedToCookie.current;
       if (shouldSave) {

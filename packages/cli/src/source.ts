@@ -23,7 +23,7 @@ export interface SourceSpec {
   warning?: string;
 }
 
-export interface SourceStamp {
+interface SourceStamp {
   cliVersion?: string;
   sha?: string;
   url?: string;
@@ -50,7 +50,7 @@ export const monorepoCheckout = (): string | undefined => {
   return undefined;
 };
 
-export const readSourceStamp = (): SourceStamp | undefined => {
+const readSourceStamp = (): SourceStamp | undefined => {
   try {
     // SAFETY: lib/source.json is written by scripts/stamp-source.mjs as {cliVersion, url, sha?}; every field is optional here
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- JSON.parse returns any; see SAFETY above

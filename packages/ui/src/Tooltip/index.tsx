@@ -12,27 +12,23 @@
  */
 
 import { zIndex } from '@repo/forms';
-import { OVERLAY_ANCHOR_GAP, useResolvedKnobs } from '@repo/theme';
+import { OVERLAY_ANCHOR_GAP } from '@repo/theme';
 import React from 'react';
 import type { ReactNode } from 'react';
-import { Tooltip as TamaguiTooltip, TooltipGroup as TamaguiTooltipGroup, useTheme } from 'tamagui';
-import type { GetProps } from 'tamagui';
+import { Tooltip as TamaguiTooltip, TooltipGroup as TamaguiTooltipGroup } from 'tamagui';
 
 import {
   TooltipArrow,
   TooltipContent,
   TooltipText,
-  noteTooltipClosed,
-  preventTooltipFocus,
-  resolveThemeColor,
-  resolveTooltipPadRecipe,
-  resolveTooltipSizeRecipe,
+  useTooltipChrome,
+  useTooltipOpen,
   useTooltipSkipDelay,
   warnIfTriggerDisabled,
-  wrapTooltipContent,
   TOOLTIP_DEFAULT_DELAY_MS,
 } from './tooltip-shared';
 import type { TooltipProps, TooltipTriggerProps } from './tooltip-shared';
+import { TooltipBubble } from './TooltipBubble';
 
 export type { TooltipProps, TooltipSizeRecipe } from './tooltip-shared';
 export {
@@ -90,29 +86,9 @@ export const Tooltip = ({
   open: openProp,
   onOpenChange: onOpenChangeProp,
 }: TooltipProps) => {
-  const { knobProps } = useResolvedKnobs({ component: 'Tooltip' });
-  const theme = useTheme();
-  const surfaceFill = resolveThemeColor(theme.color1, '$color1');
-  const pad = resolveTooltipPadRecipe(knobProps.space);
-  const sizeRecipe = resolveTooltipSizeRecipe(knobProps.size);
+  const chrome = useTooltipChrome();
   const delayMs = useTooltipSkipDelay(delay);
-  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(false);
-  const isControlled = openProp !== undefined;
-  const open = isControlled ? openProp : uncontrolledOpen;
-
-  const setOpen = React.useCallback(
-    (next: boolean) => {
-      if (!isControlled) {
-        setUncontrolledOpen(next);
-      }
-      onOpenChangeProp?.(next);
-      if (!next) {
-        noteTooltipClosed();
-      }
-    },
-    [isControlled, onOpenChangeProp],
-  );
-
+  const { open, setOpen } = useTooltipOpen({ open: openProp, onOpenChange: onOpenChangeProp });
   // Tooltips on disabled triggers are not keyboard-reachable.
   warnIfTriggerDisabled(children);
 
@@ -143,8 +119,6 @@ export const Tooltip = ({
     return <>{children}</>;
   }
 
-  const elevated = knobProps.elevatedSurface;
-
   return (
     <TamaguiTooltip
       placement={placement}
@@ -155,33 +129,10 @@ export const Tooltip = ({
       open={open}
       onOpenChange={setOpen}>
       <TamaguiTooltip.Trigger asChild>{trigger}</TamaguiTooltip.Trigger>
-      <TooltipContent
-        {...elevated}
-        paddingHorizontal={pad.paddingHorizontal}
-        paddingVertical={pad.paddingVertical}
-        maxWidth={sizeRecipe.maxWidth}
-        transition={knobProps.transition}
-        role="tooltip"
-        data-tooltip="content"
-        data-tooltip-size={knobProps.size}
-        data-tooltip-space={knobProps.space}
-        data-tooltip-density={knobProps.density}
-        data-tooltip-fill={surfaceFill}
-        onOpenAutoFocus={preventTooltipFocus}
-        onCloseAutoFocus={preventTooltipFocus}>
-        <TooltipArrow
-          backgroundColor={surfaceFill}
-          borderColor={surfaceFill}
-          style={{ backgroundColor: surfaceFill, borderColor: surfaceFill }}
-        />
-        {/* Nested type: label (size) + body family/weight. $color12 clears AA at caption size. */}
-        {wrapTooltipContent(content, {
-          ...knobProps.body,
-          ...knobProps.label,
-          color: '$color12',
-          lineHeight: knobProps.label.fontSize,
-        })}
-      </TooltipContent>
+      <TooltipBubble
+        chrome={chrome}
+        content={content}
+      />
     </TamaguiTooltip>
   );
 };
@@ -192,6 +143,4 @@ Tooltip.Text = TooltipText;
 Tooltip.Trigger = TamaguiTooltip.Trigger;
 Tooltip.Group = TamaguiTooltipGroup;
 
-export type TooltipContentProps = GetProps<typeof TooltipContent>;
-export type TooltipArrowProps = GetProps<typeof TooltipArrow>;
-export type TooltipTextProps = GetProps<typeof TooltipText>;
+export type { TooltipContentProps, TooltipArrowProps, TooltipTextProps } from './tooltip-shared';

@@ -11,11 +11,12 @@ import { Field, FieldLayout } from '../../FieldLayout';
 import type { FormFieldProps } from '../../FieldLayout';
 import { Input as InputParts } from '../../InputParts';
 import { t } from '../../shared/t';
+import { useStandaloneValue } from '../../shared/use-standalone-value';
 import { getFieldError, mergeFieldHandler, useFormField, useResolvedValidators } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
 import type { FieldComponentProps, Validator } from '../../types';
 
-import { hexAlphaByte, hexToHsv, hexToRgb, hsvToHex, normalizeHex, parseHex, rgbToHex } from './color';
+import { hexAlphaByte, hexToHsv, hexToRgb, hsvToHex, normalizeHex, parseHex, rgbExtent, rgbToHex } from './color';
 import {
   AlphaStrip,
   CHIP_PX,
@@ -106,12 +107,7 @@ const useThemePresetColors = (): string[] => {
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 const rgbToHsl = (r: number, g: number, b: number) => {
-  const r1 = r / 255;
-  const g1 = g / 255;
-  const b1 = b / 255;
-  const max = Math.max(r1, g1, b1);
-  const min = Math.min(r1, g1, b1);
-  const d = max - min;
+  const { r1, g1, b1, max, min, d } = rgbExtent(r, g, b);
   let h = 0;
   let s = 0;
   const l = (max + min) / 2;
@@ -790,41 +786,19 @@ export const ColorPicker = <
   const themePresets = useThemePresetColors();
   const presetColors = presetColorsProp ?? themePresets;
 
-  // Canonical `onChange` and the alias `onValueChange` both fire from a
-  // single emit per change (same reconciliation as Switch).
-  const emitValueChange = useCallback(
-    (newValue: string) => {
-      onChange?.(newValue);
-      onValueChange?.(newValue);
-    },
-    [onChange, onValueChange],
-  );
-
   const { resolvedForm, knobProps, id } = useFormField({ form, id: idProp, compact });
   const resolvedValidators = useResolvedValidators(required, validators, label, name);
-  const [standaloneValue, setStandaloneValue] = useState<string>(() => {
-    // SAFETY: a ColorPicker field stores its serialized color string, or nothing before a pick
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see the SAFETY note above
-    const seed = controlledValue ?? (defaultValue as string | undefined);
-    return seed ?? '';
+  // SAFETY: a ColorPicker field stores its serialized color string, or nothing before a pick
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see the SAFETY note above
+  const seed = controlledValue ?? (defaultValue as string | undefined);
+  // Canonical `onChange` and the alias `onValueChange` both fire from a
+  // single emit per change (same reconciliation as Switch).
+  const { standaloneValue, handleStandaloneChange, emitValueChange } = useStandaloneValue({
+    controlledValue,
+    initial: seed ?? '',
+    onChange,
+    onValueChange,
   });
-
-  // Sync internal state when controlled value changes
-  useEffect(() => {
-    if (controlledValue !== undefined) {
-      // oxlint-disable-next-line react/set-state-in-effect -- adopts the controlled `value` prop into display state
-      setStandaloneValue(controlledValue);
-    }
-  }, [controlledValue]);
-
-  // Combined handler for standalone mode
-  const handleStandaloneChange = useCallback(
-    (newValue: string) => {
-      setStandaloneValue(newValue);
-      emitValueChange(newValue);
-    },
-    [emitValueChange],
-  );
 
   // Render skeleton placeholder
   if (skeleton) {

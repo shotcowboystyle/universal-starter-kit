@@ -7,6 +7,7 @@ import { Button } from '../../Button';
 import { Form } from '../../Form';
 
 import { MultiDatePicker } from './MultiDatePicker';
+import { pickerArgTypes } from './picker-story-arg-types';
 
 const meta: Meta<typeof MultiDatePicker> = {
   title: 'Forms/MultiDatePicker',
@@ -19,17 +20,8 @@ const meta: Meta<typeof MultiDatePicker> = {
     },
   },
   argTypes: {
-    label: { control: 'text', description: 'Field label' },
-    placeholder: { control: 'text', description: 'Placeholder text' },
-    helperText: { control: 'text', description: 'Helper text below the field' },
-    error: { control: 'text', description: 'Error message' },
-    required: { control: 'boolean', description: 'Mark field as required' },
-    disabled: { control: 'boolean', description: 'Disable the picker' },
-    readOnly: { control: 'boolean', description: 'Read-only display' },
-    skeleton: { control: 'boolean', description: 'Render a skeleton placeholder' },
-    compact: { control: 'boolean', description: 'Use compact density (tighter layout gaps)' },
+    ...pickerArgTypes,
     limit: { control: 'number', description: 'Max number of selectable dates' },
-    size: { control: 'select', options: ['$2', '$3', '$4'], description: 'Field size' },
   },
   args: {
     label: 'Select Dates',

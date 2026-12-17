@@ -360,6 +360,46 @@ const SheetFace = ({
   );
 };
 
+// Dialog.Trigger is the wrapper View (tabIndex -1), not the painted Button.
+// Prevent Radix restoring there so useReturnFocusOnClose can return to the opener.
+const preventCloseAutoFocus = (event: Event) => {
+  event.preventDefault();
+};
+
+const ModalDialogShell = ({
+  open,
+  onOpenChange,
+  trigger,
+  disabled,
+  children,
+}: Pick<PopupFaceProps, 'open' | 'onOpenChange' | 'trigger' | 'disabled'> & { children: ReactNode }) => {
+  const { knobProps } = useResolvedKnobs();
+  return (
+    <Dialog
+      modal
+      open={open}
+      onOpenChange={onOpenChange}>
+      <PopupTrigger
+        trigger={trigger}
+        disabled={disabled}
+        onOpenChange={onOpenChange}
+        inDialog
+      />
+
+      <Dialog.Portal zIndex={zIndex.dropdown}>
+        <Dialog.Overlay
+          key="overlay"
+          backgroundColor="$shadow6"
+          transition={knobProps.transition}
+          enterStyle={{ opacity: 0 }}
+          exitStyle={{ opacity: 0 }}
+        />
+        {children}
+      </Dialog.Portal>
+    </Dialog>
+  );
+};
+
 const DrawerFace = ({ open, onOpenChange, trigger, disabled, size, body }: PopupFaceProps) => {
   const { knobProps } = useResolvedKnobs();
   const rtl = readRtl();
@@ -382,130 +422,90 @@ const DrawerFace = ({ open, onOpenChange, trigger, disabled, size, body }: Popup
       };
   const slideFromEnd = rtl ? -24 : 24;
   return (
-    <Dialog
-      modal
+    <ModalDialogShell
       open={open}
-      onOpenChange={onOpenChange}>
-      <PopupTrigger
-        trigger={trigger}
-        disabled={disabled}
-        onOpenChange={onOpenChange}
-        inDialog
-      />
-
-      <Dialog.Portal zIndex={zIndex.dropdown}>
-        <Dialog.Overlay
-          key="overlay"
-          backgroundColor="$shadow6"
-          transition={knobProps.transition}
-          enterStyle={{ opacity: 0 }}
-          exitStyle={{ opacity: 0 }}
-        />
-        <Dialog.Content
-          key="content"
-          unstyled
-          position="fixed"
-          top={0}
-          bottom={0}
-          {...(rtl ? { left: 0 } : { right: 0 })}
-          height="100%"
-          width={drawerWidth}
-          maxHeight="100%"
-          margin={0}
-          x={0}
-          y={0}
-          pointerEvents="auto"
-          tabIndex={-1}
-          data-testid="adaptive-popup-surface"
-          data-adaptive-popup-mode="drawer"
-          data-popup-ground="$background"
-          data-drawer-gap="0"
-          data-drawer-edge="inline-end"
-          data-popup-width={String(drawerWidth)}
-          data-drawer-attached-radius="0"
-          {...knobProps.elevatedSurface}
-          {...drawerRadiusRest}
-          {...drawerRadius}
-          elevate={false}
-          elevation={knobProps.elevatedSurface.elevation}
-          backgroundColor="$background"
-          {...overlayFrameFocus}
-          transition={knobProps.transition}
-          animateOnly={['transform', 'opacity']}
-          enterStyle={{ opacity: 0, x: slideFromEnd }}
-          exitStyle={{ opacity: 0, x: slideFromEnd }}
-          {...knobProps.panelPadding}
-          onOpenAutoFocus={focusFirstField}
-          onCloseAutoFocus={(event) => {
-            // Dialog.Trigger is the wrapper View (tabIndex -1), not
-            // the painted Button. Prevent Radix restoring there so
-            // useReturnFocusOnClose can return to the opener.
-            event.preventDefault();
-          }}>
-          {body}
-          <DialogShowFocus onOpenAutoFocus={focusFirstField} />
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog>
+      onOpenChange={onOpenChange}
+      trigger={trigger}
+      disabled={disabled}>
+      <Dialog.Content
+        key="content"
+        unstyled
+        position="fixed"
+        top={0}
+        bottom={0}
+        {...(rtl ? { left: 0 } : { right: 0 })}
+        height="100%"
+        width={drawerWidth}
+        maxHeight="100%"
+        margin={0}
+        x={0}
+        y={0}
+        pointerEvents="auto"
+        tabIndex={-1}
+        data-testid="adaptive-popup-surface"
+        data-adaptive-popup-mode="drawer"
+        data-popup-ground="$background"
+        data-drawer-gap="0"
+        data-drawer-edge="inline-end"
+        data-popup-width={String(drawerWidth)}
+        data-drawer-attached-radius="0"
+        {...knobProps.elevatedSurface}
+        {...drawerRadiusRest}
+        {...drawerRadius}
+        elevate={false}
+        elevation={knobProps.elevatedSurface.elevation}
+        backgroundColor="$background"
+        {...overlayFrameFocus}
+        transition={knobProps.transition}
+        animateOnly={['transform', 'opacity']}
+        enterStyle={{ opacity: 0, x: slideFromEnd }}
+        exitStyle={{ opacity: 0, x: slideFromEnd }}
+        {...knobProps.panelPadding}
+        onOpenAutoFocus={focusFirstField}
+        onCloseAutoFocus={preventCloseAutoFocus}>
+        {body}
+        <DialogShowFocus onOpenAutoFocus={focusFirstField} />
+      </Dialog.Content>
+    </ModalDialogShell>
   );
 };
 
 const DialogFace = ({ open, onOpenChange, trigger, disabled, size, body }: PopupFaceProps) => {
   const { knobProps } = useResolvedKnobs();
   return (
-    <Dialog
-      modal
+    <ModalDialogShell
       open={open}
-      onOpenChange={onOpenChange}>
-      <PopupTrigger
-        trigger={trigger}
-        disabled={disabled}
-        onOpenChange={onOpenChange}
-        inDialog
-      />
-
-      <Dialog.Portal zIndex={zIndex.dropdown}>
-        <Dialog.Overlay
-          key="overlay"
-          backgroundColor="$shadow6"
-          transition={knobProps.transition}
-          enterStyle={{ opacity: 0 }}
-          exitStyle={{ opacity: 0 }}
-        />
-        <Dialog.Content
-          key="content"
-          // Dialog.Content's styled base bakes in `elevate: true` (plus its
-          // own bg/border/radius/padding); `unstyled` drops that so the
-          // elevatedSurface knob recipe (SF-OVERLAY/E-OVERLAY) is the only
-          // surface source and elevation `none` actually flattens.
-          unstyled
-          position="relative"
-          pointerEvents="auto"
-          tabIndex={-1}
-          data-testid="adaptive-popup-surface"
-          data-adaptive-popup-mode="dialog"
-          {...knobProps.elevatedSurface}
-          {...overlayFrameFocus}
-          transition={knobProps.transition}
-          animateOnly={['transform', 'opacity']}
-          enterStyle={{ opacity: 0, scale: 0.96, y: -10 }}
-          exitStyle={{ opacity: 0, scale: 0.96, y: -10 }}
-          maxWidth={widthFor(size)}
-          maxHeight={heightFor(size)}
-          width="90vw"
-          {...knobProps.panelPadding}
-          onOpenAutoFocus={focusFirstField}
-          onCloseAutoFocus={(event) => {
-            // Dialog.Trigger is the wrapper View (tabIndex -1), not
-            // the painted Button. Prevent Radix restoring there so
-            // useReturnFocusOnClose can return to the opener.
-            event.preventDefault();
-          }}>
-          {body}
-          <DialogShowFocus onOpenAutoFocus={focusFirstField} />
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog>
+      onOpenChange={onOpenChange}
+      trigger={trigger}
+      disabled={disabled}>
+      <Dialog.Content
+        key="content"
+        // Dialog.Content's styled base bakes in `elevate: true` (plus its
+        // own bg/border/radius/padding); `unstyled` drops that so the
+        // elevatedSurface knob recipe (SF-OVERLAY/E-OVERLAY) is the only
+        // surface source and elevation `none` actually flattens.
+        unstyled
+        position="relative"
+        pointerEvents="auto"
+        tabIndex={-1}
+        data-testid="adaptive-popup-surface"
+        data-adaptive-popup-mode="dialog"
+        {...knobProps.elevatedSurface}
+        {...overlayFrameFocus}
+        transition={knobProps.transition}
+        animateOnly={['transform', 'opacity']}
+        enterStyle={{ opacity: 0, scale: 0.96, y: -10 }}
+        exitStyle={{ opacity: 0, scale: 0.96, y: -10 }}
+        maxWidth={widthFor(size)}
+        maxHeight={heightFor(size)}
+        width="90vw"
+        {...knobProps.panelPadding}
+        onOpenAutoFocus={focusFirstField}
+        onCloseAutoFocus={preventCloseAutoFocus}>
+        {body}
+        <DialogShowFocus onOpenAutoFocus={focusFirstField} />
+      </Dialog.Content>
+    </ModalDialogShell>
   );
 };
 

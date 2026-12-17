@@ -1,3 +1,4 @@
+import { splitNestedControl } from '@repo/forms';
 import { formatCurrency, formatNumber, formatPercent, useResolvedKnobs } from '@repo/theme';
 import React, { useCallback, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -26,20 +27,6 @@ import { hasNode, isNonEmpty, isString, orDefault } from './guards';
  */
 const SECTION_HEADING_TAGS = { 2: H2, 3: H3, 4: H4, 5: H5, 6: H6 } as const;
 export type CardHeadingLevel = 2 | 3 | 4 | 5 | 6;
-
-const splitNestedControl = (nested: {
-  px: number;
-  hitSlop: { top: number; bottom: number; left: number; right: number };
-  width: number;
-  height: number;
-  minWidth: number;
-  maxWidth: number;
-  minHeight: number;
-  maxHeight: number;
-}) => {
-  const { px, hitSlop, ...box } = nested;
-  return { px, hitSlop, box };
-};
 
 const trendFill = (color: string): string => {
   if (color === componentColors.semantic.success) {

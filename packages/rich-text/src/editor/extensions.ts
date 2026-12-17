@@ -10,7 +10,7 @@
  */
 
 import { Extension } from '@tiptap/core';
-import type { Extensions } from '@tiptap/core';
+import type { Editor, Extensions } from '@tiptap/core';
 // oxlint-disable-next-line import/no-named-as-default -- several suites vi.mock this module with only a `default` export
 import CharacterCount from '@tiptap/extension-character-count';
 import { Color } from '@tiptap/extension-color';
@@ -58,7 +58,7 @@ const lowlight = createLowlight(common);
  * Tab / Shift-Tab indentation inside code blocks.
  * Inserts or removes 2 spaces at the cursor (or start of each selected line).
  */
-export const CodeBlockTabIndent = Extension.create({
+const CodeBlockTabIndent = Extension.create({
   name: 'codeBlockTabIndent',
   addKeyboardShortcuts() {
     return {
@@ -141,7 +141,7 @@ export const CodeBlockTabIndent = Extension.create({
  * registered (so <br> in pasted HTML is preserved) but its keyboard
  * shortcuts are replaced with the default enter (split paragraph) behavior.
  */
-export const ParagraphEnterKeys = Extension.create({
+const ParagraphEnterKeys = Extension.create({
   name: 'paragraphEnterKeys',
   priority: 1000,
   addKeyboardShortcuts() {
@@ -170,29 +170,19 @@ export const ParagraphEnterKeys = Extension.create({
  * Tab sinks (indents), Shift-Tab lifts (dedents).
  * Alt+Up/Down moves the list item up or down among siblings.
  */
-export const ListItemKeys = Extension.create({
+const inList = (editor: Editor) =>
+  !editor.isActive('codeBlock') &&
+  (editor.isActive('bulletList') || editor.isActive('orderedList') || editor.isActive('taskList'));
+
+const ListItemKeys = Extension.create({
   name: 'listItemKeys',
   addKeyboardShortcuts() {
     return {
       // oxlint-disable-next-line sonarjs/function-name -- ProseMirror keymap key, not a function name
-      Tab: ({ editor }) => {
-        if (editor.isActive('codeBlock')) {
-          return false;
-        }
-        if (editor.isActive('bulletList') || editor.isActive('orderedList') || editor.isActive('taskList')) {
-          return editor.commands.sinkListItem('listItem') || editor.commands.sinkListItem('taskItem');
-        }
-        return false;
-      },
-      'Shift-Tab': ({ editor }) => {
-        if (editor.isActive('codeBlock')) {
-          return false;
-        }
-        if (editor.isActive('bulletList') || editor.isActive('orderedList') || editor.isActive('taskList')) {
-          return editor.commands.liftListItem('listItem') || editor.commands.liftListItem('taskItem');
-        }
-        return false;
-      },
+      Tab: ({ editor }) =>
+        inList(editor) && (editor.commands.sinkListItem('listItem') || editor.commands.sinkListItem('taskItem')),
+      'Shift-Tab': ({ editor }) =>
+        inList(editor) && (editor.commands.liftListItem('listItem') || editor.commands.liftListItem('taskItem')),
     };
   },
 });

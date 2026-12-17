@@ -7,7 +7,6 @@
  */
 
 import { ScrollView } from '@repo/ui';
-import { useCallback } from 'react';
 import { Text, XStack } from 'tamagui';
 
 import { NATIVE_SUPPORTED_COMMANDS } from '../constants';
@@ -35,6 +34,7 @@ import { ImageDialog } from './ImageDialog';
 import { LinkDialog } from './LinkDialog';
 import { ToolbarButton } from './ToolbarButton';
 import { ToolbarGroup } from './ToolbarGroup';
+import { useToolbarCommands } from './use-toolbar-commands';
 
 // ===========================================================================
 // Types
@@ -65,13 +65,6 @@ export interface FixedToolbarProps {
 // Helpers
 // ===========================================================================
 
-const isSectionVisible = (section: ToolbarSection, sections?: ToolbarSection[]): boolean => {
-  if (!sections) {
-    return true;
-  }
-  return sections.includes(section);
-};
-
 /**
  * Checks if a command is supported on native (10Tap).
  * Unsupported commands are hidden entirely rather than shown disabled.
@@ -96,14 +89,7 @@ export const FixedToolbar = ({
   hasError,
   docked = 'top',
 }: FixedToolbarProps) => {
-  const executeCommand = useCallback(
-    (command: EditorCommand) => {
-      editorRef.current?.executeCommand(command);
-    },
-    [editorRef],
-  );
-
-  const visible = (section: ToolbarSection) => isSectionVisible(section, sections);
+  const { executeCommand, visible } = useToolbarCommands(editorRef, sections);
 
   // History commands: undo, redo
   const historyVisible = visible('history') && hasAnySupportedCommand(['undo', 'redo']);

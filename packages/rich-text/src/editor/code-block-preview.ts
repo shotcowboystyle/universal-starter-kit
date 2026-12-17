@@ -85,7 +85,7 @@ const getPreviewChrome = (editor: Editor): PreviewChrome =>
 // Preview languages
 // ===========================================================================
 
-export const PREVIEW_LANGUAGES = ['mermaid', 'math'] as const;
+const PREVIEW_LANGUAGES = ['mermaid', 'math'] as const;
 export type PreviewLanguage = (typeof PREVIEW_LANGUAGES)[number];
 
 const isPreviewLanguage = (language: string | null | undefined): language is PreviewLanguage =>

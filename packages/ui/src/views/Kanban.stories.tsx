@@ -7,7 +7,7 @@ import { useCallback, useState } from 'react';
 import { Text, XStack, YStack } from 'tamagui';
 
 import { Kanban } from './Kanban';
-import type { KanbanColumn } from './Kanban';
+import type { KanbanColumn, KanbanProps } from './Kanban';
 
 interface Task {
   id: string;
@@ -50,6 +50,19 @@ const TaskCard = ({ item }: { item: Task }) => (
     </Text>
   </YStack>
 );
+
+/** Fixed-height board of {@link TaskCard}s; story-specific props ride on top. */
+const TaskBoard = (props: Partial<KanbanProps<Task>>) => (
+  <Kanban<Task>
+    columns={columns}
+    getItemKey={(item) => item.id}
+    renderCard={(item) => <TaskCard item={item} />}
+    height={400}
+    {...props}
+  />
+);
+
+const emptyColumns = columns.map((c) => ({ ...c, items: [] }));
 
 const columnAdd = (column: KanbanColumn<Task>) => (
   <Button
@@ -229,38 +242,25 @@ export const Interactive = {
 /** Initial board load with no cards renders the kanban skeleton. */
 export const Loading = {
   render: () => (
-    <Kanban<Task>
-      columns={columns.map((c) => ({ ...c, items: [] }))}
-      getItemKey={(item) => item.id}
-      renderCard={(item) => <TaskCard item={item} />}
+    <TaskBoard
+      columns={emptyColumns}
       isLoading
-      height={400}
     />
   ),
 };
 
 /** No columns at all — board-level empty state (Axiom 6: empty ≠ error). */
 export const Empty = {
-  render: () => (
-    <Kanban<Task>
-      columns={[]}
-      getItemKey={(item) => item.id}
-      renderCard={(item) => <TaskCard item={item} />}
-      height={400}
-    />
-  ),
+  render: () => <TaskBoard columns={[]} />,
 };
 
 /** Failed board load — error chrome with retry wins over empty columns. */
 const ErrorStory = {
   render: () => (
-    <Kanban<Task>
-      columns={columns.map((c) => ({ ...c, items: [] }))}
-      getItemKey={(item) => item.id}
-      renderCard={(item) => <TaskCard item={item} />}
+    <TaskBoard
+      columns={emptyColumns}
       error="Board failed to load."
       onRetry={action('onRetry')}
-      height={400}
     />
   ),
 };

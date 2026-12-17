@@ -109,6 +109,40 @@ const TABLE_ACTIONS: TableAction[] = [
 /** GFM pipe tables are simple grids — merge/split have no markdown form (LC-52) */
 const MARKDOWN_EXCLUDED_TABLE_ACTIONS = new Set(['mergeCells', 'splitCell']);
 
+interface TableActionItemsProps {
+  actions: TableAction[];
+  editor: Editor;
+  /** Called after an action ran. */
+  onDone: () => void;
+}
+
+const TableActionItems = ({ actions, editor, onDone }: TableActionItemsProps) =>
+  actions.map((a) => {
+    const label = a.label();
+    return (
+      <DropdownMenuItemFrame
+        key={label}
+        onPress={() => {
+          a.action(editor);
+          onDone();
+        }}
+        aria-label={label}>
+        <Text fontSize={13}>{label}</Text>
+      </DropdownMenuItemFrame>
+    );
+  });
+
+const MenuDivider = () => (
+  <XStack paddingVertical="$0.5">
+    <ToolbarSeparatorFrame
+      vertical={false}
+      width="100%"
+      height={1}
+      marginHorizontal={0}
+    />
+  </XStack>
+);
+
 export interface TableBubbleProps {
   editor: Editor | null;
   /** Capability surface — markdown drops merge/split (default "full") */
@@ -118,6 +152,9 @@ export interface TableBubbleProps {
 export const TableBubble = ({ editor, capabilities = 'full' }: TableBubbleProps) => {
   const { knobProps } = useResolvedKnobs();
   const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = () => {
+    setMenuOpen(false);
+  };
 
   const tableActions =
     capabilities === 'markdown'
@@ -185,64 +222,23 @@ export const TableBubble = ({ editor, capabilities = 'full' }: TableBubbleProps)
             <YStack
               gap="$0.5"
               minWidth={180}>
-              {ROW_ACTIONS.map((a) => {
-                const label = a.label();
-                return (
-                  <DropdownMenuItemFrame
-                    key={label}
-                    onPress={() => {
-                      a.action(editor);
-                      setMenuOpen(false);
-                    }}
-                    aria-label={label}>
-                    <Text fontSize={13}>{label}</Text>
-                  </DropdownMenuItemFrame>
-                );
-              })}
-              <XStack paddingVertical="$0.5">
-                <ToolbarSeparatorFrame
-                  vertical={false}
-                  width="100%"
-                  height={1}
-                  marginHorizontal={0}
-                />
-              </XStack>
-              {COL_ACTIONS.map((a) => {
-                const label = a.label();
-                return (
-                  <DropdownMenuItemFrame
-                    key={label}
-                    onPress={() => {
-                      a.action(editor);
-                      setMenuOpen(false);
-                    }}
-                    aria-label={label}>
-                    <Text fontSize={13}>{label}</Text>
-                  </DropdownMenuItemFrame>
-                );
-              })}
-              <XStack paddingVertical="$0.5">
-                <ToolbarSeparatorFrame
-                  vertical={false}
-                  width="100%"
-                  height={1}
-                  marginHorizontal={0}
-                />
-              </XStack>
-              {tableActions.map((a) => {
-                const label = a.label();
-                return (
-                  <DropdownMenuItemFrame
-                    key={label}
-                    onPress={() => {
-                      a.action(editor);
-                      setMenuOpen(false);
-                    }}
-                    aria-label={label}>
-                    <Text fontSize={13}>{label}</Text>
-                  </DropdownMenuItemFrame>
-                );
-              })}
+              <TableActionItems
+                actions={ROW_ACTIONS}
+                editor={editor}
+                onDone={closeMenu}
+              />
+              <MenuDivider />
+              <TableActionItems
+                actions={COL_ACTIONS}
+                editor={editor}
+                onDone={closeMenu}
+              />
+              <MenuDivider />
+              <TableActionItems
+                actions={tableActions}
+                editor={editor}
+                onDone={closeMenu}
+              />
             </YStack>
           </PopoverContent>
         </Popover>

@@ -34,6 +34,7 @@ import type { FontSizeTokens, SizeTokens } from 'tamagui';
 import { Text, View, XStack, YStack, getConfig, withStaticProperties } from 'tamagui';
 
 import { RichEditorContext } from './context';
+import { delegatedEditorMethods, useEditorShell } from './editor-shell';
 import { htmlToMarkdown, markdownToHtml } from './editor/markdown';
 import type { TentapEditor as TentapEditorComponent } from './editor/TentapEditor.native';
 import type { PreviewBlock, PreviewBlockKind, PreviewSpan } from './preview';
@@ -42,7 +43,6 @@ import { t } from './shared/t';
 import { EditorFrame } from './styled';
 import { FixedToolbar } from './toolbar/FixedToolbar';
 import type { EditorState, RichEditorProps, RichEditorRef, ToolbarSection } from './types';
-import { defaultEditorState } from './types';
 
 // ===========================================================================
 // Combined Props
@@ -423,7 +423,6 @@ const FullscreenEditModal = ({
                   fill
                   onChange={onDraftChange}
                   onStateChange={onStateChange}
-                  hasError={false}
                 />
               ) : (
                 <View
@@ -575,9 +574,12 @@ const RichEditorImpl = ({
   ...editorProps
 }: RichEditorCombinedProps & { ref?: Ref<RichEditorRef> }) => {
   const internalRef = useRef<RichEditorRef>(null);
-  const [editorState, setEditorState] = useState<EditorState>(defaultEditorState);
-  const [internalFullscreen, setInternalFullscreen] = useState(defaultFullscreen);
-  const fullscreen = fullscreenProp ?? internalFullscreen;
+  const { editorState, fullscreen, handleStateChange, handleFullscreenChange } = useEditorShell({
+    fullscreen: fullscreenProp,
+    defaultFullscreen,
+    onStateChange,
+    onFullscreenChange,
+  });
 
   const { committed, committedRef, commit, markEmitted } = useCommittedValue(
     editorProps.initialContent,
@@ -595,22 +597,6 @@ const RichEditorImpl = ({
   });
 
   const fonts = useNativeFontFamilies(knobProps.body?.fontFamily, knobProps.heading?.fontFamily);
-
-  const handleStateChange = useCallback(
-    (state: EditorState) => {
-      setEditorState(state);
-      onStateChange?.(state);
-    },
-    [onStateChange],
-  );
-
-  const handleFullscreenChange = useCallback(
-    (next: boolean) => {
-      setInternalFullscreen(next);
-      onFullscreenChange?.(next);
-    },
-    [onFullscreenChange],
-  );
 
   const openFullscreen = useCallback(() => {
     draftHtml.current = null;
@@ -644,8 +630,7 @@ const RichEditorImpl = ({
   useImperativeHandle(
     ref,
     () => ({
-      executeCommand: (command, payload) => internalRef.current?.executeCommand(command, payload),
-      getState: () => internalRef.current?.getState() ?? defaultEditorState,
+      ...delegatedEditorMethods(internalRef),
       getHTML: () => {
         const live = internalRef.current?.getHTML() ?? '';
         return live === '' ? committedRef.current.html : live;
@@ -699,8 +684,6 @@ const RichEditorImpl = ({
           openFullscreen();
         }
       },
-      // oxlint-disable-next-line github/no-blur -- forwards the editor API's blur(), not a DOM element blur
-      blur: () => internalRef.current?.blur(),
     }),
     [inlineEditing, editable, openFullscreen, commit, committedRef],
   );
@@ -747,7 +730,6 @@ const RichEditorImpl = ({
               {...editorProps}
               editable={editable}
               onStateChange={handleStateChange}
-              hasError={false}
             />
           ) : (
             <View

@@ -3,17 +3,14 @@ import { ChevronLeft, ChevronRight } from '@tamagui/lucide-icons-2';
 import type { DeepKeys, DeepValue } from '@tanstack/form-core';
 import { useCallback, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
-import { Text, View, useProps } from 'tamagui';
+import { Text, View } from 'tamagui';
 import type { Popover } from 'tamagui';
 
-import { Field, FieldLayout } from '../../FieldLayout';
-import type { FormFieldProps } from '../../FieldLayout';
+import type { TanstackFieldProps } from '../../form-field-props';
 import { Input as InputParts } from '../../InputParts';
 import { t } from '../../shared/t';
-import { getFieldError, mergeFieldHandler, useFormField, useResolvedValidators } from '../../shared/utils';
-import type { FieldValidators } from '../../shared/utils';
-import { Skeleton } from '../../Skeleton';
-import type { FieldComponentProps, Validator } from '../../types';
+import { useBoundField } from '../../shared/use-bound-field';
+import type { Validator } from '../../types';
 
 import { FieldValueSync } from './FieldValueSync';
 import {
@@ -30,6 +27,7 @@ import {
   useDateNavigation,
   yearPageSize,
 } from './parts';
+import { PickerFieldShell } from './PickerFieldShell';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -46,30 +44,22 @@ export type MonthPickerProps<
   TFieldValidator extends Validator<DeepValue<TParentData, TName>> = undefined,
   TFormValidator extends Validator<TParentData> = undefined,
   TData extends DeepValue<TParentData, TName> = DeepValue<TParentData, TName>,
-> = Omit<
-  FormFieldProps<TParentData, TName, TFieldValidator, TFormValidator, TData>,
-  'children' | 'field' | 'onChange'
-> &
-  Partial<
-    Omit<FieldComponentProps<TParentData, TName, TFieldValidator, TFormValidator, TData>, 'children' | 'validators'>
-  > & {
-    validators?: FieldValidators;
-    readOnly?: boolean;
-    /** When true, render a non-interactive skeleton instead of the picker. */
-    skeleton?: boolean;
-    /** When true, applies compact density (tighter layout gaps; control size unchanged) */
-    compact?: boolean;
-    placeholder?: string;
-    disabled?: boolean;
-    minYear?: number;
-    maxYear?: number;
-    inputProps?: Omit<ComponentProps<typeof InputParts.Area>, 'value' | 'onChangeText' | 'ref'>;
-    /**
-     * Canonical change handler, consistent with the rest of the field family.
-     * Fires with the selected month or `null` when cleared.
-     */
-    onChange?: (value: MonthPickerValue | null) => void;
-  };
+> = TanstackFieldProps<TParentData, TName, TFieldValidator, TFormValidator, TData> & {
+  /** When true, render a non-interactive skeleton instead of the picker. */
+  skeleton?: boolean;
+  /** When true, applies compact density (tighter layout gaps; control size unchanged) */
+  compact?: boolean;
+  placeholder?: string;
+  disabled?: boolean;
+  minYear?: number;
+  maxYear?: number;
+  inputProps?: Omit<ComponentProps<typeof InputParts.Area>, 'value' | 'onChangeText' | 'ref'>;
+  /**
+   * Canonical change handler, consistent with the rest of the field family.
+   * Fires with the selected month or `null` when cleared.
+   */
+  onChange?: (value: MonthPickerValue | null) => void;
+};
 
 // ---------------------------------------------------------------------------
 // formatMonthDisplay — format month/year for display
@@ -96,9 +86,6 @@ const sameMonthValue = (prev: MonthPickerValue | null, next: MonthPickerValue | 
   }
   return prev.month === next.month && prev.year === next.year ? prev : next;
 };
-
-const hasErrorValue = (error: string | boolean | undefined): boolean =>
-  error !== undefined && error !== false && error !== '';
 
 const formatMonthDisplay = (value: MonthPickerValue | null): string => {
   if (!value) {
@@ -279,33 +266,19 @@ export const MonthPicker = <
 >(
   props: MonthPickerProps<TParentData, TName, TFieldValidator, TFormValidator, TData>,
 ) => {
+  const bound = useBoundField(props);
   const {
-    defaultValue,
-    form,
     placeholder = t('Select month'),
     minYear,
     maxYear,
     disabled,
-    mode,
-    name,
-    preserveValue,
-    validators,
-    label,
-    labelProps,
-    error: errorProp,
-    helperText,
     required,
     size,
     readOnly,
-    onBlur: _onBlur,
     onChange,
-    skeleton,
-    compact,
-    id: idProp,
-  } = useProps(props);
-
-  const { resolvedForm, knobProps, id } = useFormField({ form, id: idProp, compact });
-  const resolvedValidators = useResolvedValidators(required, validators, label, name);
+    knobProps,
+    id,
+  } = bound;
 
   const [open, setOpen] = useState(false);
   const [selectedValue, setSelectedValue] = useState<MonthPickerValue | null>(null);
@@ -432,83 +405,17 @@ export const MonthPicker = <
     );
   };
 
-  // Render skeleton placeholder (after all hooks)
-  if (skeleton) {
-    return (
-      <FieldLayout
-        id={id}
-        label={label}
-        size={size}
-        knobProps={knobProps}>
-        <Skeleton
-          variant="rounded"
-          width="100%"
-          height={knobProps.sizeToken}
-        />
-      </FieldLayout>
-    );
-  }
-
-  if (resolvedForm == null || name == null || name === '') {
-    return (
-      <FieldLayout
-        id={id}
-        label={label}
-        labelProps={labelProps}
-        error={errorProp}
-        helperText={helperText}
-        required={required}
-        size={size}
-        knobProps={knobProps}
-        // FieldLayout owns the dimWhole assembly dim (keepLabel pins
-        // the sibling label/helper readable) — it needs the disabled state.
-        disabled={disabled}>
-        <InputParts size={size ?? knobProps.sizeToken}>{renderPopover(hasErrorValue(errorProp))}</InputParts>
-      </FieldLayout>
-    );
-  }
-
   return (
-    <Field
-      defaultValue={defaultValue}
-      form={resolvedForm}
-      mode={mode}
-      name={name}
-      preserveValue={preserveValue}
-      validators={resolvedValidators}>
-      {(field) => {
-        const resolvedError = getFieldError(field, errorProp);
-
-        return (
-          <>
-            {/* Form branch displays from `selectedValue` — keep it synced to
-                the live field value (late seeds / programmatic updates). */}
-            <FieldValueSync
-              value={field.state.value}
-              onSync={adoptFieldValue}
-            />
-            <FieldLayout
-              id={id}
-              label={label}
-              labelProps={labelProps}
-              error={resolvedError}
-              helperText={helperText}
-              required={required}
-              size={size}
-              knobProps={knobProps}
-              // See standalone branch — FieldLayout carries dimWhole.
-              disabled={disabled}>
-              <InputParts size={size ?? knobProps.sizeToken}>
-                {renderPopover(
-                  hasErrorValue(resolvedError),
-                  mergeFieldHandler(field, 'handleBlur', _onBlur),
-                  mergeFieldHandler(field, 'handleChange'),
-                )}
-              </InputParts>
-            </FieldLayout>
-          </>
-        );
-      }}
-    </Field>
+    <PickerFieldShell<MonthPickerValue | null>
+      bound={bound}
+      inputSize={size ?? knobProps.sizeToken}
+      renderSync={(value) => (
+        <FieldValueSync
+          value={value}
+          onSync={adoptFieldValue}
+        />
+      )}
+      renderControl={renderPopover}
+    />
   );
 };

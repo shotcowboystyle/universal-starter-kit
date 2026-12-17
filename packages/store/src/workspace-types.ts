@@ -1,35 +1,41 @@
 import type { Board, CreateTaskInput, Project, Task, TaskStatus } from './types';
 
 /**
- * Shared workspace state interface.
+ * Workspace state slices.
  *
  * The web app provides the full implementation (with API calls).
  * The mobile app can implement a subset or its own version
  * against the same interface contract.
  */
-export interface WorkspaceState {
-  // User state
+export interface UserSliceState {
   userId: string | null;
   userEmail: string | null;
   setUserInfo: (email: string, userId: string) => void;
+}
 
-  // Projects state
-  projects: Project[];
-  isLoadingProjects: boolean;
-  setProjects: (projects: Project[]) => void;
+export interface FilterSliceState {
+  filter: { status: string | null; search: string };
+  setFilter: (filter: Partial<FilterSliceState['filter']>) => void;
+}
 
-  // Boards state
+export interface ResetSliceState {
+  resetInBoards: () => void;
+}
+
+export interface BoardSliceState {
   currentBoardId: string | null;
   myBoards: Board[];
   teamBoards: Board[];
+  setCurrentBoardId: (boardId: string) => void;
+  addBoard: (title: string, description?: string) => Promise<string>;
+  updateBoard: (id: string, data: Partial<Board>) => Promise<void>;
+  removeBoard: (id: string, deleteFn: (id: string) => Promise<void>) => Promise<void>;
+}
 
-  // Filter state
-  filter: {
-    status: string | null;
-    search: string;
-  };
-
-  // Project actions
+export interface ProjectSliceState {
+  projects: Project[];
+  isLoadingProjects: boolean;
+  setProjects: (projects: Project[]) => void;
   fetchProjects: (boardId: string) => Promise<void>;
   fetchTasksByProject: (projectId: string) => Promise<Task[]>;
   addProject: (
@@ -50,8 +56,9 @@ export interface WorkspaceState {
     updateFn: (id: string, data: { title: string; description?: string }) => Promise<Project>,
   ) => Promise<void>;
   removeProject: (id: string, deleteFn: (id: string) => Promise<void>) => Promise<void>;
+}
 
-  // Task actions
+export interface TaskSliceState {
   addTask: (
     projectId: string,
     title: string,
@@ -78,16 +85,14 @@ export interface WorkspaceState {
     newProjectId: string,
     getTask: (taskId: string) => Promise<Task | undefined>,
   ) => Promise<void>;
-
-  // Board actions
-  setCurrentBoardId: (boardId: string) => void;
-  addBoard: (title: string, description?: string) => Promise<string>;
-  updateBoard: (id: string, data: Partial<Board>) => Promise<void>;
-  removeBoard: (id: string, deleteFn: (id: string) => Promise<void>) => Promise<void>;
-
-  // UI state
-  setFilter: (filter: Partial<WorkspaceState['filter']>) => void;
-  setMyBoards: (boards: Board[]) => void;
-  setTeamBoards: (boards: Board[]) => void;
-  resetInBoards: () => void;
 }
+
+export type WorkspaceState = UserSliceState &
+  FilterSliceState &
+  ResetSliceState &
+  BoardSliceState &
+  ProjectSliceState &
+  TaskSliceState & {
+    setMyBoards: (boards: Board[]) => void;
+    setTeamBoards: (boards: Board[]) => void;
+  };

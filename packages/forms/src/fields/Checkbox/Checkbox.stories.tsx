@@ -7,6 +7,8 @@ import { Checkbox as TamaguiCheckbox, Label, Paragraph, XStack, YStack } from 't
 
 import { Button } from '../../Button';
 import { Form } from '../../Form';
+import { ComparisonLayout } from '../comparison-layout';
+import { disabledFieldArgs, errorFieldArgs, fieldArgTypes } from '../field-story-fixtures';
 
 import { Checkbox, Checkboxes, CheckboxGroup } from './index';
 
@@ -15,14 +17,7 @@ const meta: Meta<typeof Checkbox> = {
   component: Checkbox,
   parameters: { status: { type: 'beta' } },
   argTypes: {
-    label: { control: 'text' },
-    helperText: { control: 'text' },
-    error: { control: 'text' },
-    required: { control: 'boolean' },
-    disabled: { control: 'boolean' },
-    readOnly: { control: 'boolean' },
-    skeleton: { control: 'boolean' },
-    compact: { control: 'boolean' },
+    ...fieldArgTypes,
     pointy: { control: 'boolean' },
     size: { control: 'select', options: ['$2', '$3', '$4'] },
     checked: { control: 'boolean' },
@@ -85,18 +80,11 @@ export const Basic: Story = {
 };
 
 export const Disabled: Story = {
-  args: {
-    label: 'Disabled Field',
-    disabled: true,
-  },
+  args: disabledFieldArgs,
 };
 
 export const WithError: Story = {
-  args: {
-    label: 'Field with Error',
-    error: 'This field is required',
-    required: true,
-  },
+  args: errorFieldArgs,
 };
 
 export const Pointy: Story = {
@@ -199,18 +187,9 @@ const ComparisonExample = () => {
   const [customChecked, setCustomChecked] = useState(false);
   const [tamaguiChecked, setTamaguiChecked] = useState<boolean>(false);
   return (
-    <XStack
-      gap="$6"
-      alignItems="flex-start"
-      padding="$4">
-      <YStack
-        gap="$3"
-        width={250}>
-        <Paragraph
-          size="$2"
-          color="$placeholderColor">
-          Custom Checkbox
-        </Paragraph>
+    <ComparisonLayout
+      customTitle="Custom Checkbox"
+      custom={
         <Checkbox
           label={TERMS_LABEL}
           defaultValue={customChecked}
@@ -220,16 +199,9 @@ const ComparisonExample = () => {
             action('custom.onCheckedChange')(val);
           }}
         />
-      </YStack>
-
-      <YStack
-        gap="$3"
-        width={250}>
-        <Paragraph
-          size="$2"
-          color="$placeholderColor">
-          Tamagui Checkbox
-        </Paragraph>
+      }
+      foreignTitle="Tamagui Checkbox"
+      foreign={
         <XStack
           gap="$2"
           alignItems="center">
@@ -246,8 +218,8 @@ const ComparisonExample = () => {
           </TamaguiCheckbox>
           <Label htmlFor="tamagui-cb">Accept terms</Label>
         </XStack>
-      </YStack>
-    </XStack>
+      }
+    />
   );
 };
 

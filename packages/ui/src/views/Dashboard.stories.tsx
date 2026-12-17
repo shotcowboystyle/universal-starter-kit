@@ -12,6 +12,7 @@ import { YStack } from 'tamagui';
 
 import { Dashboard, KPICard } from './Dashboard';
 import type { DashboardWidget } from './Dashboard';
+import { shortcutsListConfig } from './dashboard-story-fixtures';
 
 const iconSize = 16;
 
@@ -131,15 +132,7 @@ const widgets: DashboardWidget[] = [
     id: 'links',
     type: 'list',
     colSpan: 2,
-    listConfig: {
-      id: 'links',
-      title: 'Shortcuts',
-      items: [
-        { id: 'open', label: 'Open quotations', meta: '12', onClick: action('list:open') },
-        { id: 'overdue', label: 'Overdue invoices', meta: '4', onClick: action('list:overdue') },
-        { id: 'draft', label: 'Draft orders', meta: '9', onClick: action('list:draft') },
-      ],
-    },
+    listConfig: shortcutsListConfig,
   },
   {
     id: 'mix',

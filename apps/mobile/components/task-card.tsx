@@ -2,15 +2,16 @@ import type { Task } from '@repo/store';
 import { TaskStatus } from '@repo/store';
 import { Text, View, useTheme } from '@tamagui/core';
 import { format } from 'date-fns';
-import { ImpactFeedbackStyle, NotificationFeedbackType, impactAsync, notificationAsync } from 'expo-haptics';
+import { ImpactFeedbackStyle, impactAsync } from 'expo-haptics';
 import { Link, router } from 'expo-router';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable } from 'react-native';
+import { Pressable } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { useConfirmDeleteTask } from '@/hooks/use-confirm-delete-task';
 import { useUpdateTask, useDeleteTask } from '@/hooks/use-tasks';
 
 interface TaskCardProps {
@@ -67,6 +68,7 @@ export const TaskCard = ({ task, onMoveToProject }: TaskCardProps) => {
   const theme = useTheme();
   const updateTaskMutation = useUpdateTask();
   const deleteTaskMutation = useDeleteTask();
+  const confirmDeleteTask = useConfirmDeleteTask();
   const translateX = useSharedValue(0);
   const context = useSharedValue(0);
 
@@ -85,22 +87,10 @@ export const TaskCard = ({ task, onMoveToProject }: TaskCardProps) => {
   }, [onMoveToProject]);
 
   const handleDelete = useCallback(() => {
-    Alert.alert(
-      t('kanban.task.confirmDeleteTitle', { title: task.title }) || 'Delete Task',
-      t('kanban.task.confirmDeleteDescription', { title: task.title }) || 'Are you sure you want to delete this task?',
-      [
-        { text: t('common.cancel') || 'Cancel', style: 'cancel' },
-        {
-          text: t('common.delete') || 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            void notificationAsync(NotificationFeedbackType.Success);
-            deleteTaskMutation.mutate(task._id);
-          },
-        },
-      ],
-    );
-  }, [t, task.title, task._id, deleteTaskMutation]);
+    confirmDeleteTask(task.title, () => {
+      deleteTaskMutation.mutate(task._id);
+    });
+  }, [confirmDeleteTask, task.title, task._id, deleteTaskMutation]);
 
   // oxlint-disable-next-line react/capitalized-calls -- Gesture.Pan() is the RNGH builder, not a component
   const pan = Gesture.Pan()

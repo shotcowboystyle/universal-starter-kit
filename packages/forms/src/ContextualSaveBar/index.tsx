@@ -4,20 +4,16 @@ import { useSelector } from '@tanstack/react-store';
 import { useCallback, useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
 import { AnimatePresence, Text, XStack, isWeb } from 'tamagui';
 
-// oxlint-disable-next-line import/no-cycle -- Form renders the save bar, so any forms import that reaches Form closes the loop; splitting the context out would move exported modules
 import { Button } from '../Button';
 import { collectFormFieldErrors } from '../ErrorSummary';
-// oxlint-disable-next-line import/no-cycle -- Form renders the save bar, so any forms import that reaches Form closes the loop; splitting the context out would move exported modules
-import { useFormContext } from '../Form';
+import { useFormContext } from '../Form/form-context';
 import { getFormSubmission } from '../Form/submission-controller';
 import { formCommonColors } from '../shared/color-ramps';
 import { t } from '../shared/t';
-// oxlint-disable-next-line import/no-cycle -- Form renders the save bar, so any forms import that reaches Form closes the loop; splitting the context out would move exported modules
 import { getElevationWrapperProps } from '../shared/utils';
 import { zIndex } from '../shared/z-index';
 import { Spinner } from '../Spinner';
 
-// oxlint-disable-next-line import/no-cycle -- Form renders the save bar, so any forms import that reaches Form closes the loop; splitting the context out would move exported modules
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 import { useUnsavedChangesGuard } from './use-unsaved-changes-guard';
 import type { UseNavigationBlocker } from './use-unsaved-changes-guard';

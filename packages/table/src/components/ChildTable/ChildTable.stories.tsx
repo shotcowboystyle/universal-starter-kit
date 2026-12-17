@@ -13,6 +13,7 @@ import { fn } from 'storybook/test';
 import { Text, View, YStack } from 'tamagui';
 
 import type { DataTableColumn, DataTableData } from '../../types';
+import { FormValueReadout } from '../story-fixtures/FormValueReadout';
 
 import { ChildTable } from './index';
 
@@ -157,13 +158,7 @@ const InsideFormStory = () => {
         required
         helperText="Rows bind through the form field; validators surface in the error slot."
       />
-      <Text
-        testID="form-value"
-        fontSize="$2"
-        color="$color10"
-        fontFamily="$mono">
-        form.lineItems: {JSON.stringify(form.state.values.lineItems?.map((row) => row.item))}
-      </Text>
+      <FormValueReadout items={form.state.values.lineItems?.map((row) => row.item)} />
     </YStack>
   );
 };

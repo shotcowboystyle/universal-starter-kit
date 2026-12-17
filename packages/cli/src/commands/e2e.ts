@@ -118,7 +118,7 @@ export const discoverE2EApp = async (projectRoot: string): Promise<string | null
   return index === -1 ? null : names[index];
 };
 
-export const detectServices = async (projectRoot: string): Promise<string[]> => {
+const detectServices = async (projectRoot: string): Promise<string[]> => {
   // Always include base infrastructure
   const services: string[] = ['mailpit'];
 
@@ -201,7 +201,7 @@ const buildServiceConfig = (service: string, portOffset: number): ServiceSpec | 
   }
 };
 
-export const generateCompose = (services: string[], portOffset: number, _projectRoot: string): string => {
+const generateCompose = (services: string[], portOffset: number, _projectRoot: string): string => {
   const specs = services.flatMap((name) => {
     const spec = buildServiceConfig(name, portOffset);
     return spec ? [{ name, spec }] : [];

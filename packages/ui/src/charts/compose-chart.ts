@@ -5,9 +5,10 @@
 
 import type { ChartPalette } from '@repo/theme';
 
+import { describeDatum } from './accessibility';
 import { AXIS_LABEL_GAP, AXIS_TICK_LENGTH } from './Axis';
-import { approximateTextWidth } from './math';
-import type { ChartDatum, ChartSize, PlotArea } from './types';
+import { approximateTextWidth, createLinearScale, getLinearTicks } from './math';
+import type { ChartDatum, ChartDatumEvents, ChartSize, PlotArea } from './types';
 
 export interface CartesianPlotInput {
   showXAxis: boolean;
@@ -92,4 +93,51 @@ export const thinCategories = (labels: string[], plotWidth: number, fontSize: nu
   }
   const stride = Math.ceil(labels.length / capacity);
   return labels.filter((_, index) => index % stride === 0);
+};
+
+export interface ResolveCartesianPlotInput {
+  size: ChartSize;
+  /** Value domain of the y axis. */
+  domain: [number, number];
+  /** `false` keeps an explicit domain literal; leave undefined to nice an auto domain. */
+  nice?: boolean;
+  /** y tick count hint. */
+  yTicks: number;
+  showXAxis: boolean;
+  showYAxis: boolean;
+  format: (value: number) => string;
+  fontSize: number;
+  /** Number of data points; an empty chart has no plot. */
+  count: number;
+}
+
+/**
+ * The plot rectangle for a Bar/Line chart, or null when the surface is too
+ * small (or the data empty) to draw. Ticks come from the domain alone, so the
+ * margin scale needs no meaningful range yet — the plot rectangle depends on
+ * label widths.
+ */
+export const resolveCartesianPlot = (input: ResolveCartesianPlotInput): PlotArea | null => {
+  const { size, domain, nice, yTicks, showXAxis, showYAxis, format, fontSize, count } = input;
+  const marginScale = createLinearScale({ domain, range: [0, 1], nice });
+  const tickValues = getLinearTicks(marginScale, yTicks);
+  const plot = computeCartesianPlot(size, {
+    showXAxis,
+    showYAxis,
+    yTickLabels: tickValues.map((value) => format(value)),
+    fontSize,
+  });
+  return plot.width <= 0 || plot.height <= 0 || count === 0 ? null : plot;
+};
+
+/** Datum event props for a series: the callbacks plus an aria label only when the series is interactive. */
+export const datumEventProps = (events: ChartDatumEvents, valueFormatter: ((value: number) => string) | undefined) => {
+  const { onDatumPress, onDatumHoverIn, onDatumHoverOut } = events;
+  const interactive = onDatumPress !== undefined || onDatumHoverIn !== undefined || onDatumHoverOut !== undefined;
+  return {
+    onDatumPress,
+    onDatumHoverIn,
+    onDatumHoverOut,
+    datumLabel: interactive ? (datum: ChartDatum) => describeDatum({ datum, formatValue: valueFormatter }) : undefined,
+  };
 };

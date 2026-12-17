@@ -1,8 +1,5 @@
+import { BOARD_KEYS, PROJECT_KEYS, TASK_KEYS } from '@repo/store';
 import { describe, it, expect } from 'vitest';
-
-import { BOARD_KEYS } from '@/hooks/use-boards';
-import { PROJECT_KEYS } from '@/hooks/use-projects';
-import { TASK_KEYS } from '@/hooks/use-tasks';
 
 describe('hook keys', () => {
   it('should generate correct BOARD_KEYS', () => {

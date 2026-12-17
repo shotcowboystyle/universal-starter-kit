@@ -24,6 +24,8 @@ export interface TextPropertyAudit {
   offScale: boolean;
 }
 
+type CornerProp = 'borderTopLeftRadius' | 'borderTopRightRadius' | 'borderBottomRightRadius' | 'borderBottomLeftRadius';
+
 export interface ElementAudit {
   /** Human-readable element descriptor */
   label: string;
@@ -166,6 +168,14 @@ export const runConstraintAudit = (rootSelector?: string): AuditReport => {
   // oxlint-disable-next-line unicorn/consistent-function-scoping -- page.evaluate serializes this function alone, so every helper must live inside it
   const dataOf = (el: Element): DOMStringMap =>
     el instanceof HTMLElement || el instanceof SVGElement ? el.dataset : {};
+
+  /** The shorthand `borderRadius` reports the top-left corner, off-scale when any corner is. */
+  const rollUpCornerRadius = (entry: ElementAudit, corners: readonly CornerProp[]) => {
+    const topLeft = entry.borderTopLeftRadius;
+    if (topLeft !== undefined) {
+      entry.borderRadius = { ...topLeft, offScale: corners.some((prop) => entry[prop]?.offScale) };
+    }
+  };
 
   // ── Inline token definitions (must be self-contained for page.evaluate) ──
 
@@ -724,10 +734,7 @@ export const runConstraintAudit = (rootSelector?: string): AuditReport => {
           );
         }
       }
-      const topLeft = entry.borderTopLeftRadius;
-      if (topLeft !== undefined) {
-        entry.borderRadius = { ...topLeft, offScale: corners.some((prop) => entry[prop]?.offScale) };
-      }
+      rollUpCornerRadius(entry, corners);
       hasAnyProp = true;
     } else if (binaryPart) {
       // Square, or a pill/circle of the part's own shorter edge,
@@ -751,10 +758,7 @@ export const runConstraintAudit = (rootSelector?: string): AuditReport => {
             entry.violations.push(`${prop}: ${raw} is neither 0 nor BINARY h/2 (${half}px)`);
           }
         }
-        const topLeft = entry.borderTopLeftRadius;
-        if (topLeft !== undefined) {
-          entry.borderRadius = { ...topLeft, offScale: corners.some((prop) => entry[prop]?.offScale) };
-        }
+        rollUpCornerRadius(entry, corners);
         hasAnyProp = true;
       }
     } else if (!isPercentageBorderRadius(el)) {

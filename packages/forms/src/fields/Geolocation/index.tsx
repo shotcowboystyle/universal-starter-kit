@@ -9,10 +9,11 @@ import {
 import type { KnobProps } from '@repo/theme';
 import type { ComponentProps, KeyboardEvent, ReactNode, RefObject } from 'react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import type { LabelProps, SizeTokens, TamaguiElement } from 'tamagui';
+import type { SizeTokens, TamaguiElement } from 'tamagui';
 import { ScrollView, Spinner, Text, View, XStack, YStack, isWeb } from 'tamagui';
 
 import { AdaptivePopup } from '../../AdaptivePopup';
+import type { StringFieldProps } from '../../BoundFieldLayout';
 import { Button } from '../../Button';
 import { Field, FieldLayout } from '../../FieldLayout';
 import { FloatingPanel, useViewportGtSm } from '../../FloatingPanel';
@@ -33,7 +34,6 @@ import {
 } from '../../shared/utils';
 import { zIndex } from '../../shared/z-index';
 import { Skeleton } from '../../Skeleton';
-import type { AnyFormApi } from '../../types';
 
 import { detectGeoFormat, formatGeoValue, parseGeoValue } from './geo-value';
 import type { GeocodeFn, GeocodeResult, Geocoder, ReverseGeocodeFn } from './geocoder';
@@ -1002,24 +1002,9 @@ const GeoMapSurface = ({
   );
 };
 
-export interface GeolocationProps {
-  name?: string;
-  form?: AnyFormApi;
-  validators?: Parameters<typeof useResolvedValidators>[1];
-  label?: ReactNode;
-  labelProps?: Omit<LabelProps, 'htmlFor' | 'ref'>;
-  helperText?: string;
-  error?: string | boolean;
-  required?: boolean;
-  size?: SizeTokens;
-  id?: string;
+export interface GeolocationProps extends StringFieldProps {
   /** JSON string: compact lat/lng or a GeoJSON FeatureCollection. */
   value?: string;
-  defaultValue?: string;
-  onChange?: (value: string) => void;
-  onBlur?: AnyHandler;
-  disabled?: boolean;
-  readOnly?: boolean;
   /**
    * Icon for the locate button. Optional — bare use falls back to the package
    * navigation-arrow glyph (Phosphor, the house icon set) so the locate

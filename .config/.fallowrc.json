@@ -21,6 +21,10 @@
         // Native modules autolinked by Expo, driven by app.json (`splash`, `userInterfaceStyle`), never imported.
         "ignoreDependencies": ["expo-splash-screen", "expo-system-ui"]
       },
+      "packages/table-primitives": {
+        // Storybook framework, resolved by name from the shared @repo/storybook/main config.
+        "ignoreDependencies": ["@storybook/react-native-web-vite"]
+      },
       "apps/api": {
         // Referenced by nest-cli.json (`collection`) and the `nest` binary, not imported.
         "ignoreDependencies": ["@nestjs/schematics", "@nestjs/cli"]

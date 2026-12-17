@@ -44,6 +44,7 @@
 import { Preset } from '@repo/theme';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useCallback, useState } from 'react';
+import type { ReactNode } from 'react';
 import { SizableText, XStack, YStack } from 'tamagui';
 
 import type { GraphEventWire } from '../dom/wire';
@@ -91,6 +92,58 @@ const Chrome = () => {
   );
 };
 
+interface LassoFrameProps {
+  mode: GraphInteractionMode;
+  onModeChange: (mode: GraphInteractionMode) => void;
+  /** The one-line readout beside the toolbar. */
+  readout: string;
+  onGraphEvent: (event: GraphEventWire) => void;
+  /** Arms the in-canvas long press (task 6.4), one serializable boolean. */
+  longPressLasso?: boolean;
+  /** Extra rows between the toolbar row and the canvas. */
+  children?: ReactNode;
+}
+
+/** The toolbar row, the notes under it, and the canvas the two stories share. */
+const LassoFrame = ({ mode, onModeChange, readout, onGraphEvent, longPressLasso, children }: LassoFrameProps) => (
+  <YStack
+    width="100%"
+    height={hasDomRealm ? 560 : undefined}
+    flex={hasDomRealm ? undefined : 1}
+    minHeight={0}
+    padding="$3"
+    gap="$3">
+    <XStack
+      alignItems="center"
+      gap="$3"
+      flexWrap="wrap">
+      <GraphToolbar
+        mode={mode}
+        onModeChange={onModeChange}
+      />
+      <SizableText
+        fontFamily="$mono"
+        size="$2">
+        {readout}
+      </SizableText>
+    </XStack>
+    {children}
+    <YStack
+      flex={1}
+      minHeight={0}>
+      <NodeGraph
+        schema={schema}
+        defaultDocument={demoDocumentLarge(12)}
+        interactionMode={mode}
+        coarsePointer
+        longPressLasso={longPressLasso}
+        onGraphEvent={onGraphEvent}>
+        <Chrome />
+      </NodeGraph>
+    </YStack>
+  </YStack>
+);
+
 const ToolbarModeStory = () => {
   const [mode, setMode] = useState<GraphInteractionMode>('pan');
   const [selected, setSelected] = useState<readonly NodeId[]>([]);
@@ -102,42 +155,14 @@ const ToolbarModeStory = () => {
   }, []);
 
   return (
-    <YStack
-      width="100%"
-      height={hasDomRealm ? 560 : undefined}
-      flex={hasDomRealm ? undefined : 1}
-      minHeight={0}
-      padding="$3"
-      gap="$3">
-      <XStack
-        alignItems="center"
-        gap="$3"
-        flexWrap="wrap">
-        <GraphToolbar
-          mode={mode}
-          onModeChange={setMode}
-        />
-        <SizableText
-          fontFamily="$mono"
-          size="$2">
-          {`mode: ${mode} · panOnDrag: ${String(mode !== 'select')} · selected: ${
-            selected.length ? selected.join(', ') : 'none'
-          }`}
-        </SizableText>
-      </XStack>
-      <YStack
-        flex={1}
-        minHeight={0}>
-        <NodeGraph
-          schema={schema}
-          defaultDocument={demoDocumentLarge(12)}
-          interactionMode={mode}
-          coarsePointer
-          onGraphEvent={onGraphEvent}>
-          <Chrome />
-        </NodeGraph>
-      </YStack>
-    </YStack>
+    <LassoFrame
+      mode={mode}
+      onModeChange={setMode}
+      readout={`mode: ${mode} · panOnDrag: ${String(mode !== 'select')} · selected: ${
+        selected.length ? selected.join(', ') : 'none'
+      }`}
+      onGraphEvent={onGraphEvent}
+    />
   );
 };
 
@@ -185,27 +210,12 @@ const LongPressStory = () => {
   }, []);
 
   return (
-    <YStack
-      width="100%"
-      height={hasDomRealm ? 560 : undefined}
-      flex={hasDomRealm ? undefined : 1}
-      minHeight={0}
-      padding="$3"
-      gap="$3">
-      <XStack
-        alignItems="center"
-        gap="$3"
-        flexWrap="wrap">
-        <GraphToolbar
-          mode={mode}
-          onModeChange={setMode}
-        />
-        <SizableText
-          fontFamily="$mono"
-          size="$2">
-          {`armed: ${String(armed)} · arms: ${arms} · cancels: ${cancels} · haptics: ${haptics}`}
-        </SizableText>
-      </XStack>
+    <LassoFrame
+      mode={mode}
+      onModeChange={setMode}
+      readout={`armed: ${String(armed)} · arms: ${arms} · cancels: ${cancels} · haptics: ${haptics}`}
+      onGraphEvent={onGraphEvent}
+      longPressLasso>
       <SizableText
         fontFamily="$mono"
         size="$2"
@@ -219,22 +229,7 @@ const LongPressStory = () => {
           ? "Hold for 350 ms without moving more than 10 px, then drag. The interceptor takes the move stream away from d3-zoom inside the canvas's own realm, so the marquee draws and the graph underneath does not pan. A second finger cancels: a pinch is not a lasso."
           : 'Hold briefly, then drag to select. A second finger cancels the selection gesture.'}
       </SizableText>
-      <YStack
-        flex={1}
-        minHeight={0}>
-        <NodeGraph
-          schema={schema}
-          defaultDocument={demoDocumentLarge(12)}
-          interactionMode={mode}
-          coarsePointer
-          // The whole of task 6.4, as one serializable boolean. It used to be a
-          // hook the story called against a ref in the wrong realm.
-          longPressLasso
-          onGraphEvent={onGraphEvent}>
-          <Chrome />
-        </NodeGraph>
-      </YStack>
-    </YStack>
+    </LassoFrame>
   );
 };
 

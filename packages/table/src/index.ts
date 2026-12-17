@@ -14,14 +14,11 @@ export type {
   DataTableData,
   DataTableField,
   DataTableFieldProps,
-  DataTableFiltersProps,
   DataTableInfiniteState,
   DataTableLayout,
   DataTablePageLoader,
-  DataTablePaginationProps,
   DataTableProps,
   DataTableState,
-  DataTableToolbarProps,
   FacetedFilterOption,
   FilterableField,
   FilterOperator,
@@ -85,8 +82,8 @@ export { SimpleTable } from './components/SimpleTable';
 export type { SimpleTableProps, SimpleTableColumn } from './components/SimpleTable';
 
 // Export sub-components (for standalone usage)
-export { DataTableToolbar } from './components/DataTableToolbar';
-export { DataTableFilters } from './components/DataTableFilters';
+export { DataTableToolbar, type DataTableToolbarProps } from './components/DataTableToolbar';
+export { DataTableFilters, type DataTableFiltersProps } from './components/DataTableFilters';
 export { DataTableFilterButton } from './components/DataTableFilterButton';
 export { DataTableFilterChips } from './components/DataTableFilterChips';
 export {
@@ -97,7 +94,7 @@ export {
   type DataTableFacetSelection,
 } from './components/DataTableFacetMenu';
 export { FilterOperatorValueEditor, type FilterOperatorValueEditorProps } from './components/FilterOperatorValueEditor';
-export { DataTablePagination } from './components/DataTablePagination';
+export { DataTablePagination, type DataTablePaginationProps } from './components/DataTablePagination';
 export { DataTableViewOptions } from './components/DataTableViewOptions';
 export { DataTableBulkActions } from './components/DataTableBulkActions';
 export type { BulkAction, SelectAllScope } from './types';

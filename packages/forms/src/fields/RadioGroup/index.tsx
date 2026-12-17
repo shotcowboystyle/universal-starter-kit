@@ -11,14 +11,9 @@ import { getSize } from '@tamagui/get-token';
 import type { ComponentProps, ReactNode } from 'react';
 import { useCallback, useRef, useState } from 'react';
 import { Label, RadioGroup as TamaguiRadioGroup, View, XStack, YStack, getVariableValue, isWeb, styled } from 'tamagui';
-import type {
-  FontSizeTokens,
-  LabelProps,
-  SizeTokens,
-  TamaguiElement,
-  RadioGroupProps as TamaguiRadioGroupProps,
-} from 'tamagui';
+import type { FontSizeTokens, SizeTokens, TamaguiElement, RadioGroupProps as TamaguiRadioGroupProps } from 'tamagui';
 
+import type { BaseFieldProps } from '../../BoundFieldLayout';
 import { Field, FieldLayout } from '../../FieldLayout';
 import { formControlColors, formSelectedColors } from '../../shared/color-ramps';
 import { choiceItemA11y, composeA11yName } from '../../shared/native-a-11y';
@@ -31,7 +26,6 @@ import {
   useResolvedValidators,
 } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
-import type { AnyFormApi } from '../../types';
 import {
   CheckboxCardContent,
   CheckboxCardDescription,
@@ -170,19 +164,7 @@ export interface RadioGroupOption {
   accessibilityHint?: string;
 }
 
-export interface RadioGroupProps {
-  name?: string;
-  form?: AnyFormApi;
-  validators?: Parameters<typeof useResolvedValidators>[1];
-  label?: ReactNode;
-  labelProps?: Omit<LabelProps, 'htmlFor' | 'ref'>;
-  helperText?: string;
-  error?: string | boolean;
-  required?: boolean;
-  disabled?: boolean;
-  readOnly?: boolean;
-  size?: SizeTokens;
-  id?: string;
+export interface RadioGroupProps extends BaseFieldProps {
   value?: string;
   defaultValue?: string;
   /**

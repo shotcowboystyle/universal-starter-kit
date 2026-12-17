@@ -6,25 +6,14 @@
  */
 
 import { Button } from '@repo/forms';
-import { useCallback, useState } from 'react';
-import { Modal, Pressable, StyleSheet } from 'react-native';
-import { Input, Text, XStack, YStack } from 'tamagui';
 
 import { t } from '../shared/t';
 import type { RichEditorRef } from '../types';
 
 import { ImageIcon } from './icons';
 import { ToolbarButton } from './ToolbarButton';
-
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sheet: {},
-});
+import { UrlDialogModal } from './UrlDialogModal.native';
+import { useImageInsert } from './use-image-insert';
 
 export interface ImageDialogProps {
   /** Reference to the editor */
@@ -34,17 +23,7 @@ export interface ImageDialogProps {
 }
 
 export const ImageDialog = ({ editorRef, disabled }: ImageDialogProps) => {
-  const [open, setOpen] = useState(false);
-  const [imageUrl, setImageUrl] = useState('');
-
-  const handleInsert = useCallback(() => {
-    const trimmed = imageUrl.trim();
-    if (trimmed) {
-      editorRef.current?.executeCommand('image', { src: trimmed });
-      setImageUrl('');
-      setOpen(false);
-    }
-  }, [imageUrl, editorRef]);
+  const { open, setOpen, imageUrl, setImageUrl, handleInsert } = useImageInsert(editorRef);
 
   return (
     <>
@@ -56,64 +35,25 @@ export const ImageDialog = ({ editorRef, disabled }: ImageDialogProps) => {
         aria-label={t('Insert Image')}>
         <ImageIcon />
       </ToolbarButton>
-      <Modal
-        visible={open}
-        transparent
-        animationType="fade"
-        onRequestClose={() => {
+      <UrlDialogModal
+        open={open}
+        onClose={() => {
           setOpen(false);
-        }}>
-        <Pressable
-          style={styles.backdrop}
-          onPress={() => {
-            setOpen(false);
-          }}>
-          <Pressable
-            style={styles.sheet}
-            onPress={(e) => {
-              e.stopPropagation();
-            }}>
-            <YStack
-              backgroundColor="$background"
-              borderRadius="$4"
-              padding="$4"
-              gap="$3"
-              minWidth={280}>
-              <Text fontWeight="600">{t('Insert Image')}</Text>
-              <Input
-                size="$3"
-                placeholder="https://example.com/image.jpg"
-                value={imageUrl}
-                onChangeText={setImageUrl}
-                onSubmitEditing={handleInsert}
-                autoFocus
-                autoCapitalize="none"
-                keyboardType="url"
-              />
-              <XStack
-                gap="$2"
-                justifyContent="flex-end">
-                <Button
-                  size="$2"
-                  onPress={() => {
-                    setOpen(false);
-                  }}
-                  aria-label={t('Cancel')}>
-                  {t('Cancel')}
-                </Button>
-                <Button
-                  size="$2"
-                  theme="active"
-                  onPress={handleInsert}
-                  disabled={!imageUrl.trim()}
-                  aria-label={t('Insert image')}>
-                  {t('Insert')}
-                </Button>
-              </XStack>
-            </YStack>
-          </Pressable>
-        </Pressable>
-      </Modal>
+        }}
+        title={t('Insert Image')}
+        placeholder="https://example.com/image.jpg"
+        value={imageUrl}
+        onChangeText={setImageUrl}
+        onSubmit={handleInsert}>
+        <Button
+          size="$2"
+          theme="active"
+          onPress={handleInsert}
+          disabled={!imageUrl.trim()}
+          aria-label={t('Insert image')}>
+          {t('Insert')}
+        </Button>
+      </UrlDialogModal>
     </>
   );
 };

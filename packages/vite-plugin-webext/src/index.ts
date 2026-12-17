@@ -282,6 +282,18 @@ const baseOptimizeDeps = (): UserConfig['optimizeDeps'] => ({
   },
 });
 
+/**
+ * Both vite-integration peers load lazily at factory-call time so a consumer
+ * following the peer contract sees a named error, not a module-scope crash.
+ */
+const loadViteIntegrationPeers = async () => {
+  const [{ default: react, reactCompilerPreset }, { tamaguiPlugin }] = await Promise.all([
+    importPeer(async () => await import('@vitejs/plugin-react'), '@vitejs/plugin-react'),
+    importPeer(async () => await import('@tamagui/vite-plugin'), '@tamagui/vite-plugin'),
+  ]);
+  return { react, reactCompilerPreset, tamaguiPlugin };
+};
+
 /** Discover view names — every directory under <targetDir>/views with an
  *  index.html becomes an extension page (popup, options, sidepanel, …). */
 export const listWebextViews = (targetDir: string): string[] => {
@@ -300,12 +312,7 @@ export const listWebextViews = (targetDir: string): string[] => {
 /** The extension pages build (popup/options/sidepanel/devtools…). */
 export const createWebextViewsConfig = async (options: WebextTargetOptions): Promise<UserConfig> => {
   const { workspaceRoot, workspaceRootInferred, isDev, port } = resolveDefaults(options);
-  // Both vite-integration peers load lazily at factory-call time so a consumer
-  // following the peer contract sees a named error, not a module-scope crash.
-  const [{ default: react, reactCompilerPreset }, { tamaguiPlugin }] = await Promise.all([
-    importPeer(async () => await import('@vitejs/plugin-react'), '@vitejs/plugin-react'),
-    importPeer(async () => await import('@tamagui/vite-plugin'), '@tamagui/vite-plugin'),
-  ]);
+  const { react, reactCompilerPreset, tamaguiPlugin } = await loadViteIntegrationPeers();
   const views = listWebextViews(options.targetDir);
   return {
     root: options.targetDir,
@@ -398,10 +405,7 @@ export const createWebextBackgroundConfig = (options: WebextTargetOptions): User
  *  Tamagui CSS extracted separately (webext.css web-accessible resource). */
 export const createWebextContentConfig = async (options: WebextTargetOptions): Promise<UserConfig> => {
   const { workspaceRoot, workspaceRootInferred, isDev } = resolveDefaults(options);
-  const [{ default: react, reactCompilerPreset }, { tamaguiPlugin }] = await Promise.all([
-    importPeer(async () => await import('@vitejs/plugin-react'), '@vitejs/plugin-react'),
-    importPeer(async () => await import('@tamagui/vite-plugin'), '@tamagui/vite-plugin'),
-  ]);
+  const { react, reactCompilerPreset, tamaguiPlugin } = await loadViteIntegrationPeers();
   return {
     root: options.targetDir,
     plugins: [

@@ -65,7 +65,7 @@
   "scripts": {
     "bench": "node scripts/bench.mjs",
     "build": "node scripts/build-layout-worker.mjs --check && rm -rf dist types 2>/dev/null && tamagui-build --ts-project ./tsconfig.build.json --exclude '\\.spec\\.|\\.test\\.|\\.stories\\.|\\.native\\.|dom/NodeGraphDom|dom/node-graph-dom|diagnostics/deliberate-break'",
-    "test": "vitest run --coverage --coverage.provider=v8 --coverage.reporter=text --coverage.reporter=lcov",
+    "test": "vitest run --coverage --coverage.provider=v8 --coverage.reporter=text --coverage.reporter=lcov --coverage.reporter=json",
     "typecheck": "tsgo --noEmit"
   },
   "dependencies": {

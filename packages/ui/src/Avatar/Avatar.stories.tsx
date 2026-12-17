@@ -3,6 +3,26 @@ import { SizableText, XStack, YStack } from 'tamagui';
 
 import { Avatar } from './index';
 
+/** A person group (overlapping circles) beside an org group (square, spaced). */
+const AvatarGroups = () => (
+  <>
+    <Avatar.Group>
+      <Avatar name="Ada Lovelace" />
+      <Avatar name="Grace Hopper" />
+      <Avatar name="Alan Turing" />
+      <Avatar name="Katherine Johnson" />
+      <Avatar name="Linus Torvalds" />
+    </Avatar.Group>
+    <Avatar.Group
+      circular={false}
+      overlap={false}>
+      <Avatar name="Core Team" />
+      <Avatar name="Ops Bot" />
+      <Avatar name="Docs Org" />
+    </Avatar.Group>
+  </>
+);
+
 const meta: Meta<typeof Avatar> = {
   title: 'Components/Avatar',
   component: Avatar,
@@ -112,20 +132,7 @@ export const Default: Story = {
       <XStack
         gap="$4"
         alignItems="center">
-        <Avatar.Group>
-          <Avatar name="Ada Lovelace" />
-          <Avatar name="Grace Hopper" />
-          <Avatar name="Alan Turing" />
-          <Avatar name="Katherine Johnson" />
-          <Avatar name="Linus Torvalds" />
-        </Avatar.Group>
-        <Avatar.Group
-          circular={false}
-          overlap={false}>
-          <Avatar name="Core Team" />
-          <Avatar name="Ops Bot" />
-          <Avatar name="Docs Org" />
-        </Avatar.Group>
+        <AvatarGroups />
       </XStack>
     </YStack>
   ),
@@ -229,20 +236,7 @@ export const Nested: Story = {
 export const Group: Story = {
   render: () => (
     <YStack gap="$4">
-      <Avatar.Group>
-        <Avatar name="Ada Lovelace" />
-        <Avatar name="Grace Hopper" />
-        <Avatar name="Alan Turing" />
-        <Avatar name="Katherine Johnson" />
-        <Avatar name="Linus Torvalds" />
-      </Avatar.Group>
-      <Avatar.Group
-        circular={false}
-        overlap={false}>
-        <Avatar name="Core Team" />
-        <Avatar name="Ops Bot" />
-        <Avatar name="Docs Org" />
-      </Avatar.Group>
+      <AvatarGroups />
     </YStack>
   ),
 };

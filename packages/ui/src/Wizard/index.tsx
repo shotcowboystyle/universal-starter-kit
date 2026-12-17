@@ -472,7 +472,8 @@ const WizardRoot = ({
     }
   }, []);
 
-  const handleNext = useCallback(async () => {
+  /** Validates the current step, publishes its errors and moves focus to the first; true when the step is valid. */
+  const validateCurrentStep = useCallback(async (): Promise<boolean> => {
     const errors = await runStepValidation(current);
     setStepErrors(errors);
     if (errors.length > 0) {
@@ -481,6 +482,13 @@ const WizardRoot = ({
           focusFirstStepError(errors, current);
         }, 0);
       }
+      return false;
+    }
+    return true;
+  }, [current, focusFirstStepError, runStepValidation]);
+
+  const handleNext = useCallback(async () => {
+    if (!(await validateCurrentStep())) {
       return;
     }
     const target = returnToRef.current;
@@ -490,24 +498,17 @@ const WizardRoot = ({
       return;
     }
     setCurrent(Math.min(current + 1, lastIndex));
-  }, [current, focusFirstStepError, lastIndex, runStepValidation, setCurrent]);
+  }, [current, lastIndex, setCurrent, validateCurrentStep]);
 
   const handleComplete = useCallback(async () => {
-    const errors = await runStepValidation(current);
-    setStepErrors(errors);
-    if (errors.length > 0) {
-      if (isWeb && typeof window !== 'undefined') {
-        window.setTimeout(() => {
-          focusFirstStepError(errors, current);
-        }, 0);
-      }
+    if (!(await validateCurrentStep())) {
       return;
     }
     if (!onComplete) {
       return;
     }
     await withFlag(setCompleting, onComplete);
-  }, [current, focusFirstStepError, onComplete, runStepValidation]);
+  }, [onComplete, validateCurrentStep]);
 
   const handleBack = useCallback(() => {
     setCurrent(Math.max(0, current - 1));

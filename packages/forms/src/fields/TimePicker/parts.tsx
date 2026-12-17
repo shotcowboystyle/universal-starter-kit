@@ -68,14 +68,7 @@ export const formatTimeDisplay = (value: string, format: TimeFormat, showSeconds
   return `${displayH}:${String(m).padStart(2, '0')}${secSuffix} ${period}`;
 };
 
-// oxlint-disable-next-line react-doctor/only-export-components -- time helpers are co-located with the picker parts by design; consumers import both from './parts'
-export const to24Hour = (displayH: number, period: 'AM' | 'PM'): number => {
-  const wrapped = ((displayH - 1) % 12) + 1;
-  if (period === 'AM') {
-    return wrapped === 12 ? 0 : wrapped;
-  }
-  return wrapped === 12 ? 12 : wrapped + 12;
-};
+export { to24Hour } from '../../shared/to-24-hour';
 
 export const TimePanel = ({
   value,

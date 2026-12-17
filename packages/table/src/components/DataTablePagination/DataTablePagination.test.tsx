@@ -1,6 +1,6 @@
 import { renderWithProviders } from '@repo/test-utils';
 import { fireEvent, screen } from '@testing-library/react';
-import { createElement, forwardRef, useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { XStack as TamaguiXStack, useMedia as tamaguiUseMedia } from 'tamagui';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -16,6 +16,8 @@ import { DataTablePagination } from './index';
 // components/Debug and markdown/mdx specs).
 // oxlint-disable-next-line vitest/prefer-import-in-mock -- the factory swaps XStack for a layout-reporting forwardRef wrapper whose type differs from the module's
 vi.mock('tamagui', async (importOriginal) => {
+  // vi.mock is hoisted above the spec's imports, so React is loaded here rather than from the import list.
+  const { createElement, forwardRef, useEffect } = await import('react');
   const actual = await importOriginal<{ XStack: typeof TamaguiXStack; useMedia: typeof tamaguiUseMedia }>();
   return {
     ...actual,

@@ -54,5 +54,3 @@ export const dataTableChrome = (sizeToken: string) => {
     indent: recipe.gap,
   };
 };
-
-export type DataTableChrome = ReturnType<typeof dataTableChrome>;

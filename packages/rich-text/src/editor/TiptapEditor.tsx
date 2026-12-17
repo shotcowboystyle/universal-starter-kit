@@ -47,7 +47,8 @@ const MOTION_MS = 120;
 // Types
 // ===========================================================================
 
-export interface TiptapEditorProps extends RichEditorProps {
+// fallow-ignore-next-line unused-type -- must stay exported: RichEditor's emitted declarations name it (TS4023)
+export interface TiptapEditorProps extends Omit<RichEditorProps, 'hasError'> {
   /** Show the bubble toolbar on text selection (web only) */
   showBubbleToolbar?: boolean;
   /** CSS font-family string for body text (resolved from knobs) */
@@ -336,7 +337,6 @@ const TiptapEditorBase = (
     onBlur,
     minHeight = 150,
     maxHeight,
-    hasError: _hasError,
     showBubbleToolbar = false,
     bodyFontFamily,
     headingFontFamily,

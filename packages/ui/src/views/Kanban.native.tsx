@@ -1,5 +1,5 @@
 import { Spinner } from '@repo/forms';
-import { animationConfig, hairlineWidth, MIN_PRESS_TARGET, radiusClassProps, useResolvedKnobs } from '@repo/theme';
+import { animationConfig, hairlineWidth, MIN_PRESS_TARGET, useResolvedKnobs } from '@repo/theme';
 import { FlashList } from '@shopify/flash-list';
 import type { FlashListRef } from '@shopify/flash-list';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -11,17 +11,18 @@ import type {
   NativeSyntheticEvent,
   ScrollView as RNScrollView,
 } from 'react-native';
-import { ListItem, Text, View, XStack, YStack } from 'tamagui';
-import type { TamaguiElement, TransitionProp, YStackProps } from 'tamagui';
+import { Text, View, XStack, YStack } from 'tamagui';
+import type { TamaguiElement, TransitionProp } from 'tamagui';
 
 import { componentColors } from '../component-colors';
-import { AsyncBoundary, useAsyncCount } from '../layouts/AsyncBoundary';
+import { AsyncBoundary } from '../layouts/AsyncBoundary';
 import { EmptyState } from '../layouts/Page';
 import { ScrollView } from '../ScrollView';
 import { useTranslation } from '../shared/i18n';
 import { Card } from '../surfaces';
 
-import { isNonEmpty, isString } from './guards';
+import { isString } from './guards';
+import { KanbanColumnHeader } from './kanban-column-header';
 import {
   autoScrollVelocity,
   describeCancel,
@@ -31,23 +32,17 @@ import {
   siblingOffset,
   uniformInsertionIndex,
 } from './kanban-dnd';
-import type { KanbanAnnouncement, KanbanBoardColumnSnapshot, KanbanDragPhase, KanbanDropTarget } from './kanban-dnd';
+import type { KanbanAnnouncement, KanbanDragPhase, KanbanDropTarget } from './kanban-dnd';
+import type { KanbanBaseProps, KanbanColumn } from './kanban-shared';
+import {
+  emitKanbanDrop,
+  kanbanBoardSnapshot,
+  kanbanBoardState,
+  useAutoScrollStop,
+  useKanbanBoardBasics,
+} from './kanban-shared';
 
-/**
- * A column definition for the Kanban board.
- *
- * @template T - The card item type
- */
-export interface KanbanColumn<T> {
-  /** Unique column identifier */
-  id: string;
-  /** Display title for the column header */
-  title: string;
-  /** Cards in this column */
-  items: T[];
-  /** Optional color for the column header */
-  color?: string;
-}
+export type { KanbanColumn } from './kanban-shared';
 
 /**
  * Configurable hotkey bindings for the Kanban component.
@@ -75,58 +70,7 @@ export interface KanbanHotkeys {
  *
  * @template T - The card item type
  */
-export interface KanbanProps<T> extends Omit<YStackProps, 'children'> {
-  /** Column definitions with their items */
-  columns: KanbanColumn<T>[];
-  /** Render function for each card */
-  renderCard: (item: T) => React.ReactNode;
-  /**
-   * Called when a card is moved between columns. `toIndex` is the insertion
-   * position inside the destination column (0-based).
-   */
-  onCardMove?: (item: T, fromColumn: string, toColumn: string, toIndex?: number) => void;
-  /**
-   * Called when a card is reordered inside its own column. Without this
-   * handler, same-column drops settle back to their origin.
-   */
-  onCardReorder?: (item: T, columnId: string, fromIndex: number, toIndex: number) => void;
-  /** Called when a card is selected via keyboard or click */
-  onCardSelect?: (item: T, columnId: string) => void;
-  /**
-   * Per-column actions (quick-add, column menu…) anchored in the column
-   * header after the count. Icon-only actions must carry their own
-   * accessible names — the board renders the slot as-is.
-   */
-  renderColumnActions?: (column: KanbanColumn<T>) => ReactNode;
-  /**
-   * Rendered after the last column inside the horizontal scroller — the
-   * anchored home for board-level affordances like "Add column".
-   */
-  boardEnd?: ReactNode;
-  /** Called when user scrolls near the bottom (infinite scroll) */
-  onLoadMore?: () => void;
-  /** Stable key extractor for virtualized cards (defaults to the item index) */
-  getItemKey?: (item: T, index: number) => string | number;
-  /** Human label for a card, used in screen-reader drag announcements */
-  getItemLabel?: (item: T) => string;
-  /** Whether more items are available */
-  hasMore?: boolean;
-  /** Whether data is loading */
-  isLoading?: boolean;
-  /** Failed board load. Wins over empty; hides count badges. */
-  error?: Error | ReactNode;
-  /** Retry handler for the default error UI. */
-  onRetry?: () => void;
-  /** Column width in pixels (default: 280) */
-  columnWidth?: number;
-  /** Minimum column height in pixels (default: 400) */
-  minColumnHeight?: number;
-  /** Estimated size of each card in pixels for virtualization (default: 80) */
-  estimateSize?: number;
-  /** Number of items to render outside visible area (default: 5) */
-  overscan?: number;
-  /** Message shown when a column has no items */
-  emptyColumnMessage?: string;
+export interface KanbanProps<T> extends KanbanBaseProps<T> {
   /** Configurable keyboard shortcut overrides (web only) */
   hotkeys?: KanbanHotkeys;
 }
@@ -200,13 +144,6 @@ const announcementText = (t: TranslateFn, a: KanbanAnnouncement): string => {
   }
   return t('Dropped {{card}} in {{column}}, position {{position}} of {{count}}.', a);
 };
-
-/** Geometry per size-knob step: `$3` compact, `$5` roomy, anything else default. */
-const SIZE_STEPS = {
-  $3: { columnWidth: 240, minColumnHeight: 320, estimateSize: 64 },
-  $5: { columnWidth: 320, minColumnHeight: 480, estimateSize: 96 },
-  default: { columnWidth: 280, minColumnHeight: 400, estimateSize: 80 },
-} as const;
 
 const GHOST_OPACITY = 0.4;
 const COLUMN_HIT_HEADER_PX = 40;
@@ -288,7 +225,6 @@ const KanbanColumnView = <T,>({
 }: KanbanColumnViewProps<T>) => {
   const { t } = useTranslation();
   const { knobProps } = useResolvedKnobs();
-  const itemCount = useAsyncCount(column.items.length);
 
   const isSource = drag?.sourceColumnId === column.id;
   const gapIndex = drag && !drag.settling && drag.target.columnId === column.id ? drag.target.index : null;
@@ -326,41 +262,9 @@ const KanbanColumnView = <T,>({
       {...knobProps.panelPadding}
       backgroundColor={isDropTarget ? componentColors.interactive.background : 'transparent'}
       data-kanban-column={column.id}>
-      <ListItem
-        title={column.title}
-        icon={
-          isNonEmpty(column.color) ? (
-            <YStack
-              {...radiusClassProps('R-PILL', 'Kanban column dot')}
-              width={8}
-              height={8}
-              borderRadius={4}
-              backgroundColor={column.color}
-              data-kanban-column-dot
-            />
-          ) : undefined
-        }
-        iconAfter={
-          itemCount !== undefined || renderColumnActions ? (
-            <XStack
-              alignItems="center"
-              {...knobProps.gap}>
-              {itemCount !== undefined && (
-                <Text
-                  color={knobProps.textAccentColor}
-                  {...knobProps.label}
-                  {...knobProps.textWeight}
-                  data-async-count>
-                  {itemCount}
-                </Text>
-              )}
-              {renderColumnActions?.(column)}
-            </XStack>
-          ) : undefined
-        }
-        size={knobProps.sizeToken}
-        borderBottomWidth={hairlineWidth}
-        borderBottomColor="$borderColor"
+      <KanbanColumnHeader
+        column={column}
+        renderColumnActions={renderColumnActions}
       />
 
       {/* Cards container — always rendered so empty columns stay drop targets. */}
@@ -543,18 +447,14 @@ export const Kanban = <T,>({
   hotkeys: _hotkeyOverrides,
   ...stackProps
 }: KanbanProps<T>) => {
-  const { t } = useTranslation();
-  const emptyColumnMessage = emptyColumnMessageProp ?? t('No items');
-  const { knobProps } = useResolvedKnobs();
-  const sz = knobProps.sizeToken;
-  const steps = SIZE_STEPS[sz === '$3' || sz === '$5' ? sz : 'default'];
-  const columnWidth = columnWidthProp ?? steps.columnWidth;
-  const minColumnHeight = minColumnHeightProp ?? steps.minColumnHeight;
-  const estimateSize = estimateSizeProp ?? steps.estimateSize;
+  const { t, knobProps, emptyColumnMessage, columnWidth, minColumnHeight, estimateSize } = useKanbanBoardBasics({
+    columnWidth: columnWidthProp,
+    minColumnHeight: minColumnHeightProp,
+    estimateSize: estimateSizeProp,
+    emptyColumnMessage: emptyColumnMessageProp,
+  });
   const kanbanId = useId();
-  const hasError = Boolean(error);
-  const boardLoading = !hasError && isLoading && columns.every((c) => c.items.length === 0);
-  const boardEmpty = !hasError && columns.length === 0;
+  const { boardLoading, boardEmpty } = kanbanBoardState(columns, error, isLoading);
 
   const canDrag = onCardMove !== undefined || onCardReorder !== undefined;
 
@@ -572,7 +472,7 @@ export const Kanban = <T,>({
   const boardLayoutRef = useRef<{ x: number; y: number; width: number } | null>(null);
   const fingerRef = useRef({ x: 0, y: 0 });
   const suppressTapRef = useRef(false);
-  const autoScrollRafRef = useRef<number | null>(null);
+  const { autoScrollRafRef, stopAutoScroll } = useAutoScrollStop();
 
   // Ghost transforms (translate/scale/rotate only — native-driver safe).
   // oxlint-disable-next-line react/hook-use-state -- the Animated value is created once and never replaced, so there is deliberately no setter
@@ -590,10 +490,7 @@ export const Kanban = <T,>({
     timer: ReturnType<typeof setTimeout> | null;
   } | null>(null);
 
-  const board = useMemo(
-    (): KanbanBoardColumnSnapshot[] => columns.map((c) => ({ id: c.id, title: c.title, count: c.items.length })),
-    [columns],
-  );
+  const board = useMemo(() => kanbanBoardSnapshot(columns), [columns]);
 
   const springToken = resolveSpringToken(knobProps.transition);
 
@@ -688,13 +585,6 @@ export const Kanban = <T,>({
 
   // ── Auto-scroll ─────────────────────────────────────────────
 
-  const stopAutoScroll = useCallback(() => {
-    if (autoScrollRafRef.current != null) {
-      cancelAnimationFrame(autoScrollRafRef.current);
-    }
-    autoScrollRafRef.current = null;
-  }, []);
-
   const startAutoScroll = useCallback(() => {
     stopAutoScroll();
     const tick = () => {
@@ -745,7 +635,7 @@ export const Kanban = <T,>({
       autoScrollRafRef.current = requestAnimationFrame(tick);
     };
     autoScrollRafRef.current = requestAnimationFrame(tick);
-  }, [hitTest, measureLayouts, stopAutoScroll]);
+  }, [autoScrollRafRef, hitTest, measureLayouts, stopAutoScroll]);
 
   useEffect(
     () => () => {
@@ -783,11 +673,7 @@ export const Kanban = <T,>({
         liftValue.setValue(0);
         if (canCommit) {
           announce('drop', settleSession, session.itemLabel);
-          if (crossColumn) {
-            onCardMove?.(session.item, resolved.from.columnId, resolved.to.columnId, resolved.to.index);
-          } else {
-            onCardReorder?.(session.item, resolved.from.columnId, resolved.from.index, resolved.to.index);
-          }
+          emitKanbanDrop(session.item, resolved, { onCardMove, onCardReorder });
         } else {
           announce('cancel', settleSession, session.itemLabel);
         }

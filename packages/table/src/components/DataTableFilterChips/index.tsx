@@ -26,7 +26,6 @@ import { useDataTableState } from '../DataTable/data-table-state-context';
 import { FilterChip } from './FilterChip';
 
 export { FilterChip } from './FilterChip';
-export type { FilterChipProps } from './FilterChip';
 
 interface FilterChipModel {
   key: string;

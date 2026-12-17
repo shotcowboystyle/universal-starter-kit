@@ -1,22 +1,23 @@
 import { containerCapProps, useTouchSurface } from '@repo/theme';
 import type { ComponentProps, FocusEvent, ReactNode, Ref } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ColorTokens, LabelProps, SizeTokens, TamaguiElement } from 'tamagui';
+import type { ColorTokens, SizeTokens, TamaguiElement } from 'tamagui';
 import { Paragraph, YStack, XStack, isWeb, useTheme } from 'tamagui';
 
+import type { BaseFieldProps } from '../../BoundFieldLayout';
 import { Field, FieldLayout } from '../../FieldLayout';
 import { Input as InputParts } from '../../InputParts';
 import { formCommonColors } from '../../shared/color-ramps';
 import {
   getFieldError,
   getFieldHeight,
+  hasErrorValue,
   mergeFieldHandler,
   useFormField,
   useResolvedValidators,
 } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
 import type { ThemedTextArea } from '../../themed-primitives';
-import type { AnyFormApi } from '../../types';
 import { isObjectLike, isString, themeTokenValue } from '../field-helpers';
 
 type TamaguiTextAreaProps = ComponentProps<typeof ThemedTextArea>;
@@ -25,19 +26,7 @@ type AnyHandler = NonNullable<ComponentProps<typeof FieldLayout>['onBlur']>;
 
 type CountPosition = 'bottom-left' | 'bottom-right' | 'top-right';
 
-export interface TextAreaProps {
-  name?: string;
-  form?: AnyFormApi;
-  validators?: Parameters<typeof useResolvedValidators>[1];
-  label?: ReactNode;
-  labelProps?: Omit<LabelProps, 'htmlFor' | 'ref'>;
-  helperText?: string;
-  error?: string | boolean;
-  required?: boolean;
-  disabled?: boolean;
-  readOnly?: boolean;
-  size?: SizeTokens;
-  id?: string;
+export interface TextAreaProps extends BaseFieldProps {
   value?: string;
   defaultValue?: string;
   /** Canonical change contract: emits the string value. */
@@ -65,10 +54,6 @@ export interface TextAreaProps {
 }
 
 const hasText = (value: string | undefined): value is string => value !== undefined && value !== '';
-
-/** An error prop is set when it is a non-empty message or `true`. */
-const isErrorValue = (value: string | boolean | undefined): boolean =>
-  value !== undefined && value !== false && value !== '';
 
 /** Hands a node to a consumer ref of either kind (callback or object). */
 const assignRef = (ref: Ref<unknown> | undefined, node: TamaguiElement | null) => {
@@ -444,8 +429,8 @@ export const TextArea = ({
         onBlur={onBlur}>
         <InputParts
           size={resolvedSize}
-          {...(isErrorValue(error) ? { theme: 'error' } : undefined)}>
-          {renderTextArea(value ?? defaultValue, undefined, isErrorValue(error))}
+          {...(hasErrorValue(error) ? { theme: 'error' } : undefined)}>
+          {renderTextArea(value ?? defaultValue, undefined, hasErrorValue(error))}
         </InputParts>
       </FieldLayout>
     );
@@ -467,7 +452,7 @@ export const TextArea = ({
             onBlur={mergeFieldHandler(field, 'handleBlur', onBlur)}>
             <InputParts
               size={resolvedSize}
-              {...(isErrorValue(resolvedError) ? { theme: 'error' } : undefined)}>
+              {...(hasErrorValue(resolvedError) ? { theme: 'error' } : undefined)}>
               {renderTextArea(
                 isString(fieldValue) ? fieldValue : undefined,
                 (text) => {
@@ -475,7 +460,7 @@ export const TextArea = ({
                   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the field API's value type is erased to `never` for a form of unknown shape
                   field.handleChange(text as never);
                 },
-                isErrorValue(resolvedError),
+                hasErrorValue(resolvedError),
               )}
             </InputParts>
           </FieldLayout>

@@ -417,24 +417,28 @@ export const formatRangeLabel = (range: GanttRange): string => {
   return start === end ? start : `${start} – ${end}`;
 };
 
+/** First and last visible day of a half-open span, as short month/day labels. */
+const spanDayLabels = (span: { start: Date; end: Date }) => {
+  const { startEdge, endEdge } = normalizeSpanEdges(span);
+  const lastDay = addDays(endEdge, -1);
+  return {
+    startLabel: monthDayLabel(startEdge),
+    endLabel: monthDayLabel(lastDay.getTime() >= startEdge.getTime() ? lastDay : startEdge),
+  };
+};
+
 /**
  * Full accessible name for a task bar (Axiom 12):
  * "Design review, Mar 10 – Mar 12".
  */
 export const ganttTaskAccessibleLabel = (task: { title: string; start: Date; end: Date }): string => {
-  const { startEdge, endEdge } = normalizeSpanEdges(task);
-  const lastDay = addDays(endEdge, -1);
-  const startLabel = monthDayLabel(startEdge);
-  const endLabel = monthDayLabel(lastDay.getTime() >= startEdge.getTime() ? lastDay : startEdge);
+  const { startLabel, endLabel } = spanDayLabels(task);
   return startLabel === endLabel ? `${task.title}, ${startLabel}` : `${task.title}, ${startLabel} – ${endLabel}`;
 };
 
 /** Visible label for a live drag preview: "Mar 10 – Mar 12" (or one day). */
 export const formatSpanLabel = (span: GanttSpan): string => {
-  const { startEdge, endEdge } = normalizeSpanEdges(span);
-  const lastDay = addDays(endEdge, -1);
-  const startLabel = monthDayLabel(startEdge);
-  const endLabel = monthDayLabel(lastDay.getTime() >= startEdge.getTime() ? lastDay : startEdge);
+  const { startLabel, endLabel } = spanDayLabels(span);
   return startLabel === endLabel ? startLabel : `${startLabel} – ${endLabel}`;
 };
 

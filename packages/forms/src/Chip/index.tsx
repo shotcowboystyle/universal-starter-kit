@@ -4,20 +4,31 @@ import {
   ensureCompositeFocusRing,
   ensureFocusVisibleRing,
   pressTargetHitSlop,
-  radiusStopFromToken,
-  resolveRadiusClass,
   sizeRecipeForToken,
   stackRadiusProps,
   useLegibleInkOn,
   useResolvedKnobs,
 } from '@repo/theme';
 import type { GroupOrientation, GroupPosition } from '@repo/theme';
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import type { ColorTokens, GetProps } from 'tamagui';
 import { Text, View, isWeb, styled, useTheme } from 'tamagui';
 
 import { t } from '../shared/t';
+
+import {
+  CHIP_RECIPE_FAMILY,
+  CHIP_SIZE_TOKENS,
+  asKeyDownProp,
+  chipDismissHandlers,
+  chipFrameGeometry,
+  chipFrameSizeVariants,
+  chipFrameVariants,
+  chipTextSizeVariants,
+  chipTextVariants,
+  resolveDismissRadius,
+} from './chip-shared';
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -148,29 +159,6 @@ const resolveVariant = (variant: ChipVariantProp | undefined): ChipVariant => {
  * audited $3/$4 pill height). Module-eval objects so styled() can flatten
  * (pilot pattern: InputParts spreads `recipeFamilies.control.boxVariants`).
  */
-const CHIP_RECIPE_FAMILY = 'controlCompact' as const;
-const CHIP_SIZE_TOKENS = ['$2', '$3', '$4', '$5'] as const;
-
-const chipPadY = (paddingHorizontal: number): number => Math.round(paddingHorizontal * 0.25);
-
-const chipFrameGeometry = (token: string) => {
-  const recipe = sizeRecipeForToken(token, { family: CHIP_RECIPE_FAMILY });
-  return {
-    paddingHorizontal: recipe.paddingHorizontal,
-    paddingVertical: chipPadY(recipe.paddingHorizontal),
-    gap: recipe.gap,
-  };
-};
-
-const chipFrameVariants = Object.fromEntries(CHIP_SIZE_TOKENS.map((token) => [token, chipFrameGeometry(token)]));
-
-const chipTextVariants = Object.fromEntries(
-  CHIP_SIZE_TOKENS.map((token) => [
-    token,
-    { fontSize: sizeRecipeForToken(token, { family: CHIP_RECIPE_FAMILY }).fontSize },
-  ]),
-);
-
 // Negative mirror of the frame pads: the dismiss end-cap cancels the pill's
 // padding so `alignSelf: stretch` spans the full pill height (see below).
 const chipDismissVariants = Object.fromEntries(
@@ -202,10 +190,7 @@ export const ChipFrame = styled(View, {
   borderColor: 'transparent',
 
   variants: {
-    size: {
-      ...chipFrameVariants,
-      '...size': (val: SizeVal) => chipFrameGeometry(String(val ?? '$3')),
-    },
+    size: chipFrameSizeVariants,
     variant: {
       solid: {},
       subtle: {},
@@ -228,12 +213,7 @@ export const ChipText = styled(Text, {
   ...chipTextVariants.$3,
 
   variants: {
-    size: {
-      ...chipTextVariants,
-      '...size': (val: SizeVal) => ({
-        fontSize: sizeRecipeForToken(String(val ?? '$3'), { family: CHIP_RECIPE_FAMILY }).fontSize,
-      }),
-    },
+    size: chipTextSizeVariants,
   } as const,
 });
 
@@ -379,18 +359,6 @@ const chipBackground = (
   }
   return variant === 'outline' ? 'transparent' : colors.bg;
 };
-
-const resolveDismissRadius = (radius: string | number): string | number => {
-  const stop = radiusStopFromToken(radius);
-  if (stop === 'full') {
-    return 1000;
-  }
-  return stop ? resolveRadiusClass('CIRCULAR-AT-FULL', stop) : radius;
-};
-
-// The DOM hands the key handler its event, but tamagui types `onKeyDown` as `() => void`.
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions -- SAFETY: the DOM always invokes onKeyDown with a KeyboardEvent; only tamagui's prop type omits the parameter
-const asKeyDownProp = (handler: (e: KeyboardEvent) => void): (() => void) => handler as unknown as () => void;
 
 const ensureChipFocusRing = (): void => {
   if (typeof document === 'undefined') {
@@ -561,17 +529,7 @@ const ChipDismissButton = ({
           setDismissSide(h);
         }
       }}
-      onPress={(e) => {
-        e.stopPropagation?.();
-        onDismiss();
-      }}
-      onKeyDown={asKeyDownProp((e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          e.stopPropagation();
-          onDismiss();
-        }
-      })}>
+      {...chipDismissHandlers(onDismiss)}>
       {dismissFloorOutset > 0 && (
         <View
           position="absolute"

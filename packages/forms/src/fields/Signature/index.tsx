@@ -17,25 +17,17 @@ import type { GestureResponderEvent, LayoutChangeEvent } from 'react-native';
 // export is identical in both react-native-svg and tamagui's web shim.
 import { Path, Svg } from 'react-native-svg';
 import type { SvgProps } from 'react-native-svg';
-import type { LabelProps, SizeTokens } from 'tamagui';
+import type { SizeTokens } from 'tamagui';
 import { isWeb, Text, XStack, YStack, styled, useTheme as useTamaguiTheme } from 'tamagui';
 
+import { BoundFieldLayout } from '../../BoundFieldLayout';
+import type { StringFieldProps } from '../../BoundFieldLayout';
 import { Button } from '../../Button';
-import { Field, FieldLayout, useFieldDescribedBy } from '../../FieldLayout';
-import type { FieldLayoutProps } from '../../FieldLayout';
+import { FieldLayout, useFieldDescribedBy } from '../../FieldLayout';
 import { formCommonColors, formInputColors } from '../../shared/color-ramps';
 import { t } from '../../shared/t';
-import {
-  clampRadiusForLargeComponent,
-  getFieldError,
-  getFieldHeight,
-  mergeFieldHandler,
-  useFormField,
-  useResolvedValidators,
-} from '../../shared/utils';
-import type { FieldValidators } from '../../shared/utils';
+import { clampRadiusForLargeComponent, getFieldHeight, useFormField, useResolvedValidators } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
-import type { AnyFormApi } from '../../types';
 
 const base64Chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=';
 const base64PadIndex = 64;
@@ -136,21 +128,25 @@ const strokeOptionsBase = {
   end: { taper: 0, cap: true },
 };
 
-// Normalize stroke to 0-1 range for resolution-independent storage
-const normalizeStroke = (stroke: Stroke, width: number, height: number): Stroke => {
+const rescaleStroke = (
+  stroke: Stroke,
+  width: number,
+  height: number,
+  project: (value: number, size: number) => number,
+): Stroke => {
   if (width <= 0 || height <= 0) {
     return stroke;
   }
-  return stroke.map(([x, y, p]): Point => [x / width, y / height, p]);
+  return stroke.map(([x, y, p]): Point => [project(x, width), project(y, height), p]);
 };
 
+// Normalize stroke to 0-1 range for resolution-independent storage
+const normalizeStroke = (stroke: Stroke, width: number, height: number): Stroke =>
+  rescaleStroke(stroke, width, height, (value, size) => value / size);
+
 // Denormalize stroke from 0-1 to canvas dimensions
-const denormalizeStroke = (stroke: Stroke, width: number, height: number): Stroke => {
-  if (width <= 0 || height <= 0) {
-    return stroke;
-  }
-  return stroke.map(([x, y, p]): Point => [x * width, y * height, p]);
-};
+const denormalizeStroke = (stroke: Stroke, width: number, height: number): Stroke =>
+  rescaleStroke(stroke, width, height, (value, size) => value * size);
 
 // Stroke size scaled to canvas - maintains consistent visual thickness across screen sizes
 const getScaledStrokeSize = (width: number, height: number): number => {
@@ -710,24 +706,9 @@ const SignatureCanvasImpl = ({
   );
 };
 
-export interface SignatureProps {
-  name?: string;
-  form?: AnyFormApi;
-  validators?: FieldValidators;
-  label?: ReactNode;
-  labelProps?: Omit<LabelProps, 'htmlFor' | 'ref'>;
-  helperText?: string;
-  error?: string | boolean;
-  required?: boolean;
-  size?: SizeTokens;
-  id?: string;
+export interface SignatureProps extends StringFieldProps {
   /** Base64 data URL of the signature (JSON strokes or image) */
   value?: string;
-  defaultValue?: string;
-  onChange?: (value: string) => void;
-  onBlur?: FieldLayoutProps['onBlur'];
-  disabled?: boolean;
-  readOnly?: boolean;
   /** Canvas width in pixels for aspect ratio (default: size-derived height × 2.5) */
   width?: number;
   /** Canvas height in pixels for aspect ratio (default: size-token field height × 3) */
@@ -849,40 +830,34 @@ export const Signature = ({
   }
 
   return (
-    <Field
+    <BoundFieldLayout
       form={resolvedForm}
       name={name}
       defaultValue={defaultValue}
-      validators={resolvedValidators}>
-      {(field) => {
-        const resolvedError = getFieldError(field, error);
-        return (
-          <FieldLayout
-            id={id}
-            label={label}
-            labelProps={labelProps}
-            error={resolvedError}
-            helperText={helperText}
-            required={required}
-            size={size}
-            knobProps={knobProps}
-            onBlur={mergeFieldHandler(field, 'handleBlur', onBlur)}
-            // See standalone branch — FieldLayout carries dimWhole.
-            disabled={disabled}>
-            <SignatureCanvasImpl
-              {...canvasProps}
-              value={field.state.value ?? ''}
-              onValueChange={(v) => {
-                field.handleChange(v);
-                onChange?.(v);
-              }}
-              error={resolvedError}
-              required={required}
-              hasError={hasErrorValue(resolvedError)}
-            />
-          </FieldLayout>
-        );
-      }}
-    </Field>
+      validators={resolvedValidators}
+      id={id}
+      label={label}
+      labelProps={labelProps}
+      error={error}
+      helperText={helperText}
+      required={required}
+      size={size}
+      knobProps={knobProps}
+      onBlur={onBlur}
+      disabled={disabled}>
+      {(field, resolvedError) => (
+        <SignatureCanvasImpl
+          {...canvasProps}
+          value={field.state.value ?? ''}
+          onValueChange={(v) => {
+            field.handleChange(v);
+            onChange?.(v);
+          }}
+          error={resolvedError}
+          required={required}
+          hasError={hasErrorValue(resolvedError)}
+        />
+      )}
+    </BoundFieldLayout>
   );
 };

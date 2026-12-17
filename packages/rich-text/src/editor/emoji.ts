@@ -62,11 +62,6 @@ export const loadEmojiIndex = (): Promise<EmojiEntry[]> => {
   return emojiIndexPromise;
 };
 
-/** Test seam: reset the cached dataset promise */
-export const resetEmojiIndexForTesting = (): void => {
-  emojiIndexPromise = null;
-};
-
 // ===========================================================================
 // Search
 // ===========================================================================

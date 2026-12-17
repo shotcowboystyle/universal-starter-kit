@@ -10,7 +10,7 @@ import { cliRoot, readProvenance } from './provenance';
 import type { MpoProvenance } from './provenance';
 
 /** The scaffold itself: POSIX sh, runs standalone. The TS commands only call it. */
-export const scaffoldScript = (): string => path.join(cliRoot(), 'scripts/scaffold.sh');
+const scaffoldScript = (): string => path.join(cliRoot(), 'scripts/scaffold.sh');
 
 export interface ScaffoldRequest {
   /** Path to a local clone or a git URL. */

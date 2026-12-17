@@ -1,7 +1,7 @@
 import { MagnifyingGlassIcon } from '@phosphor-icons/react';
 import { ensureFocusVisibleRing, useAaSolidFill, useReadableTextOn, useResolvedKnobs } from '@repo/theme';
 import type { DeepKeys, DeepValue } from '@tanstack/form-core';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ComponentProps, ComponentRef, RefObject } from 'react';
 import { Pressable as RNPressable } from 'react-native';
 import { Text, View, XStack, YStack, isWeb, useProps } from 'tamagui';
@@ -13,6 +13,7 @@ import { Input as InputParts } from '../../InputParts';
 import { formCommonColors, formSelectedColors } from '../../shared/color-ramps';
 import { t } from '../../shared/t';
 import { useIsInTableCell } from '../../shared/table-cell-context';
+import { useStandaloneValue } from '../../shared/use-standalone-value';
 import { getFieldError, mergeFieldHandler, useFormField, useResolvedValidators } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
 import type { FieldComponentProps, Validator } from '../../types';
@@ -592,32 +593,14 @@ export const Icon = <
 
   const catalog = useMemo(() => resolveIconCatalog(icons ?? parseIconOptions(options)), [icons, options]);
 
-  const emitValueChange = useCallback(
-    (newValue: string) => {
-      onChange?.(newValue);
-      onValueChange?.(newValue);
-    },
-    [onChange, onValueChange],
-  );
-
   const { resolvedForm, knobProps, id } = useFormField({ form, id: idProp, compact });
   const resolvedValidators = useResolvedValidators(required, validators, label, name);
-  const [standaloneValue, setStandaloneValue] = useState<string>(() => controlledValue ?? String(defaultValue ?? ''));
-
-  useEffect(() => {
-    if (controlledValue !== undefined) {
-      // oxlint-disable-next-line react/set-state-in-effect -- keeps the uncontrolled fallback in step with the last controlled value
-      setStandaloneValue(controlledValue);
-    }
-  }, [controlledValue]);
-
-  const handleStandaloneChange = useCallback(
-    (newValue: string) => {
-      setStandaloneValue(newValue);
-      emitValueChange(newValue);
-    },
-    [emitValueChange],
-  );
+  const { standaloneValue, handleStandaloneChange, emitValueChange } = useStandaloneValue({
+    controlledValue,
+    initial: controlledValue ?? String(defaultValue ?? ''),
+    onChange,
+    onValueChange,
+  });
 
   const hasLabel = Boolean(label);
 

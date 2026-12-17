@@ -60,7 +60,7 @@ export const mapFieldToFilterType = (field?: DataTableField): DataTableColumnTyp
   (field === undefined ? undefined : FIELD_FILTER_TYPES[field]) ?? 'text';
 
 /** Row-data key for a column (accessorKey wins, id falls back). */
-export const columnFieldId = (column: DataTableColumn): string | undefined => {
+const columnFieldId = (column: DataTableColumn): string | undefined => {
   const key = column.accessorKey;
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- accessorKey is `keyof TData` (string | number); only a string key names a field
   if (typeof key === 'string' && key !== '') {
@@ -208,7 +208,7 @@ export const operatorsForFilterType = (type: DataTableColumnType): FilterOperato
   OPERATORS_BY_FILTER_TYPE[type] ?? TEXT_OPERATORS;
 
 /** English operator labels — translate at render time via t(). */
-export const FILTER_OPERATOR_LABELS: Record<FilterOperator, string> = {
+const FILTER_OPERATOR_LABELS: Record<FilterOperator, string> = {
   contains: 'Contains',
   doesNotContain: 'Does not contain',
   is: 'Is',

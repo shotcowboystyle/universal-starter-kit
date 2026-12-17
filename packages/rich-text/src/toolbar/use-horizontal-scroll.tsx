@@ -5,10 +5,11 @@
  */
 
 import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
+import { useHoverScrollLoop } from '@repo/forms';
 import { transitionProps } from '@repo/theme';
 import { useDirection } from '@repo/ui';
 import { LinearGradient } from '@tamagui/linear-gradient';
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'tamagui';
 
 const scrollArrowThreshold = 8;
@@ -174,128 +175,29 @@ export const HorizontalScrollArrow = ({
 }: HorizontalScrollArrowProps) => {
   const isLeft = direction === 'left';
   const textDirection = useDirection();
-  const animationFrameRef = useRef(0);
-  const lastTimeRef = useRef(0);
-  const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hoveringRef = useRef(false);
-  const activeRef = useRef(false);
-  const selfScrollingRef = useRef(false);
-  const resumeDelay = 100;
-
-  const stopLoop = useCallback(() => {
-    activeRef.current = false;
-    cancelAnimationFrame(animationFrameRef.current);
-    animationFrameRef.current = 0;
-  }, []);
-
-  const startLoop = useCallback(() => {
-    if (activeRef.current || !hoveringRef.current) {
-      return;
-    }
-    activeRef.current = true;
-    lastTimeRef.current = performance.now();
-    const tick = () => {
-      const el = scrollRef.current;
-      if (!el || !hoveringRef.current || !activeRef.current) {
-        activeRef.current = false;
-        return;
-      }
-      const now = performance.now();
-      const elapsed = now - lastTimeRef.current;
-      lastTimeRef.current = now;
-      // Remaining distance to this arrow's physical edge (RTL-normalized);
-      // the step itself stays physical: scrollLeft always decreases leftward.
+  // Remaining distance to this arrow's physical edge (RTL-normalized);
+  // the step itself stays physical: scrollLeft always decreases leftward.
+  const distanceToEdge = useCallback(
+    (el: HTMLElement) => {
       const { fromLeftEdge, fromRightEdge } = horizontalScrollEdges(el, textDirection);
-      const px = Math.min(elapsed / 2, Math.max(isLeft ? fromLeftEdge : fromRightEdge, 0));
-      if (px > 0) {
-        selfScrollingRef.current = true;
-        arrowScrollDirRef.current = isLeft ? 'left' : 'right';
-        el.scrollLeft += isLeft ? -px : px;
-      }
-      animationFrameRef.current = requestAnimationFrame(tick);
-    };
-    animationFrameRef.current = requestAnimationFrame(tick);
-  }, [isLeft, scrollRef, arrowScrollDirRef, textDirection]);
-
-  const openTimestampRef = useRef(0);
-  useEffect(() => {
-    openTimestampRef.current = performance.now();
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- re-stamps the open time each time visibility flips
-  }, [visible]);
-
-  const handlePointerEnter = useCallback(() => {
-    hoveringRef.current = true;
-    const elapsed = performance.now() - openTimestampRef.current;
-    const wasOverOnOpen = elapsed < 80;
-    if (wasOverOnOpen) {
-      if (resumeTimerRef.current) {
-        clearTimeout(resumeTimerRef.current);
-      }
-      resumeTimerRef.current = setTimeout(() => {
-        resumeTimerRef.current = null;
-        if (hoveringRef.current) {
-          startLoop();
-        }
-      }, 600);
-    } else {
-      startLoop();
-    }
-  }, [startLoop]);
-
-  const handlePointerLeave = useCallback(() => {
-    hoveringRef.current = false;
-    if (resumeTimerRef.current) {
-      clearTimeout(resumeTimerRef.current);
-      resumeTimerRef.current = null;
-    }
-    stopLoop();
-  }, [stopLoop]);
-
-  // Resumes the hover loop after a user scroll settles; read through an
-  // Effect Event so a new startLoop does not re-subscribe the scroll listener.
-  const resumeAfterScroll = useEffectEvent(() => {
-    resumeTimerRef.current = null;
-    if (hoveringRef.current) {
-      startLoop();
-    }
-  });
-
-  // oxlint-disable-next-line react-doctor/effect-needs-cleanup -- the resume timer lives in resumeTimerRef and is cleared by handlePointerLeave, which also runs on unmount
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el || !visible) {
-      // oxlint-disable-next-line unicorn/no-useless-undefined -- the effect returns a cleanup on other paths; a bare return trips consistent-return
-      return undefined;
-    }
-    const onScroll = () => {
-      if (selfScrollingRef.current) {
-        selfScrollingRef.current = false;
-        return;
-      }
-      if (!hoveringRef.current) {
-        return;
-      }
-      stopLoop();
-      if (resumeTimerRef.current) {
-        clearTimeout(resumeTimerRef.current);
-      }
-      resumeTimerRef.current = setTimeout(() => {
-        resumeAfterScroll();
-      }, resumeDelay);
-    };
-    // oxlint-disable-next-line github/prefer-observers -- the pause reacts to user scrolling, which IntersectionObserver does not report
-    el.addEventListener('scroll', onScroll);
-    return () => {
-      el.removeEventListener('scroll', onScroll);
-    };
-  }, [scrollRef, visible, stopLoop]);
-
-  useEffect(
-    () => () => {
-      handlePointerLeave();
+      return isLeft ? fromLeftEdge : fromRightEdge;
     },
-    [handlePointerLeave],
+    [isLeft, textDirection],
   );
+  const scrollToward = useCallback(
+    (el: HTMLElement, px: number) => {
+      el.scrollLeft += isLeft ? -px : px;
+    },
+    [isLeft],
+  );
+  const { handlePointerEnter, handlePointerLeave } = useHoverScrollLoop({
+    scrollRef,
+    arrowScrollDirRef,
+    direction,
+    visible,
+    distanceToEdge,
+    scrollToward,
+  });
 
   const Icon = isLeft ? CaretLeftIcon : CaretRightIcon;
 

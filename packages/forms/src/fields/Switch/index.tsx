@@ -32,8 +32,9 @@ import {
   useTheme,
   withStaticProperties,
 } from 'tamagui';
-import type { FontSizeTokens, LabelProps, SizeTokens, SwitchProps as TamaguiSwitchProps } from 'tamagui';
+import type { FontSizeTokens, SizeTokens, SwitchProps as TamaguiSwitchProps } from 'tamagui';
 
+import type { BaseFieldProps } from '../../BoundFieldLayout';
 import { commitImmediateField } from '../../ContextualSaveBar/commit-immediate-field';
 import { Field, FieldLayout } from '../../FieldLayout';
 import { useFormSaveMode } from '../../Form';
@@ -50,7 +51,6 @@ import {
   useResolvedValidators,
 } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
-import type { AnyFormApi } from '../../types';
 import { hasElevationProp, isNumber, isString, themeTokenValue } from '../field-helpers';
 
 import { switchFootprint } from './footprint';
@@ -390,14 +390,23 @@ const useSwitchDrag = ({
       return noCleanup;
     }
 
-    const onMove = (e: PointerEvent) => {
+    const trackDrag = (e: PointerEvent) => {
       const session = sessionRef.current;
       if (!session || e.pointerId !== session.pointerId) {
-        return;
+        return null;
       }
       const dist = dragDistanceRef.current;
       const originX = session.originChecked ? dist : 0;
       const nextX = Math.max(0, Math.min(dist, originX + (e.clientX - session.startX)));
+      return { session, dist, nextX };
+    };
+
+    const onMove = (e: PointerEvent) => {
+      const drag = trackDrag(e);
+      if (!drag) {
+        return;
+      }
+      const { session, nextX } = drag;
       if (Math.abs(e.clientX - session.startX) >= SWITCH_DRAG_INTENT_PX) {
         session.moved = true;
       }
@@ -410,13 +419,11 @@ const useSwitchDrag = ({
     };
 
     const endDrag = (e: PointerEvent) => {
-      const session = sessionRef.current;
-      if (!session || e.pointerId !== session.pointerId) {
+      const drag = trackDrag(e);
+      if (!drag) {
         return;
       }
-      const dist = dragDistanceRef.current;
-      const originX = session.originChecked ? dist : 0;
-      const nextX = Math.max(0, Math.min(dist, originX + (e.clientX - session.startX)));
+      const { session, dist, nextX } = drag;
       sessionRef.current = null;
 
       if (!session.moved) {
@@ -573,7 +580,6 @@ interface SwitchControlProps {
   hoverStyle?: SwitchStateStyle;
   pressStyle?: SwitchStateStyle;
   focusStyle?: SwitchStateStyle;
-  focusVisibleStyle?: SwitchStateStyle;
   thumbHoverStyle?: SwitchStateStyle;
   thumbPressStyle?: SwitchStateStyle;
   thumbFocusStyle?: SwitchStateStyle;
@@ -845,7 +851,6 @@ const SwitchControl = ({
   hoverStyle,
   pressStyle,
   focusStyle,
-  focusVisibleStyle: _focusVisibleStyle,
   thumbHoverStyle,
   thumbPressStyle,
   thumbFocusStyle,
@@ -954,19 +959,7 @@ const SwitchControl = ({
 
 // ─── Form-aware Switch ────────────────────────────────────────────────────────
 
-export interface SwitchProps {
-  name?: string;
-  form?: AnyFormApi;
-  validators?: Parameters<typeof useResolvedValidators>[1];
-  label?: ReactNode;
-  labelProps?: Omit<LabelProps, 'htmlFor' | 'ref'>;
-  helperText?: string;
-  error?: string | boolean;
-  required?: boolean;
-  disabled?: boolean;
-  readOnly?: boolean;
-  size?: SizeTokens;
-  id?: string;
+export interface SwitchProps extends BaseFieldProps {
   checked?: boolean;
   defaultValue?: boolean;
   /**

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { Paragraph, Theme, XStack, YStack } from 'tamagui';
 
 import { CheckRegular } from './CheckRegular';
+import { parseSize } from './icon-story-utils';
 
 const meta: Meta<typeof CheckRegular> = {
   title: 'Components/CheckRegular',
@@ -26,9 +27,6 @@ const meta: Meta<typeof CheckRegular> = {
 export default meta;
 
 type Story = StoryObj<typeof CheckRegular>;
-
-const parseSize = (size: number | string | undefined) =>
-  size !== undefined && /^\d+$/u.test(String(size)) ? Number(size) : size;
 
 export const Default: Story = {
   name: 'Main',

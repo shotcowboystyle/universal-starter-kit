@@ -8,8 +8,8 @@ import type { DevEnvironment, Environment, Plugin, ViteDevServer } from 'vite';
 
 import { isObject, isString } from './json-guards.ts';
 
-export const bakedConfigEnvKey = 'VITE_MP_CONFIG';
-export const publicConfigKeysEnvKey = 'VITE_MP_PUBLIC_CONFIG_KEYS';
+const bakedConfigEnvKey = 'VITE_MP_CONFIG';
+const publicConfigKeysEnvKey = 'VITE_MP_PUBLIC_CONFIG_KEYS';
 
 /**
  * The `public` key names of a config.json, read rather than imported: a

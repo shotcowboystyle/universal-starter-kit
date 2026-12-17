@@ -1,78 +1,38 @@
 import { useUrlState } from '@repo/router';
 import { Preset, useResolvedKnobs } from '@repo/theme';
 import { useForm, useSelector } from '@tanstack/react-form';
-import type { AnyFormApi, FormApi, FormOptions } from '@tanstack/react-form';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { AnyFormApi, FormOptions } from '@tanstack/react-form';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, SyntheticEvent } from 'react';
 import { Form as TamaguiForm, XStack, YStack, isWeb } from 'tamagui';
 import type { TamaguiElement, FormProps as TamaguiFormProps } from 'tamagui';
 
-// oxlint-disable-next-line import/no-cycle -- Form renders the save bar and the bar reads the form context; splitting the context out would move exported modules
 import { ContextualSaveBar } from '../ContextualSaveBar';
 import type { ContextualSaveBarProps } from '../ContextualSaveBar';
 import { ErrorSummary, collectFormFieldErrors } from '../ErrorSummary';
 import type { ErrorSummaryItem } from '../ErrorSummary';
 import { RequiredMarkingContext, mapHouseRequiredMarking } from '../required-marking';
 
+import { FormContext, FormSaveModeContext, FormValidateContext } from './form-context';
+import type { FormApiFor, FormSaveModeContextValue } from './form-context';
 import { getFormSubmission } from './submission-controller';
-import { resolveEffectiveValidateOn } from './validate-on';
 import type { FormValidateOn } from './validate-on';
 
+export {
+  FormContext,
+  useFormContext,
+  FormValidateContext,
+  useFormValidate,
+  FormSaveModeContext,
+  useFormSaveMode,
+  useEffectiveValidateOn,
+} from './form-context';
+export type { FormValidateContextValue, FormSaveMode, FormSaveModeContextValue } from './form-context';
 export type { FormValidateOn } from './validate-on';
 export { resolveEffectiveValidateOn, remapValidatorsForTiming, type EffectiveValidateOn } from './validate-on';
 
-// oxlint-disable-next-line typescript/no-explicit-any -- FormApi carries 11 validator type parameters that differ per form; `any` is the only argument that accepts them all
-type FormApiFor<TFormData> = FormApi<TFormData, any, any, any, any, any, any, any, any, any, any, any>;
-
 // oxlint-disable-next-line typescript/no-explicit-any -- same 11 per-form validator type parameters as FormApiFor
 type FormOptionsFor<TFormData> = FormOptions<TFormData, any, any, any, any, any, any, any, any, any, any, any>;
-
-// oxlint-disable-next-line react-doctor/only-export-components -- the context is part of the Form public API and must live beside the provider
-export const FormContext = createContext<AnyFormApi | undefined>(undefined);
-
-/**
- * The enclosing form. Outside a `<Form>` the value is `undefined` at runtime
- * (callers such as `useFormField` fall back to an explicit `form` prop).
- */
-// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- the default shape of a form's values when the caller names none
-type DefaultFormValues = Record<string, unknown>;
-
-export const useFormContext = <TParentData = DefaultFormValues,>(): FormApiFor<TParentData> =>
-  // SAFETY: every field and action rendered inside a <Form> sees the form it provides; callers outside one pass an explicit `form` and never read this value.
-  // oxlint-disable-next-line typescript/no-non-null-assertion -- see the SAFETY note above
-  useContext(FormContext)!;
-
-export interface FormValidateContextValue {
-  validateOn: FormValidateOn;
-  /** True after ≥1 submit attempt (upgrades `"submit"` → blur-then-change). */
-  hasSubmitted: boolean;
-}
-
-const defaultValidateContext: FormValidateContextValue = {
-  validateOn: 'submit',
-  hasSubmitted: false,
-};
-
-// oxlint-disable-next-line react-doctor/only-export-components -- the context is part of the Form public API and must live beside the provider
-export const FormValidateContext = createContext<FormValidateContextValue>(defaultValidateContext);
-
-export const useFormValidate = (): FormValidateContextValue => useContext(FormValidateContext);
-
-export type FormSaveMode = 'embedded' | 'declarative';
-
-export interface FormSaveModeContextValue {
-  mode: FormSaveMode;
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a committed field value can be of any field type; the consumer owns the interpretation
-  onAutoCommit?: (name: string, value: unknown) => void;
-}
-
-const defaultSaveMode: FormSaveModeContextValue = { mode: 'embedded' };
-
-/** Declarative forms stage text/checkbox/radio; switches auto-commit. */
-// oxlint-disable-next-line react-doctor/only-export-components -- the context is part of the Form public API and must live beside the provider
-export const FormSaveModeContext = createContext<FormSaveModeContextValue>(defaultSaveMode);
-
-export const useFormSaveMode = (): FormSaveModeContextValue => useContext(FormSaveModeContext);
 
 export interface FormProps<TFormData, _TFormValidator = unknown> extends Omit<TamaguiFormProps, 'onSubmit'> {
   children: ReactNode;
@@ -360,13 +320,4 @@ export const FormActions = ({ children, gap }: FormActionsProps) => {
       {children}
     </XStack>
   );
-};
-
-/**
- * Effective timing for the current FormValidate context.
- * @internal
- */
-export const useEffectiveValidateOn = () => {
-  const { validateOn, hasSubmitted } = useFormValidate();
-  return resolveEffectiveValidateOn(validateOn, hasSubmitted);
 };

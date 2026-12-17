@@ -1314,42 +1314,42 @@ export const Stepper = (props: StepperProps) => {
 
   const renderNumberRow = (onBlurHandler?: () => void, onFocusHandler?: () => void, hasError = false) => (
     <StepperNumberRow
-      id={id}
-      inputValue={inputValue}
-      placeholder={placeholder}
-      precision={precision}
-      disabled={disabled}
-      readOnly={readOnly}
-      required={required}
-      hasLabel={hasLabel}
-      hasError={hasError}
-      parseValue={parseValue}
-      boundsLo={boundsLo}
-      boundsHi={boundsHi}
-      placement={placement}
-      showButtons={showButtons}
-      knobProps={knobProps}
-      controlSize={controlSize}
-      iconPx={iconPx}
-      glyphColor={glyphColor}
-      repeatIncrement={repeatIncrement}
-      repeatDecrement={repeatDecrement}
-      focusArea={focusArea}
-      showBoundCaption={showBoundCaption}
-      areaRef={areaRef}
-      valueFlash={valueFlash}
-      repeatingRef={repeatingRef}
-      typingRef={typingRef}
-      motionTransition={motionTransition}
-      inputProps={inputProps}
       affix={affix}
-      hydrationTouch={hydrationTouch}
+      areaRef={areaRef}
+      boundsHi={boundsHi}
+      boundsLo={boundsLo}
+      clearBoundCaption={clearBoundCaption}
+      controlSize={controlSize}
+      disabled={disabled}
+      focusArea={focusArea}
+      glyphColor={glyphColor}
       handleInputChange={handleInputChange}
       handleStepperKeyDown={handleStepperKeyDown}
-      clearBoundCaption={clearBoundCaption}
-      wheelProps={wheelProps}
+      hasError={hasError}
+      hasLabel={hasLabel}
+      hydrationTouch={hydrationTouch}
+      iconPx={iconPx}
+      id={id}
+      inputProps={inputProps}
+      inputValue={inputValue}
+      knobProps={knobProps}
+      motionTransition={motionTransition}
       onBlurHandler={onBlurHandler}
       onFocusHandler={onFocusHandler}
+      parseValue={parseValue}
+      placeholder={placeholder}
+      placement={placement}
+      precision={precision}
+      readOnly={readOnly}
+      repeatDecrement={repeatDecrement}
+      repeatIncrement={repeatIncrement}
+      repeatingRef={repeatingRef}
+      required={required}
+      showBoundCaption={showBoundCaption}
+      showButtons={showButtons}
+      typingRef={typingRef}
+      valueFlash={valueFlash}
+      wheelProps={wheelProps}
     />
   );
 

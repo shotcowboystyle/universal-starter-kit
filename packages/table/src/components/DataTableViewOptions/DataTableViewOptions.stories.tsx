@@ -4,6 +4,8 @@ import React from 'react';
 import { Card, Text, View, XStack, YStack } from 'tamagui';
 
 import type { TableView } from '../../types';
+import { GreenInfoCard, GreenInfoLine } from '../story-fixtures/GreenInfoCard';
+import { productColumnBase } from '../story-fixtures/product-columns';
 
 import { DataTableViewOptions } from './index';
 
@@ -19,23 +21,7 @@ const DEMO_PAGE_SIZE = 10;
 
 // Columns definition
 const allColumns = [
-  {
-    accessorKey: 'name',
-    header: 'Product Name',
-  },
-  {
-    accessorKey: 'category',
-    header: 'Category',
-  },
-  {
-    accessorKey: 'price',
-    header: 'Price',
-    cell: (info: any) => `$${info.getValue().toFixed(2)}`,
-  },
-  {
-    accessorKey: 'stock',
-    header: 'Stock',
-  },
+  ...productColumnBase,
   {
     accessorKey: 'status',
     header: 'Status',
@@ -226,24 +212,9 @@ export const ManyColumns = () => (
       Many Columns Example
     </Text>
 
-    <Card
-      padding="$3"
-      borderRadius="$4"
-      backgroundColor="$green2">
-      <YStack gap="$2">
-        <Text
-          fontSize="$3"
-          fontWeight="500"
-          color="$green11">
-          Available Columns:
-        </Text>
-        <Text
-          fontSize="$2"
-          color="$green11">
-          {transformedColumns.length} total columns to manage visibility
-        </Text>
-      </YStack>
-    </Card>
+    <GreenInfoCard heading="Available Columns:">
+      <GreenInfoLine>{transformedColumns.length} total columns to manage visibility</GreenInfoLine>
+    </GreenInfoCard>
 
     <DataTableViewOptions
       columns={transformedColumns}

@@ -9,27 +9,18 @@
  * via both DataTableContext (styled) and DataTableStateContext (regular).
  */
 
-import {
-  CaretDownIcon,
-  CaretLeftIcon,
-  CaretRightIcon,
-  CaretUpDownIcon,
-  PlusIcon,
-  TrashIcon,
-} from '@phosphor-icons/react';
+import { CaretDownIcon, CaretLeftIcon, CaretRightIcon, CaretUpDownIcon, PlusIcon } from '@phosphor-icons/react';
 import { Button, Checkbox, Field, useFormField } from '@repo/forms';
 import { Table } from '@repo/table-primitives';
-import { ensureFocusVisibleRing, useResolvedKnobs } from '@repo/theme';
+import { ensureFocusVisibleRing } from '@repo/theme';
 import { AsyncBoundary, EmptyState, Tooltip, useDirection } from '@repo/ui';
 import { flexRender } from '@tanstack/react-table';
 import type { Cell, ColumnDef, Header, HeaderGroup, Row } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import React, { useEffect, useRef, useMemo, useCallback, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Text, View, isWeb, useMedia } from 'tamagui';
+import { Text, View, isWeb } from 'tamagui';
 import type { TamaguiElement } from 'tamagui';
 
-import { useDataTable } from '../../hooks/use-data-table';
 import { useDataTableKeyboard } from '../../hooks/use-data-table-keyboard';
 import { useDragScroll } from '../../hooks/use-drag-scroll';
 import { warnColumnWidthIgnored } from '../../shared/dev-warn';
@@ -37,7 +28,7 @@ import type { DataTableColumn, DataTableData, DataTableField, DataTableProps, Se
 import { alignToFlex, getDefaultColumnAlign } from '../../utils/column-align';
 import { mapFieldToFilterType } from '../../utils/filter-fields';
 import { INFINITE_TRIGGER_ROWS } from '../../utils/pagination-defaults';
-import { isInteractiveInnerTarget } from '../../utils/row-press';
+import { ROW_PRESS_SELECTOR, handleRowPressKeyDown, shouldIgnoreRowPress } from '../../utils/row-press';
 import { bidiIsolate, withInterp } from '../../utils/with-interp';
 import { ColumnHeaderFilter } from '../ColumnHeaderFilter';
 import { DataTableBulkActions } from '../DataTableBulkActions';
@@ -48,7 +39,7 @@ import { DataTablePagination } from '../DataTablePagination';
 import { DataTableCardToolbar, DataTableToolbar } from '../DataTableToolbar';
 
 import { CellContent } from './CellContent';
-import { dataTableChrome, resolveDataTableIntent, rowIntentProps } from './data-table-chrome';
+import { rowIntentProps } from './data-table-chrome';
 import { DataTableContext } from './data-table-context';
 import { DataTableStateContext } from './data-table-state-context';
 import type { DataTableFilterUi, DataTableStateContextValue, FilterEditTarget } from './data-table-state-context';
@@ -56,10 +47,16 @@ import { DataTableCardControls, DataTableCardSortControl } from './DataTableCard
 import { DataTableDocumentList } from './DataTableDocumentList';
 import { DataTableInfiniteTail } from './DataTableInfiniteTail';
 import { DataTableMobileCards } from './DataTableMobileCards';
+import { DeleteRowButton, ExpandedSubRow, expandToggleLabel } from './DataTableRowParts';
 import { DataTableVirtualized } from './DataTableVirtualized';
 import { tableCellKeyboardProps, tableRowStateProps } from './row-state-chrome';
-
-const ROW_PRESS_SELECTOR = '[data-row-press="true"]';
+import {
+  omitTableOnlyProps,
+  useDataTableRootChrome,
+  useDataTableRootTable,
+  useDisplayRows,
+} from './use-data-table-root';
+import { useDataTableRowActions } from './use-data-table-row-actions';
 
 /** Returns the field type for a column, defaulting to "input" */
 const getColumnField = (column: DataTableColumn): DataTableField => column.field ?? 'input';
@@ -117,6 +114,24 @@ const CURSOR_POINTER = 'pointer';
 const CURSOR_NOT_ALLOWED = 'not-allowed';
 const PINNED_CELL_BACKGROUND = 'var(--color2)';
 
+/** Web-only sticky `style` for a pinned column's cell (no-op off web or when unpinned). */
+const pinnedCellProps = (stickyStyle: { insetInlineStart?: number; insetInlineEnd?: number } | null) =>
+  isWeb && stickyStyle
+    ? {
+        style: {
+          position: 'sticky' as const,
+          ...('insetInlineStart' in stickyStyle && {
+            insetInlineStart: stickyStyle.insetInlineStart,
+          }),
+          ...('insetInlineEnd' in stickyStyle && {
+            insetInlineEnd: stickyStyle.insetInlineEnd,
+          }),
+          zIndex: 2,
+          backgroundColor: PINNED_CELL_BACKGROUND,
+        },
+      }
+    : {};
+
 // mapFieldToFilterType moved to utils/filterFields (shared with the filter
 // model — LC-16, one mapping).
 
@@ -134,96 +149,74 @@ export interface DataTableRootProps<TData extends DataTableData = DataTableData>
   success?: boolean;
 }
 
-// oxlint-disable-next-line react-doctor/no-giant-component, eslint/complexity -- the root composes every DataTable mode (grid, cards, list, virtualized, form); its parts already live in sibling modules
-export const DataTableRoot = <TData extends DataTableData = DataTableData>({
-  data,
-  columns,
-  initialState,
-  controlledState,
-  onStateChange,
-  onRetry,
-  isLoading: isLoadingProp,
-  isFetching: isFetchingProp,
-  syncWithUrl = false,
-  urlDebounceMs = 500,
-  urlStrategy,
-  manualFiltering = false,
-  manualPagination = false,
-  manualSorting = false,
-  enableFiltering = true,
-  filterableFields,
-  enableSorting = true,
-  enablePagination = true,
-  pageSizeOptions,
-  paginationMode = 'pages',
-  loadPage,
-  rowAccumulator,
-  enableColumnVisibility = true,
-  enableColumnOrdering = false,
-  enableColumnResizing = false,
-  enableGlobalSearch = true,
-  enableViews = false,
-  columnLayout = 'equal',
-  layout = 'auto',
-  enableVirtualization = false,
-  virtualizationHeight,
-  virtualizationOverscan = 5,
-  enableRowExpansion = false,
-  renderSubComponent,
-  getSubRows,
-  enableColumnPinning = false,
-  maxPinnedColumns = 3,
-  enableGrouping = false,
-  enableKeyboardNavigation = false,
-  onRowPress,
-  rowLabel,
-  enableRowSelection = false,
-  selectAllScope: selectAllScopeProp,
-  bulkActions,
-  readOnly = false,
-  onCellChange,
-  name,
-  form: formProp,
-  showRowNumbers = false,
-  showAddRow = false,
-  showDeleteRow = false,
-  minRows = 0,
-  maxRows,
-  defaultRow,
-  onDataChange,
-  rowCount,
-  pageCount,
-  renderToolbar,
-  renderPagination,
-  renderFilters: _renderFilters,
-  className,
-  size,
-  compact = false,
-  disabled = false,
-  accent,
-  error,
-  warning,
-  success,
-  children,
-  'aria-label': ariaLabel,
-  'aria-describedby': ariaDescribedBy,
-  ...props
-  // oxlint-disable-next-line sonarjs/cognitive-complexity -- the branches are prop defaults and per-mode layout switches
-}: DataTableRootProps<TData>) => {
+// oxlint-disable-next-line react-doctor/no-giant-component, eslint/complexity, sonarjs/cognitive-complexity -- the root composes every DataTable mode (grid, cards, list, virtualized, form); its parts already live in sibling modules
+export const DataTableRoot = <TData extends DataTableData = DataTableData>(rootProps: DataTableRootProps<TData>) => {
+  const {
+    data,
+    columns,
+    onRetry,
+    enableFiltering = true,
+    enableSorting = true,
+    enablePagination = true,
+    pageSizeOptions,
+    enableColumnOrdering = false,
+    enableColumnResizing = false,
+    enableGlobalSearch = true,
+    enableViews = false,
+    columnLayout = 'equal',
+    layout = 'auto',
+    enableVirtualization = false,
+    virtualizationHeight,
+    virtualizationOverscan = 5,
+    enableRowExpansion = false,
+    renderSubComponent,
+    enableColumnPinning = false,
+    maxPinnedColumns = 3,
+    enableGrouping = false,
+    enableKeyboardNavigation = false,
+    onRowPress,
+    rowLabel,
+    enableRowSelection = false,
+    selectAllScope: selectAllScopeProp,
+    bulkActions,
+    readOnly = false,
+    onCellChange,
+    name,
+    form: formProp,
+    showRowNumbers = false,
+    showAddRow = false,
+    showDeleteRow = false,
+    minRows = 0,
+    maxRows,
+    defaultRow,
+    onDataChange,
+    renderToolbar,
+    renderPagination,
+    // oxlint-disable-next-line sonarjs/no-unused-vars -- pulled out so it is not spread onto the host element
+    renderFilters: _renderFilters,
+    className,
+    size,
+    compact = false,
+    disabled = false,
+    accent,
+    error,
+    warning,
+    success,
+    children,
+    'aria-label': ariaLabel,
+    'aria-describedby': ariaDescribedBy,
+    ...props
+  } = rootProps;
+
   warnColumnWidthIgnored({ columnLayout, enableColumnResizing, columns });
-  const { t } = useTranslation();
-  const { sm } = useMedia();
-  // Resolved responsive layout: cards below `$sm` (W11 compact class) unless
-  // pinned via the `layout` prop. Same table state drives both layouts.
-  const showList = layout === 'list';
-  const showCards = !showList && (layout === 'cards' || (layout === 'auto' && !sm));
-  const intent = resolveDataTableIntent({ accent, error, warning, success });
-  const { knobProps, disabledState } = useResolvedKnobs({
-    intent,
-    component: 'DataTable',
+  const { t, showList, showCards, knobProps, disabledState, chrome } = useDataTableRootChrome({
+    layout,
     compact,
+    accent,
+    error,
+    warning,
+    success,
   });
-  const chrome = dataTableChrome(knobProps.sizeToken);
   const rowHeightPx = chrome.rowPx;
   const selectionColWidth = chrome.selectionCol;
   // Collapsed expand-caret points toward inline-end, so it mirrors in RTL via
@@ -241,47 +234,7 @@ export const DataTableRoot = <TData extends DataTableData = DataTableData>({
 
   const isFormMode = name !== undefined && name !== '' && Boolean(resolvedForm);
 
-  const { table, state, actions, computed } = useDataTable({
-    data,
-    columns,
-    initialState,
-    controlledState,
-    onStateChange,
-    syncWithUrl,
-    urlDebounceMs,
-    urlStrategy,
-    manualFiltering,
-    manualPagination,
-    manualSorting,
-    enableFiltering,
-    filterableFields,
-    enableSorting,
-    enablePagination,
-    paginationMode,
-    loadPage,
-    rowAccumulator,
-    enableColumnVisibility,
-    enableColumnOrdering,
-    enableColumnResizing,
-    columnLayout,
-    enableGlobalSearch,
-    enableViews,
-    enableVirtualization,
-    virtualizationHeight,
-    virtualizationOverscan,
-    enableRowExpansion,
-    getSubRows,
-    renderSubComponent,
-    enableColumnPinning,
-    maxPinnedColumns,
-    enableGrouping,
-    enableKeyboardNavigation,
-    enableRowSelection,
-    rowCount,
-    pageCount,
-    isLoading: isLoadingProp,
-    isFetching: isFetchingProp,
-  });
+  const { table, state, actions, computed } = useDataTableRootTable(rootProps);
 
   const resolvedBulkActions = bulkActions ?? [];
 
@@ -308,22 +261,8 @@ export const DataTableRoot = <TData extends DataTableData = DataTableData>({
 
   const cellHeight = CELL_HEIGHT_BY_SIZE[resolvedSize];
 
-  const headerGroups = table.getHeaderGroups();
-  const rowModelRows = table.getRowModel().rows;
-  // Infinite mode reveals accumulated pages only; loader mode's row model is
-  // already just the accumulated rows, so the slice is a no-op there.
   const { infinite } = computed;
-  const tableRows = infinite ? rowModelRows.slice(0, infinite.visibleRowCount) : rowModelRows;
-  const heldRowsRef = useRef(tableRows);
-  if (tableRows.length > 0) {
-    heldRowsRef.current = tableRows;
-  }
-  const stateInFlight = state.isFetching === true || state.isPlaceholderData === true || state.isLoading === true;
-  const infiniteInFlight = infinite?.isAppending === true || infinite?.isInitialLoading === true;
-  const queryInFlight = stateInFlight || infiniteInFlight;
-  // Hold the last rows on screen while a query is in flight with none yet.
-  const holdPreviousRows = tableRows.length === 0 && queryInFlight && heldRowsRef.current.length > 0;
-  const displayRows = holdPreviousRows ? heldRowsRef.current : tableRows;
+  const { headerGroups, tableRows, displayRows, queryInFlight } = useDisplayRows({ table, state, infinite });
   const footerGroups = table.getFooterGroups();
 
   const hasFooter = footerGroups.some((group: HeaderGroup<TData>) =>
@@ -655,15 +594,8 @@ export const DataTableRoot = <TData extends DataTableData = DataTableData>({
       const handlePress = (
         event: { defaultPrevented?: boolean; target?: unknown; nativeEvent?: { target?: unknown } } | undefined,
       ) => {
-        if (event?.defaultPrevented === true) {
+        if (shouldIgnoreRowPress(event)) {
           return;
-        }
-        const targetEl = event?.target ?? event?.nativeEvent?.target;
-        if (isWeb && typeof Element !== 'undefined' && targetEl instanceof Element) {
-          const boundary = targetEl.closest(ROW_PRESS_SELECTOR);
-          if (isInteractiveInnerTarget(targetEl, boundary)) {
-            return;
-          }
         }
         activateRowPress(row, rowIndex);
       };
@@ -696,48 +628,9 @@ export const DataTableRoot = <TData extends DataTableData = DataTableData>({
                 }
               },
               onKeyDown: (e: React.KeyboardEvent) => {
-                if (e.defaultPrevented) {
-                  return;
-                }
-                // Keys on focused inner controls belong to those controls.
-                if (e.target !== e.currentTarget) {
-                  return;
-                }
-                const { key } = e;
-                if (key === 'Enter' || key === ' ' || key === 'Spacebar') {
-                  // preventDefault stops Space page-scroll; stopPropagation
-                  // keeps the container-level keyboard nav (Excel mode) from
-                  // double-activating the same physical key.
-                  e.preventDefault();
-                  e.stopPropagation();
-                  if (e.repeat) {
-                    return;
-                  }
+                handleRowPressKeyDown(e, () => {
                   activateRowPress(row, rowIndex);
-                  return;
-                }
-                if (key === 'ArrowDown' || key === 'ArrowUp' || key === 'Home' || key === 'End') {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  const rowEl = e.currentTarget;
-                  if (!(rowEl instanceof HTMLElement)) {
-                    return;
-                  }
-                  const scope = rowEl.closest('[data-row-press-scope="true"]') ?? rowEl.ownerDocument;
-                  const pressRows = [...scope.querySelectorAll<HTMLElement>(ROW_PRESS_SELECTOR)];
-                  const currentIdx = pressRows.indexOf(rowEl);
-                  if (currentIdx === -1) {
-                    return;
-                  }
-                  let nextIdx = 0;
-                  if (key === 'End') {
-                    nextIdx = pressRows.length - 1;
-                  } else if (key !== 'Home') {
-                    const step = key === 'ArrowDown' ? 1 : -1;
-                    nextIdx = Math.min(Math.max(currentIdx + step, 0), pressRows.length - 1);
-                  }
-                  pressRows[nextIdx]?.focus();
-                }
+                });
               },
             }
           : {}),
@@ -746,57 +639,17 @@ export const DataTableRoot = <TData extends DataTableData = DataTableData>({
     [rowPressActive, deriveRowLabel, activateRowPress, effectiveRowPressAnchor, isSSR, rowPressHasFocus],
   );
 
-  const handleCellChange = useCallback(
-    // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a cell value is whatever the column's field editor emits; it is forwarded untouched to the consumer
-    async (rowIndex: number, columnId: string, newValue: unknown) => {
-      if (readOnly || disabled) {
-        return;
-      }
-      const previousValue: unknown = data[rowIndex]?.[columnId];
-      // Bail on no-op commits so a field that re-emits the same primitive value
-      // (e.g. OTP sync effects) cannot force a new data array every render.
-      if (Object.is(previousValue, newValue)) {
-        return;
-      }
-      if (onCellChange) {
-        const result = await onCellChange(rowIndex, columnId, newValue, previousValue);
-        if (result === false) {
-          return;
-        }
-      }
-      if (!isFormMode && onDataChange) {
-        const newData = [...data];
-        newData[rowIndex] = { ...newData[rowIndex], [columnId]: newValue };
-        onDataChange(newData);
-      }
-    },
-    [readOnly, disabled, data, onCellChange, isFormMode, onDataChange],
-  );
-
-  const handleAddRow = useCallback(() => {
-    const atMaxRows = maxRows !== undefined && maxRows !== 0 && data.length >= maxRows;
-    if (readOnly || disabled || atMaxRows) {
-      return;
-    }
-    // SAFETY: defaultRow is the consumer's template for a new TData row
-    // oxlint-disable-next-line anti-slop/no-chained-type-assertions, typescript/no-unsafe-type-assertion -- see the SAFETY note above
-    const newRow = { ...defaultRow, idx: data.length + 1 } as unknown as TData;
-    if (!isFormMode && onDataChange) {
-      onDataChange([...data, newRow]);
-    }
-  }, [readOnly, disabled, maxRows, data, defaultRow, isFormMode, onDataChange]);
-
-  const handleDeleteRow = useCallback(
-    (rowIndex: number) => {
-      if (readOnly || disabled || data.length <= minRows) {
-        return;
-      }
-      if (!isFormMode && onDataChange) {
-        onDataChange(data.filter((_, idx) => idx !== rowIndex));
-      }
-    },
-    [readOnly, disabled, minRows, data, isFormMode, onDataChange],
-  );
+  const { handleCellChange, handleAddRow, handleDeleteRow } = useDataTableRowActions({
+    data,
+    onCellChange,
+    onDataChange,
+    defaultRow,
+    readOnly,
+    disabled,
+    isFormMode,
+    minRows,
+    maxRows,
+  });
 
   const isCompact = resolvedSize === 'sm' || compact;
   const renderCellContent = useCallback(
@@ -1079,15 +932,7 @@ export const DataTableRoot = <TData extends DataTableData = DataTableData>({
                     aria-disabled={disabled || undefined}
                     padding="$1"
                     aria-expanded={row.getIsExpanded()}
-                    aria-label={
-                      row.getIsExpanded()
-                        ? withInterp(t('Collapse row {{row}}', { row: rowIndex + 1 }), {
-                            row: rowIndex + 1,
-                          })
-                        : withInterp(t('Expand row {{row}}', { row: rowIndex + 1 }), {
-                            row: rowIndex + 1,
-                          })
-                    }
+                    aria-label={expandToggleLabel(t, row.getIsExpanded(), rowIndex + 1)}
                     hoverStyle={{ backgroundColor: '$color4' }}
                     borderRadius="$2">
                     <ExpandCaretIcon
@@ -1126,21 +971,7 @@ export const DataTableRoot = <TData extends DataTableData = DataTableData>({
                 justifyContent={alignToFlex(columnAlign)}
                 data-align={columnAlign}
                 {...(clipBodyCells ? { overflow: 'hidden' as const } : {})}
-                {...(isWeb && stickyStyle
-                  ? {
-                      style: {
-                        position: 'sticky' as const,
-                        ...('insetInlineStart' in stickyStyle && {
-                          insetInlineStart: stickyStyle.insetInlineStart,
-                        }),
-                        ...('insetInlineEnd' in stickyStyle && {
-                          insetInlineEnd: stickyStyle.insetInlineEnd,
-                        }),
-                        zIndex: 2,
-                        backgroundColor: PINNED_CELL_BACKGROUND,
-                      },
-                    }
-                  : {})}>
+                {...pinnedCellProps(stickyStyle)}>
                 {renderCellContent(cell, rowIndex, rowData)}
               </Table.Cell>
             );
@@ -1154,17 +985,10 @@ export const DataTableRoot = <TData extends DataTableData = DataTableData>({
               cellHeight={cellHeight}
               cellLocation="last"
               justifyContent="center">
-              <Button
-                chromeless
-                circular
-                icon={TrashIcon}
+              <DeleteRowButton
                 disabled={disabled || data.length <= minRows}
-                onPress={() => {
-                  handleDeleteRow(rowIndex);
-                }}
-                aria-label={withInterp(t('Delete row {{row}}', { row: rowIndex + 1 }), {
-                  row: rowIndex + 1,
-                })}
+                rowIndex={rowIndex}
+                onDelete={handleDeleteRow}
               />
             </Table.Cell>
           )}
@@ -1424,7 +1248,7 @@ export const DataTableRoot = <TData extends DataTableData = DataTableData>({
                   ...(isWeb ? { inert: true } : { pointerEvents: 'none' as const }),
                 }
               : {})}
-            {...props}>
+            {...omitTableOnlyProps(props)}>
             {/* Toolbar. The width-100% wrapper is the LC-40 carrier for
                 chrome that has no `disabled` API of its own: under keepLabel
                 the chrome fragment dims the region (interaction is already
@@ -1735,21 +1559,7 @@ export const DataTableRoot = <TData extends DataTableData = DataTableData>({
                                   : {})}
                                 {...cellFlexProps}
                                 {...getColSizeProps(header.column)}
-                                {...(isWeb && stickyStyle
-                                  ? {
-                                      style: {
-                                        position: 'sticky' as const,
-                                        ...('insetInlineStart' in stickyStyle && {
-                                          insetInlineStart: stickyStyle.insetInlineStart,
-                                        }),
-                                        ...('insetInlineEnd' in stickyStyle && {
-                                          insetInlineEnd: stickyStyle.insetInlineEnd,
-                                        }),
-                                        zIndex: 2,
-                                        backgroundColor: PINNED_CELL_BACKGROUND,
-                                      },
-                                    }
-                                  : {})}>
+                                {...pinnedCellProps(stickyStyle)}>
                                 {/* LC-10 (MPO-336): only the label yields
                                     to a narrow column; the glyphs keep their
                                     size or they paint into the next one. The
@@ -2065,17 +1875,11 @@ export const DataTableRoot = <TData extends DataTableData = DataTableData>({
                           const showSubComponent = row.getIsExpanded() && (row.subRows?.length ?? 0) === 0;
                           const subRow =
                             enableRowExpansion && renderSubComponent && showSubComponent ? (
-                              <Table.Row
+                              <ExpandedSubRow
                                 key={`${row.id}-sub`}
-                                backgroundColor="$color2">
-                                <Table.Cell
-                                  {...{
-                                    colSpan:
-                                      table.getVisibleLeafColumns().length + extraColumnsBefore + extraColumnsAfter,
-                                  }}>
-                                  {renderSubComponent(row)}
-                                </Table.Cell>
-                              </Table.Row>
+                                colSpan={table.getVisibleLeafColumns().length + extraColumnsBefore + extraColumnsAfter}>
+                                {renderSubComponent(row)}
+                              </ExpandedSubRow>
                             ) : null;
 
                           return (
@@ -2223,21 +2027,7 @@ export const DataTableRoot = <TData extends DataTableData = DataTableData>({
                                 key={header.id}
                                 {...cellFlexProps}
                                 {...getColSizeProps(header.column)}
-                                {...(isWeb && stickyStyle
-                                  ? {
-                                      style: {
-                                        position: 'sticky' as const,
-                                        ...('insetInlineStart' in stickyStyle && {
-                                          insetInlineStart: stickyStyle.insetInlineStart,
-                                        }),
-                                        ...('insetInlineEnd' in stickyStyle && {
-                                          insetInlineEnd: stickyStyle.insetInlineEnd,
-                                        }),
-                                        zIndex: 2,
-                                        backgroundColor: PINNED_CELL_BACKGROUND,
-                                      },
-                                    }
-                                  : {})}
+                                {...pinnedCellProps(stickyStyle)}
                                 justifyContent={alignToFlex(columnAlign)}
                                 data-align={columnAlign}>
                                 {header.isPlaceholder ? null : (

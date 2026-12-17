@@ -6,6 +6,7 @@ import { Paragraph, YStack } from 'tamagui';
 
 import { Button } from '../../Button';
 import { Form } from '../../Form';
+import { fieldArgTypes } from '../field-story-fixtures';
 
 import { CheckboxGroup } from './CheckboxGroup';
 
@@ -14,14 +15,7 @@ const meta: Meta<typeof CheckboxGroup> = {
   component: CheckboxGroup,
   parameters: { status: { type: 'beta' } },
   argTypes: {
-    label: { control: 'text' },
-    helperText: { control: 'text' },
-    error: { control: 'text' },
-    required: { control: 'boolean' },
-    disabled: { control: 'boolean' },
-    readOnly: { control: 'boolean' },
-    skeleton: { control: 'boolean' },
-    compact: { control: 'boolean' },
+    ...fieldArgTypes,
     orientation: { control: 'select', options: ['vertical', 'horizontal'] },
     size: { control: 'select', options: ['$2', '$3', '$4'] },
   },
