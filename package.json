@@ -13,6 +13,8 @@
     "commit": "git-cz",
     "coverage:merge": "node .config/merge-coverage.mjs",
     "dev": "turbo run dev",
+    "extension": "turbo run dev --filter=extension",
+    "extension:build": "turbo run build --filter=extension",
     "fallow": "fallow -c .config/.fallowrc.json --coverage coverage",
     "fallow:fix": "fallow fix -c .config/.fallowrc.json",
     "fix": "ultracite fix",

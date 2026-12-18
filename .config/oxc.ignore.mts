@@ -6,6 +6,8 @@ export const baseIgnorePatterns = [
   '**/dist/**',
   '**/public/**',
   '**/coverage/**',
+  // Tamagui extractor output (bundled config) from vite builds.
+  '**/.tamagui/**',
   '.changeset/**',
   '**/.agents/**',
   '**/.claude/**',

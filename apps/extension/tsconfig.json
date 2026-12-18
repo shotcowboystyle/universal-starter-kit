@@ -1,0 +1,11 @@
+{
+  "extends": "@repo/config/tsconfig/base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "types": ["node", "react", "vite/client", "chrome"]
+  },
+  "include": ["**/*.ts", "**/*.tsx", "../../packages/ui/src/types/*.d.ts"],
+  "exclude": ["node_modules", "dist"]
+}

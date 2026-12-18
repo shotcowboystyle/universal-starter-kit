@@ -4,6 +4,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 
 import { AppModule } from './app.module';
+import { allowedCorsOrigins } from './common/cors-origins';
 import { API_PORT } from './constants/api';
 
 // eslint-disable-next-line eslint-plugin-next/no-assign-module-variable -- Required for NestJS webpack HMR
@@ -17,21 +18,6 @@ const listenPort = (): string | number => {
   const configured = process.env.PORT;
   return configured === undefined || configured === '' ? API_PORT : configured;
 };
-
-const allowedCorsOrigins = (): (string | RegExp)[] =>
-  [
-    // Production frontend URL from environment variables (undefined/empty values are filtered out below)
-    process.env.NEXT_PUBLIC_WEB_URL,
-    // Explicit production frontend URL as fallback
-    'https://turborepo-starter-kit-web.vercel.app',
-    // Regex for Vercel preview URLs for this project
-    /^https:\/\/turborepo-starter-kit-web-.*\.vercel\.app$/u,
-    // Local development
-    'http://localhost:3000',
-    // Mobile development (Expo)
-    'http://localhost:8081',
-    'http://localhost:19006',
-  ].filter((o): o is string | RegExp => o !== undefined && o !== '');
 
 const bootstrap = async () => {
   const app = await NestFactory.create(AppModule, {
