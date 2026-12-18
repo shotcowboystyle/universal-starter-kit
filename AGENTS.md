@@ -63,6 +63,7 @@ When a task matches conditions below, load the corresponding skill **before writ
 | **App**     | `apps/api`                  | Nest.js (Express)                                                                                 |
 | **App**     | `apps/web`                  | Next.js AppRouter                                                                                 |
 | **App**     | `apps/mobile`               | React Native (Expo and React latest)                                                              |
+| **App**     | `apps/extension`            | MV3 browser extension (Chrome + Firefox) via `@repo/vite-plugin-webext`                           |
 | **Package** | `packages/config`           | tsconfig presets (`tsconfig/base.json`, `app.json`), vite/vitest/storybook presets, oxlint plugin |
 | **Package** | `packages/forms`            | Tamagui form fields + `Form` (TanStack Form), cross-platform                                      |
 | **Package** | `packages/i18n`             | EN/DE translations + locale config (`messages`, `locales`), i18next helpers and formatters        |
@@ -106,6 +107,7 @@ Single source of truth for EN/DE translations. Uses `{appName}` interpolation:
 
 - **Web**: `apps/web/src/stores/auth-store.ts` (no adapter → zustand default `localStorage`)
 - **Mobile**: `expo-secure-store` adapter in `apps/mobile/stores/auth.ts`
+- **Extension**: `browser.storage.local` adapter in `apps/extension/webext/lib/auth.ts` (rehydrated before the popup renders)
 - Mobile auth service: `lib/auth/auth-service.ts` (token via SecureStore, login → store token → fetch profile)
 - Root layout auth guard: `useAuth()` session check → redirect to `/(auth)/login` or `/(tabs)`
 

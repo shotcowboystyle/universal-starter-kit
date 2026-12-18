@@ -57,7 +57,7 @@ The monorepo shares business logic across platforms while keeping UI and navigat
 
 **Shared packages** enable write-once logic across platforms:
 
-- `@repo/store` exports a `createAuthStore()` factory with an injectable `StorageAdapter`, allowing Web to use `localStorage` and Mobile to use `expo-secure-store` — same state logic, platform-appropriate persistence.
+- `@repo/store` exports a `createAuthStore()` factory with an injectable `StorageAdapter`, allowing Web to use `localStorage`, Mobile to use `expo-secure-store`, and the browser extension to use `browser.storage.local` — same state logic, platform-appropriate persistence.
 - `@repo/i18n` provides a single source of truth for translation strings (EN/DE), consumed by `next-intl` on Web and `i18next` on Mobile. App-specific text (e.g., app name) uses `{appName}` interpolation resolved at runtime by each platform.
 - `@repo/ui`, `@repo/forms` and `@repo/theme` provide the Tamagui component catalog, form fields (TanStack Form) and theme config used by both apps.
 
@@ -317,6 +317,20 @@ This follows the principle that good cross-platform development means **same goa
 
 ---
 
+## Browser Extension (`apps/extension`)
+
+A fourth target for the same product: a toolbar popup that signs in, picks a board and project, adds a task, and lists the project's recent tasks. It reuses `@repo/store` (auth store, API helpers, `useTaskList`), `@repo/theme`, `@repo/ui` and `@repo/forms`, and builds through `@repo/vite-plugin-webext`.
+
+```bash
+pnpm extension:build   # -> apps/extension/dist/chrome and dist/firefox
+pnpm extension         # dev loop (popup HMR on :3303, Chrome)
+```
+
+- **Chrome**: `chrome://extensions` → Developer mode → Load unpacked → `apps/extension/dist/chrome`
+- **Firefox**: `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → `apps/extension/dist/firefox/manifest.json`
+
+The API URL is baked in at build time from `VITE_API_URL` (default `http://localhost:3001`) and also becomes the manifest's only `host_permissions` entry. Outside production the API accepts any `chrome-extension://` / `moz-extension://` origin; in production set `EXTENSION_ORIGIN` in `apps/api/.env` to the published extension's origin.
+
 ## Permission Model
 
 | Capability          | Owner | Member |
@@ -355,6 +369,9 @@ apps/
 │   │           ├── *.controller.ts
 │   │           └── *.module.ts
 │   └── env.example         # Environment variables example
+├── extension/              # MV3 browser extension (Chrome + Firefox): quick-capture task popup
+│   ├── webext/             # manifest.ts, background/, views/popup/, lib/ (api client, auth store)
+│   └── dist/{chrome,firefox}/  # Built unpacked extensions (load these)
 ├── mobile/                 # React Native (Expo SDK) app
 │   ├── __tests__/          # Test files: hooks, API clients, auth, i18n, theme (Vitest)
 │   ├── app/                # Expo Router file-based routes (typed routes enabled)

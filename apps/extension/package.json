@@ -1,0 +1,47 @@
+{
+  "name": "extension",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Quick-capture tasks from the browser toolbar — MV3 extension built from the shared @repo packages.",
+  "author": {
+    "name": "curt.blanton",
+    "url": "https://github.com/shotcowboystyle/universal-starter-kit"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "pnpm build:chrome && pnpm build:firefox",
+    "build:chrome": "NODE_ENV=production WEBEXT_TARGET=chrome sh -c 'vite build --config vite.config.webext.ts && vite build --config vite.config.webext-background.ts && tsx webext/prepare.ts'",
+    "build:firefox": "NODE_ENV=production WEBEXT_TARGET=firefox sh -c 'vite build --config vite.config.webext.ts && vite build --config vite.config.webext-background.ts && tsx webext/prepare.ts'",
+    "dev": "NODE_ENV=development sh -c 'tsx webext/prepare.ts & vite build --config vite.config.webext-background.ts --mode development & vite --config vite.config.webext.ts & wait'",
+    "test": "vitest run --coverage",
+    "typecheck": "tsgo --noEmit"
+  },
+  "dependencies": {
+    "@repo/forms": "workspace:*",
+    "@repo/store": "workspace:*",
+    "@repo/theme": "workspace:*",
+    "@repo/ui": "workspace:*",
+    "@tamagui/web": "catalog:",
+    "@tanstack/react-query": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-native-web": "catalog:",
+    "tamagui": "catalog:",
+    "webextension-polyfill": "^0.12.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@repo/config": "workspace:*",
+    "@repo/vite-plugin-webext": "workspace:*",
+    "@tamagui/vite-plugin": "catalog:",
+    "@types/chrome": "^0.1.40",
+    "@types/webextension-polyfill": "^0.12.3",
+    "@typescript/native-preview": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "tsx": "^4.21.0",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

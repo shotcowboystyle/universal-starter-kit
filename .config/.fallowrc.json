@@ -11,7 +11,11 @@
     "packages/config/src/shims/web3-stub.native.js",
     // Metro file fallbacks for `@repo/node-graph/{demo,dom-inner}` (see packages/node-graph/metro).
     "packages/node-graph/demo.ts",
-    "packages/node-graph/dom-inner.ts"
+    "packages/node-graph/dom-inner.ts",
+    // Extension entries passed to vite by path (views/*/index.html, background/main.ts, tamaguiConfig).
+    "apps/extension/webext/views/*/main.tsx",
+    "apps/extension/webext/background/main.ts",
+    "apps/extension/webext/tamagui.config.ts"
   ],
   // System CLIs installed outside node_modules (Homebrew / CI image / global EAS CLI).
   "ignoreBinaries": ["actionlint", "betterleaks", "eas"],
