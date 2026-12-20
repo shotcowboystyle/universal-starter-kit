@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { createDefaultThemeConfig } from '@repo/theme';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
@@ -238,18 +239,14 @@ describe(AsyncBoundary, () => {
 const houseConfig = createDefaultThemeConfig();
 const SCHEMES = ['light', 'dark'] as const;
 
-const weightClasses = (el: Element): string[] =>
-  el.className
-    .split(' ')
-    .filter((c) => c.startsWith('_fow-'))
-    .toSorted();
+const paintedWeight = (el: Element): string | undefined => paintedDecl(el, 'font-weight');
 
 const SchemeWrap = ({ scheme, children }: { scheme: (typeof SCHEMES)[number]; children: ReactNode }) => (
   <TamaguiProvider
     config={houseConfig.tamagui}
     defaultTheme={scheme}
     disableInjectCSS>
-    <YStack backgroundColor="$background">{children}</YStack>
+    <YStack backgroundColor="background">{children}</YStack>
   </TamaguiProvider>
 );
 
@@ -260,20 +257,14 @@ const retryWeightFacts = () => {
   const node = screen.getByText('Retry');
   return {
     isButton: node.tagName === 'BUTTON',
-    weights: weightClasses(node),
-    hasWeight400: /_fow-400\b/u.test(node.className),
-    hasWeight500: /_fow-500\b/u.test(node.className),
-    hasWeight600: /_fow-600\b/u.test(node.className),
+    weight: paintedWeight(node),
   };
 };
 
-const retryWeight400Facts = (pin: string[]) => ({
-  isButton: false,
-  weights: pin,
-  hasWeight400: true,
-  hasWeight500: false,
-  hasWeight600: false,
-});
+const retryWeight400Facts = (pin: string | undefined) => {
+  expect(pin).toBe('400');
+  return { isButton: false, weight: pin };
+};
 
 describe('AsyncBoundary Retry label weight', () => {
   afterEach(() => {
@@ -282,7 +273,7 @@ describe('AsyncBoundary Retry label weight', () => {
 
   it.each(SCHEMES)('%s: first-load Retry TEXT NODE is weight 400, never 500/600', (scheme) => {
     renderInScheme(scheme, <HouseText fontWeight="400">Retry-pin</HouseText>);
-    const pin = weightClasses(screen.getByText('Retry-pin'));
+    const pin = paintedWeight(screen.getByText('Retry-pin'));
     cleanup();
 
     renderInScheme(
@@ -298,7 +289,7 @@ describe('AsyncBoundary Retry label weight', () => {
 
   it.each(SCHEMES)('%s: stale-refetch Retry TEXT NODE is weight 400, never 500/600', (scheme) => {
     renderInScheme(scheme, <HouseText fontWeight="400">Retry-pin</HouseText>);
-    const pin = weightClasses(screen.getByText('Retry-pin'));
+    const pin = paintedWeight(screen.getByText('Retry-pin'));
     cleanup();
 
     const { rerender } = renderInScheme(

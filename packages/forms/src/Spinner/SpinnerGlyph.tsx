@@ -10,10 +10,10 @@ const ARC = CIRCUMFERENCE * 0.75;
 
 export const useSpinnerStroke = (color?: string): string => {
   const theme = useTheme();
-  if (color !== undefined && color !== '' && !color.startsWith('$')) {
+  if (color !== undefined && color !== '' && theme[color.replace(/^\$/u, '')] === undefined) {
     return color;
   }
-  const key = (color ?? '$color').replace(/^\$/u, '');
+  const key = (color ?? 'color').replace(/^\$/u, '');
   // SAFETY: key is a theme token name derived from the color prop
   const token = theme[key as keyof typeof theme];
   if (!token) {

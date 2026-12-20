@@ -33,20 +33,20 @@ const Probe = ({ label }: { label: string }) => {
     <YStack
       {...knobProps.surface}
       {...knobProps.borderRadius}
-      backgroundColor={outlined ? 'transparent' : '$background'}
-      borderColor="$borderColor"
-      padding="$3"
+      backgroundColor={outlined ? 'transparent' : 'background'}
+      borderColor="border-color"
+      padding="3"
       minWidth={140}
-      testID={`intent-probe-${label}`}
-      {...attrs}>
+      {...attrs}
+      testID={`intent-probe-${label}`}>
       <SizableText
-        color="$color"
+        color="color"
         testID={`intent-text-${label}`}>
         {label}
       </SizableText>
       <SizableText
-        color="$color11"
-        fontSize="$2">
+        color="color11"
+        fontSize="2">
         context: {intent}
       </SizableText>
     </YStack>
@@ -58,7 +58,7 @@ export const main = {
   name: 'Main',
   render: () => (
     <XStack
-      gap="$4"
+      gap="4"
       flexWrap="wrap"
       alignItems="flex-start">
       <Probe label="none" />
@@ -79,7 +79,7 @@ export const nested = {
   render: () => (
     <Intent name="error">
       <XStack
-        gap="$4"
+        gap="4"
         flexWrap="wrap"
         alignItems="flex-start">
         <Probe label="outer-error" />

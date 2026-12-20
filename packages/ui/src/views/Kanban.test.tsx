@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { Preset } from '@repo/theme';
 import { cleanup, screen } from '@testing-library/react';
@@ -32,7 +33,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 const radiusClassOn = (el: HTMLElement | null): string | undefined => {
   let node = el;
   for (let i = 0; i < 16 && node; i += 1) {
-    const found = node.className.split(' ').find((c) => c.startsWith('_btlr-'));
+    const found = paintedDecl(node, ['border-top-left-radius', 'border-radius']);
     if (found !== undefined) {
       return found;
     }
@@ -48,7 +49,7 @@ describe('Kanban suite', () => {
     {
       id: 'todo',
       title: 'To Do',
-      color: '$blue9',
+      color: 'blue9',
       items: [{ id: '1', title: 'Task 1' }],
     },
     {
@@ -140,8 +141,8 @@ describe('Kanban suite', () => {
     });
 
     it('caps the padded column frame at its own padding (CONTAINER-CAP)', () => {
-      expect(columnRadius({ borderRadius: 'full', space: 'medium' })).toBe('_btlr-18px');
-      expect(columnRadius({ borderRadius: 'large', space: 'small' })).toBe('_btlr-13px');
+      expect(columnRadius({ borderRadius: 'full', space: 'medium' })).toBe('18px');
+      expect(columnRadius({ borderRadius: 'large', space: 'small' })).toBe('13px');
     });
 
     it('does not paint raw input-surface borders on the column frame', () => {

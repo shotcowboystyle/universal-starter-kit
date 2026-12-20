@@ -18,7 +18,7 @@ vi.mock('react-native', () => ({
 }));
 
 // oxlint-disable-next-line vitest/prefer-import-in-mock -- factory is a partial stub of the module; a typed import() would require the full module shape
-vi.mock('@tamagui/lucide-icons-2', () => ({
+vi.mock('../../icons/lucide', () => ({
   Calendar: () => null,
   ChevronLeft: () => null,
   ChevronRight: () => null,

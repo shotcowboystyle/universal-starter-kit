@@ -25,7 +25,7 @@ export const menuRowFrame = {
   flexDirection: 'row',
   alignItems: 'center',
   width: '100%',
-  paddingHorizontal: '$3',
+  paddingHorizontal: '3',
   borderRadius: 0,
   userSelect: 'none',
   backgroundColor: 'transparent',

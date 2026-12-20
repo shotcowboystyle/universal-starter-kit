@@ -341,9 +341,9 @@ const BulkBarLayout = ({
       alignItems={stacked ? 'stretch' : 'center'}
       {...knobProps.borderRadius}
       {...knobProps.panelPadding}
-      gap="$3"
-      backgroundColor="$color2"
-      borderColor="$color6"
+      gap="3"
+      backgroundColor="color2"
+      borderColor="color6"
       {...stickyBarProps(placement)}
       zIndex={zIndex.stickyHeader}
       data-bulk-bar-placement={placement}>
@@ -351,7 +351,7 @@ const BulkBarLayout = ({
         <XStack
           alignItems="center"
           justifyContent="space-between"
-          gap="$3">
+          gap="3">
           {summary}
           {clearButton}
         </XStack>

@@ -1,4 +1,5 @@
 import { PlusIcon, TagIcon } from '@phosphor-icons/react';
+import { flattenStateStyles } from '@repo/forms/shared/flat-states';
 import {
   ensureCompositeFocusRing,
   ensureFocusVisibleRing,
@@ -116,16 +117,16 @@ const CHIP_COLORS = ['gray', 'red', 'green', 'blue', 'yellow', 'orange', 'purple
 
 const resolveChipSize = (sizeToken: string, compact = false): ChipSize => {
   if (compact) {
-    if (sizeToken === '$5') {
-      return '$4';
+    if (sizeToken === '5') {
+      return '4';
     }
-    return sizeToken === '$4' ? '$3' : '$2';
+    return sizeToken === '4' ? '3' : '2';
   }
   // sizeToken comes from sizeTokenMap in resolve-knobs: $3 | $4 | $5.
-  if (sizeToken === '$3' || sizeToken === '$5') {
+  if (sizeToken === '3' || sizeToken === '5') {
     return sizeToken;
   }
-  return '$4';
+  return '4';
 };
 
 const resolveChipVariant = (variant: TagVariant): ChipVariant => {
@@ -142,7 +143,7 @@ const resolveChipVariant = (variant: TagVariant): ChipVariant => {
 };
 
 const fieldPadding = (compact = false) =>
-  compact ? ({ horizontal: '$2', vertical: '$1.5' } as const) : ({ horizontal: '$2.5', vertical: '$2' } as const);
+  compact ? ({ horizontal: '2', vertical: '1-5' } as const) : ({ horizontal: '2-5', vertical: '2' } as const);
 
 // "listbox" is a valid ARIA role but outside RN's `Role` union; forwarded to
 // the DOM node on web. The index signature keeps it out of prop type-checking.
@@ -401,12 +402,12 @@ interface TagsEmptyStateProps {
 const TagsEmptyState = ({ compact, label, knobProps }: TagsEmptyStateProps) => (
   <XStack
     alignItems="center"
-    gap="$2"
+    gap="2"
     opacity={0.5}>
     <TagIcon size={compact ? 14 : 16} />
     <Text
       color={knobProps.textAccentColor}
-      fontSize={compact ? '$1' : '$2'}
+      fontSize={compact ? '1' : '2'}
       {...knobProps.body}>
       {label}
     </Text>
@@ -431,7 +432,7 @@ const TagsLabel = ({ label, knobProps, maxTags, tagCount }: TagsLabelProps) => (
       {maxTags > 0 && (
         <Text
           color={knobProps.textAccentColor}
-          fontSize="$2">
+          fontSize="2">
           {' '}
           ({tagCount}/{maxTags})
         </Text>
@@ -488,6 +489,7 @@ const TagChipItem = ({
       <XStack
         key={tag.id}
         cursor="pointer"
+        opacity="hover:0.85 press:0.7"
         data-tag-chip=""
         onPress={(e) => {
           e.stopPropagation?.();
@@ -495,9 +497,7 @@ const TagChipItem = ({
         }}
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui XStack wrapper around a Chip that renders its own dismiss button
         role="button"
-        aria-label={tag.label}
-        hoverStyle={{ opacity: 0.85 }}
-        pressStyle={{ opacity: 0.7 }}>
+        aria-label={tag.label}>
         {chip}
       </XStack>
     );
@@ -538,24 +538,16 @@ const TagListboxRow = ({
 }: TagListboxRowProps) => (
   <XStack
     {...menuRowFrame}
-    // `menuRowFrame` deliberately leaves vertical sizing to the
-    // consumer; without it the rows collapse to text height while the
-    // "Suggestions" caption above them keeps its own padding, so the
-    // list reads as unevenly spaced.
     minHeight={knobProps.sizeToken}
-    paddingVertical="$1.5"
-    gap="$2"
+    paddingVertical="1-5"
+    gap="2"
     {...listboxRowAria(option.kind, option.label, isActive, listboxId, index)}
-    hoverStyle={{
-      backgroundColor: componentColors.interactive.hover,
-      borderRadius: 0,
-    }}
-    pressStyle={{
-      backgroundColor: componentColors.interactive.active,
-      borderRadius: 0,
-    }}
     cursor="pointer"
-    {...listboxRowChrome(isActive, kbNav)}
+    {...flattenStateStyles({
+      ...listboxRowChrome(isActive, kbNav),
+      hoverStyle: { backgroundColor: componentColors.interactive.hover },
+      pressStyle: { backgroundColor: componentColors.interactive.active },
+    })}
     onMouseEnter={() => {
       onHover(index);
     }}
@@ -627,20 +619,20 @@ const TagListbox = ({
       {createOption === undefined ? null : renderRow(createOption, 0)}
       {suggestionOptions.length > 0 && (
         <Text
-          fontSize="$1"
+          fontSize="1"
           color={knobProps.textAccentColor}
-          paddingHorizontal="$3"
-          paddingVertical="$1.5">
+          paddingHorizontal="3"
+          paddingVertical="1-5">
           {suggestionsLabel}
         </Text>
       )}
       {suggestionOptions.map((option, i) => renderRow(option, suggestionOffset + i))}
       {showEmptyMessage && (
         <Text
-          fontSize="$2"
+          fontSize="2"
           color={knobProps.textAccentColor}
           textAlign="center"
-          padding="$3"
+          padding="3"
           {...knobProps.body}>
           {noAvailableTagsLabel}
         </Text>
@@ -674,9 +666,7 @@ const AddTagTrigger = ({ label, chipSize, compact, knobProps, onOpen }: AddTagTr
         minWidth={undefined}
         paddingHorizontal={3}
         marginHorizontal={-3}
-        outlineWidth={0}
-        focusStyle={{ outlineWidth: 0 }}
-        focusVisibleStyle={{ outlineWidth: 0 }}
+        outlineWidth="0px focus:0px focus-visible:0px"
         onPress={(e) => {
           e.stopPropagation?.();
           onOpen();
@@ -698,12 +688,14 @@ const AddTagTrigger = ({ label, chipSize, compact, knobProps, onOpen }: AddTagTr
         <ChipFrame
           size={chipSize}
           variant="outline"
-          backgroundColor="transparent"
           {...knobProps.borderRadius}
+          {...flattenStateStyles({
+            backgroundColor: 'transparent',
+            hoverStyle: { backgroundColor: componentColors.interactive.hover },
+            pressStyle: { backgroundColor: componentColors.interactive.active },
+          })}
           borderColor={componentColors.interactive.border}
-          gap={compact ? 0 : '$1'}
-          hoverStyle={{ backgroundColor: componentColors.interactive.hover }}
-          pressStyle={{ backgroundColor: componentColors.interactive.active }}
+          gap={compact ? 0 : '1'}
           {...(addKbFocus ? ensureFocusVisibleRing() : { outlineWidth: 0 })}>
           <PlusIcon size={chipIconSize(chipSize)} />
           <ChipText
@@ -775,20 +767,13 @@ const TagInputField = ({
     height="auto"
     padding={0}
     margin={0}
-    borderWidth={0}
+    borderWidth="0px focus:0px"
     backgroundColor="transparent"
-    outlineWidth={0}
-    focusStyle={{ outlineWidth: 0, borderWidth: 0 }}
-    focusVisibleStyle={{ outlineWidth: 0 }}
+    outlineWidth="0px focus:0px focus-visible:0px"
     {...knobProps.body}
-    // Chip-scale type: the input shares its row with the tag chips, so
-    // it rides the same recipe font channel their labels do -- with
-    // the body size it set the text a step larger and the placeholder
-    // sat off the chips' optical line.
     fontSize={chipTextSize(chipSize)}
     color={componentColors.text.primary}
     // SAFETY: textAccentColor is a Tamagui color token string, which placeholderTextColor accepts.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- textAccentColor is typed `string` but always a theme color token; the prop only accepts the token union
     placeholderTextColor={knobProps.textAccentColor as InputProps['placeholderTextColor']}
     autoComplete="off"
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui Input already renders a native <input>; role adds the combobox semantics
@@ -837,28 +822,29 @@ const TagsField = (props: TagsFieldProps) => {
       data-testid="tags-field"
       flexWrap="wrap"
       alignItems="center"
-      gap="$1.5"
+      gap="1-5"
       width="100%"
       minHeight={knobProps.sizeToken}
       paddingHorizontal={pad.horizontal}
       paddingVertical={pad.vertical}
       backgroundColor={componentColors.surface.background}
-      {...knobProps.inputSurface}
-      {...knobProps.borderRadius}
       overflow="hidden"
       cursor={canAdd ? 'text' : 'default'}
       {...(isWeb ? { className: 'mp-composite-ring' } : {})}
-      outlineWidth={0}
-      hoverStyle={canAdd ? { borderColor: componentColors.interactive.border } : undefined}
-      focusStyle={{ outlineWidth: 0 }}
-      focusVisibleStyle={{ outlineWidth: 0 }}
-      {...(disabled
-        ? {
-            'aria-disabled': true,
-            ...disabledState.surfaceKnobProps,
-            ...disabledState.assemblyKnobProps,
-          }
-        : undefined)}
+      // One fold: the hover border shares its prop with the rest border.
+      {...flattenStateStyles({
+        ...knobProps.inputSurface,
+        ...knobProps.borderRadius,
+        outlineWidth: '0px focus:0px focus-visible:0px',
+        hoverStyle: canAdd ? { borderColor: componentColors.interactive.border } : undefined,
+        ...(disabled
+          ? {
+              'aria-disabled': true,
+              ...disabledState.surfaceKnobProps,
+              ...disabledState.assemblyKnobProps,
+            }
+          : undefined),
+      })}
       onPress={() => {
         if (!canAdd) {
           return;
@@ -948,8 +934,8 @@ const TagsPopoverShell = ({
         overflow="hidden"
         minWidth={220}
         transition={knobProps.transition}
-        enterStyle={{ y: -4, opacity: 0 }}
-        exitStyle={{ y: -4, opacity: 0 }}>
+        y="enter:-4px exit:-4px"
+        opacity="enter:0 exit:0">
         {/*
           The scroller has to be told to fill the overlay. Its content
           container shrink-wraps by default, and every row inside takes

@@ -31,27 +31,27 @@ export const UserNav = () => {
         <Button
           chromeless
           circular
-          size="$3"
+          size="3"
           padding={0}
           aria-label={user.email}>
           {/* The backend doesn't provide an image, so the avatar shows initials */}
           <Avatar
-            size="$3"
+            size="3"
             initials={user.email?.[0].toUpperCase()}
           />
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Content minWidth={224}>
         <DropdownMenu.Label>
-          <YStack gap="$1">
+          <YStack gap="1">
             <Paragraph
-              size="$3"
+              size="3"
               fontWeight="500">
               {user.email?.split('@')[0]}
             </Paragraph>
             <Paragraph
-              size="$2"
-              color="$color10">
+              size="2"
+              color="color10">
               {user.email}
             </Paragraph>
           </YStack>

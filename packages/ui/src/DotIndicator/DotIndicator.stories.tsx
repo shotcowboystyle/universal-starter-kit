@@ -82,16 +82,16 @@ export const Variants: Story = {
   render: () => {
     const variants: DotVariant[] = ['dots', 'bars', 'pills'];
     return (
-      <YStack gap="$4">
+      <YStack gap="4">
         {variants.map((variant) => (
           <XStack
             key={variant}
-            gap="$4"
+            gap="4"
             alignItems="center">
             <Text
               width={60}
-              fontSize="$2"
-              color="$color10">
+              fontSize="2"
+              color="color10">
               {variant}
             </Text>
             <ControlledDotIndicator
@@ -108,14 +108,14 @@ export const Variants: Story = {
 
 export const DifferentCounts: Story = {
   render: () => (
-    <YStack gap="$4">
+    <YStack gap="4">
       <XStack
-        gap="$4"
+        gap="4"
         alignItems="center">
         <Text
           width={80}
-          fontSize="$2"
-          color="$color10">
+          fontSize="2"
+          color="color10">
           3 items
         </Text>
         <ControlledDotIndicator
@@ -124,12 +124,12 @@ export const DifferentCounts: Story = {
         />
       </XStack>
       <XStack
-        gap="$4"
+        gap="4"
         alignItems="center">
         <Text
           width={80}
-          fontSize="$2"
-          color="$color10">
+          fontSize="2"
+          color="color10">
           5 items
         </Text>
         <ControlledDotIndicator
@@ -138,12 +138,12 @@ export const DifferentCounts: Story = {
         />
       </XStack>
       <XStack
-        gap="$4"
+        gap="4"
         alignItems="center">
         <Text
           width={80}
-          fontSize="$2"
-          color="$color10">
+          fontSize="2"
+          color="color10">
           10 items
         </Text>
         <ControlledDotIndicator
@@ -157,49 +157,49 @@ export const DifferentCounts: Story = {
 
 export const CustomGap: Story = {
   render: () => (
-    <YStack gap="$4">
+    <YStack gap="4">
       <XStack
-        gap="$4"
+        gap="4"
         alignItems="center">
         <Text
           width={80}
-          fontSize="$2"
-          color="$color10">
+          fontSize="2"
+          color="color10">
           gap=&quot;$1&quot;
         </Text>
         <ControlledDotIndicator
           total={5}
-          gap="$1"
+          gap="1"
           onChange={action('onChange')}
         />
       </XStack>
       <XStack
-        gap="$4"
+        gap="4"
         alignItems="center">
         <Text
           width={80}
-          fontSize="$2"
-          color="$color10">
+          fontSize="2"
+          color="color10">
           gap=&quot;$2&quot;
         </Text>
         <ControlledDotIndicator
           total={5}
-          gap="$2"
+          gap="2"
           onChange={action('onChange')}
         />
       </XStack>
       <XStack
-        gap="$4"
+        gap="4"
         alignItems="center">
         <Text
           width={80}
-          fontSize="$2"
-          color="$color10">
+          fontSize="2"
+          color="color10">
           gap=&quot;$4&quot;
         </Text>
         <ControlledDotIndicator
           total={5}
-          gap="$4"
+          gap="4"
           onChange={action('onChange')}
         />
       </XStack>
@@ -209,15 +209,15 @@ export const CustomGap: Story = {
 
 export const Disabled: Story = {
   render: () => (
-    <YStack gap="$4">
-      <YStack gap="$2">
+    <YStack gap="4">
+      <YStack gap="2">
         <Text fontWeight="600">Interactive</Text>
         <ControlledDotIndicator
           total={5}
           onChange={action('onChange')}
         />
       </YStack>
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="600">Disabled</Text>
         <ControlledDotIndicator
           total={5}
@@ -233,21 +233,21 @@ const ReadOnlyDemo = () => {
   const [index, setIndex] = useState(2);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       alignItems="center">
       <DotIndicator
         total={5}
         activeIndex={index}
       />
       <Text
-        fontSize="$2"
-        color="$color10">
+        fontSize="2"
+        color="color10">
         Item {index + 1} of 5 (no onChange - read only)
       </Text>
-      <XStack gap="$2">
+      <XStack gap="2">
         <Text
-          fontSize="$2"
-          color="$blue10"
+          fontSize="2"
+          color="blue10"
           cursor="pointer"
           onPress={() => {
             setIndex((i) => Math.max(0, i - 1));
@@ -255,8 +255,8 @@ const ReadOnlyDemo = () => {
           Prev
         </Text>
         <Text
-          fontSize="$2"
-          color="$blue10"
+          fontSize="2"
+          color="blue10"
           cursor="pointer"
           onPress={() => {
             setIndex((i) => Math.min(4, i + 1));
@@ -274,8 +274,8 @@ export const ReadOnly: Story = {
 
 export const AllStates: Story = {
   render: () => (
-    <YStack gap="$6">
-      <YStack gap="$2">
+    <YStack gap="6">
+      <YStack gap="2">
         <Text fontWeight="600">Dots variant (default)</Text>
         <ControlledDotIndicator
           total={5}
@@ -283,7 +283,7 @@ export const AllStates: Story = {
           onChange={action('onChange')}
         />
       </YStack>
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="600">Bars variant</Text>
         <ControlledDotIndicator
           total={5}
@@ -291,7 +291,7 @@ export const AllStates: Story = {
           onChange={action('onChange')}
         />
       </YStack>
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="600">Pills variant</Text>
         <ControlledDotIndicator
           total={5}
@@ -299,7 +299,7 @@ export const AllStates: Story = {
           onChange={action('onChange')}
         />
       </YStack>
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="600">Disabled</Text>
         <ControlledDotIndicator
           total={5}
@@ -307,7 +307,7 @@ export const AllStates: Story = {
           onChange={action('onChange')}
         />
       </YStack>
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="600">Many items</Text>
         <WindowedDotIndicator />
       </YStack>

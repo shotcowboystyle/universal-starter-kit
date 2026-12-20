@@ -9,10 +9,12 @@ import { to12Hour, to24Hour } from './parts';
 
 import { TimePicker } from './index';
 
-vi.mock(import('@tamagui/lucide-icons-2'), () => ({
-  Clock: () => null,
-  X: () => null,
+/* oxlint-disable react/jsx-no-useless-fragment -- icon stubs must return an Element to type-check against the icon components; an empty fragment renders nothing */
+vi.mock(import('../../icons/lucide'), () => ({
+  Clock: () => <></>,
+  X: () => <></>,
 }));
+/* oxlint-enable react/jsx-no-useless-fragment */
 
 const openPanel = async (jsx: ReactElement) => {
   const result = renderWithProviders(jsx);

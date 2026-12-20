@@ -72,17 +72,17 @@ export interface DataTableDateFilterProps {
 // height is an exact multiple of the row height (plus in-between gaps),
 // never a fractional row. The scrollbar is the affordance for the rest.
 const PRESET_VISIBLE_ROWS = 4;
-const PRESET_ROW_GAP_TOKEN = '$1';
+const PRESET_ROW_GAP_TOKEN = '1';
 
 const EMPTY_PRESETS: DateFilterPreset[] = [];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const bySizeToken = (sz: string, small: number, medium: number, large: number) => {
-  if (sz === '$3') {
+  if (sz === '3') {
     return small;
   }
-  if (sz === '$5') {
+  if (sz === '5') {
     return large;
   }
   return medium;
@@ -91,9 +91,9 @@ const bySizeToken = (sz: string, small: number, medium: number, large: number) =
 /** LC-40: while disabled, the placeholder tier ($color10) drops below AA on the washed chrome — pin to the lowest AA step. */
 const triggerLabelColor = (disabled: boolean, hasValue: boolean) => {
   if (disabled) {
-    return '$color11';
+    return 'color11';
   }
-  return hasValue ? undefined : '$color10';
+  return hasValue ? undefined : 'color10';
 };
 
 // House absolute register (LC-12 / DF-14) — one formatter owns every absolute date.
@@ -341,8 +341,8 @@ export const DataTableDateFilter = ({
   const popoverMinWidth = bySizeToken(sz, 280, 320, 360);
   // Row height derives from the same size token the preset Buttons render
   // at, so the whole-row window stays exact under every size knob.
-  const tokens = getTokens({ prefixed: true });
-  const rowHeightValue: unknown = getVariableValue(tokens.size[sz] ?? tokens.size.$true);
+  const tokens = getTokens();
+  const rowHeightValue: unknown = getVariableValue(tokens.size[sz] ?? tokens.size.true);
   const rowGapValue: unknown = getVariableValue(tokens.space[PRESET_ROW_GAP_TOKEN]);
   const presetRowHeight = Math.round(Number(rowHeightValue));
   const presetRowGap = Math.round(Number(rowGapValue));
@@ -434,7 +434,7 @@ export const DataTableDateFilter = ({
         flex={1}
         textAlign="left"
         color={triggerLabelColor(disabled, value !== undefined)}
-        fontSize="$3"
+        fontSize="3"
         numberOfLines={1}>
         {describeDateFilter(value, placeholder)}
       </Text>
@@ -475,7 +475,7 @@ export const DataTableDateFilter = ({
 
         {/* Quick Presets */}
         {showPresets && (
-          <YStack gap="$2">
+          <YStack gap="2">
             <Text
               {...knobProps.label}
               fontWeight="400">
@@ -492,9 +492,9 @@ export const DataTableDateFilter = ({
                       handlePresetSelect(preset);
                     }}
                     {...(activePresetId === preset.id
-                      ? { theme: 'accent' as const, backgroundColor: '$background' }
+                      ? { theme: 'accent' as const, backgroundColor: 'background' }
                       : undefined)}>
-                    <Text fontSize="$3">{preset.label}</Text>
+                    <Text fontSize="3">{preset.label}</Text>
                   </Button>
                 ))}
               </YStack>
@@ -512,7 +512,7 @@ export const DataTableDateFilter = ({
             {t('Custom Date')}
           </Text>
 
-          <XStack gap="$2">
+          <XStack gap="2">
             <Button
               flex={1}
               size={knobProps.sizeToken}
@@ -532,13 +532,13 @@ export const DataTableDateFilter = ({
           </XStack>
 
           {/* Date Range */}
-          <YStack gap="$2">
+          <YStack gap="2">
             <Text
               {...knobProps.label}
               fontWeight="400">
               {t('Date Range')}
             </Text>
-            <XStack gap="$2">
+            <XStack gap="2">
               <Button
                 flex={1}
                 size={knobProps.sizeToken}
@@ -559,13 +559,13 @@ export const DataTableDateFilter = ({
           </YStack>
 
           {/* DatePicker-based Custom Range Selection */}
-          <YStack gap="$2">
+          <YStack gap="2">
             <Text
               {...knobProps.label}
               fontWeight="400">
               {t('Custom Range')}
             </Text>
-            <XStack gap="$2">
+            <XStack gap="2">
               <View
                 flex={1}
                 data-testid="start-date-picker">

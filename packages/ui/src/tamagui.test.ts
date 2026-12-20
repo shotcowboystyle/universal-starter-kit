@@ -80,7 +80,7 @@ const ALLOWLIST_VALUE_NAMES = [
   // barrel and had been red ever since. CI runs `turbo run build`
   // only, so nothing caught it.)
   'Circle',
-  // VisuallyHidden / Unspaced are locked here so a
+  // VisuallyHidden is locked here so a
   // later Adapt-style rewrite cannot drop them without this spec going red.
   // LinearGradient is not on the main tamagui barrel — see the dedicated
   // assertion below rather than this identity check. Collapsible is a
@@ -90,7 +90,6 @@ const ALLOWLIST_VALUE_NAMES = [
   'ScrollView',
   'Spacer',
   'Square',
-  'Unspaced',
   'View',
   'VisuallyHidden',
   'XGroup',
@@ -123,7 +122,6 @@ const ALLOWLIST_VALUE_NAMES = [
   'useDidFinishSSR',
   'useEvent',
   'useMedia',
-  'usePropsAndStyle',
   'useTheme',
   'useThemeName',
   // styling utilities

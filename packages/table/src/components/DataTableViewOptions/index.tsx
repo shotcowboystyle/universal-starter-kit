@@ -48,10 +48,10 @@ const noop = (): void => undefined;
 const isString = (value: unknown): value is string => typeof value === 'string';
 
 const bySizeToken = (sz: string, small: number, medium: number, large: number) => {
-  if (sz === '$3') {
+  if (sz === '3') {
     return small;
   }
-  if (sz === '$5') {
+  if (sz === '5') {
     return large;
   }
   return medium;
@@ -105,13 +105,13 @@ const ColumnVisibilityRow = ({
     justifyContent="space-between">
     <XStack
       alignItems="center"
-      gap="$2">
+      gap="2">
       <Icon
         size={iconPx}
         color={iconColor}
       />
       <Text
-        fontSize="$3"
+        fontSize="3"
         color={labelColor}>
         {column.label}
       </Text>
@@ -156,14 +156,14 @@ const ColumnVisibilitySection = ({
 
       {/* Visible Columns */}
       {visibleColumns.length > 0 && (
-        <YStack gap="$2">
+        <YStack gap="2">
           <Text
             {...knobProps.label}
             fontWeight="400"
-            color="$color10">
+            color="color10">
             {t('Visible Columns')}
           </Text>
-          <YStack gap="$1">
+          <YStack gap="1">
             {visibleColumns.map((column) => (
               <ColumnVisibilityRow
                 key={column.id}
@@ -180,14 +180,14 @@ const ColumnVisibilitySection = ({
 
       {/* Hidden Columns */}
       {hiddenColumns.length > 0 && (
-        <YStack gap="$2">
+        <YStack gap="2">
           <Text
             {...knobProps.label}
             fontWeight="400"
-            color="$color10">
+            color="color10">
             {t('Hidden Columns')}
           </Text>
-          <YStack gap="$1">
+          <YStack gap="1">
             {hiddenColumns.map((column) => (
               <ColumnVisibilityRow
                 key={column.id}
@@ -195,7 +195,7 @@ const ColumnVisibilitySection = ({
                 Icon={EyeSlashIcon}
                 iconPx={iconPx}
                 iconColor={mutedIconColor}
-                labelColor="$color10"
+                labelColor="color10"
                 onColumnVisibilityChange={onColumnVisibilityChange}
               />
             ))}
@@ -221,18 +221,18 @@ interface ColumnResizingSectionProps {
 const ColumnResizingSection = ({ columns, columnWidths, onColumnWidthChange }: ColumnResizingSectionProps) => {
   const { knobProps } = useResolvedKnobs();
   return (
-    <YStack gap="$3">
+    <YStack gap="3">
       <Text
         {...knobProps.label}
         fontWeight="400">
         {t('Column Widths')}
       </Text>
 
-      <YStack gap="$3">
+      <YStack gap="3">
         {columns.map((column) => (
           <YStack
             key={column.id}
-            gap="$2">
+            gap="2">
             <Text
               {...knobProps.label}
               fontWeight="400">
@@ -240,7 +240,7 @@ const ColumnResizingSection = ({ columns, columnWidths, onColumnWidthChange }: C
             </Text>
             <XStack
               alignItems="center"
-              gap="$3">
+              gap="3">
               <View flex={1}>
                 <Slider
                   value={[columnWidths[column.id] || (column.width ?? 100)]}
@@ -254,8 +254,8 @@ const ColumnResizingSection = ({ columns, columnWidths, onColumnWidthChange }: C
                 />
               </View>
               <Text
-                fontSize="$3"
-                color="$color10"
+                fontSize="3"
+                color="color10"
                 minWidth={40}
                 textAlign="right">
                 {t('{{width}}px', { width: columnWidths[column.id] || (column.width ?? 100) })}
@@ -292,7 +292,7 @@ const ViewManagementSection = ({ views, activeViewId, onSaveView, onLoadView }: 
   };
 
   return (
-    <YStack gap="$3">
+    <YStack gap="3">
       <Text
         {...knobProps.label}
         fontWeight="400">
@@ -311,7 +311,7 @@ const ViewManagementSection = ({ views, activeViewId, onSaveView, onLoadView }: 
           </Button>
         }>
         <YStack
-          gap="$3"
+          gap="3"
           minWidth={250}
           data-dismiss-class="compose">
           <Text
@@ -332,7 +332,7 @@ const ViewManagementSection = ({ views, activeViewId, onSaveView, onLoadView }: 
             }}
           />
           <XStack
-            gap="$2"
+            gap="2"
             justifyContent="flex-end">
             <Button
               size={knobProps.sizeToken}
@@ -364,12 +364,11 @@ const ViewManagementSection = ({ views, activeViewId, onSaveView, onLoadView }: 
                 key={view.id}
                 alignItems="center"
                 justifyContent="space-between"
-                padding="$2"
+                padding="2"
                 overflow="hidden"
                 {...corners}
-                backgroundColor={activeViewId === view.id ? '$color2' : 'transparent'}
-                hoverStyle={{ backgroundColor: '$color1', ...corners }}>
-                <Text fontSize="$3">{view.name}</Text>
+                backgroundColor={`${activeViewId === view.id ? 'color2' : 'transparent'} hover:color1`}>
+                <Text fontSize="3">{view.name}</Text>
                 <Button
                   size={knobProps.sizeToken}
                   onPress={() => {
@@ -547,20 +546,18 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
   return (
     <YStack
       {...knobProps.borderRadius}
-      // Axiom 1 CLIP / radius-clamping: padded containers cap radius at their
-      // own padding so the corner curve never sweeps through child rows.
       {...knobProps.containerRadius}
       {...knobProps.panelPadding}
       {...knobProps.gap}
-      {...{ backgroundColor: '$background' }}
-      borderColor="$borderColor"
+      backgroundColor="background"
+      borderColor="border-color"
       aria-label={t('Table view options')}>
       <XStack
         alignItems="center"
         justifyContent="space-between">
         <XStack
           alignItems="center"
-          gap="$2">
+          gap="2">
           <GearIcon size={iconPx} />
           <Text
             {...knobProps.label}
@@ -585,7 +582,7 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
             overlay scrollbar so toggles are never painted over. */}
         <YStack
           {...knobProps.gapLg}
-          paddingRight="$3">
+          paddingRight="3">
           {/* Column Visibility */}
           {showColumnVisibility && (
             <ColumnVisibilitySection

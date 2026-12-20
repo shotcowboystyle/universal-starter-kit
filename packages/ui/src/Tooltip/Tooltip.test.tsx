@@ -1,8 +1,8 @@
-// @vitest-environment jsdom
-
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { Button } from '@repo/forms';
+// @vitest-environment jsdom
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { OVERLAY_ANCHOR_GAP, Preset, __resetDevWarnSeen } from '@repo/theme';
 import { act, fireEvent } from '@testing-library/react';
@@ -41,7 +41,7 @@ describe('Tooltip size vs space recipes', () => {
 
   it('nested bubble recipes stay below the 44px press floor', () => {
     expect(tooltipSizeRecipes.medium.maxWidth).toBeGreaterThan(44);
-    expect(tooltipPadRecipes.medium.paddingVertical).not.toBe('$4');
+    expect(tooltipPadRecipes.medium.paddingVertical).not.toBe('4');
     expect(OVERLAY_ANCHOR_GAP).toBe(4);
     expect(TOOLTIP_COLLISION_PADDING_PX).toBe(8);
   });
@@ -124,11 +124,12 @@ describe('Tooltip content rides the border, elevation and animation knobs', () =
       await sleep(50);
     });
     const content = document.querySelector<HTMLElement>("[data-tooltip='content']");
-    const classes = content?.className.split(/\s+/u) ?? [];
+    const shadowPaint = content === null ? '' : content.style.boxShadow || (paintedDecl(content, 'box-shadow') ?? '');
     const measured = {
       mounted: content !== null,
-      border: classes.find((c) => c.startsWith('_btw-')),
-      shadow: classes.find((c) => c.startsWith('_bxsh-'))?.match(/^_bxsh-\d+px\d+px\d+px/u)?.[0],
+      border: content === null ? undefined : paintedDecl(content, ['border-width', 'border-top-width']),
+      // Offset-x, offset-y and blur of the first layer.
+      shadow: /^\d+(?:px)? \d+px \d+px/u.exec(shadowPaint)?.[0].replace(/^0 /u, '0px '),
       transition: content?.style.transition.match(/^all \d+ms/u)?.[0],
     };
     result.unmount();
@@ -140,16 +141,16 @@ describe('Tooltip content rides the border, elevation and animation knobs', () =
     const small = await measure(stops[1]);
     const large = await measure(stops[2]);
     expect(none.mounted).toBe(true);
-    expect(none.border).toBe('_btw-0px');
+    expect(none.border).toBe('0px');
     expect(none.shadow).toBeUndefined();
     expect(none.transition).toBeUndefined();
     expect(small).toMatchObject({
       mounted: true,
-      border: '_btw-0--5px',
-      shadow: '_bxsh-0px3px6px',
+      border: '0.5px',
+      shadow: '0px 3px 6px',
     });
     // Overlay large is the ladder's own $5 dialog stop, not the control $4.
-    expect(large).toMatchObject({ mounted: true, border: '_btw-2px', shadow: '_bxsh-0px12px24px' });
+    expect(large).toMatchObject({ mounted: true, border: '2px', shadow: '0px 12px 24px' });
     expect(small.transition).toMatch(/^all \d+ms$/u);
     expect(large.transition).toMatch(/^all \d+ms$/u);
     expect(large.transition).not.toBe(small.transition);

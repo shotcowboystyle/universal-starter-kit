@@ -128,7 +128,7 @@ const ItemSection = ({
           // Toggle-style rows keep the menu open (only hr/clear close it,
           // handled by the parent's onSelect).
           closeOnSelect={false}
-          backgroundColor={item.isActive?.(state) ? '$color4' : undefined}
+          backgroundColor={item.isActive?.(state) ? 'color4' : undefined}
           aria-label={label}
           onSelect={() => {
             onSelect(item.command, item.payload);

@@ -23,6 +23,7 @@ import {
   searchRowBoxProps,
   zIndex,
 } from '@repo/forms';
+import { flattenStateStyles } from '@repo/forms/shared/flat-states';
 import {
   FOCUS_VISIBLE_RING,
   ensureFocusVisibleRing,
@@ -149,7 +150,7 @@ const TreeRowGuides = ({ depth, metrics }: { depth: number; metrics: TreeRowMetr
             bottom={0}
             width={1}
             pointerEvents="none"
-            backgroundColor="$borderColor"
+            backgroundColor="border-color"
             opacity={0.5}
             {...(isRTL ? { right: inset } : { left: inset })}
           />
@@ -260,10 +261,10 @@ const TreeRowTrail = ({ row, isSelected }: { row: FlatTreeRow; isSelected: boole
   <>
     {row.hasChildren && row.childCount > 0 ? (
       <Text
-        fontFamily="$mono"
+        fontFamily="mono"
         fontSize={11}
-        lineHeight={21}
-        color="$color8">
+        lineHeight="21px"
+        color="color8">
         {row.childCount}
       </Text>
     ) : null}
@@ -296,19 +297,18 @@ const TreeRow = (props: TreeRowProps) => {
       aria-selected={isSelected}
       aria-level={depth + 1}
       {...treeRowNativeProps(row, isSelected)}
-      data-treeselect-row={node.id}
-      data-treeselect-index={String(index)}
-      data-depth={String(depth)}
       alignItems="center"
       minHeight={nestedPx}
       paddingInlineEnd={rowPadX}
       paddingInlineStart={rowPadX + depth * indentStep}
-      gap="$2"
+      gap="2"
       cursor="pointer"
       position="relative"
-      backgroundColor={isSelected ? '$color2' : 'transparent'}
-      hoverStyle={keyboardRing ? undefined : { backgroundColor: '$color3' }}
+      backgroundColor={`${isSelected ? 'color2' : 'transparent'}${keyboardRing ? '' : ' hover:color3'}`}
       {...(isActive && keyboardRing ? keyboardFocusRingProps : undefined)}
+      data-treeselect-row={node.id}
+      data-treeselect-index={String(index)}
+      data-depth={String(depth)}
       onPress={rowPressHandler(node, onCommit)}>
       {depth > 0 ? (
         <TreeRowGuides
@@ -340,8 +340,8 @@ const TreeRow = (props: TreeRowProps) => {
       <Text
         {...bodyProps}
         fontSize={13}
-        lineHeight={24}
-        color="$color12"
+        lineHeight="24px"
+        color="color12"
         numberOfLines={1}
         flex={1}
         minWidth={0}>
@@ -468,7 +468,7 @@ const EmptyFilterRow = ({ message }: { message: string }) => {
       alignItems="center"
       height={44}
       minHeight={44}
-      paddingHorizontal="$3">
+      paddingHorizontal="3">
       <Text
         {...knobProps.body}
         color={formCommonColors.text}>
@@ -543,14 +543,14 @@ const Trigger = (props: TriggerProps) => {
             }
           : undefined)}
         onPress={disabled ? undefined : onToggle}
-        focusVisibleStyle={ensureFocusVisibleRing(FOCUS_VISIBLE_RING)}>
+        {...flattenStateStyles({ focusVisibleStyle: ensureFocusVisibleRing(FOCUS_VISIBLE_RING) })}>
         <InputParts.Section>
           <Text
             data-trig-text=""
             flex={1}
             numberOfLines={1}
-            color={isNonEmpty(display) ? '$color12' : formCommonColors.muted}
-            paddingHorizontal="$3">
+            color={isNonEmpty(display) ? 'color12' : formCommonColors.muted}
+            paddingHorizontal="3">
             {display ?? placeholder}
           </Text>
         </InputParts.Section>
@@ -662,8 +662,8 @@ const TreeSelectPanelBody = ({
   if (loading && rows.length === 0) {
     return (
       <YStack
-        padding="$2"
-        gap="$2">
+        padding="2"
+        gap="2">
         <Skeleton
           variant="rounded"
           width="100%"
@@ -1085,8 +1085,8 @@ const TreeSelectReadOnly = ({
       knobProps={knobProps}
       disabled={disabled}>
       <Text
-        paddingVertical="$2"
-        paddingHorizontal="$3"
+        paddingVertical="2"
+        paddingHorizontal="3"
         {...knobProps.body}>
         {displayText ?? '—'}
       </Text>

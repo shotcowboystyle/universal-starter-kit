@@ -143,7 +143,7 @@ const IosSheet = ({ mode, minDate, maxDate, onCancel, draft, onConfirm }: IosShe
           right={0}
           bottom={0}
           left={0}
-          backgroundColor="$shadow6"
+          backgroundColor="shadow6"
         />
         <Pressable
           onPress={(e) => {
@@ -170,7 +170,7 @@ const IosSheet = ({ mode, minDate, maxDate, onCancel, draft, onConfirm }: IosShe
                     : onConfirm
                 }
                 accessibilityRole="button">
-                <Text color="$accentBackground">{needsNext ? t('Next') : t('Done')}</Text>
+                <Text color="accent-background">{needsNext ? t('Next') : t('Done')}</Text>
               </Pressable>
             </XStack>
             <YStack {...knobProps.panelPadding}>

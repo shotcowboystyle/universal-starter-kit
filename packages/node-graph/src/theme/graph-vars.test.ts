@@ -15,6 +15,7 @@ import path from 'node:path';
 
 import { defaultKnobs, isResolvableThemeValue, resolveKnobs } from '@repo/theme';
 import type { Knobs, ResolvedKnobs } from '@repo/theme';
+import { getVariableValue } from 'tamagui';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -293,14 +294,13 @@ describe('the knob laws this layer owns', () => {
 });
 
 describe('the mirrored token tables', () => {
-  it('mirrors @tamagui/themes space tokens', async () => {
-    const { tokens } = (await import('@tamagui/themes')) as {
-      tokens: { space: Record<string, { val: number }> };
-    };
+  it('mirrors the @tamagui/config/v5 space tokens', async () => {
+    // v3's @tamagui/themes carries colors only; @repo/theme takes every token from config v5.
+    const { defaultConfig } = await import('@tamagui/config/v5');
+    const space = new Map<string, unknown>(Object.entries(defaultConfig.tokens.space));
     for (const [token, px] of Object.entries(spaceTokenPx)) {
-      const installed = tokens.space[token.slice(1)];
-      expect(installed, `space ${token} is not in the installed token table`).toBeDefined();
-      expect(installed.val, `space ${token}`).toBe(px);
+      expect(space.has(token), `space ${token} is not in the installed token table`).toBe(true);
+      expect(getVariableValue(space.get(token)), `space ${token}`).toBe(px);
     }
   });
 

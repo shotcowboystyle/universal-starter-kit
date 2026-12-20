@@ -15,5 +15,5 @@ export default createVitestConfig({
     'src/fields/Switch/Switch.radius.test.tsx',
     'src/hooks/use-focus-management.test.tsx',
   ],
-  setupFiles: ['@repo/test-utils/setup'],
+  setupFiles: ['@repo/test-utils/setup', './src/animation-finished.test-setup.ts'],
 });

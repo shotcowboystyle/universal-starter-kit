@@ -39,12 +39,12 @@ export const Basic: Story = {
 /** The four variants. `text` and `circular` carry their own height. */
 export const Variants: Story = {
   render: () => (
-    <YStack gap="$4">
+    <YStack gap="4">
       {(['text', 'rounded', 'rectangular'] as const).map((variant) => (
         <YStack
           key={variant}
-          gap="$2">
-          <Paragraph size="$2">{variant}</Paragraph>
+          gap="2">
+          <Paragraph size="2">{variant}</Paragraph>
           <Skeleton
             variant={variant}
             width={240}
@@ -52,8 +52,8 @@ export const Variants: Story = {
           />
         </YStack>
       ))}
-      <YStack gap="$2">
-        <Paragraph size="$2">circular</Paragraph>
+      <YStack gap="2">
+        <Paragraph size="2">circular</Paragraph>
         <Skeleton
           variant="circular"
           width={48}
@@ -71,18 +71,18 @@ export const Variants: Story = {
 export const TextLines: Story = {
   render: () => (
     <YStack
-      gap="$6"
+      gap="6"
       width={320}>
-      <YStack gap="$2">
-        <Paragraph size="$2">one line</Paragraph>
+      <YStack gap="2">
+        <Paragraph size="2">one line</Paragraph>
         <SkeletonText />
       </YStack>
-      <YStack gap="$2">
-        <Paragraph size="$2">three lines, last at 70%</Paragraph>
+      <YStack gap="2">
+        <Paragraph size="2">three lines, last at 70%</Paragraph>
         <SkeletonText lines={3} />
       </YStack>
-      <YStack gap="$2">
-        <Paragraph size="$2">five lines, last at 40%</Paragraph>
+      <YStack gap="2">
+        <Paragraph size="2">five lines, last at 40%</Paragraph>
         <SkeletonText
           lines={5}
           lastLineWidth="40%"
@@ -96,7 +96,7 @@ export const TextLines: Story = {
 export const Circles: Story = {
   render: () => (
     <XStack
-      gap="$4"
+      gap="4"
       alignItems="center">
       <SkeletonCircle />
       <SkeletonCircle size={32} />
@@ -109,13 +109,13 @@ export const Circles: Story = {
 export const LoadingRow: Story = {
   render: () => (
     <XStack
-      gap="$3"
+      gap="3"
       width={360}
       alignItems="flex-start">
       <SkeletonCircle size={40} />
       <YStack
         flex={1}
-        gap="$2">
+        gap="2">
         <Skeleton
           variant="text"
           width="45%"
@@ -134,18 +134,18 @@ export const LoadingRow: Story = {
 export const MotionOff: Story = {
   render: () => (
     <XStack
-      gap="$6"
+      gap="6"
       alignItems="flex-start">
       <YStack
-        gap="$2"
+        gap="2"
         width={180}>
-        <Paragraph size="$2">animation knob on</Paragraph>
+        <Paragraph size="2">animation knob on</Paragraph>
         <SkeletonText lines={3} />
       </YStack>
       <YStack
-        gap="$2"
+        gap="2"
         width={180}>
-        <Paragraph size="$2">animate={'{false}'}</Paragraph>
+        <Paragraph size="2">animate={'{false}'}</Paragraph>
         <SkeletonText
           lines={3}
           animate={false}
@@ -153,9 +153,9 @@ export const MotionOff: Story = {
       </YStack>
       <Preset overrides={{ animation: 'none' }}>
         <YStack
-          gap="$2"
+          gap="2"
           width={180}>
-          <Paragraph size="$2">animation: none</Paragraph>
+          <Paragraph size="2">animation: none</Paragraph>
           <SkeletonText lines={3} />
         </YStack>
       </Preset>
@@ -170,16 +170,16 @@ export const MotionOff: Story = {
 export const RadiusKnob: Story = {
   render: () => (
     <XStack
-      gap="$6"
+      gap="6"
       alignItems="flex-start">
       {(['none', 'medium', 'large'] as const).map((borderRadius) => (
         <Preset
           key={borderRadius}
           overrides={{ borderRadius }}>
           <YStack
-            gap="$2"
+            gap="2"
             width={160}>
-            <Paragraph size="$2">borderRadius: {borderRadius}</Paragraph>
+            <Paragraph size="2">borderRadius: {borderRadius}</Paragraph>
             <Skeleton
               variant="text"
               width={140}

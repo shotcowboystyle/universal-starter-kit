@@ -32,13 +32,13 @@ const SlideContent = ({ index, color, height = 200 }: { index: number; color: st
   // slides at the knob radius — a pinned $3 held a 7px arc at
   // borderRadius:none (UX-P06 "Carousel slides br=7").
   <View
-    backgroundColor={`$${color}3`}
+    backgroundColor={`${color}3`}
     height={height}
     alignItems="center"
     justifyContent="center">
     <Text
-      color={`$${color}12`}
-      fontSize="$6"
+      color={`${color}12`}
+      fontSize="6"
       fontWeight="400">
       Slide {index + 1}
     </Text>
@@ -101,8 +101,8 @@ export const InitialSlide: Story = {
 
 export const CustomGap: Story = {
   render: () => (
-    <YStack gap="$4">
-      <YStack gap="$2">
+    <YStack gap="4">
+      <YStack gap="2">
         <Text fontWeight="400">Default gap ($3)</Text>
         <View width={400}>
           <Carousel>
@@ -117,10 +117,10 @@ export const CustomGap: Story = {
           </Carousel>
         </View>
       </YStack>
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="400">Larger gap ($6)</Text>
         <View width={400}>
-          <Carousel gap="$6">
+          <Carousel gap="6">
             {colors.slice(0, 3).map((color, i) => (
               <SlideContent
                 key={color}
@@ -165,22 +165,22 @@ export const CardCarousel: Story = {
         {[1, 2, 3, 4].map((i) => (
           <Card
             key={i}
-            padding="$4"
+            padding="4"
             height={200}>
-            <YStack gap="$2">
+            <YStack gap="2">
               <View
                 width={60}
                 height={60}
-                backgroundColor="$color5"
+                backgroundColor="color5"
               />
               <Text
                 fontWeight="400"
-                fontSize="$5">
+                fontSize="5">
                 Card {i}
               </Text>
               <Text
-                color="$color11"
-                fontSize="$3">
+                color="color11"
+                fontSize="3">
                 This is a sample card in the carousel. It demonstrates how cards can be used as slides.
               </Text>
             </YStack>
@@ -264,8 +264,8 @@ export const SlideGeometry: Story = {
 
 export const AllStates: Story = {
   render: () => (
-    <YStack gap="$6">
-      <YStack gap="$2">
+    <YStack gap="6">
+      <YStack gap="2">
         <Text fontWeight="400">Default (with arrows and dots)</Text>
         <View width={350}>
           <Carousel>
@@ -281,7 +281,7 @@ export const AllStates: Story = {
         </View>
       </YStack>
 
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="400">Without arrows</Text>
         <View width={350}>
           <Carousel showArrows={false}>
@@ -297,7 +297,7 @@ export const AllStates: Story = {
         </View>
       </YStack>
 
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="400">Without dots</Text>
         <View width={350}>
           <Carousel showDots={false}>
@@ -313,7 +313,7 @@ export const AllStates: Story = {
         </View>
       </YStack>
 
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="400">Loop enabled</Text>
         <View width={350}>
           <Carousel loop>

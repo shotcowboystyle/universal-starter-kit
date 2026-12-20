@@ -32,7 +32,7 @@ export const StrikeIcon = styled(Text, {
 
 const IconText = styled(Text, {
   fontSize: 13,
-  color: '$color11',
+  color: 'color11',
 });
 
 export const UndoIcon = () => <IconText>↩</IconText>;

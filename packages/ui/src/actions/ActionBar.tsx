@@ -114,7 +114,7 @@ export const ActionBar = ({
   align = 'end',
   allowManyActions = false,
   id: idProp,
-  gap = '$2',
+  gap = '2',
   ...stackProps
 }: ActionBarProps) => {
   const reactId = useId();

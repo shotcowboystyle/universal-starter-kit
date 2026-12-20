@@ -7,7 +7,7 @@ export const FormField = ({ label, children }: { label: string; children: ReactN
     <Text
       fontSize={14}
       fontWeight="500"
-      color="$mutedForeground">
+      color="mutedForeground">
       {label}
     </Text>
     {children}

@@ -128,7 +128,7 @@ export const BoardActions = ({ board, onDelete, children }: BoardActionsProps) =
             maxWidth={448}
             width="90%"
             testID="edit-board-dialog">
-            <Dialog.Title size="$7">{t('editBoardTitle')}</Dialog.Title>
+            <Dialog.Title size="7">{t('editBoardTitle')}</Dialog.Title>
             <Dialog.Description>{t('editBoardDescription')}</Dialog.Description>
             <BoardForm
               defaultValues={{
@@ -138,7 +138,7 @@ export const BoardActions = ({ board, onDelete, children }: BoardActionsProps) =
               onSubmit={onSubmit}>
               <XStack
                 justifyContent="flex-end"
-                gap="$2">
+                gap="2">
                 <Dialog.Close asChild>
                   <Button outlined>{t('cancel')}</Button>
                 </Dialog.Close>
@@ -160,7 +160,7 @@ export const BoardActions = ({ board, onDelete, children }: BoardActionsProps) =
           {children ?? (
             <Button
               chromeless
-              size="$3"
+              size="3"
               icon={MoreHorizontal}
               testID="board-option-button"
               aria-label={`${board.title} actions`}

@@ -71,7 +71,7 @@ const SortIndicator = ({ direction, iconPx }: { direction: false | SortDirection
   <Text
     aria-hidden={true}
     role="presentation"
-    color={direction === false ? '$color8' : '$color10'}>
+    color={direction === false ? 'color8' : 'color10'}>
     {direction === 'asc' && <CaretDownIcon size={iconPx} />}
     {direction === 'desc' && (
       <CaretDownIcon
@@ -109,13 +109,12 @@ const renderHeaderCell = <TData extends DataTableData>(
       {...m.getColSizeProps(header.column, isLastHeader)}>
       <View
         flexDirection="row"
-        gap="$2"
+        gap="2"
         alignItems="center"
         justifyContent="flex-start"
         flex={1}>
         <Text
           fontSize={knobProps.sizeToken}
-          selectable={false}
           userSelect="none">
           {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
         </Text>
@@ -128,7 +127,7 @@ const renderHeaderCell = <TData extends DataTableData>(
         {pinning && (
           <View
             flexDirection="row"
-            gap="$1">
+            gap="1">
             {/* One compact cycle control (left → right → unpin) mirrors web. */}
             <pinning.PinButton columnId={header.column.id} />
           </View>
@@ -148,12 +147,12 @@ const renderHeaderRow = <TData extends DataTableData>(
   return (
     <Table.Row
       key={headerGroup.id}
-      backgroundColor="$color2"
-      rowLocation={groupIndex === 0 ? 'first' : 'middle'}
+      backgroundColor="color2"
       borderTopRightRadius={knobProps.borderRadiusNested.borderRadius}
       borderTopLeftRadius={knobProps.borderRadiusNested.borderRadius}
-      borderBottomLeftRadius="$0"
-      borderBottomRightRadius="$0"
+      borderBottomLeftRadius="0"
+      borderBottomRightRadius="0"
+      rowLocation={groupIndex === 0 ? 'first' : 'middle'}
       aria-rowindex={groupIndex}>
       {showRowNumbers && (
         <Table.HeaderCell
@@ -189,7 +188,7 @@ const renderHeaderRow = <TData extends DataTableData>(
 
 export const renderNativeHead = <TData extends DataTableData>(m: NativeModel<TData>) => (
   <Table.Head
-    zIndex="$1"
+    zIndex="1"
     aria-label="Table headers">
     {m.headerGroups.map((headerGroup, groupIndex) => renderHeaderRow(m, headerGroup, groupIndex))}
   </Table.Head>
@@ -226,7 +225,7 @@ const renderRowNumberCell = <TData extends DataTableData>(m: NativeModel<TData>,
     cellLocation="first">
     <Text
       fontSize={m.knobProps.sizeToken}
-      color="$color10">
+      color="color10">
       {rowIndex + 1}
     </Text>
   </Table.Cell>
@@ -244,8 +243,8 @@ const renderExpandToggle = <TData extends DataTableData>(m: NativeModel<TData>, 
         row.toggleExpanded();
       }}
       cursor={disabled ? 'not-allowed' : 'pointer'}
+      padding="1"
       aria-disabled={disabled || undefined}
-      padding="$1"
       aria-expanded={expanded}
       aria-label={expandToggleLabel(t, expanded, rowIndex + 1)}>
       <ExpandCaretIcon

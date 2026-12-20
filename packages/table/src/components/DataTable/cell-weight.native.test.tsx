@@ -66,7 +66,7 @@ describe('DataTable custom cell values follow the text knobs (native, MPO-446)',
           <CellContent
             cellDef={() => value}
             ctx={{}}
-            fontSize="$3"
+            fontSize="3"
           />
         </Preset>,
       );
@@ -76,13 +76,13 @@ describe('DataTable custom cell values follow the text knobs (native, MPO-446)',
   });
 
   it('string values take the bodyFont family', () => {
-    const expected = explicit('_ff-', { fontFamily: '$mono' });
+    const expected = explicit('_ff-', { fontFamily: 'mono' });
     renderWithProviders(
       <Preset overrides={{ bodyFont: 'mono' }}>
         <CellContent
           cellDef={() => 'Bulbasaur'}
           ctx={{}}
-          fontSize="$3"
+          fontSize="3"
         />
       </Preset>,
     );

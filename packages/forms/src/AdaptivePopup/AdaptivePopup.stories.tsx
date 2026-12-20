@@ -41,7 +41,7 @@ type Story = StoryObj<typeof AdaptivePopup>;
 
 const CancelSaveFooter = ({ onClose }: { onClose: () => void }) => (
   <XStack
-    gap="$2"
+    gap="2"
     justifyContent="flex-end">
     <Button
       chromeless
@@ -68,7 +68,7 @@ const MainExample = () => {
           }}
         />
       }>
-      <YStack gap="$3">
+      <YStack gap="3">
         <Input
           label="Name"
           placeholder="Enter your name"
@@ -104,7 +104,7 @@ const DrawerExample = () => {
           }}
         />
       }>
-      <YStack gap="$3">
+      <YStack gap="3">
         <Input
           label="Name"
           placeholder="Enter your name"
@@ -159,7 +159,7 @@ const SizeExample = ({ size }: { size: AdaptivePopupSize }) => {
 export const Sizes: Story = {
   render: () => (
     <XStack
-      gap="$2"
+      gap="2"
       flexWrap="wrap">
       <SizeExample size="sm" />
       <SizeExample size="md" />
@@ -181,12 +181,12 @@ const FullscreenExample = () => {
       trigger={<Button>Open Fullscreen</Button>}>
       <YStack
         flex={1}
-        backgroundColor="$color3"
-        borderRadius="$2"
-        padding="$4"
-        gap="$2">
+        backgroundColor="color3"
+        borderRadius="2"
+        padding="4"
+        gap="2">
         <Text>This content fills the available space.</Text>
-        <Text color="$color9">Great for maps, image viewers, or any content that benefits from more space.</Text>
+        <Text color="color9">Great for maps, image viewers, or any content that benefits from more space.</Text>
       </YStack>
     </AdaptivePopup>
   );
@@ -199,7 +199,7 @@ export const Fullscreen: Story = {
 const WithoutTriggerExample = () => {
   const [open, setOpen] = useState(false);
   return (
-    <YStack gap="$3">
+    <YStack gap="3">
       <Text>Control the popup externally without using the trigger prop:</Text>
       <Button
         onPress={() => {
@@ -235,7 +235,7 @@ const NoCloseButtonExample = () => {
       trigger={<Button>Delete Item</Button>}
       footer={
         <XStack
-          gap="$2"
+          gap="2"
           justifyContent="flex-end">
           <Button
             chromeless
@@ -245,7 +245,7 @@ const NoCloseButtonExample = () => {
             Cancel
           </Button>
           <Button
-            backgroundColor="$red9"
+            backgroundColor="red9"
             onPress={() => {
               action('delete')();
               setOpen(false);

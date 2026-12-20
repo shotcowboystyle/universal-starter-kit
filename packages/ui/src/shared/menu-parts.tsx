@@ -7,6 +7,7 @@
  */
 
 import { CheckIcon } from '@phosphor-icons/react';
+import { flattenStateStyles } from '@repo/forms/shared/flat-states';
 import {
   hairline,
   keyboardFocusRingProps,
@@ -27,41 +28,32 @@ import type { DropdownMenuEntry } from '../DropdownMenu';
 // full-width row, own horizontal padding, flat corners, no focus outline —
 // the same frame Select options and MentionInput suggestions use. Menu-only
 // concerns stay local: cursor, gap, and the interactive color ramp.
-const HOVER_FILL = '$color3';
-const SELECTED_FILL = '$color2';
+const HOVER_FILL = 'color3';
+const SELECTED_FILL = 'color2';
+// Hover / press / focus all paint the hover fill (also over a selected row).
+const INTERACTIVE_FILL = `hover:${HOVER_FILL} press:${HOVER_FILL} focus:${HOVER_FILL} focus-visible:${HOVER_FILL}`;
 
 const makeItemRow = (name: string) =>
   styled(XStack, {
-    name: `${name}Item`,
+    displayName: `${name}Item`,
     ...menuRowFrame,
-    gap: '$2.5',
+    gap: '2-5',
     cursor: 'pointer',
     // CONTAINER-CLIP: rows stay square; the overlay clips outer corners.
     // Rest and pointer-origin focus paint no ring. Keyboard ring is
     // applied per-row via keyboardFocusRingProps (offset 0 — design-law menu
     // grammar) when wasKeyboardFocus().
     outlineWidth: 0,
-    hoverStyle: { backgroundColor: HOVER_FILL },
-    pressStyle: { backgroundColor: HOVER_FILL },
-    focusStyle: {
-      backgroundColor: HOVER_FILL,
-      outlineWidth: 0,
-    },
-    focusVisibleStyle: {
-      backgroundColor: HOVER_FILL,
-      outlineWidth: 0,
-    },
+    backgroundColor: INTERACTIVE_FILL,
     variants: {
       selected: {
-        true: { backgroundColor: SELECTED_FILL },
+        true: { backgroundColor: `${SELECTED_FILL} ${INTERACTIVE_FILL}` },
       },
       disabled: {
         true: {
           cursor: 'default',
           opacity: 0.5,
-          hoverStyle: { backgroundColor: 'transparent' },
-          pressStyle: { backgroundColor: 'transparent' },
-          focusStyle: { backgroundColor: 'transparent' },
+          backgroundColor: 'hover:transparent press:transparent focus:transparent',
         },
       },
     } as const,
@@ -69,17 +61,19 @@ const makeItemRow = (name: string) =>
 
 const makeSeparatorLine = (name: string) =>
   styled(View, {
-    name: `${name}Separator`,
+    displayName: `${name}Separator`,
     height: 1,
     width: '100%',
     backgroundColor: componentColors.divider,
-    marginVertical: '$1.5',
+    marginVertical: '1-5',
   });
 
 export type MenuItemRowProps = GetProps<ReturnType<typeof makeItemRow>>;
 export type MenuSeparatorProps = GetProps<ReturnType<typeof makeSeparatorLine>>;
 
-export interface MenuItemProps extends Omit<MenuItemRowProps, 'children' | 'onSelect'> {
+export interface MenuItemProps extends Omit<MenuItemRowProps, 'children' | 'onSelect' | 'selected'> {
+  /** Paints the selected fill (row variant, narrowed from v3's flat style value). */
+  selected?: boolean;
   children: ReactNode;
   /** Leading icon node. */
   icon?: ReactNode;
@@ -181,11 +175,11 @@ const ItemLabel = ({ children, disabledReason, explained, textColor }: ItemLabel
       <YStack
         flexGrow={1}
         flexShrink={1}
-        gap="$0.5">
+        gap="0-5">
         <Text
           {...knobProps.body}
           color={textColor}
-          fontSize="$3"
+          fontSize="3"
           fontWeight="400"
           numberOfLines={1}>
           {children}
@@ -193,7 +187,7 @@ const ItemLabel = ({ children, disabledReason, explained, textColor }: ItemLabel
         <Text
           {...knobProps.body}
           color={knobProps.textAccentColor}
-          fontSize="$1"
+          fontSize="1"
           data-mp-disabled-reason="true">
           {disabledReason}
         </Text>
@@ -204,7 +198,7 @@ const ItemLabel = ({ children, disabledReason, explained, textColor }: ItemLabel
     <Text
       {...knobProps.body}
       color={textColor}
-      fontSize="$3"
+      fontSize="3"
       fontWeight="400"
       numberOfLines={1}
       flexGrow={1}
@@ -248,9 +242,9 @@ const ItemShortcut = ({ shortcut }: { shortcut?: string }) => {
     <Text
       {...knobProps.body}
       color={knobProps.textAccentColor}
-      fontSize="$1"
+      fontSize="1"
       flexShrink={0}
-      paddingInlineStart="$4"
+      paddingInlineStart="4"
       opacity={0.9}>
       {shortcut}
     </Text>
@@ -268,12 +262,12 @@ const getRowFills = (destructive: boolean, disabled: boolean, selected: boolean,
   const redIntent = destructive && !disabled;
   const highlightFill = redIntent
     ? {
-        hoverStyle: { backgroundColor: '$red3' },
-        pressStyle: { backgroundColor: '$red4' },
+        hoverStyle: { backgroundColor: 'red3' },
+        pressStyle: { backgroundColor: 'red4' },
       }
     : undefined;
   const focusFill = redIntent
-    ? { backgroundColor: '$red3' as const }
+    ? { backgroundColor: 'red3' as const }
     : { backgroundColor: selected ? SELECTED_FILL : HOVER_FILL };
   const ring = kbRing ? { ...keyboardFocusRingProps, outlineOffset: 0 } : { outlineWidth: 0 as const };
   return { highlightFill, ring, focusStyle: { ...focusFill, ...ring } };
@@ -445,7 +439,7 @@ const separatorKey = (position: number): string => `separator-${position}`;
 const isExplainedDisable = (disabled: boolean, disabledReason: string | undefined): boolean =>
   disabled && Boolean(disabledReason?.trim());
 
-const rowHeightAttr = (sizeToken: string): string => (sizeToken === '$4' ? '44' : sizeToken);
+const rowHeightAttr = (sizeToken: string): string => (sizeToken === '4' ? '44' : sizeToken);
 
 interface CreateMenuPartsOptions {
   /** Styled-part and DEV-warning prefix: `DropdownMenu` or `ContextMenu`. */
@@ -461,10 +455,10 @@ export const MenuLabel = ({ children, ...props }: MenuLabelProps) => {
     <Text
       {...knobProps.body}
       fontWeight="600"
-      fontSize="$1"
+      fontSize="1"
       color={knobProps.textAccentColor}
-      paddingHorizontal="$3"
-      paddingVertical="$1.5"
+      paddingHorizontal="3"
+      paddingVertical="1-5"
       userSelect="none"
       {...props}>
       {children}
@@ -530,13 +524,10 @@ export const createMenuParts = ({ name, itemAttr, useMenuContext }: CreateMenuPa
         data-mp-row-height={rowHeightAttr(knobProps.sizeToken)}
         data-mp-font-weight="400"
         data-mp-ring-offset="0"
-        {...highlightFill}
-        {...(explainedDisable ? { paddingVertical: '$1.5' } : {})}
+        {...(explainedDisable ? { paddingVertical: '1-5' } : {})}
         {...props}
         {...webProps}
-        {...ring}
-        focusStyle={focusStyle}
-        focusVisibleStyle={focusStyle}>
+        {...flattenStateStyles({ ...highlightFill, ...ring, focusStyle, focusVisibleStyle: focusStyle })}>
         <ItemIcon
           icon={icon}
           destructive={destructive}
@@ -544,7 +535,7 @@ export const createMenuParts = ({ name, itemAttr, useMenuContext }: CreateMenuPa
         <ItemLabel
           disabledReason={disabledReason}
           explained={explainedDisable}
-          textColor={destructive ? '$red11' : componentColors.text.primary}>
+          textColor={destructive ? 'red11' : componentColors.text.primary}>
           {children}
         </ItemLabel>
         <ItemShortcut shortcut={shortcut} />

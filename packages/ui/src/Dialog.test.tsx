@@ -1,5 +1,5 @@
+import { X } from '@repo/forms/icons/lucide';
 import { renderWithProviders } from '@repo/test-utils';
-import { X } from '@tamagui/lucide-icons-2';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { AlertDialog as TamaguiAlertDialog, Dialog as TamaguiDialog } from 'tamagui';

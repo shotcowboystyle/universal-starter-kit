@@ -144,9 +144,9 @@ describe(buildFigmaTokens, () => {
       // Read against the ERA the package pins, not against a
       // transcribed table: v5 keys carry the `$`, values are raw numbers.
       const size = defaultConfig.tokens.size as Record<string, number>;
-      expect(result.sizing['size-true']).toBe(size.$true);
+      expect(result.sizing['size-true']).toBe(size.true);
       expect(result.sizing['radius-4']).toBe((defaultConfig.tokens.radius as Record<string, number>)['4']);
-      expect(result.sizing['space-1-5']).toBe((defaultConfig.tokens.space as Record<string, number>)['$1.5']);
+      expect(result.sizing['space-1-5']).toBe((defaultConfig.tokens.space as Record<string, number>)['1-5']);
     });
 
     it('exports knob-shaped borderWidth values including the 0.5 hairline', () => {
@@ -161,15 +161,15 @@ describe(buildFigmaTokens, () => {
     it('exports current borderRadius modes (medium=$4, not the May-era $3)', () => {
       const { modes, default: def } = result.knobs.borderRadius;
       expect(def).toBe('medium');
-      expect(modes.none.token).toBe('$0');
-      expect(modes.small.token).toBe('$2');
-      expect(modes.medium.token).toBe('$4');
-      expect(modes.large.token).toBe('$6');
-      expect(modes.full.token).toBe('$12');
+      expect(modes.none.token).toBe('0');
+      expect(modes.small.token).toBe('2');
+      expect(modes.medium.token).toBe('4');
+      expect(modes.large.token).toBe('6');
+      expect(modes.full.token).toBe('12');
       expect(modes.medium.figmaName).toBe('radius-4');
       expect(modes.medium.px).toBe(result.sizing['radius-4']);
       // Outer/nested radius fragment landed with the knobs rebuild.
-      expect(modes.full.outerToken).toBe('$5');
+      expect(modes.full.outerToken).toBe('5');
     });
 
     it('exports borderWidth knob modes', () => {
@@ -185,8 +185,8 @@ describe(buildFigmaTokens, () => {
       const { modes } = result.knobs.elevation;
       expect(modes.none).toStrictEqual({ sizeToken: null, px: null });
       expect(modes.small).toStrictEqual({ sizeToken: null, px: null });
-      expect(modes.medium.sizeToken).toBe('$2');
-      expect(modes.large.sizeToken).toBe('$4');
+      expect(modes.medium.sizeToken).toBe('2');
+      expect(modes.large.sizeToken).toBe('4');
     });
 
     it('exports fontWeight, space, size and cornerSmoothing modes', () => {
@@ -195,9 +195,9 @@ describe(buildFigmaTokens, () => {
       expect(result.knobs.space.modes.medium.gapFigmaName).toBe('space-4');
       expect(result.knobs.space.modes.medium.gapLgFigmaName).toBe('space-5');
       expect(result.knobs.size.modes).toStrictEqual({
-        small: { token: '$3', figmaName: 'size-3' },
-        medium: { token: '$4', figmaName: 'size-4' },
-        large: { token: '$5', figmaName: 'size-5' },
+        small: { token: '3', figmaName: 'size-3' },
+        medium: { token: '4', figmaName: 'size-4' },
+        large: { token: '5', figmaName: 'size-5' },
       });
       expect(result.knobs.cornerSmoothing.modes).toStrictEqual({ round: 0, smooth: 0.6 });
     });
@@ -220,17 +220,17 @@ describe(buildFigmaTokens, () => {
   describe('typography (closes deferred task 10.0)', () => {
     it('exports heading/body size + lineHeight tables from the built default fonts', () => {
       // Heading rides the body scale now, so H1 $10 is 40 at
-      // weight 800 rather than 64 at 400, and body $true is v5's 15 with the
+      // weight 800 rather than 64 at 400, and body step 4 (v3's size={true}) is v5's 15 with the
       // tapering leading instead of v4's 14 with `size + 10`.
       expect(result.typography.heading.size['10']).toBe(40);
-      expect(result.typography.body.size.true).toBe(15);
-      expect(result.typography.body.lineHeight.true).toBe(23);
+      expect(result.typography.body.size['4']).toBe(15);
+      expect(result.typography.body.lineHeight['4']).toBe(23);
       expect(result.typography.heading.lineHeight['10']).toBe(50);
     });
 
     it('exports Inter dynamic tracking per size', () => {
       const { body } = result.typography;
-      expect(body.letterSpacing.true).toBe(interTrackingPx(15));
+      expect(body.letterSpacing['4']).toBe(interTrackingPx(15));
       expect(Object.keys(body.letterSpacing).length).toBeGreaterThanOrEqual(16);
     });
 

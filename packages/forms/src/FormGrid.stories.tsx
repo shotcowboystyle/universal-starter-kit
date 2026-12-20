@@ -64,8 +64,8 @@ export const TwoColumnsWide: Story = {
     <YStack
       maxWidth={720}
       borderWidth={1}
-      borderColor="$borderColor"
-      padding="$3">
+      borderColor="border-color"
+      padding="3">
       <FormGrid columns={2}>
         <GridField
           id="fg2-first"
@@ -91,18 +91,18 @@ export const TwoColumnsWide: Story = {
 export const ChildCounts: Story = {
   render: () => (
     <YStack
-      gap="$6"
+      gap="6"
       maxWidth={640}>
-      <Paragraph size="$2">zero children</Paragraph>
+      <Paragraph size="2">zero children</Paragraph>
       <FormGrid columns={2}>{null}</FormGrid>
-      <Paragraph size="$2">one child</Paragraph>
+      <Paragraph size="2">one child</Paragraph>
       <FormGrid columns={2}>
         <GridField
           id="fg1-only"
           label="Only field"
         />
       </FormGrid>
-      <Paragraph size="$2">odd count (last cell hangs)</Paragraph>
+      <Paragraph size="2">odd count (last cell hangs)</Paragraph>
       <FormGrid columns={2}>
         <GridField
           id="fgo-a"
@@ -127,10 +127,10 @@ export const NarrowContainer: Story = {
     <YStack
       maxWidth={280}
       borderWidth={1}
-      borderColor="$borderColor"
-      padding="$2"
-      gap="$2">
-      <Paragraph size="$2">columns=2 inside 280px → must render as 1 column</Paragraph>
+      borderColor="border-color"
+      padding="2"
+      gap="2">
+      <Paragraph size="2">columns=2 inside 280px → must render as 1 column</Paragraph>
       <FormGrid columns={2}>
         <GridField
           id="fgn-a"

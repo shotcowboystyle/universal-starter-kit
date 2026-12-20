@@ -14,8 +14,7 @@ const SignInViewPage = () => {
       render="main"
       aria-label="Sign in page"
       minHeight="100vh"
-      flexDirection="column"
-      $lg={{ flexDirection: 'row' }}>
+      flexDirection="column lg:row">
       {/* Brand panel stays dark in both schemes; forceClassName keeps the
           server and client theme markup identical during hydration. */}
       <Theme
@@ -23,17 +22,17 @@ const SignInViewPage = () => {
         forceClassName>
         <YStack
           flex={1}
-          backgroundColor="$background"
-          padding="$8">
+          backgroundColor="background"
+          padding="8">
           <XStack
             alignItems="center"
-            gap="$2">
+            gap="2">
             <Presentation
               size={24}
               aria-hidden
             />
             <Text
-              fontSize="$6"
+              fontSize="6"
               fontWeight="500">
               {t('title')}
             </Text>
@@ -44,22 +43,20 @@ const SignInViewPage = () => {
         flex={1}
         alignItems="center"
         justifyContent="center"
-        padding="$4"
-        $lg={{ padding: '$8' }}>
+        padding="4 lg:8">
         <YStack
-          width="100%"
-          gap="$5"
-          $sm={{ width: 350 }}>
+          width="100% sm:350px"
+          gap="5">
           <YStack
-            gap="$2"
+            gap="2"
             alignItems="center">
             <H1
-              size="$8"
+              size="8"
               textAlign="center">
               {t('description')}
             </H1>
             <Paragraph
-              color="$color10"
+              color="color10"
               textAlign="center">
               {t('formHint')}
             </Paragraph>

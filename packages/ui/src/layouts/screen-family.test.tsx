@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { Preset, defaultKnobs, resolveKnobs } from '@repo/theme';
 import { cleanup } from '@testing-library/react';
@@ -12,6 +13,12 @@ const padAtoms = (el: Element): string[] =>
     .split(' ')
     .filter((c) => c.startsWith('_p-') || c.startsWith('_pt-') || c.startsWith('_pad'))
     .toSorted();
+
+/** The horizontal margins the bar's own atomic rules paint. */
+const inlineMargin = (el: Element): (string | undefined)[] =>
+  ['margin-inline', 'margin-left', 'margin-right', 'margin-inline-start', 'margin-inline-end'].map((prop) =>
+    paintedDecl(el, prop),
+  );
 
 describe('Screen family named exports', () => {
   it('exports Screen, ScreenToolbar, SafeAreaWrapper, and KeyboardAvoidingWrapper', () => {
@@ -102,18 +109,13 @@ describe('ScreenToolbar padding and containment', () => {
     );
     const bar = container.querySelector<HTMLElement>('[data-testid="screen-toolbar"]')!;
     expect(bar).toBeTruthy();
-    const styleAttr = bar.getAttribute('style');
-    const style = styleAttr === null || styleAttr === '' ? bar.className : styleAttr;
-    expect(style).toMatch(/wrap|flex-wrap|_fw-/u);
+    expect(bar.style.flexWrap || paintedDecl(bar, 'flex-wrap')).toBe('wrap');
   });
 
   it('bleeds Screen inset so nested toolbars do not double-pad', () => {
     const standalone = renderWithProviders(<ScreenToolbar leading={<span>Back</span>} />);
     const standaloneBar = standalone.container.querySelector<HTMLElement>('[data-testid="screen-toolbar"]')!;
-    const standaloneMargin = standaloneBar.className
-      .split(' ')
-      .filter((c) => c.startsWith('_mx-') || c.startsWith('_ml-') || c.startsWith('_mr-'))
-      .toSorted();
+    const standaloneMargin = inlineMargin(standaloneBar);
     cleanup();
 
     const nested = renderWithProviders(
@@ -122,10 +124,8 @@ describe('ScreenToolbar padding and containment', () => {
       </Screen>,
     );
     const nestedBar = nested.container.querySelector<HTMLElement>('[data-testid="screen-toolbar"]')!;
-    const nestedMargin = nestedBar.className
-      .split(' ')
-      .filter((c) => c.startsWith('_mx-') || c.startsWith('_ml-') || c.startsWith('_mr-'))
-      .toSorted();
+    const nestedMargin = inlineMargin(nestedBar);
     expect(nestedMargin).not.toStrictEqual(standaloneMargin);
+    expect(nestedMargin.some((m) => m !== undefined)).toBe(true);
   });
 });

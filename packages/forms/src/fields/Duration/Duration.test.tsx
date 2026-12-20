@@ -137,7 +137,7 @@ describe(Duration, () => {
       expect(result.container.querySelector('input')).toBeNull();
       const skeleton = result.container.querySelector<HTMLElement>('[data-duration-skeleton]')!;
       expect(skeleton).toBeTruthy();
-      const expected = getFieldHeight('$4');
+      const expected = getFieldHeight('4');
       const height = skeletonWidthOrHeight(skeleton, 'height');
       expect(height).toBe(expected);
     });
@@ -249,7 +249,7 @@ describe(Duration, () => {
       const result = renderWithProviders(
         <Duration
           label="S"
-          size="$3"
+          size="3"
           value={3600}
         />,
       );
@@ -257,7 +257,7 @@ describe(Duration, () => {
       const hours = result.container.querySelector<HTMLElement>('input[aria-label="Hours"]')!;
       expect(box).toBeTruthy();
       expect(hours).toBeTruthy();
-      const recipeHeight = sizeRecipeForToken('$3').height;
+      const recipeHeight = sizeRecipeForToken('3').height;
       expect(Number(hours.dataset.durationInputHeight)).toBe(recipeHeight);
       const inputH = attrHeight(hours);
       expect(inputH === 0 || inputH <= recipeHeight + 0.5, 'input height within recipe').toBe(true);
@@ -266,7 +266,7 @@ describe(Duration, () => {
     });
 
     it('pins six default preset chips at the $2 / 28px family', () => {
-      expect(DURATION_PRESET_SIZE).toBe('$2');
+      expect(DURATION_PRESET_SIZE).toBe('2');
       expect(sizeRecipeForToken(DURATION_PRESET_SIZE).height).toBe(28);
       const result = renderWithProviders(
         <Duration
@@ -288,38 +288,38 @@ describe(Duration, () => {
       const small = renderWithProviders(
         <Duration
           label="S"
-          size="$2"
+          size="2"
           value={0}
         />,
       );
       const large = renderWithProviders(
         <Duration
           label="L"
-          size="$6"
+          size="6"
           value={0}
         />,
       );
       const sMin = small.container.querySelector('input[aria-label="Min"]');
       const lMin = large.container.querySelector('input[aria-label="Min"]');
-      expect(segmentWidthPx(sMin)).toBe(durationSegmentWidth('$2', 2));
-      expect(segmentWidthPx(lMin)).toBe(durationSegmentWidth('$6', 2));
+      expect(segmentWidthPx(sMin)).toBe(durationSegmentWidth('2', 2));
+      expect(segmentWidthPx(lMin)).toBe(durationSegmentWidth('6', 2));
       expect(segmentWidthPx(sMin)).toBeLessThan(segmentWidthPx(lMin));
       const sHours = small.container.querySelector('input[aria-label="Hours"]');
-      expect(segmentWidthPx(sHours)).toBe(durationSegmentWidth('$2', 3));
+      expect(segmentWidthPx(sHours)).toBe(durationSegmentWidth('2', 3));
     });
 
     it('clock glyph follows the icon recipe, not a hardcoded 16', () => {
       const small = renderWithProviders(
         <Duration
           label="S"
-          size="$2"
+          size="2"
           value={3600}
         />,
       );
       const large = renderWithProviders(
         <Duration
           label="L"
-          size="$6"
+          size="6"
           value={3600}
         />,
       );
@@ -327,8 +327,8 @@ describe(Duration, () => {
       const lSvg = large.container.querySelector('svg');
       const sSize = Number(sSvg?.getAttribute('width') ?? sSvg?.getAttribute('height'));
       const lSize = Number(lSvg?.getAttribute('width') ?? lSvg?.getAttribute('height'));
-      expect(sSize).toBe(sizeRecipeForToken('$2').iconSize);
-      expect(lSize).toBe(sizeRecipeForToken('$6').iconSize);
+      expect(sSize).toBe(sizeRecipeForToken('2').iconSize);
+      expect(lSize).toBe(sizeRecipeForToken('6').iconSize);
       expect(sSize).not.toBe(lSize);
     });
 

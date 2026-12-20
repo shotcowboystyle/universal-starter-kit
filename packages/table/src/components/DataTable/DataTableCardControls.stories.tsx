@@ -96,11 +96,11 @@ export const Disabled = {
 export const NoControls = {
   render: () => (
     <YStack
-      padding="$4"
-      gap="$2"
+      padding="4"
+      gap="2"
       width="100%"
       maxWidth={520}>
-      <Paragraph size="$2">Sorting and filtering off — no control row above the cards.</Paragraph>
+      <Paragraph size="2">Sorting and filtering off — no control row above the cards.</Paragraph>
       <CardTable
         enableSorting={false}
         enableFiltering={false}
@@ -130,7 +130,7 @@ export const MobileControls = {
     <YStack
       width={args.width}
       maxWidth="100%"
-      padding="$3">
+      padding="3">
       <DataTable
         key={String(args.longSort)}
         data={people.map((person) => ({ ...person, year: person.id < 3 ? 2023 : 2024 }))}

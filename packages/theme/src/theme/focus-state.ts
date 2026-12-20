@@ -71,7 +71,7 @@ export const FOCUS_RING_CLIPPED_OFFSET = -2;
 export const FOCUS_VISIBLE_RING = {
   outlineWidth: FOCUS_RING_MIN_WIDTH,
   outlineStyle: 'solid' as const,
-  outlineColor: '$outlineColor',
+  outlineColor: 'outlineColor',
   outlineOffset: 0,
 } satisfies ControlStateProps;
 
@@ -147,11 +147,11 @@ export const isSanctionedFocusRingOffset = (offset: number): boolean =>
  * recipes overlay those tokens rather than inventing a second channel.
  */
 export const STATE_LAYER_HOVER = {
-  backgroundColor: '$backgroundHover',
+  backgroundColor: 'backgroundHover',
 } satisfies ControlStateProps;
 
 export const STATE_LAYER_PRESS = {
-  backgroundColor: '$backgroundPress',
+  backgroundColor: 'backgroundPress',
 } satisfies ControlStateProps;
 
 /**

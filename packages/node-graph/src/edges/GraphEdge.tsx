@@ -90,7 +90,7 @@ export const useEdgeKnobs = (): EdgeKnobs => {
 };
 
 /**
- * A token is not a CSS value. `stroke: "$color9"` is an invalid declaration, so
+ * A token is not a CSS value. `stroke: "color9"` is an invalid declaration, so
  * the browser drops it and falls through to React Flow's own
  * `.react-flow__edge-path` rule — which resolves to nothing, because its
  * `--xy-edge-stroke` is undefined until task 1.7's bridge writes it. The result

@@ -3,7 +3,6 @@
 import { CaretDownIcon, CaretUpDownIcon } from '@phosphor-icons/react';
 import { Checkbox } from '@repo/forms';
 import { Table } from '@repo/table-primitives';
-import { ensureFocusVisibleRing } from '@repo/theme';
 import { Tooltip } from '@repo/ui';
 import { flexRender } from '@tanstack/react-table';
 import type { Header, HeaderGroup } from '@tanstack/react-table';
@@ -13,6 +12,7 @@ import { Text, View, isWeb } from 'tamagui';
 import type { DataTableColumn, DataTableData } from '../../types';
 import { alignToFlex } from '../../utils/column-align';
 import { mapFieldToFilterType } from '../../utils/filter-fields';
+import { focusVisibleRingProps } from '../../utils/focus-visible-ring';
 import { withInterp } from '../../utils/with-interp';
 import { ColumnHeaderFilter } from '../ColumnHeaderFilter';
 
@@ -129,7 +129,7 @@ const renderHeaderLabel = <TData extends DataTableData>(
 ) => (
   <View
     flexDirection="row"
-    gap="$2"
+    gap="2"
     alignItems="center"
     flexGrow={isRightAligned ? 0 : 1}
     flexShrink={1}
@@ -169,7 +169,7 @@ const renderHeaderControls = <TData extends DataTableData>(
   return (
     <View
       flexDirection="row"
-      gap="$1"
+      gap="1"
       alignItems="center"
       flexShrink={0}>
       {g.enableFiltering && column.getCanFilter() && (
@@ -255,7 +255,7 @@ const headerSortProps = <TData extends DataTableData>(
         toggle?.(e);
       }
     },
-    focusVisibleStyle: ensureFocusVisibleRing({ outlineOffset: -2 }),
+    ...focusVisibleRingProps({ outlineOffset: -2 }),
   };
 };
 
@@ -316,7 +316,7 @@ const renderHeaderCell = <TData extends DataTableData>(
       <View
         flexDirection="row"
         flexWrap="wrap"
-        gap="$2"
+        gap="2"
         alignItems="center"
         justifyContent={isRightAligned ? 'flex-end' : 'space-between'}
         flex={1}
@@ -334,22 +334,17 @@ const renderHeaderRow = <TData extends DataTableData>(
   headerGroup: HeaderGroup<TData>,
   rowIndex: number,
 ) => {
-  const radius = g.hasToolbar ? '$0' : g.knobProps.borderRadiusNested.borderRadius;
+  const radius = g.hasToolbar ? '0' : g.knobProps.borderRadiusNested.borderRadius;
   return (
     <Table.Row
       key={headerGroup.id}
-      // SAFETY: widening only; the legacy `background` flag is forwarded untyped as before
-      // oxlint-disable-next-line anti-slop/no-known-value-widening -- the themed row props reject a boolean `background`; the flag is kept for parity
-      {...({ background: true } as object)}
-      {...{
-        backgroundColor: '$color2' as const,
-        rowLocation: g.rowLocationFor(rowIndex),
-        borderTopRightRadius: radius,
-        borderTopLeftRadius: radius,
-        borderBottomLeftRadius: '$0',
-        borderBottomRightRadius: '$0',
-        'aria-rowindex': rowIndex,
-      }}>
+      backgroundColor="color2"
+      rowLocation={g.rowLocationFor(rowIndex)}
+      borderTopRightRadius={radius}
+      borderTopLeftRadius={radius}
+      borderBottomLeftRadius="0"
+      borderBottomRightRadius="0"
+      aria-rowindex={rowIndex}>
       {g.enableRowSelection && renderSelectAllCell(g)}
       {g.showRowNumbers && renderRowNumberHeaderCell(g)}
       {g.enableRowExpansion && renderExpandHeaderCell(g)}
@@ -369,7 +364,7 @@ const renderHeaderRow = <TData extends DataTableData>(
 
 export const renderTableHead = <TData extends DataTableData>(g: GridModel<TData>) => (
   <Table.Head
-    zIndex="$1"
+    zIndex="1"
     aria-label={g.t('Table headers')}>
     {g.headerGroups.map((headerGroup) => {
       g.rowCounter.current += 1;

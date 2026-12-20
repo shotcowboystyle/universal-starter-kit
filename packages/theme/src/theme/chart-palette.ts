@@ -22,12 +22,12 @@ import {
   yellow,
   yellowDark,
 } from '@tamagui/colors';
-import { themes as stockThemes } from '@tamagui/themes';
 import { useMemo } from 'react';
 import { useTheme as useTamaguiTheme, useThemeName } from 'tamagui';
 
 import { contrastRatio, minContrastRatio, normalizeToHex, relativeLuminance } from './color-rules';
 import { tintHueNames } from './create-themes';
+import { legacyTintCardThemes as stockThemes } from './defaults/legacy-stock-themes';
 
 /**
  * Chart palette contract.

@@ -125,8 +125,8 @@ describe('createDefaultThemeConfig — builderOptions.getTheme composition', () 
     const config = createDefaultThemeConfig({
       recipeInputs: { baseHeight: 40 },
     });
-    expect(config.recipeFamilies?.control.boxVariants.$4.height).toBe(40);
-    expect(config.recipeFamilies?.control.recipes.$4).toStrictEqual({
+    expect(config.recipeFamilies?.control.boxVariants['4'].height).toBe(40);
+    expect(config.recipeFamilies?.control.recipes['4']).toStrictEqual({
       height: 40,
       paddingHorizontal: Math.round(40 * (18 / 44)),
       fontSize: Math.round(40 * (14 / 44)),
@@ -151,7 +151,7 @@ describe('createDefaultThemeConfig — builderOptions.getTheme composition', () 
       expect(normalizeToHex(theme.outlineColor)).toBeTruthy();
       expect(theme.textMuted).toBe(theme.color11);
     }
-    expect(config.recipeFamilies?.control.boxVariants.$4.height).toBe(44);
+    expect(config.recipeFamilies?.control.boxVariants['4'].height).toBe(44);
   });
 
   it('registers serif so headingFont can resolve a family without a per-app font map', () => {
@@ -241,15 +241,17 @@ describe('createDefaultThemeConfig — Tamagui era pin', () => {
     }
   });
 
-  it('anchors radius.true at 9, the v5 base radius', () => {
+  // v3 reserves the `true` token key (createTokens throws on it); the base
+  // step is `4`, which is what the house `'true'` recipe rows alias.
+  it('anchors radius 4 at 9, the v5 base radius, with no reserved true key', () => {
     const radius = tokenGroupValues(config.tamagui.tokens, 'radius');
-    expect(radius.true).toBe(9);
     expect(radius['4']).toBe(9);
+    expect(radius).not.toHaveProperty('true');
   });
 
-  it('anchors size.true at 44, the v5 base control height', () => {
+  it('anchors size 4 at 44, the v5 base control height, with no reserved true key', () => {
     const size = tokenGroupValues(config.tamagui.tokens, 'size');
-    expect(size.true).toBe(44);
     expect(size['4']).toBe(44);
+    expect(size).not.toHaveProperty('true');
   });
 });

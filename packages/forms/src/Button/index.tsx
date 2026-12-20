@@ -7,19 +7,21 @@ import {
   sizeRecipeForToken,
   sizeRecipeFromHeight,
   useAccentOnSurface,
+  elevationVariant,
   useResolvedKnobs,
 } from '@repo/theme';
 import type { SizeRecipe, SizeRecipeFamilyName, SizeRecipeRadiusStop } from '@repo/theme';
 import { getSize } from '@tamagui/get-token';
-import { getElevation, themeableVariants } from '@tamagui/stacks';
-import type { SizeTokens, VariantSpreadExtras } from '@tamagui/web';
+import type { SizeTokens } from '@tamagui/web';
 import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { Button as TamaguiButton, SizableText, View, Theme, getVariableValue, styled, useTheme } from 'tamagui';
-import type { ButtonProps as TamaguiButtonProps } from 'tamagui';
+import type { GetProps, ButtonProps as TamaguiButtonProps } from 'tamagui';
 
 import { formatActionLabel } from '../action-label';
+import { isString } from '../fields/field-helpers';
 import { warnBareDisabled, warnPositiveTabIndex, warnSizeRecipeEscape } from '../shared/dev-warn';
+import { foldStateLayers } from '../shared/flat-states';
 import { useControlGrouped } from '../shared/group-context';
 import { Spinner } from '../Spinner';
 import type { AnyFormApi } from '../types';
@@ -29,6 +31,7 @@ import {
   BACKGROUND_PRESS_TOKEN,
   BACKGROUND_TOKEN,
   ButtonDisabledReason,
+  circularGeometry,
   createKeyDownHandler,
   createLabelRenderer,
   createPressHandler,
@@ -78,7 +81,7 @@ export const resolveButtonSizeRecipe = (
   if (isNumber(size)) {
     return sizeRecipeFromHeight(size, recipeFamilies[family]?.ratios);
   }
-  return sizeRecipeForToken(size == null ? '$true' : String(size), { family });
+  return sizeRecipeForToken(size == null ? 'true' : String(size), { family });
 };
 
 /**
@@ -119,8 +122,22 @@ const sizedFragment = (val: SizeTokens | number) => {
   };
 };
 
-const getButtonSized = (val: SizeTokens | number, { props }: VariantSpreadExtras<{ circular?: boolean }>) =>
-  val === 0 || val === '' || props.circular === true ? undefined : sizedFragment(val);
+/** v2 `chromeless`: no fill, border or shadow at rest; hover keeps the frame's hover fill. */
+const chromelessStyle = {
+  backgroundColor: `transparent hover:${BACKGROUND_HOVER_TOKEN}`,
+  borderColor: 'transparent hover:transparent',
+  shadowColor: 'transparent',
+} as const;
+
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- resolver input is the raw prop value: any style value, including v3 clause strings and objects
+const buttonFrameGeometry = (size: unknown, circular: unknown) => {
+  // A conditional (`'2 sm:4'`) size has no single recipe; it paints the default row.
+  const token = isString(size) || isNumber(size) ? size : undefined;
+  if (circular === true) {
+    return circularGeometry(sizeTokenPx(token));
+  }
+  return token === 0 || token === '' ? undefined : sizedFragment(token ?? 'true');
+};
 
 /** The Tamagui theme looked up by token name; entries are resolved Variables carrying `val`. */
 const useThemeTokens = (): ThemeTokens => useTheme();
@@ -139,47 +156,36 @@ export const ButtonFrame = styled(View, {
   alignItems: 'center',
   flexWrap: 'nowrap',
   flexDirection: 'row',
-  backgroundColor: BACKGROUND_TOKEN,
   // Every button carries a 1px
   // border with a TRANSPARENT color so filled and outlined share identical
   // box geometry — only the outlined variant paints `$borderColor`.
   borderColor: 'transparent',
-  outlineWidth: 0,
-  hoverStyle: {
-    backgroundColor: BACKGROUND_HOVER_TOKEN,
-  },
-  focusStyle: { outlineWidth: 0 },
+  backgroundColor: `${BACKGROUND_TOKEN} hover:${BACKGROUND_HOVER_TOKEN}`,
+  outlineWidth: '0px focus:0px',
   variants: {
     outlined: {
       true: {
-        backgroundColor: 'transparent',
-        borderColor: '$borderColor',
-        hoverStyle: { backgroundColor: 'transparent' },
-        pressStyle: { backgroundColor: 'transparent' },
+        backgroundColor: 'transparent hover:transparent press:transparent',
+        borderColor: 'border-color',
       },
     },
     selected: {
       true: {
-        backgroundColor: BACKGROUND_PRESS_TOKEN,
-        hoverStyle: { backgroundColor: BACKGROUND_PRESS_TOKEN },
-        pressStyle: { backgroundColor: BACKGROUND_PRESS_TOKEN },
+        backgroundColor: `${BACKGROUND_PRESS_TOKEN} hover:${BACKGROUND_PRESS_TOKEN} press:${BACKGROUND_PRESS_TOKEN}`,
       },
     },
-    circular: themeableVariants.circular,
-    chromeless: themeableVariants.chromeless,
+    // Given style by the frame resolver below (it needs `size`).
+    circular: styled.dynamic<boolean>(),
+    chromeless: { true: chromelessStyle, all: chromelessStyle },
     // `styled(View)` inherits no variants, so without this the
     // `elevation={knobProps.elevation}` the frame passes below (and the
     // per-intent `Button: { elevation }` overrides in defaultIntents) were
     // silently dropped — the elevation knob never reached any Button. Same
     // token→shadow mapping the tamagui stacks use; `chromeless` still zeroes
     // the shadow (its shadowColor: transparent rides the later consumer prop).
-    elevation: {
-      '...size': getElevation,
-      ':number': getElevation,
-    },
-    size: {
-      '...size': getButtonSized,
-    },
+    elevation: elevationVariant,
+    // Given style by the frame resolver below (it needs `circular`).
+    size: styled.dynamic<SizeTokens | number | false>(),
     disabled: {
       true: {
         pointerEvents: 'none',
@@ -187,9 +193,9 @@ export const ButtonFrame = styled(View, {
     },
   } as const,
   defaultVariants: {
-    size: '$true',
+    size: true,
   },
-});
+}).resolve((props) => buttonFrameGeometry(props.size, props.circular));
 
 /**
  * `variant` is Omitted, and that Omit IS the guard.
@@ -210,9 +216,27 @@ export const ButtonFrame = styled(View, {
  * onto `outlined` — that shim is the documented raw-tamagui compat hatch, and
  * it declares the prop itself rather than inheriting it from here.
  */
-type ButtonInheritedProps = Omit<Omit<TamaguiButtonProps, 'form' | 'icon'>, 'iconAfter' | 'variant'>;
+// The frame's own (View) props win where tamagui's Button types a key as a
+// text-parent style: v3 types those (fontVariant, textDecorationColor, …)
+// differently on a View, and the frame is what receives them.
+type ButtonFrameProps = GetProps<typeof ButtonFrame>;
+type ButtonRedeclaredKeys = 'size' | 'circular' | 'chromeless' | 'elevation';
+type ButtonInheritedProps = Omit<ButtonFrameProps, ButtonRedeclaredKeys> &
+  Omit<TamaguiButtonProps, keyof ButtonFrameProps | 'form' | 'icon' | 'iconAfter' | 'variant'>;
 
 export interface ButtonProps extends ButtonInheritedProps {
+  /**
+   * Size token (`'2'`…, `true` = `'4'`) or a px height. v3's tamagui Button
+   * narrowed `size` to xs–xl; the house Button keeps the token scale its
+   * size recipes are keyed by.
+   */
+  size?: SizeTokens | number;
+  /** A circle the size token wide (the v2 `themeableVariants.circular`). */
+  circular?: boolean;
+  /** No fill, border or shadow at rest (the v2 `themeableVariants.chromeless`). */
+  chromeless?: boolean | 'all';
+  /** Shadow depth as a size token or px (v3 removed the `elevation` style prop). */
+  elevation?: SizeTokens | number;
   children?: ReactNode;
   action?: 'submit' | 'reset';
   form?: AnyFormApi;
@@ -449,13 +473,14 @@ const buildButtonFrame = (model: ButtonModel, own: ButtonOwnProps) => {
   const { hasIcon, iconElement, iconAfterElement } = renderButtonIcons(own.icon, own.iconAfter, iconSize);
   const explainedDisable = Boolean(own.disabledReason?.trim()) && isDisabled;
   const isCircular = Boolean(own.circular);
+  const circularTokenPx = sizeTokenPx(knobs.resolvedSize);
   const visualPx = nested ? knobProps.nestedControl.px : recipe.height;
   const { floorProps, buttonHeightPx } = resolveFloor({
     nested,
     isCircular,
     grouped,
     visualPx,
-    circularTokenPx: sizeTokenPx(knobs.resolvedSize),
+    circularTokenPx,
   });
   const ctx: FrameContext = {
     knobProps,
@@ -472,6 +497,7 @@ const buildButtonFrame = (model: ButtonModel, own: ButtonOwnProps) => {
     gap: hasIcon && (Boolean(resolvedChildren) || Boolean(textContent)) ? knobs.paintedRadius.gap : undefined,
     nested,
     isCircular,
+    circularTokenPx,
     grouped,
     outlined,
     isLow,
@@ -565,7 +591,7 @@ export const Button = (buttonProps: ButtonProps) => {
     return (
       <View
         {...knobProps.borderRadius}
-        backgroundColor="$gray5"
+        backgroundColor="gray5"
         height={nested ? knobProps.nestedControl.px : recipe.height}
         width={120}
         opacity={0.5}
@@ -599,28 +625,35 @@ export const Button = (buttonProps: ButtonProps) => {
 
   const buttonElement = (
     <ButtonFrame
-      {...frameDefaults(ctx)}
       // STD-EJECT-LAST: knob fragments and internal defaults sit BEFORE the
       // consumer spread so `{...props}` stays the one styling eject. The
       // spreads after it are not defaults: the press-target floor must beat
-      // the `circular` variant expansion (which rides the consumer's own
-      // `circular` prop inside `{...props}`), the identity declaration
-      // licenses that same shape eject so the radius:none sweep does not
-      // flatten circles, and the explained-disable / grouped branches are
-      // state & group contracts, not restylable chrome.
-      {...props}
-      {...model.sizeOverrides.passthroughSizeProps}
-      {...model.sizeOverrides.sizeRecipeEscapeOverride}
-      {...floorProps}
-      {...frameContracts(ctx, disabledReason, reasonId)}>
+      // the circular geometry, the identity declaration licenses that same
+      // shape eject so the radius:none sweep does not flatten circles, and
+      // the explained-disable / grouped branches are state & group
+      // contracts, not restylable chrome. The layers fold in order: a later
+      // plain value replaces only the base, a later clause only its states.
+      {...foldStateLayers(
+        frameDefaults(ctx),
+        props,
+        model.sizeOverrides.passthroughSizeProps,
+        model.sizeOverrides.sizeRecipeEscapeOverride,
+        floorProps,
+        frameContracts(ctx, disabledReason, reasonId),
+      )}>
       {iconElement}
       {textContent}
       {iconAfterElement}
     </ButtonFrame>
   );
 
+  // v3 dropped component themes: `styled(..., { name: 'Button' })` no longer
+  // scopes `<intent>_Button`, so the solid fill / on-fill ink tables went
+  // unread and intent Buttons painted the page-level `$background`. The
+  // explicit sub-theme restores the `light_error_Button`-style lookup.
+  const componentThemed = <Theme name="Button">{buttonElement}</Theme>;
   const themedButton =
-    model.themeKey === undefined ? buttonElement : <Theme name={model.themeKey}>{buttonElement}</Theme>;
+    model.themeKey === undefined ? componentThemed : <Theme name={model.themeKey}>{componentThemed}</Theme>;
   if (!explainedDisable) {
     return themedButton;
   }

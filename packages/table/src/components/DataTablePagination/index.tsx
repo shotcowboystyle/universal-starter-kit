@@ -10,13 +10,17 @@ import {
 import { Pagination, getPaginationItems } from '@repo/ui';
 import { useMemo, useState } from 'react';
 import type React from 'react';
-import type { LayoutChangeEvent } from 'react-native';
 import { Text, View, XStack, getTokenValue, useMedia } from 'tamagui';
 
 import type { TablePagination, TablePaginationState } from '../../types';
 import { DEFAULT_PAGE_SIZE, DEFAULT_PAGE_SIZE_OPTIONS } from '../../utils/pagination-defaults';
 import { bidiIsolate } from '../../utils/with-interp';
 import { useDataTableState } from '../DataTable/data-table-state-context';
+
+/** Tamagui v3 `onLayout` event (not re-exported by `tamagui`). */
+interface LayoutEvent {
+  nativeEvent: { layout: { x: number; y: number; width: number; height: number } };
+}
 
 export interface DataTablePaginationProps {
   pagination?: TablePaginationState;
@@ -151,7 +155,7 @@ const PageSizeControl = ({
   return (
     <XStack
       alignItems="center"
-      gap="$2"
+      gap="2"
       flexShrink={0}
       flexWrap="wrap"
       minWidth={0}
@@ -217,7 +221,7 @@ const PageJumpControl = ({ currentPage, totalPages, helperText, knobs, onJump }:
   return (
     <XStack
       alignItems="center"
-      gap="$2"
+      gap="2"
       flexShrink={0}
       aria-label="Jump to page">
       <Text {...helperText}>Go to page:</Text>
@@ -256,7 +260,7 @@ const PageJumpControl = ({ currentPage, totalPages, helperText, knobs, onJump }:
 
 interface FooterProps {
   knobs: Knobs;
-  onLayout: (event: LayoutChangeEvent) => void;
+  onLayout: (event: LayoutEvent) => void;
   sizeControl: React.ReactNode;
   pager: React.ReactElement | null;
 }
@@ -304,7 +308,7 @@ const StandaloneFooter = ({
     flexWrap="wrap"
     width="100%"
     paddingHorizontal={knobs.panelPadding.padding}
-    paddingVertical="$2">
+    paddingVertical="2">
     <XStack
       alignItems="center"
       flexGrow={1}
@@ -352,7 +356,7 @@ const useFooterGeometry = (props: DataTablePaginationProps, insideTable: boolean
   const isMobile = !sm;
   const packed = Boolean(compact && insideTable);
   const [availableWidth, setAvailableWidth] = useState<number | undefined>();
-  const handleLayout = (event: LayoutChangeEvent) => {
+  const handleLayout = (event: LayoutEvent) => {
     const { width } = event.nativeEvent.layout;
     if (width > 0) {
       setAvailableWidth((previous) => (previous === width ? previous : width));

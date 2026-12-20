@@ -2,10 +2,11 @@
  * Every shiki surface (CodeBlock, MDXCodeBlock, markdown CodeBlock,
  * CodeEditorField) tokenizes through useShikiTokens and paints through
  * HighlightedCode. By default the ink is a theme token in either scheme, so
- * Tamagui emits the token's class (`_col-syntaxPurpl…`), not a hex class
- * (`_col-D73A4935`) that no scheme or knob can reach.
+ * the span paints the token's variable (`var(--syntaxPurple)`), not a hex
+ * (`#D73A49`) that no scheme or knob can reach.
  */
 
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { createDefaultThemeConfig } from '@repo/theme';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { TamaguiProvider } from 'tamagui';
@@ -15,8 +16,8 @@ import { HighlightedCode } from './HighlightedCode';
 import { useShikiTokens } from './Highlighter';
 
 const houseConfig = createDefaultThemeConfig();
-// Tamagui keeps a token's first 11 characters in its atomic class and hashes the rest.
-const inkClass = (token: string) => new RegExp(`_col-${token.slice(0, 11)}`, 'u');
+/** The color a span paints, read from the injected atomic rules. */
+const inkOf = (span: Element | undefined) => (span ? paintedDecl(span, 'color') : undefined);
 
 const Probe = ({ code, language, theme }: { code: string; language: string; theme?: string }) => {
   const tokens = useShikiTokens(code, language, theme);
@@ -47,14 +48,14 @@ describe('shiki ink is a theme token in both schemes', () => {
       );
       await waitFor(
         () => {
-          expect(tokenSpan(container, 'const')?.className).toMatch(inkClass('syntaxPurple'));
+          expect(inkOf(tokenSpan(container, 'const'))).toBe('var(--syntaxPurple)');
         },
         {
           timeout: 30_000,
         },
       );
-      expect(tokenSpan(container, '"hi"')?.className).toMatch(inkClass('syntaxGreen'));
-      expect(tokenSpan(container, '// note')?.className).toMatch(inkClass('color11'));
+      expect(inkOf(tokenSpan(container, '"hi"'))).toBe('var(--syntaxGreen)');
+      expect(inkOf(tokenSpan(container, '// note'))).toBe('var(--color11)');
     },
     35_000,
   );

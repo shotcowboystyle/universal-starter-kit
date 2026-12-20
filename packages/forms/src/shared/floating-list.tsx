@@ -9,15 +9,17 @@ import { FocusContext, getInputFrameTransitionProps } from '../InputParts';
 import { useHoverScrollLoop } from './use-hover-scroll-loop';
 
 const dropdownMaxRadiusTokenNum = 8;
+// v3 radius tokens are bare keys: "4", "1-5".
+const RADIUS_TOKEN = /^\d+(?:-\d+)?$/u;
 
 // oxlint-disable-next-line react-doctor/only-export-components -- exported radius helper and threshold constant are consumed by sibling dropdown modules; moving them would change import paths
 export const clampDropdownRadius = (fieldRadius: string): string | 0 => {
-  if (fieldRadius === '$0') {
+  if (fieldRadius === '0') {
     return 0;
   }
-  if (fieldRadius.startsWith('$')) {
-    const num = Math.trunc(Number(fieldRadius.slice(1)));
-    return num > dropdownMaxRadiusTokenNum ? `$${dropdownMaxRadiusTokenNum}` : fieldRadius;
+  if (RADIUS_TOKEN.test(fieldRadius)) {
+    const num = Math.trunc(Number(fieldRadius.replace('-', '.')));
+    return num > dropdownMaxRadiusTokenNum ? String(dropdownMaxRadiusTokenNum) : fieldRadius;
   }
   return fieldRadius;
 };
@@ -112,7 +114,7 @@ export const ScrollArrow = ({
           position="relative"
           zIndex={1}
           {...knobProps.controlIcon}
-          style={{ lineHeight: 0 }}>
+          style={{ lineHeight: '0px' }}>
           <Icon size={iconSize} />
         </View>
       </View>

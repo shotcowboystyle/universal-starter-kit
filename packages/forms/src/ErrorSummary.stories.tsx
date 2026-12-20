@@ -116,10 +116,10 @@ export const EmptyRendersNothing: Story = {
   render: () => (
     <YStack
       maxWidth={520}
-      gap="$3">
-      <Paragraph size="$3">Nothing should paint between these two lines.</Paragraph>
+      gap="3">
+      <Paragraph size="3">Nothing should paint between these two lines.</Paragraph>
       <ErrorSummary errors={[]} />
-      <Paragraph size="$3">Second line.</Paragraph>
+      <Paragraph size="3">Second line.</Paragraph>
     </YStack>
   ),
 };
@@ -151,7 +151,7 @@ const FocusesTheFieldOnPressExample = () => {
     <Form form={form}>
       <YStack
         maxWidth={520}
-        gap="$4">
+        gap="4">
         <ErrorSummary
           errors={errors}
           disableAutoFocus
@@ -208,7 +208,7 @@ const AutoFocusOnAppearExample = () => {
   return (
     <YStack
       maxWidth={520}
-      gap="$4">
+      gap="4">
       <Button
         onPress={() => {
           setShown((prev) => !prev);

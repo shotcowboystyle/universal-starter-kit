@@ -10,6 +10,7 @@ import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { atomicClasses } from '../../shared/atomic-classes';
 import type { DataTableColumn, DataTableData } from '../../types';
 
 vi.mock(import('@repo/router'), async (importOriginal) => {
@@ -53,7 +54,7 @@ const rows: Row[] = [
 
 const columns: DataTableColumn<Row>[] = [{ accessorKey: 'item', header: 'Item', field: 'input' }];
 
-const fill = (el: Element) => [...el.classList].filter((name) => /^_bg-[a-z]/u.test(name));
+const fill = (el: Element) => atomicClasses(el).filter((name) => /^_bg-[a-z]/u.test(name));
 
 const web = (tableZebra: 'on' | 'off') => {
   const { container } = renderWithProviders(

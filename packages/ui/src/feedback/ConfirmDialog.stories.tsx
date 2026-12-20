@@ -50,11 +50,11 @@ const ConfirmHarness = ({
   return (
     <YStack
       minHeight={360}
-      gap="$3"
-      padding="$4"
+      gap="3"
+      padding="4"
       alignItems="flex-start">
       <Button
-        size="$3"
+        size="3"
         onPress={() => {
           setOpen(true);
         }}>
@@ -131,25 +131,25 @@ const NotifyBlockingDemo = () => {
   return (
     <NotifyHost>
       <YStack
-        gap="$4"
-        padding="$4"
+        gap="4"
+        padding="4"
         maxWidth={640}>
         <SizableText
           fontWeight="700"
-          fontSize="$5">
+          fontSize="5">
           notify() → ConfirmDialog
         </SizableText>
         <Paragraph
-          size="$3"
-          color="$color11">
+          size="3"
+          color="color11">
           Blocking error opens a destructive ConfirmDialog; blocking warning opens a caution ConfirmDialog. Escape or
           Cancel dismisses.
         </Paragraph>
         <XStack
-          gap="$2"
+          gap="2"
           flexWrap="wrap">
           <Button
-            size="$3"
+            size="3"
             error
             onPress={() =>
               notify({
@@ -167,7 +167,7 @@ const NotifyBlockingDemo = () => {
             error + blocking (destructive)
           </Button>
           <Button
-            size="$3"
+            size="3"
             warning
             onPress={() =>
               notify({

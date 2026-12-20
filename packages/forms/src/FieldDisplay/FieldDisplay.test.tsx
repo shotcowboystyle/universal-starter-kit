@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Geocoder } from '../fields/Geolocation/geocoder';
 import { GeocoderProvider } from '../fields/Geolocation/geocoder-context';
+import { paintedDecl } from '../shared/painted-css.test-helper';
 
 import { EMPTY } from './formatters';
 
@@ -14,8 +15,9 @@ import { FieldDisplay } from './index';
 
 const frame = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-component='FieldDisplay']");
 
-const radiusClasses = (el: HTMLElement | null): string[] =>
-  (el?.className ?? '').split(' ').filter((c) => c.startsWith('_btlr-'));
+/** The painted corner (v3 hashes the atomic class that used to spell it). */
+const radiusOf = (el: HTMLElement | null): string | undefined =>
+  el ? paintedDecl(el, ['border-radius', 'border-top-left-radius']) : undefined;
 
 describe(FieldDisplay, () => {
   afterEach(cleanup);
@@ -122,7 +124,7 @@ describe(FieldDisplay, () => {
         />
       </Preset>,
     );
-    expect(radiusClasses(frame(none.container))).toStrictEqual(['_btlr-t-radius-0']);
+    expect(radiusOf(frame(none.container))).toBe('var(--c-radius-0)');
     cleanup();
 
     const full = renderWithProviders(
@@ -133,7 +135,7 @@ describe(FieldDisplay, () => {
         />
       </Preset>,
     );
-    expect(radiusClasses(frame(full.container))).toStrictEqual(['_btlr-t-radius-12']);
+    expect(radiusOf(frame(full.container))).toBe('var(--c-radius-12)');
   });
 
   it('standalone textarea keeps line breaks', () => {

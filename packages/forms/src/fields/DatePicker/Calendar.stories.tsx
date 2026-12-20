@@ -108,7 +108,7 @@ const Example = () => {
   const [attempts, setAttempts] = useState(0);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={720}>
       <Calendar
         mode="range"

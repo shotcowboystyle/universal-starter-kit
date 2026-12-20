@@ -131,13 +131,13 @@ vi.mock<object>(import('@repo/forms'), async (importOriginal) => ({
     resolvedForm: form ?? undefined,
     knobProps: {
       body: {},
-      borderRadius: { borderRadius: '$3', borderWidth: 1 },
-      sizeToken: '$4',
+      borderRadius: { borderRadius: '3', borderWidth: 1 },
+      sizeToken: '4',
       outlined: false,
-      inputBackground: '$color2',
-      textAccentColor: '$color',
+      inputBackground: 'color2',
+      textAccentColor: 'color',
       heading: {},
-      gap: { gap: '$2' },
+      gap: { gap: '2' },
     },
     id: 'test-id',
   }),
@@ -172,14 +172,14 @@ vi.mock<object>(import('@repo/forms'), async (importOriginal) => ({
     },
   clampRadiusForLargeComponent: (radiusToken: string | undefined, maxTokenNum = 4) => {
     if (radiusToken === undefined || radiusToken === '') {
-      return '$3';
+      return '3';
     }
-    if (radiusToken === '$0') {
+    if (radiusToken === '0') {
       return 0;
     }
-    if (radiusToken.startsWith('$')) {
-      const num = Math.trunc(Number(radiusToken.slice(1)));
-      return num > maxTokenNum ? `$${maxTokenNum}` : radiusToken;
+    const num = Math.trunc(Number(radiusToken));
+    if (Number.isFinite(num)) {
+      return num > maxTokenNum ? String(maxTokenNum) : radiusToken;
     }
     return radiusToken;
   },
@@ -251,7 +251,7 @@ describe('ToolbarButton disabled state from context', () => {
     const onPress = vi.fn<() => void>();
     const { getByRole } = renderWithProviders(
       <RichEditorContext.Provider
-        size="$true"
+        size
         compact={false}
         disabled>
         <ToolbarButton
@@ -284,7 +284,7 @@ describe('EditorState flows to FixedToolbar active states', () => {
 
     const { container } = renderWithProviders(
       <RichEditorContext.Provider
-        size="$true"
+        size
         compact={false}
         disabled={false}>
         <FixedToolbar
@@ -309,7 +309,7 @@ describe('FixedToolbar sections edge case', () => {
   it('hides all groups when sections is an empty array', () => {
     const { container } = renderWithProviders(
       <RichEditorContext.Provider
-        size="$true"
+        size
         compact={false}
         disabled={false}>
         <FixedToolbar

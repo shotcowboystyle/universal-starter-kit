@@ -37,21 +37,21 @@ interface VariantsDemoProps extends ChipDemoProps {
 }
 
 const COLORS: ChipColor[] = ['gray', 'red', 'green', 'blue', 'yellow', 'orange', 'purple'];
-const SIZES: ChipSize[] = ['$2', '$3', '$4', '$5'];
+const SIZES: ChipSize[] = ['2', '3', '4', '5'];
 
 const noop = (): void => undefined;
 
 export const VariantsDemo = ({ Chip, variants }: VariantsDemoProps) => (
-  <YStack gap="$3">
+  <YStack gap="3">
     {variants.map((variant) => (
       <XStack
         key={variant}
-        gap="$2"
+        gap="2"
         alignItems="center">
         <Text
           width={80}
-          fontSize="$2"
-          color="$color10">
+          fontSize="2"
+          color="color10">
           {variant}
         </Text>
         <Chip variant={variant}>Chip</Chip>
@@ -66,18 +66,18 @@ export const VariantsDemo = ({ Chip, variants }: VariantsDemoProps) => (
 );
 
 export const ColorsDemo = ({ Chip, variants }: VariantsDemoProps) => (
-  <YStack gap="$4">
+  <YStack gap="4">
     {variants.map((variant) => (
       <YStack
         key={variant}
-        gap="$2">
+        gap="2">
         <Text
           fontWeight="400"
-          fontSize="$2">
+          fontSize="2">
           {variant}
         </Text>
         <XStack
-          gap="$2"
+          gap="2"
           flexWrap="wrap">
           {COLORS.map((color) => (
             <Chip
@@ -95,7 +95,7 @@ export const ColorsDemo = ({ Chip, variants }: VariantsDemoProps) => (
 
 export const SizesDemo = ({ Chip }: ChipDemoProps) => (
   <XStack
-    gap="$2"
+    gap="2"
     alignItems="center">
     {SIZES.map((size) => (
       <Chip
@@ -113,7 +113,7 @@ interface OutlinedDemoProps extends ChipDemoProps {
 
 export const SelectedDemo = ({ Chip, outlined }: OutlinedDemoProps) => (
   <XStack
-    gap="$2"
+    gap="2"
     flexWrap="wrap"
     alignItems="center">
     <Chip
@@ -153,7 +153,7 @@ export const FilterDemo = ({ Chip, outlined }: OutlinedDemoProps) => {
   });
   return (
     <XStack
-      gap="$2"
+      gap="2"
       flexWrap="wrap">
       {Object.keys(on).map((label) => (
         <Chip
@@ -176,7 +176,7 @@ interface FilledDemoProps extends ChipDemoProps {
 
 export const WithIconDemo = ({ Chip, filled }: FilledDemoProps) => (
   <XStack
-    gap="$2"
+    gap="2"
     flexWrap="wrap"
     alignItems="center">
     <Chip icon={<TagIcon />}>Tagged</Chip>
@@ -206,7 +206,7 @@ export const WithIconDemo = ({ Chip, filled }: FilledDemoProps) => (
 
 export const DismissibleDemo = ({ Chip }: ChipDemoProps) => (
   <XStack
-    gap="$2"
+    gap="2"
     flexWrap="wrap">
     <Chip
       onDismiss={() => {
@@ -233,36 +233,36 @@ export const DismissibleDemo = ({ Chip }: ChipDemoProps) => (
 
 export const DismissibleSizesDemo = ({ Chip }: ChipDemoProps) => (
   <XStack
-    gap="$2"
+    gap="2"
     flexWrap="wrap"
     alignItems="center">
     <Chip
-      size="$2"
+      size="2"
       onDismiss={() => {
-        action('onDismiss')('$2');
+        action('onDismiss')('2');
       }}>
       Size $2
     </Chip>
     <Chip
-      size="$3"
+      size="3"
       onDismiss={() => {
-        action('onDismiss')('$3');
+        action('onDismiss')('3');
       }}
       color="blue">
       Size $3
     </Chip>
     <Chip
-      size="$4"
+      size="4"
       onDismiss={() => {
-        action('onDismiss')('$4');
+        action('onDismiss')('4');
       }}
       color="green">
       Size $4
     </Chip>
     <Chip
-      size="$5"
+      size="5"
       onDismiss={() => {
-        action('onDismiss')('$5');
+        action('onDismiss')('5');
       }}
       color="purple">
       Size $5
@@ -271,7 +271,7 @@ export const DismissibleSizesDemo = ({ Chip }: ChipDemoProps) => (
 );
 
 export const DisabledDemo = ({ Chip }: ChipDemoProps) => (
-  <XStack gap="$2">
+  <XStack gap="2">
     <Chip disabled>Disabled</Chip>
     <Chip
       disabled
@@ -289,10 +289,10 @@ export const DisabledDemo = ({ Chip }: ChipDemoProps) => (
 
 /** The filled / ghost / outlined trio the AllStates boards show under their own heading. */
 export const FilledGhostOutlinedSection = ({ Chip, title }: ChipDemoProps & { title: string }) => (
-  <YStack gap="$2">
+  <YStack gap="2">
     <Text fontWeight="400">{title}</Text>
     <XStack
-      gap="$2"
+      gap="2"
       flexWrap="wrap">
       <Chip variant="filled">Filled</Chip>
       <Chip variant="ghost">Ghost</Chip>
@@ -304,9 +304,9 @@ export const FilledGhostOutlinedSection = ({ Chip, title }: ChipDemoProps & { ti
 /** The "Dismissible" and "Disabled" sections closing every AllStates board. */
 export const DismissAndDisabledSections = ({ Chip }: ChipDemoProps) => (
   <>
-    <YStack gap="$2">
+    <YStack gap="2">
       <Text fontWeight="400">Dismissible</Text>
-      <XStack gap="$2">
+      <XStack gap="2">
         <Chip
           onDismiss={() => {
             action('dismiss')();
@@ -322,9 +322,9 @@ export const DismissAndDisabledSections = ({ Chip }: ChipDemoProps) => (
         </Chip>
       </XStack>
     </YStack>
-    <YStack gap="$2">
+    <YStack gap="2">
       <Text fontWeight="400">Disabled</Text>
-      <XStack gap="$2">
+      <XStack gap="2">
         <Chip disabled>Disabled</Chip>
         <Chip
           disabled

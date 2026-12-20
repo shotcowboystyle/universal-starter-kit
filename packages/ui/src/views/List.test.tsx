@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { defaultKnobs, Preset, resolveKnobs } from '@repo/theme';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
@@ -9,11 +10,11 @@ import type { ListHotkeys, ListItemState, ListProps, ListRowProps } from './List
 // oxlint-disable-next-line sonarjs/no-wildcard-import -- the test enumerates the module's runtime exports, which only a namespace import exposes
 import * as ViewExports from './index';
 
-const atoms = (el: Element, prefixes: string[]): string[] =>
-  el.className
-    .split(' ')
-    .filter((c) => prefixes.some((p) => c.startsWith(p)))
-    .toSorted();
+/** The declaration the node's own classes paint for `prop`, as a 0/1-item list. */
+const painted = (el: Element, prop: string): string[] => {
+  const value = paintedDecl(el, prop);
+  return value === undefined ? [] : [value];
+};
 
 const documents = [
   { id: '1', title: 'Q3 Vendor Contract' },
@@ -27,7 +28,7 @@ const titleColor = (title: string, accent: 'high' | 'low' | 'medium'): string[] 
       <ListRow title={title} />
     </Preset>,
   );
-  return atoms(getByText(title), ['_col-']);
+  return painted(getByText(title), 'color');
 };
 
 const metaColor = (label: string, accent: 'high' | 'low'): string[] => {
@@ -36,7 +37,7 @@ const metaColor = (label: string, accent: 'high' | 'low'): string[] => {
       <ListRowMeta>{label}</ListRowMeta>
     </Preset>,
   );
-  return atoms(getByText(label), ['_col-']);
+  return painted(getByText(label), 'color');
 };
 
 const rows = (overrides: { borderRadius: 'none' | 'large' | 'full'; space: 'small' | 'medium' }) => {
@@ -52,7 +53,12 @@ const rows = (overrides: { borderRadius: 'none' | 'large' | 'full'; space: 'smal
     </Preset>,
   );
   const found = screen.getAllByRole('listitem').map((row) => ({
-    corners: atoms(row, ['_borderStartStartRadius-', '_borderEndEndRadius-']).filter((a) => /Radius-\d+px$/u.test(a)),
+    corners: [
+      ['borderEndEndRadius', 'border-end-end-radius'],
+      ['borderStartStartRadius', 'border-start-start-radius'],
+    ]
+      .map(([name, prop]) => `${name}-${paintedDecl(row, prop) ?? ''}`)
+      .filter((a) => /Radius-\d+px$/u.test(a)),
     container: row.dataset.constraintContainer,
     position: row.dataset.stackPosition,
   }));
@@ -87,7 +93,7 @@ describe('List suite', () => {
     it('does not paint 500 or 600 on the title text node', () => {
       renderWithProviders(<ListRow title="Q3 Vendor Contract" />);
       const textNode = screen.getByText('Q3 Vendor Contract');
-      const weight = atoms(textNode, ['_fow-']);
+      const weight = painted(textNode, 'font-weight');
       expect(weight.length).toBeGreaterThan(0);
       expect(weight.join(' ')).not.toMatch(/500|600|weight-5|weight-6|fow-5|fow-6/u);
     });
@@ -159,14 +165,14 @@ describe('List suite', () => {
   describe('List rows are a CONTAINER-CAP stack', () => {
     it('caps the outer corners at the row padding at full, square inside', () => {
       const [first, middle, last] = rows({ borderRadius: 'full', space: 'medium' });
-      expect(first.corners).toStrictEqual(['_borderEndEndRadius-0px', '_borderStartStartRadius-18px']);
-      expect(middle.corners).toStrictEqual(['_borderEndEndRadius-0px', '_borderStartStartRadius-0px']);
-      expect(last.corners).toStrictEqual(['_borderEndEndRadius-18px', '_borderStartStartRadius-0px']);
+      expect(first.corners).toStrictEqual(['borderEndEndRadius-0px', 'borderStartStartRadius-18px']);
+      expect(middle.corners).toStrictEqual(['borderEndEndRadius-0px', 'borderStartStartRadius-0px']);
+      expect(last.corners).toStrictEqual(['borderEndEndRadius-18px', 'borderStartStartRadius-0px']);
     });
 
     it('caps large at 13 under space small', () => {
       const [first] = rows({ borderRadius: 'large', space: 'small' });
-      expect(first.corners).toContain('_borderStartStartRadius-13px');
+      expect(first.corners).toContain('borderStartStartRadius-13px');
     });
 
     it('declares each row a StackedRow with its position', () => {

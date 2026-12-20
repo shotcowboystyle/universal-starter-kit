@@ -7,6 +7,7 @@ import type { GetProps, TamaguiElement } from 'tamagui';
 import { panelTransition } from '../../FloatingPanel';
 import { PanelPortal } from '../../FloatingPanel/PanelPortal';
 import { formCommonColors, formInputColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
 import { ScrollArrow } from '../../shared/floating-list';
 import { t } from '../../shared/t';
 import { zIndex } from '../../shared/z-index';
@@ -18,9 +19,9 @@ import type { MentionField } from './use-mention-field';
 // One fontSize step below the field size token — the T-HELPER register for the
 // secondary (role/description) line, matching the shared suggestion-row recipe.
 const helperFontSizeMap = new Map<string, string>([
-  ['$3', '$2'],
-  ['$4', '$3'],
-  ['$5', '$4'],
+  ['3', '2'],
+  ['4', '3'],
+  ['5', '4'],
 ]);
 
 // The row spans the full menu width and owns ALL padding
@@ -31,19 +32,23 @@ const helperFontSizeMap = new Map<string, string>([
 // gap, vertical padding, and the form-input color ramp.
 const MentionSuggestionItem = styled(XStack, {
   name: 'MentionSuggestionItem',
-  ...menuRowFrame,
-  paddingVertical: '$2',
-  gap: '$2',
-  cursor: 'pointer',
-  hoverStyle: { backgroundColor: formInputColors.background.focus },
-  // Rows are not tab stops (aria-activedescendant). focusVisibleStyle is the
-  // belt if a row ever takes real focus; the keyboard-active row paints
+  // Rows are not tab stops (aria-activedescendant). The focus-visible ring is
+  // the belt if a row ever takes real focus; the keyboard-active row paints
   // keyboardFocusRingProps below (fill and ring stay orthogonal).
-  focusVisibleStyle: ensureFocusVisibleRing({ outlineOffset: -2 }),
+  ...flattenStateStyles({
+    ...menuRowFrame,
+    paddingVertical: '2',
+    gap: '2',
+    cursor: 'pointer',
+    hoverStyle: { backgroundColor: formInputColors.background.focus },
+    focusVisibleStyle: ensureFocusVisibleRing({ outlineOffset: -2 }),
+  }),
+  // A variant fill replaces the frame's whole `backgroundColor` in v3, hover
+  // clause included, so each fill restates the row hover.
   variants: {
     selected: {
       true: { backgroundColor: formInputColors.background.focus },
-      false: { backgroundColor: 'transparent' },
+      false: { backgroundColor: `transparent hover:${formInputColors.background.focus}` },
     },
   } as const,
 });
@@ -112,7 +117,7 @@ const MentionRow = ({ m, knobProps, item, index, id }: MentionRowProps) => {
   const active = index === triggers.selectedIndex;
   const keyboardRing = active && triggers.keyboardHighlight;
   const secondary = mentionSecondary(item, triggers.currentTrigger ?? '');
-  const helperFontSize = helperFontSizeMap.get(knobProps.sizeToken) ?? '$2';
+  const helperFontSize = helperFontSizeMap.get(knobProps.sizeToken) ?? '2';
   return (
     <MentionSuggestionItem
       ref={(node: TamaguiElement | null) => {
@@ -163,13 +168,13 @@ const MentionRow = ({ m, knobProps, item, index, id }: MentionRowProps) => {
 
 const NoMatches = ({ knobProps }: { knobProps: KnobProps }) => (
   <YStack
-    paddingHorizontal="$3"
-    paddingVertical="$2"
+    paddingHorizontal="3"
+    paddingVertical="2"
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui YStack layout container; <output> would change styling semantics
     role="status"
     aria-live="polite">
     <Text
-      fontSize={helperFontSizeMap.get(knobProps.sizeToken) ?? '$2'}
+      fontSize={helperFontSizeMap.get(knobProps.sizeToken) ?? '2'}
       color={formCommonColors.muted}
       {...knobProps.body}>
       {t('No matches')}

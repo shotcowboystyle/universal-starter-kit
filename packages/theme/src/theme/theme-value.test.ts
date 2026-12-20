@@ -20,7 +20,7 @@ vi.mock(import('./animations/index'), () => ({ animations: {} as never }));
 
 describe(isResolvableThemeValue, () => {
   it.each([
-    ['$color5', 'token reference'],
+    ['var(--color5)', 'theme-key reference'],
     ['#fff', '3-digit hex'],
     ['#ff00aa', '6-digit hex'],
     ['#ff00aa80', '8-digit hex'],
@@ -45,6 +45,9 @@ describe(isResolvableThemeValue, () => {
     ['reddish', 'a word that is not a color'],
     ['bakcground', 'a typo'],
     ['$', 'a bare dollar'],
+    // v3 writes theme values verbatim: a token reference reaches CSS unresolved.
+    ['$color5', 'a v2 token reference'],
+    ['color5', 'a bare token name'],
     [{}, 'an object'],
   ])('rejects %s (%s)', (value, _kind) => {
     expect(isResolvableThemeValue(value)).toBe(false);

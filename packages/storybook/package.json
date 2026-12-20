@@ -49,10 +49,10 @@
     "@repo/platform": "workspace:*",
     "@repo/theme": "workspace:*",
     "@storybook-community/storybook-dark-mode": "^7.1.1",
-    "@tamagui/web": "^2.0.0-rc",
+    "@tamagui/web": "^3.3.3",
     "react": "^19.1.0",
     "storybook": "^10.0.0",
-    "tamagui": "^2.0.0-rc"
+    "tamagui": "^3.3.3"
   },
   "peerDependenciesMeta": {
     "@repo/platform": {

@@ -101,8 +101,8 @@ describe('sheet picker pointer activation', () => {
   it('clear changes the value without opening the sheet', async () => {
     const result = renderWithProviders(<ClearHarness />);
     const clear = result.getByRole('button', { name: 'Clear' });
-    expect(clear.className).toContain('_miw-44px');
-    expect(clear.className).toContain('_mih-44px');
+    expect(getComputedStyle(clear).minWidth).toBe('44px');
+    expect(getComputedStyle(clear).minHeight).toBe('44px');
     fireEvent.click(clear, { detail: 1 });
     await waitFor(() => {
       expect(result.getByText('Selected:none')).toBeTruthy();
@@ -115,9 +115,9 @@ describe('sheet picker pointer activation', () => {
     const result = renderWithProviders(<ClearHarness />);
     const trigger = result.getByRole('combobox', { name: 'Choice' });
     const clear = result.getByRole('button', { name: 'Clear' });
-    expect(trigger.className).toContain('_h-37px');
-    expect(clear.className).toContain('_h-37px');
-    expect(clear.className).toContain('_miw-44px');
+    expect(getComputedStyle(trigger).height).toBe('37px');
+    expect(getComputedStyle(clear).height).toBe('37px');
+    expect(getComputedStyle(clear).minWidth).toBe('44px');
     expect(clear.dataset.mpPressSlop).toBe('4');
     expect(clear.dataset.mpPressAxis).toBe('vertical');
     fireEvent.mouseDown(clear, { detail: 1 });

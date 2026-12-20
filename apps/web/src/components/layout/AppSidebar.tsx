@@ -41,16 +41,16 @@ const AppSidebar = ({ onNavigate }: { onNavigate?: () => void }) => {
       height="100%">
       <XStack
         alignItems="center"
-        gap="$2"
-        padding="$3">
+        gap="2"
+        padding="3">
         <YStack
           width={32}
           height={32}
           alignItems="center"
           justifyContent="center"
-          borderRadius="$3"
+          borderRadius="3"
           borderWidth={1}
-          borderColor="$borderColor">
+          borderColor="border-color">
           <ProjectLogo
             size={16}
             aria-hidden

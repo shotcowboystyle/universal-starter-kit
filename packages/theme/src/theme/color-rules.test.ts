@@ -178,10 +178,10 @@ describe(normalizeColorScale, () => {
 });
 
 describe($color, () => {
-  it('returns $color{step} token string', () => {
-    expect($color(1)).toBe('$color1');
-    expect($color(12)).toBe('$color12');
-    expect($color(5)).toBe('$color5');
+  it('returns the bare color{step} theme key', () => {
+    expect($color(1)).toBe('color1');
+    expect($color(12)).toBe('color12');
+    expect($color(5)).toBe('color5');
   });
 });
 

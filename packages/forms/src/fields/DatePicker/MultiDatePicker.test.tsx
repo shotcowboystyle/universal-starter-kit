@@ -15,12 +15,14 @@ vi.mock('react-native', () => ({
   },
 }));
 
-vi.mock(import('@tamagui/lucide-icons-2'), () => ({
-  Calendar: () => null,
-  ChevronLeft: () => null,
-  ChevronRight: () => null,
-  X: () => null,
+/* oxlint-disable react/jsx-no-useless-fragment -- icon stubs must return an Element to type-check against the icon components; an empty fragment renders nothing */
+vi.mock(import('../../icons/lucide'), () => ({
+  Calendar: () => <></>,
+  ChevronLeft: () => <></>,
+  ChevronRight: () => <></>,
+  X: () => <></>,
 }));
+/* oxlint-enable react/jsx-no-useless-fragment */
 
 const loadMultiDatePicker = async () => {
   const { MultiDatePicker } = await import('./MultiDatePicker');
@@ -200,7 +202,7 @@ describe('MultiDatePicker', () => {
       );
       expect(result.container.querySelector('input')).toBeNull();
       const skeleton = queryRequired(result.container, '[data-multidate-skeleton]');
-      expect(skeletonHeight(skeleton)).toBe(getFieldHeight('$4'));
+      expect(skeletonHeight(skeleton)).toBe(getFieldHeight('4'));
     });
 
     it('rings the outer trigger box, never the inner field', async () => {

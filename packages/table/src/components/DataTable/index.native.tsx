@@ -222,7 +222,7 @@ const renderCardList = <TData extends DataTableData>(m: NativeModel<TData>, v: N
   return (
     <View
       flexDirection="column"
-      gap="$2">
+      gap="2">
       <DataTableMobileCards
         tableRows={m.displayRows}
         enableRowSelection={m.enableRowSelection}
@@ -259,7 +259,7 @@ const renderGridLayout = <TData extends DataTableData>(m: NativeModel<TData>, { 
         flex={1}
         flexDirection="column"
         width="100%"
-        paddingBottom={enablePagination ? '$10' : undefined}
+        paddingBottom={enablePagination ? '10' : undefined}
         aria-label={`${label} content`}>
         <Table
           alignCells={{ x: 'start', y: 'center' }}
@@ -369,16 +369,16 @@ const renderNativeView = <TData extends DataTableData>(m: NativeModel<TData>, v:
       <DataTableStateContext.Provider value={m.stateContextValue}>
         <View
           flexDirection="column"
-          gap="$6"
+          gap="6"
+          {...m.knobProps.containerRadius}
+          {...disabledAssemblyProps(m)}
+          {...omitTableOnlyProps(rootProps, NATIVE_CONSUMED_KEYS)}
           aria-label={rootProps['aria-label'] ?? DEFAULT_TABLE_LABEL}
           aria-describedby={rootProps['aria-describedby']}
           aria-live="polite"
           aria-atomic="false"
           aria-busy={m.queryInFlight || undefined}
-          {...m.knobProps.containerRadius}
-          aria-disabled={m.disabled || undefined}
-          {...disabledAssemblyProps(m)}
-          {...omitTableOnlyProps(rootProps, NATIVE_CONSUMED_KEYS)}>
+          aria-disabled={m.disabled || undefined}>
           {hasToolbar && chromeSlot(m, renderToolbarSlot(m, rootProps))}
           {renderBulkBar(m, rootProps, 'top')}
           {children}

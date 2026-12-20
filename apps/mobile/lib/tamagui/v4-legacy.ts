@@ -1,0 +1,12 @@
+import { createFont } from '@tamagui/core';
+
+// Frozen from @tamagui/config@2.7.6 /v4 (removed in Tamagui v3) so the mobile
+// app keeps its existing type scale, breakpoints and settings after the upgrade.
+export const v4Fonts = {
+  body: createFont({family:"-apple-system, system-ui, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",lineHeight:{"1":21,"2":22,"3":23,"4":24,"5":26,"6":28,"7":30,"8":33,"9":40,"10":56,"11":65,"12":72,"13":82,"14":102,"15":124,"16":144},weight:{"1":"300","2":"300","3":"300","4":"300","5":"300","6":"300","7":"300","8":"300","9":"300","10":"300","11":"300","12":"300","13":"300","14":"300","15":"300","16":"300"},letterSpacing:{"1":0,"2":0,"3":0,"4":0,"5":0,"6":0,"7":0,"8":0,"9":0,"10":0,"11":0,"12":0,"13":0,"14":0,"15":0,"16":0},size:{"1":11,"2":12,"3":13,"4":14,"5":16,"6":18,"7":20,"8":23,"9":30,"10":46,"11":55,"12":62,"13":72,"14":92,"15":114,"16":134}}),
+  heading: createFont({family:"-apple-system, system-ui, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",lineHeight:{"1":25.4,"2":26.799999999999997,"3":28.2,"4":29.599999999999998,"5":32.4,"6":35.2,"7":38,"8":42.199999999999996,"9":52,"10":74.39999999999999,"11":87,"12":96.8,"13":110.8,"14":138.79999999999998,"15":169.6,"16":197.6},weight:{"1":"300","2":"300","3":"300","4":"300","5":"300","6":"300","7":"300","8":"300","9":"300","10":"300","11":"300","12":"300","13":"300","14":"300","15":"300","16":"300"},letterSpacing:{"1":0,"2":0,"3":0,"4":0,"5":0,"6":0,"7":0,"8":0,"9":0,"10":0,"11":0,"12":0,"13":0,"14":0,"15":0,"16":0},size:{"1":15.399999999999999,"2":16.799999999999997,"3":18.2,"4":19.599999999999998,"5":22.4,"6":25.2,"7":28,"8":32.199999999999996,"9":42,"10":64.39999999999999,"11":77,"12":86.8,"13":100.8,"14":128.79999999999998,"15":159.6,"16":187.6}}),
+};
+
+export const v4Media = {maxXs:{maxWidth:460},max2xs:{maxWidth:340},maxSm:{maxWidth:640},maxMd:{maxWidth:768},maxLg:{maxWidth:1024},maxXl:{maxWidth:1280},max2Xl:{maxWidth:1536},"2xl":{minWidth:1536},xl:{minWidth:1280},lg:{minWidth:1024},md:{minWidth:768},sm:{minWidth:640},xs:{minWidth:460},"2xs":{minWidth:340}} as const;
+
+export const v4Settings = {mediaQueryDefaultActive:{"2xl":false,xl:false,lg:false,md:false,sm:false,xs:true,"2xs":true},defaultFont:"body",fastSchemeChange:true,shouldAddPrefersColorThemes:true,allowedStyleValues:"somewhat-strict-web",addThemeClassName:"html",onlyAllowShorthands:true,styleCompat:"legacy",defaultPosition:"relative"} as const;

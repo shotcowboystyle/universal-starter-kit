@@ -38,8 +38,8 @@ export const Default = {
   name: 'Main',
   render: () => (
     <YStack
-      padding="$4"
-      gap="$3"
+      padding="4"
+      gap="3"
       alignItems="flex-start">
       <FilterChip
         label="Email contains corp"
@@ -54,8 +54,8 @@ export const Default = {
 export const DisplayOnly = {
   render: () => (
     <YStack
-      padding="$4"
-      gap="$3"
+      padding="4"
+      gap="3"
       alignItems="flex-start">
       <FilterChip
         label="Department is Engineering"
@@ -69,11 +69,11 @@ export const DisplayOnly = {
 export const Row = {
   render: () => (
     <YStack
-      padding="$4"
-      gap="$3"
+      padding="4"
+      gap="3"
       alignItems="flex-start">
       <XStack
-        gap="$2"
+        gap="2"
         flexWrap="wrap">
         <FilterChip
           label="Email contains corp"
@@ -101,11 +101,11 @@ const RemovableRow = () => {
   const [labels, setLabels] = useState(['Email contains corp', 'Department is Engineering', 'Age is greater than 30']);
   return (
     <YStack
-      padding="$4"
-      gap="$3"
+      padding="4"
+      gap="3"
       alignItems="flex-start">
       <XStack
-        gap="$2"
+        gap="2"
         flexWrap="wrap">
         {labels.map((label) => (
           <FilterChip
@@ -119,7 +119,7 @@ const RemovableRow = () => {
         ))}
       </XStack>
       <Paragraph
-        size="$2"
+        size="2"
         testID="chip-count">
         {`${labels.length} active`}
       </Paragraph>

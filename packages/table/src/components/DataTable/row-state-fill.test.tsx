@@ -22,6 +22,7 @@ import type React from 'react';
 import { Theme } from 'tamagui';
 import { describe, expect, it, vi } from 'vitest';
 
+import { atomicClasses } from '../../shared/atomic-classes';
 import type { DataTableColumn } from '../../types';
 
 import type { DataTableRootProps } from './DataTableRoot';
@@ -74,12 +75,19 @@ const elevations: Elevation[] = ['none', 'small', 'medium', 'large'];
 const zebras = ['off', 'on'] as const;
 const bodies: Body[] = ['grid', 'virtual', 'list'];
 
-/** `rest>hover>press` for one row, read off its atomic classes. */
+/** `rest>hover>press` for one row, read off its atomic styles. */
 const paint = (row: Element): string => {
-  const classes = [...row.classList];
+  const classes = atomicClasses(row);
   const fill = (prefix: string) => classes.find((name) => name.startsWith(prefix))?.slice(prefix.length);
   const rest = classes.find((name) => /^_bg-(?!0)/u.test(name))?.slice('_bg-'.length);
   return `${rest}>${fill('_bg-0hover-')}>${fill('_bg-0active-')}`;
+};
+
+/** `rest>hover>press` of a flat `backgroundColor` value (`color1 hover:color3 press:color4`). */
+const flatFills = (backgroundColor: string): (string | undefined)[] => {
+  const [rest, ...clauses] = backgroundColor.split(' ');
+  const clause = (state: string) => clauses.find((part) => part.startsWith(`${state}:`))?.slice(state.length + 1);
+  return [rest, clause('hover'), clause('press')];
 };
 
 const bodyProps = (body: Body): Partial<DataTableRootProps<Person>> => {
@@ -154,13 +162,8 @@ describe('DataTable row fills step off the fill the row rests on (MPO-408)', () 
 
     it('rest, hover and press are three fills for every selected, zebra and stripe state', () => {
       const collisions = cases.flatMap((opts) => {
-        const props = tableRowStateProps({ ...opts, pressable: true }) as {
-          backgroundColor: string;
-          hoverStyle: { backgroundColor: string };
-          pressStyle?: { backgroundColor: string };
-        };
-        const fills = [props.backgroundColor, props.hoverStyle.backgroundColor, props.pressStyle?.backgroundColor];
-        return new Set(fills).size === 3 && !fills.includes(undefined as unknown as string)
+        const fills = flatFills(tableRowStateProps({ ...opts, pressable: true }).backgroundColor);
+        return new Set(fills).size === 3 && !fills.includes(undefined)
           ? []
           : [`${JSON.stringify(opts)}: ${fills.join('>')}`];
       });
@@ -169,7 +172,7 @@ describe('DataTable row fills step off the fill the row rests on (MPO-408)', () 
 
     it('a row that is not pressable carries no press fill', () => {
       for (const opts of cases) {
-        expect(tableRowStateProps(opts)).not.toHaveProperty('pressStyle');
+        expect(flatFills(tableRowStateProps(opts).backgroundColor)[2]).toBeUndefined();
       }
     });
   });

@@ -28,7 +28,7 @@ export const Default: Story = {
   render: () => (
     <YStack
       maxWidth={420}
-      gap="$3">
+      gap="3">
       <Collapsible defaultOpen>
         <Collapsible.Trigger asChild>
           <Button chromeless>Toggle section</Button>

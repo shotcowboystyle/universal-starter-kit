@@ -7,8 +7,8 @@ const iconBaseFilter = /IconBase\.es\.js$/u;
 const virtualIdFilter = new RegExp(`^${virtualPrefix}`, 'u');
 
 /**
- * Where a caller's `color` becomes a paint. Tamagui tokens ("$color9",
- * "$red11") resolve through the theme in scope, as the native IconBase shim
+ * Where a caller's `color` becomes a paint. Tamagui tokens ("color9",
+ * "red11") resolve through the theme in scope, as the native IconBase shim
  * does; anything else passes through untouched. A token the theme
  * does not carry takes the theme's ink, the fallback resolveGlyphPaint
  * uses, instead of reaching `fill` as an invalid paint that draws black. The
@@ -21,25 +21,39 @@ const tokenColorIconBaseSource = (originalIconBase: string): string =>
 import { useTheme } from "@tamagui/core";
 import IconBase from ${JSON.stringify(originalIconBase)};
 
-const isToken = (color) => typeof color === "string" && color.charAt(0) === "$";
+const isSigilToken = (color) => typeof color === "string" && color.charAt(0) === "$";
 
 const paintOf = (entry) => {
   const value = entry != null && typeof entry === "object" ? entry.val : entry;
-  return typeof value === "string" && value.length > 0 && !isToken(value) ? value : undefined;
+  return typeof value === "string" && value.length > 0 && !isSigilToken(value) ? value : undefined;
 };
+
+// v3 tokens are bare theme keys ("color9"); a legacy "$color9" still resolves.
+// A string CSS reads as a color ("red", "#fff", "currentColor") passes
+// through; any other string is a theme key, and one the theme lacks takes the ink.
+const COLOR_SYNTAX = /^(#|(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|var)\\(|(currentcolor|transparent|inherit)$)/iu;
+// Some DOM shims (happy-dom) answer true for any value; only trust a CSS.supports that rejects nonsense.
+const trustsSupports =
+  typeof CSS !== "undefined" && typeof CSS.supports === "function" && !CSS.supports("color", "zz-not-a-color");
+const isCssColor = (value) => (trustsSupports ? CSS.supports("color", value) : COLOR_SYNTAX.test(value));
 
 const ThemeColorIconBase = forwardRef(function ThemeColorIconBase(props, ref) {
   const theme = useTheme() || {};
+  const key = isSigilToken(props.color) ? props.color.slice(1) : props.color;
   const color =
-    paintOf(theme[props.color.slice(1)]) ??
+    paintOf(theme[key]) ??
     paintOf(theme.color) ??
     paintOf(theme.color12) ??
     paintOf(theme.color11);
   return createElement(IconBase, { ...props, ref, color });
 });
 
+// Only a token-shaped color reads the theme (so plain icons need no provider).
+const isTokenColor = (color) =>
+  typeof color === "string" && color !== "" && (isSigilToken(color) || !isCssColor(color));
+
 const TokenColorIconBase = forwardRef(function TokenColorIconBase(props, ref) {
-  return createElement(isToken(props.color) ? ThemeColorIconBase : IconBase, { ...props, ref });
+  return createElement(isTokenColor(props.color) ? ThemeColorIconBase : IconBase, { ...props, ref });
 });
 TokenColorIconBase.displayName = "IconBase";
 
@@ -86,7 +100,7 @@ const rolldownTokenColorPlugin = () => ({
  *
  * Every phosphor icon renders through `dist/lib/IconBase.es.js`, which writes
  * its `color` prop straight into `<svg fill>`. Callers across the catalog pass
- * Tamagui tokens there, and a browser drops "$color9" as a paint, so the glyph
+ * Tamagui tokens there, and a browser drops "color9" as a paint, so the glyph
  * fell back to black and vanished on the dark scheme. This swaps that one
  * module for a wrapper that resolves the token first, so no call site has to.
  *

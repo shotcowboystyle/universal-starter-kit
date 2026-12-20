@@ -1,4 +1,5 @@
 import { FloatingPanel, Input } from '@repo/forms';
+import { flattenStateStyles } from '@repo/forms/shared/flat-states';
 import {
   MIN_PRESS_TARGET,
   ensureFocusVisibleRing,
@@ -11,8 +12,8 @@ import {
 import type { KnobProps } from '@repo/theme';
 import React from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import type { ScrollView as RNScrollView } from 'react-native';
 import { Text, XStack, YStack, isWeb } from 'tamagui';
+import type { ScrollViewRef } from 'tamagui';
 
 import { componentColors } from '../component-colors';
 import { ScrollView } from '../ScrollView';
@@ -91,7 +92,7 @@ export interface CalendarViewContext {
   onDateSelect: ((date: Date) => void) | undefined;
   overflowDayKey: string | null;
   setOverflowDayKey: Dispatch<SetStateAction<string | null>>;
-  timeGridScrollRef: RefObject<RNScrollView | null>;
+  timeGridScrollRef: RefObject<ScrollViewRef | null>;
   interactions: ReturnType<typeof useCalendarInteractions>;
   keyboard: ReturnType<typeof useCalendarKeyboard>;
 }
@@ -136,9 +137,11 @@ const eventA11yProps = (event: CalendarEvent, onEventClick: CalendarViewContext[
   role: 'button' as const,
   tabIndex: 0,
   'aria-label': eventAccessibleLabel(event),
-  outlineWidth: 0,
-  focusStyle: { outlineWidth: 0 },
-  focusVisibleStyle: ensureFocusVisibleRing({ outlineOffset: -2 }),
+  ...flattenStateStyles({
+    outlineWidth: 0,
+    focusStyle: { outlineWidth: 0 },
+    focusVisibleStyle: ensureFocusVisibleRing({ outlineOffset: -2 }),
+  }),
   onKeyDown: (ke: React.KeyboardEvent) => {
     if (!isActivationKey(ke.key)) {
       return;
@@ -196,23 +199,18 @@ export const EventBadge = ({
     <YStack
       {...knobProps.borderRadius}
       backgroundColor={orDefault(event.color, ACCENT_BACKGROUND)}
-      padding={compact ? '$1' : '$2'}
-      // Month-view chips measured 23px tall — floor the visual
-      // box at 24 and fill the rest of the 44 target with hit slop (real
-      // 44 chips would break stacked chips inside month cells).
+      padding={compact ? '1' : '2'}
       minHeight={MONTH_CHIP_MIN_PX}
       justifyContent="center"
-      hitSlop={pressTargetHitSlop(compact ? MONTH_CHIP_MIN_PX : 32)}
-      opacity={lifted ? 0.4 : 1}
-      hoverStyle={{ opacity: lifted ? 0.4 : 0.9 }}
-      pressStyle={{ opacity: 0.8 }}
+      opacity={`${lifted ? 0.4 : 1} hover:${lifted ? 0.4 : 0.9} press:0.8`}
       cursor={webDragEnabled ? 'grab' : 'pointer'}
       {...eventA11yProps(event, onEventClick)}
       {...dragSpread(getEventDragProps(event, 'day'))}
+      hitSlop={pressTargetHitSlop(compact ? MONTH_CHIP_MIN_PX : 32)}
       onPress={eventPressHandler(ctx, event)}>
       <Text
         {...knobProps.body}
-        fontSize={compact ? '$1' : '$2'}
+        fontSize={compact ? '1' : '2'}
         numberOfLines={compact ? 1 : 2}
         color={eventChipTextColor(event.color, onAccent)}>
         {event.title}
@@ -248,28 +246,25 @@ const MonthOverflow = ({
             count: dayEvents.length,
           })}
           cursor="pointer"
-          paddingInlineStart="$1"
+          paddingInlineStart="1"
+          opacity="hover:0.7"
+          data-calendar-overflow={String(hiddenCount)}
           hitSlop={nestedHitSlop}
-          // Web: keep the "+N more" press from also selecting
-          // the day cell. Native must not stop propagation —
-          // the sheet trigger's own press lives on a parent.
-          onPress={isWeb ? stopPress : undefined}
-          hoverStyle={{ opacity: 0.7 }}
-          {...{ 'data-calendar-overflow': String(hiddenCount) }}>
+          onPress={isWeb ? stopPress : undefined}>
           <Text
-            fontSize="$1"
+            fontSize="1"
             color={knobProps.textAccentColor}>
             {withInterp(t('+{{count}} more'), { count: hiddenCount })}
           </Text>
         </XStack>
       }>
       <YStack
-        gap="$1"
+        gap="1"
         minWidth={220}
-        {...{ 'data-calendar-overflow-panel': dayKey }}>
+        data-calendar-overflow-panel={dayKey}>
         <Text
           {...knobProps.heading}
-          fontSize="$3">
+          fontSize="3">
           {formatDayLong(day)}
         </Text>
         {dayEvents.map((event) => (
@@ -312,29 +307,25 @@ const MonthDayCell = ({
     <YStack
       id={`${calendarId}-day-${dayKey}`}
       {...webOnlyProps({ role: 'gridcell' })}
+      flex={1}
+      minHeight={monthRowMinHeight}
+      {...gridCellEdges(dayIndex < 6, weekIndex < totalWeeks - 1)}
+      borderColor="border-color"
+      backgroundColor={`${monthCellBackground(isDropTarget, isCurrentMonth)} hover:${componentColors.surface.background}`}
+      padding={cellPad}
+      gap={chipGap}
+      outlineWidth={0}
+      data-calendar-day={dayKey}
+      cursor="pointer"
       aria-selected={isFocused || undefined}
       aria-label={
         dayEvents.length > 0 ? `${label}, ${withInterp(t('{{count}} events'), { count: dayEvents.length })}` : label
       }
       ref={nativeDayRef(ctx, dayKey)}
-      flex={1}
-      minHeight={monthRowMinHeight}
-      // Interior hairline separators only — the panel frame
-      // owns the outer edge (OPTICS: one device pixel, no
-      // doubled rules at the last column/row).
-      {...gridCellEdges(dayIndex < 6, weekIndex < totalWeeks - 1)}
-      borderColor="$borderColor"
-      backgroundColor={monthCellBackground(isDropTarget, isCurrentMonth)}
-      padding={cellPad}
-      gap={chipGap}
-      outlineWidth={0}
-      {...{ 'data-calendar-day': dayKey }}
-      onPress={dayPressHandler(ctx, day)}
-      cursor="pointer"
-      hoverStyle={{ backgroundColor: componentColors.surface.background }}>
+      onPress={dayPressHandler(ctx, day)}>
       <XStack
         justifyContent="flex-end"
-        paddingInlineEnd="$1">
+        paddingInlineEnd="1">
         <DayNumberDisc
           date={day}
           today={isToday(day)}
@@ -396,18 +387,18 @@ const MonthWeekdayHeaders = ({ ctx }: WithContext) => {
   return (
     <XStack
       {...hairline.bottom}
-      borderColor="$borderColor"
+      borderColor="border-color"
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui is the cross-platform primitive (no native <tr> on RN); role supplies the accessibility semantics
       role="row">
       {headers.map((day) => (
         <YStack
           key={day}
           flex={1}
-          padding="$2"
+          padding="2"
           alignItems="center"
+          backgroundColor={componentColors.surface.background}
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui is the cross-platform primitive (no native <th> on RN); role supplies the accessibility semantics
-          role="columnheader"
-          {...{ backgroundColor: componentColors.surface.background }}>
+          role="columnheader">
           <Text
             {...nestedKnobs.label}
             fontWeight="500"
@@ -507,19 +498,18 @@ const ResizeHandle = ({
       cursor="ns-resize"
       zIndex={3}
       alignItems="center"
-      opacity={0}
-      hoverStyle={{ opacity: 1 }}
+      opacity="0 hover:1"
       {...webOnlyProps({
         onPointerDown: (e) => {
           interactions.handleResizePointerDown(event, edge, e);
         },
       })}
-      {...{ 'data-calendar-resize': `${edge}:${event.id}` }}>
+      data-calendar-resize={`${edge}:${event.id}`}>
       <YStack
         width={28}
         height={3}
         borderRadius={2}
-        backgroundColor="$accentColor"
+        backgroundColor="accent-color"
       />
     </YStack>
   );
@@ -540,7 +530,7 @@ const TimedBlockBody = ({
   return (
     <>
       <Text
-        fontSize="$1"
+        fontSize="1"
         fontWeight="600"
         numberOfLines={1}
         color={color}>
@@ -548,7 +538,7 @@ const TimedBlockBody = ({
       </Text>
       {blockHeight >= 34 && (
         <Text
-          fontSize="$1"
+          fontSize="1"
           numberOfLines={1}
           color={color}>
           {formatTimeRangeLabel(start, end)}
@@ -564,17 +554,17 @@ const ResizeLabel = ({ preview, knobProps }: { preview: ResizePreviewState; knob
     position="absolute"
     top={-26}
     alignSelf="center"
-    backgroundColor="$background"
+    backgroundColor="background"
     {...knobProps.borderRadius}
     borderWidth={1}
-    borderColor="$borderColor"
-    paddingHorizontal="$2"
+    borderColor="border-color"
+    paddingHorizontal="2"
     zIndex={5}
     pointerEvents="none"
-    {...{ 'data-calendar-resize-label': 'true' }}>
+    data-calendar-resize-label="true">
     <Text
-      fontSize="$1"
-      color="$color">
+      fontSize="1"
+      color="color">
       {formatTimeRangeLabel(preview.start, preview.end)}
     </Text>
   </YStack>
@@ -613,11 +603,11 @@ const TimedBlock = ({
         flex={1}
         {...knobProps.borderRadius}
         backgroundColor={orDefault(event.color, ACCENT_BACKGROUND)}
-        padding="$1"
+        padding="1"
         overflow="hidden"
         opacity={draggingEventId === event.id ? 0.4 : 1}
         borderWidth={1}
-        borderColor="$background"
+        borderColor="background"
         cursor={webDragEnabled ? 'grab' : 'pointer'}
         {...eventA11yProps(event, onEventClick)}
         {...dragSpread(getEventDragProps(event, 'slot'))}
@@ -663,17 +653,17 @@ const DayHeaders = ({ days, ctx }: WithContext & { days: Date[] }) => {
   return (
     <XStack
       {...hairline.bottom}
-      borderColor="$borderColor">
+      borderColor="border-color">
       <YStack width={56} />
       {days.map((day) => (
         <YStack
           key={day.toISOString()}
           flex={1}
-          padding="$2"
+          padding="2"
           alignItems="center"
           minHeight={MIN_PRESS_TARGET}
           cursor="pointer"
-          {...{ backgroundColor: componentColors.surface.background }}
+          backgroundColor={componentColors.surface.background}
           onPress={dayPressHandler(ctx, day)}>
           <Text
             {...nestedKnobs.label}
@@ -704,15 +694,15 @@ const AllDayStrip = ({ days, ctx }: WithContext & { days: Date[] }) => {
   return (
     <XStack
       {...hairline.bottom}
-      borderColor="$borderColor"
+      borderColor="border-color"
       minHeight={MIN_PRESS_TARGET}>
       <YStack
         width={56}
         justifyContent="center"
         alignItems="flex-end"
-        paddingInlineEnd="$2">
+        paddingInlineEnd="2">
         <Text
-          fontSize="$1"
+          fontSize="1"
           color={knobProps.textAccentColor}>
           {t('All day')}
         </Text>
@@ -726,11 +716,11 @@ const AllDayStrip = ({ days, ctx }: WithContext & { days: Date[] }) => {
             key={day.toISOString()}
             flex={1}
             {...hairlineEnd}
-            borderColor="$borderColor"
-            padding="$1"
-            gap="$1"
+            borderColor="border-color"
+            padding="1"
+            gap="1"
             backgroundColor={isDropTarget ? ACCENT_BACKGROUND : undefined}
-            {...{ 'data-calendar-day': dayKey }}
+            data-calendar-day={dayKey}
             ref={nativeDayRef(ctx, `allday:${dayKey}`)}
             onPress={dayPressHandler(ctx, day)}>
             {untimedEvents.map((event) => (
@@ -771,14 +761,14 @@ const SlotTargetHighlight = ({ target, ctx }: WithContext & { target: { startMin
     {...ctx.overlayInset}
     top={minutesToY(target.startMin, ctx.hourHeight)}
     height={Math.max(MIN_BLOCK_PX, minutesToY(target.durationMin, ctx.hourHeight))}
-    backgroundColor="$accentBackground"
+    backgroundColor="accent-background"
     opacity={0.25}
     {...ctx.knobProps.borderRadius}
     borderWidth={1}
-    borderColor="$accentColor"
+    borderColor="accent-color"
     pointerEvents="none"
     zIndex={1}
-    {...{ 'data-calendar-slot-target': 'true' }}
+    data-calendar-slot-target="true"
   />
 );
 
@@ -789,19 +779,19 @@ const CreateSketch = ({ draft, ctx }: WithContext & { draft: DayRangeState }) =>
     {...ctx.overlayInset}
     top={minutesToY(minutesOfDay(draft.start), ctx.hourHeight)}
     height={Math.max(MIN_BLOCK_PX, minutesToY(minutesBetween(draft.start, draft.end), ctx.hourHeight))}
-    backgroundColor="$accentBackground"
+    backgroundColor="accent-background"
     opacity={0.45}
     {...ctx.knobProps.borderRadius}
     borderWidth={1}
-    borderColor="$accentColor"
+    borderColor="accent-color"
     pointerEvents="none"
     zIndex={4}
     transition={ctx.webLayoutTransition}
-    {...{ 'data-calendar-create-draft': 'true' }}>
+    data-calendar-create-draft="true">
     <Text
-      fontSize="$1"
-      color="$accentColor"
-      padding="$1"
+      fontSize="1"
+      color="accent-color"
+      padding="1"
       numberOfLines={1}>
       {formatTimeRangeLabel(draft.start, draft.end)}
     </Text>
@@ -831,26 +821,26 @@ const EditorBlock = ({ editor, ctx }: WithContext & { editor: DayRangeState }) =
           <YStack
             {...knobProps.borderRadius}
             height="100%"
-            backgroundColor="$accentBackground"
+            backgroundColor="accent-background"
             opacity={0.9}
             borderWidth={1}
-            borderColor="$accentColor"
-            padding="$1"
+            borderColor="accent-color"
+            padding="1"
             overflow="hidden"
-            {...{ 'data-calendar-editor-block': 'true' }}>
+            data-calendar-editor-block="true">
             <Text
-              fontSize="$1"
+              fontSize="1"
               fontWeight="600"
-              color="$accentColor"
+              color="accent-color"
               numberOfLines={1}>
               {draftTitle || t('New event')}
             </Text>
           </YStack>
         }>
         <YStack
-          gap="$2"
+          gap="2"
           minWidth={240}
-          {...{ 'data-calendar-create-editor': 'true' }}>
+          data-calendar-create-editor="true">
           <Input
             label={t('Title')}
             placeholder={t('New event')}
@@ -859,12 +849,12 @@ const EditorBlock = ({ editor, ctx }: WithContext & { editor: DayRangeState }) =
             inputProps={{ autoFocus: true }}
           />
           <Text
-            fontSize="$2"
+            fontSize="2"
             color={knobProps.textAccentColor}>
             {`${formatDayLong(editor.start)}, ${formatTimeRangeLabel(editor.start, editor.end)}`}
           </Text>
           <Text
-            fontSize="$1"
+            fontSize="1"
             color={knobProps.textAccentColor}>
             {t('Changes apply when the editor closes')}
           </Text>
@@ -965,16 +955,16 @@ const TimeColumn = ({ day, ctx }: WithContext & { day: Date }) => {
       height={24 * hourHeight}
       position="relative"
       {...hairlineEnd}
-      borderColor="$borderColor"
-      {...{ 'data-calendar-timecol': dayKey }}
-      ref={nativeDayRef(ctx, dayKey)}
+      borderColor="border-color"
+      data-calendar-timecol={dayKey}
       {...(interactions.hasDom
         ? webOnlyProps({
             onPointerDown: (e) => {
               interactions.handleGridPointerDown(day, e);
             },
           })
-        : null)}>
+        : null)}
+      ref={nativeDayRef(ctx, dayKey)}>
       {/* Hour lines */}
       {hours.map((hour) => (
         <YStack
@@ -1009,9 +999,9 @@ const HourGutter = ({ ctx }: WithContext) => (
         key={hour}
         height={ctx.hourHeight}
         alignItems="flex-end"
-        paddingInlineEnd="$2">
+        paddingInlineEnd="2">
         <Text
-          fontSize="$1"
+          fontSize="1"
           color={ctx.knobProps.textAccentColor}>
           {formatHour(hour)}
         </Text>

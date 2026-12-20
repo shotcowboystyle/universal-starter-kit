@@ -3,7 +3,7 @@ import type { AnyFormApi } from '@repo/forms';
 import { renumberIdx } from '@repo/ui';
 import { useCallback } from 'react';
 import type { ComponentType, ReactNode } from 'react';
-import { useProps, YStack } from 'tamagui';
+import { YStack } from 'tamagui';
 
 import type { DataTableColumn, DataTableData } from '../../types';
 import { TableInput } from '../TableInput';
@@ -186,7 +186,7 @@ export const ChildTable = <TRow extends DataTableData = DataTableData>(props: Ch
     rowDetail,
     detailColumns,
     isCellHidden,
-  } = useProps(props);
+  } = props;
 
   const { knobProps, id, resolvedForm } = useFormField({ form, id: idProp, compact });
   const enableReorder = enableReorderProp ?? !(readOnly ?? disabled);

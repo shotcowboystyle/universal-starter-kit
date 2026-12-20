@@ -16,31 +16,20 @@ import { Preset, recipeFamilies } from '@repo/theme';
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { paintedDecl } from '../shared/painted-css.test-helper';
+
 import { Button, buttonDensityFamily, resolveButtonSizeRecipe } from './index';
 
-const sizes = ['$2', '$3', '$4'] as const;
+/** The painted declaration, `''` when none of `props` is set. */
+const declared = (el: Element, props: string | readonly string[], state?: string): string =>
+  paintedDecl(el, props, state) ?? '';
 
-/** Last `_pl-Npx` / `_pr-Npx` class wins (paddingHorizontal expands to both). */
-const paddingPxFromClass = (el: HTMLElement): number | null => {
-  let found: number | null = null;
-  for (const c of el.className.split(/\s+/u)) {
-    const m = /^_p[lr]-(?<px>\d+)px$/u.exec(c);
-    if (m) {
-      found = Number(m.groups?.px);
-    }
-  }
-  return found;
-};
+const sizes = ['2', '3', '4'] as const;
 
-const gapPxFromClass = (el: HTMLElement): number | null => {
-  for (const c of el.className.split(/\s+/u)) {
-    const m = /^_gap-(?<px>\d+)px$/u.exec(c);
-    if (m) {
-      return Number(m.groups?.px);
-    }
-  }
-  return null;
-};
+// oxlint-disable-next-line unicorn/prefer-number-coercion -- painted CSS lengths carry a unit suffix ("44px"); Number() would return NaN
+const pxOf = (value: string): number | null => (value === '' ? null : Number.parseFloat(value));
+const paddingPx = (el: HTMLElement): number | null => pxOf(declared(el, ['padding-left', 'padding-inline']));
+const gapPx = (el: HTMLElement): number | null => pxOf(declared(el, ['column-gap', 'gap']));
 
 const renderProp = (size: (typeof sizes)[number]) => {
   renderWithProviders(
@@ -82,43 +71,43 @@ describe('Button density knob = compact PROP', () => {
   afterEach(cleanup);
 
   it('compact PROP and density:compact knob land the SAME padX', () => {
-    const viaProp = renderProp('$4');
-    const propPad = paddingPxFromClass(viaProp);
+    const viaProp = renderProp('4');
+    const propPad = paddingPx(viaProp);
     expect(viaProp.dataset.mpDensity).toBe('compact');
     expect(propPad).toBe(16);
     cleanup();
 
-    const viaKnob = renderKnob('$4');
+    const viaKnob = renderKnob('4');
     expect(viaKnob.dataset.mpDensity).toBe('compact');
-    expect(paddingPxFromClass(viaKnob)).toBe(propPad);
-    expect(paddingPxFromClass(viaKnob)).toBe(16);
+    expect(paddingPx(viaKnob)).toBe(propPad);
+    expect(paddingPx(viaKnob)).toBe(16);
   });
 
   it('both channels land the SAME padX at every size step, not just $4', () => {
     for (const size of sizes) {
-      const viaProp = paddingPxFromClass(renderProp(size));
+      const viaProp = paddingPx(renderProp(size));
       cleanup();
-      const viaKnob = paddingPxFromClass(renderKnob(size));
+      const viaKnob = paddingPx(renderKnob(size));
       cleanup();
       expect(viaKnob, `padX at ${size}`).toBe(viaProp);
     }
   });
 
   it('height stays 44 at comfortable and compact density stops', () => {
-    const comfortable = renderComfortable('$4');
+    const comfortable = renderComfortable('4');
     expect(comfortable.dataset.mpButtonHeight).toBe('44');
-    expect(comfortable.className).toMatch(/_h-44px/u);
-    expect(paddingPxFromClass(comfortable)).toBe(18);
+    expect(declared(comfortable, 'height')).toBe('44px');
+    expect(paddingPx(comfortable)).toBe(18);
     cleanup();
 
-    const viaKnob = renderKnob('$4');
+    const viaKnob = renderKnob('4');
     expect(viaKnob.dataset.mpButtonHeight).toBe('44');
-    expect(viaKnob.className).toMatch(/_h-44px/u);
+    expect(declared(viaKnob, 'height')).toBe('44px');
     cleanup();
 
-    const viaProp = renderProp('$4');
+    const viaProp = renderProp('4');
     expect(viaProp.dataset.mpButtonHeight).toBe('44');
-    expect(viaProp.className).toMatch(/_h-44px/u);
+    expect(declared(viaProp, 'height')).toBe('44px');
   });
 
   it('density never changes the painted height at any size step', () => {
@@ -145,7 +134,7 @@ describe('Button density comes from the recipe family', () => {
   it('compact padX is the generated controlCompact table, at every size', () => {
     for (const size of sizes) {
       const expected = resolveButtonSizeRecipe(size, 'controlCompact').paddingHorizontal;
-      const viaKnob = paddingPxFromClass(renderKnob(size));
+      const viaKnob = paddingPx(renderKnob(size));
       cleanup();
       expect(viaKnob, `padX at ${size}`).toBe(expected);
     }
@@ -153,9 +142,9 @@ describe('Button density comes from the recipe family', () => {
 
   it('compact is never WIDER than comfortable — the $2 inversion stays fixed', () => {
     for (const size of sizes) {
-      const relaxed = paddingPxFromClass(renderComfortable(size)) ?? 0;
+      const relaxed = paddingPx(renderComfortable(size)) ?? 0;
       cleanup();
-      const tight = paddingPxFromClass(renderKnob(size)) ?? 0;
+      const tight = paddingPx(renderKnob(size)) ?? 0;
       cleanup();
       expect(tight, `padX at ${size}`).toBeLessThan(relaxed);
     }
@@ -164,9 +153,9 @@ describe('Button density comes from the recipe family', () => {
   it('the inner gap stays the recipe gap — gap == radius at both stops', () => {
     for (const size of sizes) {
       const radius = recipeFamilies.controlCompact.radii[size];
-      const relaxed = gapPxFromClass(renderComfortable(size));
+      const relaxed = gapPx(renderComfortable(size));
       cleanup();
-      const tight = gapPxFromClass(renderKnob(size));
+      const tight = gapPx(renderKnob(size));
       cleanup();
       expect(tight, `gap at ${size}`).toBe(resolveButtonSizeRecipe(size, 'controlCompact').gap);
       expect(tight, `gap == radius at ${size}`).toBe(radius);

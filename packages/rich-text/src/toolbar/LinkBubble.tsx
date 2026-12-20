@@ -4,7 +4,7 @@
  */
 
 import { ArrowSquareOutIcon, LinkBreakIcon, PencilSimpleIcon } from '@phosphor-icons/react';
-import { useResolvedKnobs } from '@repo/theme';
+import { elevationShadow, useResolvedKnobs } from '@repo/theme';
 import type { Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import { useCallback, useState } from 'react';
@@ -79,14 +79,14 @@ export const LinkBubble = ({ editor }: LinkBubbleProps) => {
       className="rt-bubble-menu"
       shouldShow={({ editor: e }) => e.isActive('link')}>
       <XStack
-        backgroundColor="$background"
+        backgroundColor="background"
         borderWidth={1}
-        borderColor="$borderColor"
+        borderColor="border-color"
         borderRadius={knobProps.borderRadius.borderRadius}
-        padding="$1.5"
-        gap="$1.5"
+        padding="1-5"
+        gap="1-5"
         alignItems="center"
-        elevation={knobProps.elevation}>
+        {...elevationShadow(knobProps.elevation)}>
         {editing ? (
           <BubbleEditForm
             placeholder="https://example.com"
@@ -100,7 +100,7 @@ export const LinkBubble = ({ editor }: LinkBubbleProps) => {
           <>
             <Text
               fontSize={12}
-              color="$blue10"
+              color="blue10"
               maxWidth={200}
               numberOfLines={1}
               cursor="pointer"

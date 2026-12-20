@@ -12,6 +12,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import React, { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { atomicClasses } from '../../shared/atomic-classes';
 import type { DataTableColumnType, FilterOperator } from '../../types';
 import { filterOperatorLabel, operatorsForFilterType } from '../../utils/filter-fields';
 
@@ -106,8 +107,7 @@ const ControlledEditor = ({
 const valueBox = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-mp-input-field='true']")!;
 
 const padX = (el: HTMLElement) =>
-  el.className
-    .split(' ')
+  atomicClasses(el)
     .filter((c) => c.startsWith('_px-') || c.startsWith('_pl-') || c.startsWith('_pr-'))
     .toSorted();
 
@@ -308,7 +308,7 @@ describe(FilterOperatorValueEditor, () => {
     it('size small: Condition and Value both paint the small recipe', () => {
       const { container } = renderAtKnobs({ size: 'small' });
       const box = valueBox(container);
-      expect(box.dataset.size).toBe('$3');
+      expect(box.dataset.size).toBe('3');
       expect(box.dataset.visualHeight).toBe('36');
       expect(selectTriggers(container)[0].dataset.visualHeight).toBe('36');
     });
@@ -316,7 +316,7 @@ describe(FilterOperatorValueEditor, () => {
     it('size large: the Value input follows the knob instead of a pinned $3', () => {
       const { container } = renderAtKnobs({ size: 'large' });
       const box = valueBox(container);
-      expect(box.dataset.size).toBe('$5');
+      expect(box.dataset.size).toBe('5');
       expect(box.dataset.visualHeight).toBe('52');
       expect(selectTriggers(container)[0].dataset.visualHeight).toBe('52');
     });

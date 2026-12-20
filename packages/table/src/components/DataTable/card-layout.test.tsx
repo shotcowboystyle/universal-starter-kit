@@ -59,7 +59,7 @@ describe('DataTable card layout', () => {
         />,
       );
       expect(container.querySelector('[data-testid="data-table-cards"]')).not.toBeNull();
-      expect(container.querySelector('.is_Table')).toBeNull();
+      expect(container.querySelector('table')).toBeNull();
       expect(getCards(container)).toHaveLength(sampleData.length);
     });
 
@@ -73,7 +73,7 @@ describe('DataTable card layout', () => {
         />,
       );
       expect(container.querySelector('[data-testid="data-table-cards"]')).toBeNull();
-      expect(container.querySelector('.is_Table')).not.toBeNull();
+      expect(container.querySelector('table')).not.toBeNull();
     });
 
     it('layout=cards pins the card list', () => {
@@ -86,7 +86,7 @@ describe('DataTable card layout', () => {
         />,
       );
       expect(container.querySelector('[data-testid="data-table-cards"]')).not.toBeNull();
-      expect(container.querySelector('.is_Table')).toBeNull();
+      expect(container.querySelector('table')).toBeNull();
     });
 
     it('layout=list renders document rows, not the grid or cards', () => {
@@ -101,7 +101,7 @@ describe('DataTable card layout', () => {
       expect(container.querySelector('[data-testid="data-table-list"]')).not.toBeNull();
       expect(container.querySelectorAll('[data-testid="data-table-list-row"]')).toHaveLength(sampleData.length);
       expect(container.querySelector('[data-testid="data-table-cards"]')).toBeNull();
-      expect(container.querySelector('.is_Table')).toBeNull();
+      expect(container.querySelector('table')).toBeNull();
       expect(container.querySelector('[aria-label="Table headers"]')).toBeNull();
     });
 
@@ -388,7 +388,7 @@ describe('SimpleTable layout override', () => {
       />,
     );
     expect(container.querySelector('[data-testid="simple-table-cards"]')).toBeNull();
-    expect(container.querySelector('.is_Table')).not.toBeNull();
+    expect(container.querySelector('table')).not.toBeNull();
   });
 
   it('layout=cards pins the card list', () => {
@@ -427,13 +427,13 @@ const PrimitiveTable = ({ layout }: { layout?: 'auto' | 'table' | 'cards' }) => 
 describe('Table primitives card layout', () => {
   it('defaults to the semantic table (no behavior change for existing consumers)', () => {
     const { container } = renderWithProviders(<PrimitiveTable />);
-    expect(container.querySelector('.is_Table')).not.toBeNull();
+    expect(container.querySelector('table')).not.toBeNull();
     expect(container.querySelector('[data-testid="table-cards"]')).toBeNull();
   });
 
   it('layout=cards renders body rows as label/value cards', () => {
     const { container, getAllByText } = renderWithProviders(<PrimitiveTable layout="cards" />);
-    expect(container.querySelector('.is_Table')).toBeNull();
+    expect(container.querySelector('table')).toBeNull();
     const cards = container.querySelectorAll('[data-testid="table-card"]');
     expect(cards).toHaveLength(2);
     // Header labels repeat per card as field labels.

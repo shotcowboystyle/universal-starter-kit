@@ -60,14 +60,14 @@ describe('CodeBlock copy (Input.Button + notify)', () => {
       <Preset
         cascade={false}
         overrides={{ bodyFont: 'serif', fontWeight: 'bold', size: 'small' }}>
-        <CodeBlock size="$3">{SAMPLE}</CodeBlock>
+        <CodeBlock size="3">{SAMPLE}</CodeBlock>
       </Preset>,
     );
     const large = renderWithProviders(
       <Preset
         cascade={false}
         overrides={{ bodyFont: 'serif', fontWeight: 'bold', size: 'large' }}>
-        <CodeBlock size="$5">{SAMPLE}</CodeBlock>
+        <CodeBlock size="5">{SAMPLE}</CodeBlock>
       </Preset>,
     );
     expect(copyOf(small.container)?.dataset.endCap).toBe('36');

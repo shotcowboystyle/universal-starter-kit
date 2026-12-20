@@ -47,7 +47,7 @@ export const hairline = {
     // from flex-basis (height alone is ignored):
     flexBasis: hairlineWidth,
     borderBottomWidth: 0,
-    backgroundColor: '$borderColor',
+    backgroundColor: 'borderColor',
     className: 'mp-hairline-h',
   },
   /** Standalone vertical rule as a filled line (see `line`). */
@@ -56,7 +56,7 @@ export const hairline = {
     maxWidth: hairlineWidth,
     flexBasis: hairlineWidth,
     borderRightWidth: 0,
-    backgroundColor: '$borderColor',
+    backgroundColor: 'borderColor',
     className: 'mp-hairline-w',
   },
   /** Already-filled 1px line elements (e.g. menu separator views). */

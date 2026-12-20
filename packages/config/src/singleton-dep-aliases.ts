@@ -129,6 +129,66 @@ const resolvePackageDir = (pkgName: string, root: string, requireFrom: NodeJS.Re
  *
  * @param root Directory whose `node_modules` the packages resolve from.
  */
+/** Export conditions a browser build resolves, in priority order. */
+const BROWSER_CONDITIONS = ['browser', 'import', 'module', 'default'] as const;
+
+/** One value of a package.json `exports` map: a path, a condition map, or null (blocked). */
+type ExportEntry = string | null | { readonly [condition: string]: ExportEntry };
+
+interface ExportsManifest {
+  readonly exports?: string | null | { readonly [subpath: string]: ExportEntry };
+}
+
+const browserTarget = (entry: ExportEntry | undefined): string | undefined => {
+  if (entry === null || entry === undefined) {
+    return undefined;
+  }
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- an exports value is a path string or a condition map
+  if (typeof entry === 'string') {
+    return entry;
+  }
+  for (const condition of BROWSER_CONDITIONS) {
+    const target = browserTarget(entry[condition]);
+    if (target !== undefined) {
+      return target;
+    }
+  }
+  return undefined;
+};
+
+/**
+ * A directory alias turns `pkg/sub` into `<dir>/sub`, which only works when
+ * the package ships a real `sub` directory. Tamagui v3 publishes subpaths such
+ * as `@tamagui/core/theme-update` through its exports map instead, so each
+ * code subpath gets its own file alias (longer keys sort first and win).
+ */
+export const subpathExportAliases = (pkgDir: string, pkgName: string) => {
+  const aliases: Record<string, string> = {};
+  const manifestPath = path.join(pkgDir, PACKAGE_JSON);
+  if (!fs.existsSync(manifestPath)) {
+    return aliases;
+  }
+  // SAFETY: package.json of an installed package; only `exports` is read and every shape is handled below.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- JSON.parse returns any; the manifest shape is checked field by field
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as ExportsManifest;
+  const exportsField = manifest.exports;
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- "exports" may legally be a string; only a map has subpath keys
+  if (exportsField === null || exportsField === undefined || typeof exportsField === 'string') {
+    return aliases;
+  }
+  for (const [key, entry] of Object.entries(exportsField)) {
+    const subpath = key.replace(/^\.\//u, '');
+    if (key === '.' || key.includes('*') || path.extname(subpath) !== '') {
+      continue;
+    }
+    const target = browserTarget(entry);
+    if (target !== undefined) {
+      aliases[`${pkgName}/${subpath}`] = path.join(pkgDir, target);
+    }
+  }
+  return aliases;
+};
+
 export const singletonDepAliases = (root: string = process.cwd()) => {
   const aliases: Record<string, string> = {};
   const requireFrom = createRequire(path.join(root, PACKAGE_JSON));
@@ -137,6 +197,7 @@ export const singletonDepAliases = (root: string = process.cwd()) => {
     const pkgDir = resolvePackageDir(pkgName, root, requireFrom);
     if (pkgDir !== undefined) {
       aliases[pkgName] = pkgDir;
+      Object.assign(aliases, subpathExportAliases(pkgDir, pkgName));
     }
   }
 

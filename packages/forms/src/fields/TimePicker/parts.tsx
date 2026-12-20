@@ -166,7 +166,9 @@ const activationKeyPress = (onOpen: () => void, disabled = false) =>
 const triggerBoxProps = (disabled = false) => ({
   // Yoga has no intrinsic TextInput width: without this the empty
   // trigger collapses to its clock glyph on native.
-  ...(isWeb ? undefined : { flex: 1, minWidth: 0 }),
+  // Yoga's `flex: 1` as longhand properties; v3 emits the shorthand, which the
+  // native spec's DOM cannot read back.
+  ...(isWeb ? undefined : { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 }),
   ...(disabled ? { opacity: 0.5, pointerEvents: 'none' as const } : undefined),
 });
 
@@ -196,7 +198,6 @@ export const TimePickerInputTrigger = (props: TimePickerInputTriggerProps) => {
       <InputParts.Box
         theme={error ? 'error' : undefined}
         {...triggerBoxProps(disabled)}
-        elevation={undefined}
         onPress={isWeb && !disabled ? onOpen : undefined}>
         <InputParts.Section data-testid="time-picker-glyph">
           <InputParts.Icon

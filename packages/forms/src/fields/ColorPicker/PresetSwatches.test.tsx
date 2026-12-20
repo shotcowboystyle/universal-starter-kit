@@ -9,12 +9,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { PresetSwatches } from './parts';
 
-vi.mock(import('@tamagui/lucide-icons-2'), () => ({
-  Palette: () => null,
-  X: () => null,
-  Check: () => null,
-  Pipette: () => null,
+/* oxlint-disable react/jsx-no-useless-fragment -- icon stubs must return an Element to type-check against the icon components; an empty fragment renders nothing */
+vi.mock(import('../../icons/lucide'), () => ({
+  Palette: () => <></>,
+  X: () => <></>,
+  Check: () => <></>,
+  Pipette: () => <></>,
 }));
+/* oxlint-enable react/jsx-no-useless-fragment */
 
 const BRAND = ['#1E40AF', '#3B82F6', '#BFDBFE'];
 

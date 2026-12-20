@@ -269,7 +269,7 @@ describe(SearchInput, () => {
   it('entered value uses the full input ramp (T-VALUE ignore), not textAccent', () => {
     // InputFrame drops unknown data-* on the raw <input>; the contract is the
     // Area color override. T-VALUE = full ramp; textAccent must not dim it.
-    expect(SEARCH_INPUT_SRC).toMatch(/color: ['"]\$color['"]/u);
+    expect(SEARCH_INPUT_SRC).toMatch(/color: ['"]color['"]/u);
     expect(SEARCH_INPUT_SRC).toMatch(/['"]data-mp-t-value['"]: ['"]full['"]/u);
     expect(SEARCH_INPUT_SRC).toMatch(/textAccentColor/u);
     const result = renderWithProviders(<SearchInput defaultValue="pikachu" />);
@@ -320,7 +320,7 @@ describe(SearchInput, () => {
 
   it('end-cap square is generated from the size recipe at every token', () => {
     for (const token of SIZE_RECIPE_TOKENS) {
-      if (token === '$true') {
+      if (token === 'true') {
         continue;
       }
       const { height } = sizeRecipeForToken(token);
@@ -343,22 +343,22 @@ describe(SearchInput, () => {
     const compactBox = compact.container.querySelector<HTMLElement>("[data-ring-target='box']")!;
     expect(compactBox.dataset.density).toBe('compact');
     // Compact is density only — default size stays the medium recipe.
-    expect(compactBox.dataset.size).toBe('$4');
+    expect(compactBox.dataset.size).toBe('4');
 
-    const sized = renderWithProviders(<SearchInput size="$5" />);
+    const sized = renderWithProviders(<SearchInput size="5" />);
     const sizedBox = sized.container.querySelector<HTMLElement>("[data-ring-target='box']")!;
     expect(sizedBox.dataset.density).toBe('comfortable');
-    expect(sizedBox.dataset.size).toBe('$5');
+    expect(sizedBox.dataset.size).toBe('5');
 
     const both = renderWithProviders(
       <SearchInput
         compact
-        size="$5"
+        size="5"
       />,
     );
     const bothBox = both.container.querySelector<HTMLElement>("[data-ring-target='box']")!;
     expect(bothBox.dataset.density).toBe('compact');
-    expect(bothBox.dataset.size).toBe('$5');
+    expect(bothBox.dataset.size).toBe('5');
   });
 
   it('renders skeleton without a searchbox', () => {

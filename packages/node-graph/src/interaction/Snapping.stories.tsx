@@ -94,7 +94,7 @@ const Canvas = ({ children, height = 520 }: { children: React.ReactNode; height?
   <YStack
     width="100%"
     height={height}
-    padding="$3">
+    padding="3">
     {children}
   </YStack>
 );
@@ -109,17 +109,17 @@ const ZoomReadout = ({ coarsePointer = false }: { coarsePointer?: boolean }) => 
   return (
     <XStack
       position="absolute"
-      top="$2"
-      left="$2"
-      gap="$3"
-      padding="$2"
-      borderRadius="$3"
-      backgroundColor="$background"
+      top="2"
+      left="2"
+      gap="3"
+      padding="2"
+      borderRadius="3"
+      backgroundColor="background"
       opacity={0.9}
       zIndex={10}>
-      <SizableText size="$2">{`zoom ${zoom.toFixed(2)}x`}</SizableText>
+      <SizableText size="2">{`zoom ${zoom.toFixed(2)}x`}</SizableText>
       <SizableText
-        size="$2"
+        size="2"
         opacity={0.7}>
         {`pull ${screenPx} screen px = ${(screenPx / zoom).toFixed(1)} flow units`}
       </SizableText>
@@ -131,9 +131,9 @@ export const Main: Story = {
   render: (args) => (
     <Canvas>
       <SizableText
-        size="$2"
+        size="2"
         opacity={0.7}
-        paddingBottom="$2">
+        paddingBottom="2">
         Drag `drag-me`. A vertical guide means its left, center or right lined up with a neighbor&rsquo;s; a horizontal
         one means the same on the other axis. Let go and the guides clear.
       </SizableText>
@@ -154,9 +154,9 @@ export const MultiSelect: Story = {
   render: () => (
     <Canvas>
       <SizableText
-        size="$2"
+        size="2"
         opacity={0.7}
-        paddingBottom="$2">
+        paddingBottom="2">
         Shift-click both `pair-*` nodes, then drag either one. The 320 units between them never changes: the
         SELECTION&rsquo;s bounding box is what snaps, and one delta moves both (S6).
       </SizableText>
@@ -176,9 +176,9 @@ export const ZoomThreshold: Story = {
   render: (args) => (
     <Canvas height={560}>
       <SizableText
-        size="$2"
+        size="2"
         opacity={0.7}
-        paddingBottom="$2">
+        paddingBottom="2">
         Zoom to 0.50x, drag `drag-me` until a guide fires, and note how far off it was. Zoom to 2.00x and do it again.
         The flow-unit number in the readout changes by 4x; the distance your cursor travels does not. That is S2.
       </SizableText>

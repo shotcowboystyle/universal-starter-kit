@@ -48,16 +48,15 @@ import type { GetProps } from 'tamagui';
 import { View, isWeb, styled } from 'tamagui';
 
 const SeparatorFrame = styled(View, {
-  name: 'Separator',
+  displayName: 'Separator',
   // The painting edge: a filled 1px line in the control-frame color.
   height: 1,
-  backgroundColor: '$borderColor',
+  backgroundColor: 'border-color',
   // Fill the cross axis of the stack that owns the rule.
   alignSelf: 'stretch',
   // Provably incapable of absorbing free space.
   flexGrow: 0,
   flexShrink: 0,
-
   variants: {
     /** Vertical rule: 1px wide, stretches to the row's height. */
     vertical: {
@@ -84,6 +83,7 @@ export const Separator = ({ vertical, ...props }: SeparatorProps) => (
     vertical={vertical}
     // role="separator" is horizontal by default; only vertical must say so.
     // Web-only: RN has no aria-orientation (boundary discipline).
+    // oxlint-disable-next-line typescript/strict-boolean-expressions -- vertical is the variant prop (boolean or its string key); truthiness is the variant's own test
     {...(isWeb && vertical ? { 'aria-orientation': 'vertical' as const } : undefined)}
     {...props}
   />

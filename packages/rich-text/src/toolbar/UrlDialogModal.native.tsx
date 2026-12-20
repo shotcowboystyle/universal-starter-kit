@@ -56,14 +56,14 @@ export const UrlDialogModal = ({
           e.stopPropagation();
         }}>
         <YStack
-          backgroundColor="$background"
-          borderRadius="$4"
-          padding="$4"
-          gap="$3"
+          backgroundColor="background"
+          borderRadius="4"
+          padding="4"
+          gap="3"
           minWidth={280}>
           <Text fontWeight="600">{title}</Text>
           <Input
-            size="$3"
+            size="3"
             placeholder={placeholder}
             value={value}
             onChangeText={onChangeText}
@@ -73,10 +73,10 @@ export const UrlDialogModal = ({
             keyboardType="url"
           />
           <XStack
-            gap="$2"
+            gap="2"
             justifyContent="flex-end">
             <Button
-              size="$2"
+              size="2"
               onPress={onClose}
               aria-label={t('Cancel')}>
               {t('Cancel')}

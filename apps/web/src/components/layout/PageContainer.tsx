@@ -8,8 +8,7 @@ const PageContainer = ({ children, scrollable = true }: { children: React.ReactN
     <YStack
       testID="content-area"
       height="100%"
-      paddingHorizontal="$4"
-      $sm={{ paddingHorizontal: '$6' }}>
+      paddingHorizontal="4 sm:6">
       {children}
     </YStack>
   );

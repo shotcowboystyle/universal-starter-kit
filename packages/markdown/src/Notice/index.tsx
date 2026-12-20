@@ -31,7 +31,7 @@ export const Notice = ({
     <Alert
       intent={themeIntentMap[theme]}
       title={title}
-      marginVertical="$4"
+      marginVertical="4"
       {...props}>
       {content}
     </Alert>

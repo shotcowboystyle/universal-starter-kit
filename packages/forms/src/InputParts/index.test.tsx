@@ -83,19 +83,15 @@ describe('RING-ANATOMY — Box ring, Area never outlines, inset iff clip', () =>
     expect(document.querySelector('#mp-input-parts-ring-anatomy')?.textContent).toContain('outline: none !important');
   });
 
-  it('consumer focusVisibleStyle cannot restore an Area outline', () => {
+  it('consumer focus-visible outline clauses cannot restore an Area outline', () => {
     const { container } = renderWithProviders(
       <Input>
         <Input.Box>
           <Input.Area
             placeholder="q"
-            focusVisibleStyle={
-              {
-                outlineWidth: 4,
-                outlineStyle: 'solid',
-                outlineColor: 'red',
-              } as never
-            }
+            outlineWidth="focus-visible:4px"
+            outlineStyle="focus-visible:solid"
+            outlineColor="focus-visible:red"
           />
         </Input.Box>
       </Input>,

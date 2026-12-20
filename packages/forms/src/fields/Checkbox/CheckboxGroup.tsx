@@ -105,7 +105,7 @@ const CheckboxGroupSkeleton = ({
         label={label}
         size={size}
         knobProps={knobProps}>
-        <Container gap="$2">
+        <Container gap="2">
           {rows.map((row) => (
             <XStack
               key={`skeleton-row-${row.position}`}
@@ -165,7 +165,7 @@ const CheckboxGroupCardItem = ({
   const layout = getCheckboxCardLayout(knobProps.space);
   const descriptionSize = getCardDescriptionSize(size ?? knobProps.sizeToken);
   // SAFETY: `knobProps.sizeToken` is a `$N` scale token, a scale SizeTokens and FontSizeTokens share.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- same token scale, wider static type
+  // SAFETY: same token scale, wider static type
   const labelSize = (size ?? knobProps.sizeToken) as FontSizeTokens;
   const labelId = `${itemId}-label`;
   const descriptionId = hasText(option.description) ? `${itemId}-description` : undefined;
@@ -274,7 +274,7 @@ const CheckboxGroupItems = ({ id, options, orientation, card, ...itemProps }: Ch
   // duplicate React keys / DOM ids.
   const items = options.map((option, index) => ({ option, itemId: `${id}-${index}-${option.value}` }));
   return (
-    <Container gap="$2">
+    <Container gap="2">
       {items.map(({ option, itemId }) => (
         <Item
           key={itemId}

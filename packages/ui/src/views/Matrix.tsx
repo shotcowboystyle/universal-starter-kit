@@ -1,11 +1,12 @@
 import {
-  Intent,
-  MIN_PRESS_TARGET,
+  elevationShadow,
   ensureKeyboardModalityTracking,
   formatNumber,
   hairline,
   hairlineWidth,
+  Intent,
   keyboardFocusRingProps,
+  MIN_PRESS_TARGET,
   useReadableTextOn,
   useResolvedKnobs,
   wasKeyboardFocus,
@@ -15,7 +16,7 @@ import type { ReactNode } from 'react';
 import { ScrollView as RNScrollView } from 'react-native';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { Text, XStack, YStack, isWeb } from 'tamagui';
-import type { YStackProps } from 'tamagui';
+import type { ScrollViewRef, YStackProps } from 'tamagui';
 
 import { componentColors, sectionHeading } from '../component-colors';
 import { AsyncBoundary } from '../layouts/AsyncBoundary';
@@ -71,8 +72,8 @@ const hairlineEnd = isWeb
 
 /** Grid geometry per size-knob step: `$3` compact, `$5` roomy, anything else default. */
 const SIZE_STEPS = {
-  $3: { height: 400, rowHeight: 44, columnWidth: 56, axisHeight: 40 },
-  $5: { height: 560, rowHeight: 56, columnWidth: 72, axisHeight: 52 },
+  '3': { height: 400, rowHeight: 44, columnWidth: 56, axisHeight: 40 },
+  '5': { height: 560, rowHeight: 56, columnWidth: 72, axisHeight: 52 },
   default: { height: 480, rowHeight: 48, columnWidth: 64, axisHeight: 46 },
 } as const;
 
@@ -168,7 +169,7 @@ const CellIntentWrap = ({ intent, children }: { intent?: MatrixIntent; children:
 };
 
 const resolveFill = (color: string | undefined, intent: MatrixIntent | undefined): string =>
-  color ?? (intent && intent !== 'accent' ? '$color9' : '$accentBackground');
+  color ?? (intent && intent !== 'accent' ? 'color9' : 'accentBackground');
 
 const isBucketRule = (value: string): value is MatrixBucketRule =>
   value === 'day' || value === 'week' || value === 'month';
@@ -208,8 +209,8 @@ const useCellPressProps = (onPress: (() => void) | undefined) => {
       ? null
       : {
           cursor: 'pointer' as const,
-          hoverStyle: { backgroundColor: componentColors.interactive.hover },
-          pressStyle: { opacity: 0.8 },
+          backgroundColor: `hover:${componentColors.interactive.hover}`,
+          opacity: 'press:0.8',
           role: 'button' as const,
           tabIndex: 0,
           onFocus: () => {
@@ -237,7 +238,7 @@ const MatrixCellBox = (props: MatrixCellBoxProps) => {
   const { ringProps, pressProps } = useCellPressProps(onPress);
   const empty = summary === undefined;
   const state = cellState(summary);
-  const ink = !empty && intensity >= ON_FILL_INK_FROM && isNonEmpty(readable) ? readable : '$color';
+  const ink = !empty && intensity >= ON_FILL_INK_FROM && isNonEmpty(readable) ? readable : 'color';
   return (
     <YStack
       width={width}
@@ -301,7 +302,7 @@ const LegendSwatch = ({ intensity, fill, empty }: { intensity?: number; fill?: s
       {empty ? (
         <Text
           fontSize={10}
-          lineHeight={10}
+          lineHeight="10px"
           color={componentColors.text.subtle}
           aria-hidden>
           ·
@@ -313,7 +314,7 @@ const LegendSwatch = ({ intensity, fill, empty }: { intensity?: number; fill?: s
           left={0}
           right={0}
           bottom={0}
-          backgroundColor={fill ?? '$accentBackground'}
+          backgroundColor={fill ?? 'accentBackground'}
           opacity={fillOpacity(intensity ?? 1)}
         />
       )}
@@ -348,7 +349,7 @@ const MatrixSkeleton = ({
         height={rowHeight}
         alignItems="center"
         {...hairline.bottom}
-        borderColor="$borderColor">
+        borderColor="border-color">
         <XStack
           width={labelWidth}
           paddingHorizontal={edgePad}>
@@ -423,7 +424,7 @@ const MatrixHeader = ({ rangeLabel, rule, showRuleSwitcher, onRuleChange }: Matr
       justifyContent="space-between"
       {...knobProps.gap}
       {...hairline.bottom}
-      borderColor="$borderColor">
+      borderColor="border-color">
       <Text
         {...knobProps.heading}
         {...sectionHeading}
@@ -457,7 +458,7 @@ interface MatrixAxisRowProps {
   buckets: MatrixBucket[];
   rule: MatrixBucketRule;
   subjectLabel: string | undefined;
-  axisScrollRef: React.RefObject<RNScrollView | null>;
+  axisScrollRef: React.RefObject<ScrollViewRef | null>;
 }
 
 // Pinned axis row: the subject header cell + the bucket header strip stay put
@@ -478,8 +479,8 @@ const MatrixAxisRow = ({
   return (
     <XStack
       {...hairline.bottom}
-      borderColor="$borderColor"
-      {...{ 'data-matrix-axis-row': 'true' }}>
+      borderColor="border-color"
+      data-matrix-axis-row="true">
       <XStack
         width={labelWidth}
         flexShrink={0}
@@ -487,8 +488,8 @@ const MatrixAxisRow = ({
         alignItems="center"
         paddingHorizontal={knobProps.panelPadding.padding}
         {...hairlineEnd}
-        borderColor="$borderColor"
-        {...{ backgroundColor: componentColors.surface.background }}>
+        borderColor="border-color"
+        backgroundColor={componentColors.surface.background}>
         <Text
           {...knobProps.label}
           color={knobProps.textAccentColor}
@@ -573,8 +574,8 @@ const MatrixBody = ({
           width={labelWidth}
           flexShrink={0}
           {...hairlineEnd}
-          borderColor="$borderColor"
-          {...{ 'data-matrix-labels': 'true' }}>
+          borderColor="border-color"
+          data-matrix-labels="true">
           {rows.map((row, index) => (
             <XStack
               key={row.id}
@@ -587,7 +588,7 @@ const MatrixBody = ({
               <Text
                 {...knobProps.body}
                 numberOfLines={1}
-                color="$color">
+                color="color">
                 {row.label}
               </Text>
             </XStack>
@@ -667,11 +668,11 @@ const MatrixLegend = ({ legendItems }: { legendItems: MatrixLegendItem[] | undef
       flexWrap="wrap"
       {...knobProps.gap}
       {...hairline.top}
-      borderColor="$borderColor"
-      {...{ 'data-matrix-legend': 'true' }}>
+      borderColor="border-color"
+      data-matrix-legend="true">
       <XStack
         alignItems="center"
-        gap="$1.5">
+        gap="1-5">
         <LegendSwatch empty />
         <Text
           {...knobProps.label}
@@ -681,7 +682,7 @@ const MatrixLegend = ({ legendItems }: { legendItems: MatrixLegendItem[] | undef
       </XStack>
       <XStack
         alignItems="center"
-        gap="$1.5">
+        gap="1-5">
         <Text
           {...knobProps.label}
           color={knobProps.textAccentColor}>
@@ -706,7 +707,7 @@ const MatrixLegend = ({ legendItems }: { legendItems: MatrixLegendItem[] | undef
           intent={isNonEmpty(item.color) ? undefined : item.intent}>
           <XStack
             alignItems="center"
-            gap="$1.5">
+            gap="1-5">
             <LegendSwatch fill={resolveFill(item.color, item.intent)} />
             <Text
               {...knobProps.label}
@@ -892,14 +893,12 @@ export const MatrixView = (props: MatrixViewProps) => {
       <YStack
         height={height}
         overflow="hidden"
-        backgroundColor="$background"
-        elevation={knobProps.elevation}
+        backgroundColor="background"
+        {...elevationShadow(knobProps.elevation)}
         {...knobProps.containerRadius}
-        {...{
-          'data-matrix-view': rule,
-          'data-size': knobProps.size,
-          'data-density': knobProps.density,
-        }}>
+        data-matrix-view={rule}
+        data-size={knobProps.size}
+        data-density={knobProps.density}>
         <MatrixHeader
           rangeLabel={rangeLabel}
           rule={rule}

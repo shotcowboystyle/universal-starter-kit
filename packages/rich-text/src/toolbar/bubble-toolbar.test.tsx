@@ -30,7 +30,7 @@ const { BubbleToolbar } = await import('./BubbleToolbar');
 
 const withContext = (ui: React.ReactElement) => (
   <RichEditorContext.Provider
-    size="$true"
+    size
     compact={false}
     disabled={false}>
     {ui}

@@ -1,5 +1,5 @@
 import { zIndex } from '@repo/forms';
-import { FOCUS_RING_MIN_WIDTH, FOCUS_VISIBLE_RING, useResolvedKnobs } from '@repo/theme';
+import { elevationShadow, FOCUS_RING_MIN_WIDTH, FOCUS_VISIBLE_RING, useResolvedKnobs } from '@repo/theme';
 import type { CSSProperties, MouseEvent, ReactNode, RefObject } from 'react';
 import type { GetProps } from 'tamagui';
 import { SizableText, YStack, getTokenValue, isWeb, styled } from 'tamagui';
@@ -21,9 +21,9 @@ export interface SkipLinkProps {
 
 // Themed chip surface shown once the link has focus: elevated overlay tier.
 const SkipLinkSurface = styled(YStack, {
-  name: 'SkipLink',
-  paddingVertical: '$2.5',
-  paddingHorizontal: '$3.5',
+  displayName: 'SkipLink',
+  paddingVertical: '2-5',
+  paddingHorizontal: '3-5',
 });
 
 const SKIP_LINK_STYLE_ID = 'mp-skip-link-css';
@@ -189,12 +189,12 @@ export const SkipLink = ({ targetId, targetRef, children = 'Skip to content', on
       <SkipLinkSurface
         {...knobProps.elevatedSurface}
         borderWidth={Math.max(knobProps.elevatedSurface.borderWidth, 1)}
-        elevation={knobProps.elevatedSurface.elevation ?? '$2'}>
+        {...elevationShadow(knobProps.elevatedSurface.elevation ?? '2')}>
         <SizableText
           {...knobProps.body}
           {...knobProps.label}
           fontWeight="400"
-          color="$color12"
+          color="color12"
           whiteSpace="nowrap">
           {children}
         </SizableText>

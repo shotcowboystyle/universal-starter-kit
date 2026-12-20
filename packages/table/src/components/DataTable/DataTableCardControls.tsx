@@ -172,8 +172,8 @@ export const DataTableCardControls = <TData extends DataTableData>({
     <XStack
       alignItems="center"
       flexWrap="wrap"
-      gap="$2"
-      paddingVertical="$2"
+      gap="2"
+      paddingVertical="2"
       role="toolbar"
       aria-label={t('Card list controls')}>
       {enableSorting && (

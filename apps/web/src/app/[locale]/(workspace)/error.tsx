@@ -11,11 +11,11 @@ const WorkspaceError = ({ error, reset }: { error: Error & { digest?: string }; 
       flex={1}
       alignItems="center"
       justifyContent="center"
-      gap="$4">
+      gap="4">
       <H3>{t('workspaceError')}</H3>
       <Paragraph
-        size="$2"
-        color="$color10">
+        size="2"
+        color="color10">
         {error.message}
       </Paragraph>
       <Button

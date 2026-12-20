@@ -93,9 +93,9 @@ const listItemRhythm = (density: string) => {
   const compact = density === 'compact';
   return {
     compact,
-    padV: compact ? '$2' : '$2.5',
-    columnGap: compact ? '$2' : '$3',
-    stackGap: compact ? 4 : '$2',
+    padV: compact ? '2' : '2-5',
+    columnGap: compact ? '2' : '3',
+    stackGap: compact ? 4 : '2',
     minHeight: compact ? 39 : 45,
   } as const;
 };
@@ -144,7 +144,7 @@ const ListRule = ({ quiet }: { quiet?: boolean }) => (
     role="separator"
     data-mpo-description-list-rule=""
     height={1}
-    backgroundColor="$borderColor"
+    backgroundColor="border-color"
     opacity={quiet ? 0.5 : 1}
     alignSelf="stretch"
     flexGrow={0}
@@ -160,12 +160,10 @@ const TermText = ({ children }: { children: ReactNode }) => {
     <Text
       data-mpo-description-list-term=""
       fontSize={14}
-      lineHeight={25}
+      lineHeight="25px"
       {...knobProps.body}
-      color="$color11"
+      color="color11"
       minWidth={0}
-      // `overflowWrap` is not a tamagui style prop; passed as one it reaches
-      // the DOM host as an unknown React prop. Web takes it through `style`.
       {...(isWeb ? { style: { overflowWrap: 'break-word' } } : undefined)}>
       {children}
     </Text>
@@ -513,9 +511,9 @@ const useDescriptionRows = (items: DescriptionListProps['items'], children: Desc
 const framedHostProps = (framed: boolean, knobProps: ReturnType<typeof useResolvedKnobs>['knobProps']) =>
   framed
     ? {
-        backgroundColor: '$color3',
+        backgroundColor: 'color3',
         borderWidth: 1,
-        borderColor: '$color5',
+        borderColor: 'color5',
         ...knobProps.containerRadius,
         ...knobProps.panelPadding,
       }

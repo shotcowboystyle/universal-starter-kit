@@ -70,7 +70,7 @@ const meta: Meta<StatusBarStoryArgs> = {
   decorators: [
     (Story) => (
       <RichEditorContext.Provider
-        size="$true"
+        size
         compact={false}
         disabled={false}>
         <Story />
@@ -81,8 +81,8 @@ const meta: Meta<StatusBarStoryArgs> = {
     <View
       maxWidth={520}
       borderWidth={1}
-      borderColor="$color6"
-      borderRadius="$3">
+      borderColor="color6"
+      borderRadius="3">
       <StatusBarSpecimen
         key={args.mode}
         {...args}
@@ -145,13 +145,13 @@ export const InFrame: Story = {
   render: (args) => (
     <EditorFrame
       maxWidth={520}
-      borderRadius="$3">
+      borderRadius="3">
       <YStack
         minHeight={120}
-        padding="$3">
+        padding="3">
         <Paragraph
-          size="$3"
-          color="$color11">
+          size="3"
+          color="color11">
           Twelve words of body copy stand in for the editor content here.
         </Paragraph>
       </YStack>

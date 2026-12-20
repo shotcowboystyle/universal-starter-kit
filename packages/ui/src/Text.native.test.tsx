@@ -9,6 +9,7 @@ import { Preset } from '@repo/theme';
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { fontScope, paintedAtoms } from './painted-atoms.test-helper';
 import { Paragraph, SizableText, Text } from './Text';
 
 vi.mock(import('@repo/platform'), async (importOriginal) => ({
@@ -19,15 +20,11 @@ vi.mock(import('@repo/platform'), async (importOriginal) => ({
 
 const LABEL = 'Measure the text node';
 
-const classesByPrefix = (el: Element, prefixes: string[]): string[] =>
-  (el as HTMLElement).className
-    .split(' ')
-    .filter((c) => prefixes.some((p) => c.startsWith(p)))
-    .toSorted();
+/** The text node's painted atoms (v2 spelling: `_fow-400`, `_col-color11`). */
+const classesByPrefix = paintedAtoms;
 
 /** Tamagui font-scope class on the TEXT NODE (`font_body` / `font_mono` / …). */
-const fontScopeClass = (el: Element): string =>
-  (el as HTMLElement).className.split(' ').find((c) => c.startsWith('font_')) ?? '';
+const fontScopeClass = fontScope;
 
 /** Render, read the TEXT NODE's prefixed classes, clean up. */
 const renderTextClasses = (node: React.ReactElement, prefixes: string[]): string[] => {

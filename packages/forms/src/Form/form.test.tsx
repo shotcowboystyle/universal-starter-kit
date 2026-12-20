@@ -439,7 +439,7 @@ describe(Form, () => {
         </Preset>,
       );
       const layout = result.container.querySelector<HTMLElement>('[data-mpo-form-layout]');
-      expect(layout?.dataset.gap).toBe('$2');
+      expect(layout?.dataset.gap).toBe('2');
       expect(layout?.dataset.size).toBe('large');
       expect(layout?.dataset.density).toBe('comfortable');
     });
@@ -456,7 +456,7 @@ describe(Form, () => {
       expect(layout?.dataset.nested).toBe('true');
       expect(layout?.dataset.density).toBe('compact');
       expect(layout?.dataset.size).toBe('medium');
-      expect(layout?.dataset.gap).toBe('$2');
+      expect(layout?.dataset.gap).toBe('2');
     });
 
     it('FormActions hugs content and uses the space recipe', () => {
@@ -468,7 +468,7 @@ describe(Form, () => {
         </Preset>,
       );
       const actions = result.container.querySelector<HTMLElement>('[data-mpo-form-actions]');
-      expect(actions?.dataset.gap).toBe('$2');
+      expect(actions?.dataset.gap).toBe('2');
       expect(actions?.dataset.size).toBe('large');
       expect(actions?.dataset.density).toBe('comfortable');
     });

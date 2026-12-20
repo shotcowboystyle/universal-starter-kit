@@ -28,20 +28,7 @@
 // item that can absorb free space. The bare name is the house
 // Separator re-exported via index.ts (1px painted line in $borderColor,
 // quiet = opacity 0.5). Raw stays reachable as TamaguiSeparator below.
-export {
-  Circle,
-  Group,
-  ListItem,
-  Spacer,
-  Square,
-  Unspaced,
-  View,
-  VisuallyHidden,
-  XGroup,
-  XStack,
-  YGroup,
-  YStack,
-} from 'tamagui';
+export { Circle, Group, ListItem, Spacer, Square, View, VisuallyHidden, XGroup, XStack, YGroup, YStack } from 'tamagui';
 
 // Raw tamagui on web. On native ./ScrollView/index.native.tsx hands onScroll
 // to the RN ScrollView, which tamagui's own styled scroller drops.
@@ -87,15 +74,7 @@ export { AlertDialog, Dialog } from './Dialog';
 export { AnimatePresence, TamaguiProvider, Theme } from 'tamagui';
 
 // Hooks
-export {
-  useControllableState,
-  useDidFinishSSR,
-  useEvent,
-  useMedia,
-  usePropsAndStyle,
-  useTheme,
-  useThemeName,
-} from 'tamagui';
+export { useControllableState, useDidFinishSSR, useEvent, useMedia, useTheme, useThemeName } from 'tamagui';
 
 // Styling utilities
 export {

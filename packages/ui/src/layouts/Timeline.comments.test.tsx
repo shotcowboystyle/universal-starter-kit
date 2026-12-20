@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { formatAbsoluteDateTime } from '@repo/theme';
 // Comment-section behavior: display-name prettify, one-level threading,
@@ -272,10 +273,9 @@ describe('Timeline comment section rendering', () => {
   // so in hover/press it keeps `background-color: transparent` — the house
   // Button's default hover/press fills would paint the full 44px floor over
   // the comment text above (measured 56×6px of overlap pre-fix). jsdom never
-  // applies :hover, but tamagui compiles state backgrounds into
-  // value-carrying atomic classes, so the paint channel is asserted through
-  // the atoms: the transparent eject atoms MUST be present (they vanish if
-  // the eject is reverted) and no painted-value atom may remain.
+  // applies :hover, so the paint channel is asserted through the state rules
+  // the reply's own atomic classes inject: hover and press MUST paint
+  // transparent (they would carry the house fill if the eject were reverted).
   it('Reply floor pins hover/press backgrounds to transparent', () => {
     renderWithProviders(
       <Timeline
@@ -284,8 +284,7 @@ describe('Timeline comment section rendering', () => {
       />,
     );
     const reply = screen.getByRole('button', { name: 'Reply John Doe' });
-    expect(reply.className).toMatch(/_bg-0hover-transparent/u);
-    expect(reply.className).toMatch(/_bg-0active-transparent/u);
-    expect(reply.className).not.toMatch(/_bg-0(?:hover|active)-(?!transparent)/u);
+    expect(paintedDecl(reply, 'background-color', 'hover')).toBe('transparent');
+    expect(paintedDecl(reply, 'background-color', 'active')).toBe('transparent');
   });
 });

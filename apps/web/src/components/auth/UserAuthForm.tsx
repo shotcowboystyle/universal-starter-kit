@@ -41,7 +41,7 @@ const UserAuthForm = () => {
 
       {displayError != null && displayError !== '' ? (
         <Paragraph
-          color="$red10"
+          color="red10"
           data-testid="error-message">
           {displayError}
         </Paragraph>

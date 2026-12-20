@@ -60,7 +60,7 @@ export const InteractiveContent: Story = {
         placeholder="Focus me"
         inputProps={{ 'aria-label': 'Focus demo' }}
       />
-      <XStack gap="$2">
+      <XStack gap="2">
         <Button>Cancel</Button>
         <Button>Submit</Button>
       </XStack>

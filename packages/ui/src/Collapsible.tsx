@@ -1,20 +1,23 @@
 import { isWeb } from '@repo/platform';
 import { forwardRef } from 'react';
 import type { ComponentProps, ComponentRef } from 'react';
-import { Collapsible as TamaguiCollapsible, withStaticProperties } from 'tamagui';
+import { Collapsible as TamaguiCollapsible, createStyledHOC, withStaticProperties } from 'tamagui';
 
 export type CollapsibleTriggerProps = ComponentProps<typeof TamaguiCollapsible.Trigger> & {
   /** Web button intent; disclosure controls do not submit forms by default. */
   type?: 'button' | 'submit' | 'reset';
 };
 
-const Trigger = TamaguiCollapsible.Trigger.styleable<CollapsibleTriggerProps>(({ type = 'button', ...props }, ref) => (
-  <TamaguiCollapsible.Trigger
-    {...(isWeb ? { type } : {})}
-    {...props}
-    ref={ref}
-  />
-));
+const Trigger = createStyledHOC(
+  TamaguiCollapsible.Trigger,
+  ({ type = 'button', ...props }: CollapsibleTriggerProps, ref) => (
+    <TamaguiCollapsible.Trigger
+      {...(isWeb ? { type } : {})}
+      {...props}
+      ref={ref}
+    />
+  ),
+);
 
 // A separate root keeps Tamagui's shared compound untouched while preserving
 // its forwarded ref and content implementation.

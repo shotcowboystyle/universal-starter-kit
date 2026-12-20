@@ -115,7 +115,7 @@ const WithSubmitDemo = () => {
   const total = 4;
   return (
     <YStack
-      gap="$4"
+      gap="4"
       alignItems="center">
       <Pagination
         total={total}
@@ -126,8 +126,8 @@ const WithSubmitDemo = () => {
         completedSteps={new Set(Array.from({ length: activeIndex }, (_, i) => i))}
       />
       <Text
-        color="$color11"
-        fontSize="$3">
+        color="color11"
+        fontSize="3">
         Step {activeIndex + 1} of {total}
         {activeIndex === total - 1 ? ' — right arrow becomes submit' : ''}
       </Text>
@@ -267,16 +267,16 @@ export const NumberedFirstLast: Story = {
 export const AllStates: Story = {
   render: () => (
     <YStack
-      gap="$6"
+      gap="6"
       alignItems="center">
       <YStack
-        gap="$2"
+        gap="2"
         alignItems="center">
         <Text fontWeight="400">Dots (default)</Text>
         <ControlledPagination total={5} />
       </YStack>
       <YStack
-        gap="$2"
+        gap="2"
         alignItems="center">
         <Text fontWeight="400">Bars</Text>
         <ControlledPagination
@@ -285,7 +285,7 @@ export const AllStates: Story = {
         />
       </YStack>
       <YStack
-        gap="$2"
+        gap="2"
         alignItems="center">
         <Text fontWeight="400">With completed steps</Text>
         <Pagination
@@ -296,7 +296,7 @@ export const AllStates: Story = {
         />
       </YStack>
       <YStack
-        gap="$2"
+        gap="2"
         alignItems="center">
         <Text fontWeight="400">Disabled</Text>
         <ControlledPagination

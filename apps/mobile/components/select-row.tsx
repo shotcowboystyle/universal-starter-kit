@@ -26,7 +26,7 @@ export const SelectRow = ({ value, icon, iconSize, onPress }: SelectRowProps) =>
         backgroundColor: theme.card.val,
         padding: 12,
       }}>
-      <Text color="$color">{value}</Text>
+      <Text color="color">{value}</Text>
       <Image
         source={icon}
         style={{ width: iconSize, height: iconSize }}

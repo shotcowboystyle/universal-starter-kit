@@ -37,10 +37,10 @@ export interface FilterManagerProps {
 }
 
 const dialogMinWidthFor = (sizeToken: string): number => {
-  if (sizeToken === '$3') {
+  if (sizeToken === '3') {
     return 320;
   }
-  if (sizeToken === '$5') {
+  if (sizeToken === '5') {
     return 480;
   }
   return 400;
@@ -121,7 +121,7 @@ export const FilterManager = ({
           {t('Save the current filter configuration for quick access later.')}
         </KnobDialogDescription>
 
-        <YStack gap="$3">
+        <YStack gap="3">
           <Input
             label={t('Filter Name')}
             value={filterName}
@@ -143,21 +143,21 @@ export const FilterManager = ({
 
           {error !== null && error !== '' && (
             <Text
-              color="$red11"
-              fontSize="$2">
+              color="red11"
+              fontSize="2">
               {error}
             </Text>
           )}
 
           <Text
-            color="$color10"
-            fontSize="$2">
+            color="color10"
+            fontSize="2">
             {t('Current filters: {{count}} active', { count: currentFilters.length })}
           </Text>
         </YStack>
 
         <XStack
-          gap="$3"
+          gap="3"
           justifyContent="flex-end">
           <KnobDialogClose asChild>
             {/* DG-ACT-05: the cancel action never renders disabled. */}
@@ -182,9 +182,9 @@ export const FilterManager = ({
         <KnobDialogClose asChild>
           <Button
             position="absolute"
-            top="$3"
-            right="$3"
-            size="$2"
+            top="3"
+            right="3"
+            size="2"
             circular
             icon={XIcon}
             aria-label={t('Close dialog')}

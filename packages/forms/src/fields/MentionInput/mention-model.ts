@@ -77,10 +77,10 @@ const isWordBreak = (char: string | undefined, allowSpace: boolean): boolean =>
   char === '\n' || (char === ' ' && !allowSpace);
 
 export const menuDimensionByToken = (token: string, compactValue: number, roomyValue: number): number => {
-  if (token === '$3') {
+  if (token === '3') {
     return compactValue;
   }
-  if (token === '$5') {
+  if (token === '5') {
     return roomyValue;
   }
   return 200;

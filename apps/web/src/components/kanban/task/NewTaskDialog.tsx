@@ -60,9 +60,9 @@ const NewTaskDialog = ({ projectId }: NewTaskDialogProps) => {
       <Dialog.Trigger asChild>
         <Button
           accent
-          size="$4"
+          size="4"
           width="100%"
-          marginVertical="$4"
+          marginVertical="4"
           testID="new-task-trigger">
           {t('addNewTask')}
         </Button>
@@ -74,7 +74,7 @@ const NewTaskDialog = ({ projectId }: NewTaskDialogProps) => {
           width="90%"
           maxWidth={448}
           testID="new-task-dialog">
-          <Dialog.Title size="$7">{t('addNewTaskTitle')}</Dialog.Title>
+          <Dialog.Title size="7">{t('addNewTaskTitle')}</Dialog.Title>
           <Dialog.Description>{t('addNewTaskDescription')}</Dialog.Description>
           <TaskForm
             onSubmit={handleSubmit}

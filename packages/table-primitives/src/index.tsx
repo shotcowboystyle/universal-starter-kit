@@ -5,14 +5,15 @@
  * Consumed by @repo/forms, etc.
  */
 
-import { hairline, MIN_PRESS_TARGET, Surface, transitionProps, useResolvedKnobs } from '@repo/theme';
+import type { ElevationInput } from '@repo/theme';
+import { elevationShadow, hairline, MIN_PRESS_TARGET, Surface, transitionProps, useResolvedKnobs } from '@repo/theme';
 import { Children, Fragment, createContext, isValidElement, useContext, useMemo } from 'react';
 import type { ComponentProps } from 'react';
-import type { FontSizeTokens, SizeTokens, Variable } from 'tamagui';
+import type { FontSizeTokens, SizeTokens, getTokens } from 'tamagui';
 import {
   SizableText,
   Theme,
-  ThemeableStack,
+  YStack,
   createStyledContext,
   isWeb,
   styled,
@@ -27,19 +28,18 @@ export { TableCellContext, useIsInTableCell, useTableCellContext } from './table
 export type { TableCellContextValue } from './table-cell-context';
 export { isBareTextChild, wrapBareTextChildren } from './text-rides-text';
 
-type StackProps = ComponentProps<typeof ThemeableStack>;
+type StackProps = ComponentProps<typeof YStack>;
 type StackDisplay = NonNullable<StackProps['display']>;
 
 // Tamagui forwards `display` to CSS verbatim on web; its prop type just omits the table-* keywords.
 // SAFETY: every caller passes a valid CSS display keyword, which is all the web renderer reads.
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- string -> Tamagui's display union
 const cssDisplay = (value: string) => value as StackDisplay;
 
 const tableCellDisplay = cssDisplay('table-cell');
 
-// SAFETY: callers pass the resolved knob token name (e.g. "$4") for the prop they name via the type argument.
+// SAFETY: callers pass the resolved knob token name (e.g. "4") for the prop they name via the type argument.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/no-unnecessary-type-parameters -- knob values are plain strings; Tamagui props want token unions
-const asToken = <Token extends number | string>(value: string) => value as Token;
+const asToken = <Token extends number | string | boolean>(value: string) => value as Token;
 
 interface AlignCells {
   y: 'center' | 'start' | 'end';
@@ -66,42 +66,58 @@ const rowMinimum = (
   return mode === 'table' ? { minHeight: value, height: value } : { minHeight: value };
 };
 
-interface SizeTokenMap {
-  [name: string]: Variable<number> | undefined;
-}
+type TokensParsed = ReturnType<typeof getTokens>;
+type SizeTokenMap = TokensParsed['size'];
 
-/** Looks up a size token by the variant's runtime name; an unknown name yields no value. */
-const sizeValue = (sizes: SizeTokenMap, name: SizeTokens) => sizes[name];
+type CellSize = SizeTokens | number;
 
-// `displayMode` rides the table context; variant resolvers receive it among Tamagui's untyped props.
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- Props is whatever Tamagui hands the variant resolver
-const displayModeOf = <Props,>(props: Props): DisplayMode | undefined => {
-  // SAFETY: only a `displayMode` key is read, and its value is checked against the two DisplayMode literals.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- reading one optional key off Tamagui's resolver props
-  const { displayMode } = props as { displayMode?: unknown };
-  return displayMode === 'table' || displayMode === 'flex' ? displayMode : undefined;
-};
+/** Looks up a size token by name; a number is a pixel width and passes through. */
+const sizeValue = (sizes: SizeTokenMap, value: CellSize) =>
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- the CellSize union is the contract: numbers are px, strings are token names
+  typeof value === 'number' ? value : sizes[String(value)];
+
+// `displayMode` props are typed as Tamagui flat style values; only the two literals count.
+type DisplayModeProp = ComponentProps<typeof Row>['displayMode'];
+
+const isDisplayMode = (value: DisplayModeProp): value is DisplayMode => value === 'table' || value === 'flex';
 
 /** `cellWidth` variant shared by Cell and HeaderCell. `auto` is equal flex for consistency across rows. */
-const cellWidthVariants = {
-  auto: () => ({
-    flex: 1,
-  }),
-  ':number': (val: number) => ({
-    width: val,
-    minWidth: val,
-  }),
-  '...size': (name: SizeTokens, { tokens }: { tokens: { size: SizeTokenMap } }) => ({
-    width: sizeValue(tokens.size, name),
-    minWidth: sizeValue(tokens.size, name),
-  }),
-} as const;
+const cellWidthVariant = styled.dynamic<CellSize | 'auto'>((value, { tokens }) => {
+  if (value === 'auto') {
+    return { flex: 1 };
+  }
+  const width = sizeValue(tokens.size, value);
+  return { width, minWidth: width };
+});
 
-/** `cellHeight` variant shared by Cell and HeaderCell. */
-const cellHeightVariants = {
-  '...size': (name: SizeTokens, { tokens, props }: { tokens: { size: SizeTokenMap }; props: unknown }) =>
-    rowMinimum(displayModeOf(props), sizeValue(tokens.size, name)),
-} as const;
+/**
+ * `cellHeight` is a typed prop only; its style depends on `displayMode`, so
+ * Cell and HeaderCell apply it in a `.resolve` (see cellHeightResolver).
+ */
+const cellHeightVariant = styled.dynamic<CellSize>();
+
+type CellHeightProp = ComponentProps<typeof TableComp>['cellHeight'];
+
+const cellHeightResolver = (
+  { cellHeight, displayMode }: { cellHeight?: CellHeightProp; displayMode?: DisplayModeProp },
+  { tokens }: { tokens: TokensParsed },
+): Pick<StackProps, 'height' | 'minHeight'> | null => {
+  // A flat-style clause object has no single row floor; only a plain size applies.
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- separates Tamagui's clause-object form from a size value
+  if (cellHeight === undefined || typeof cellHeight === 'object') {
+    return null;
+  }
+  return rowMinimum(isDisplayMode(displayMode) ? displayMode : undefined, sizeValue(tokens.size, cellHeight));
+};
+
+// Row-flex axis map: y → alignItems (vertical), x → justifyContent (horizontal).
+const alignCellsVariant = styled.dynamic<AlignCells>((val) => ({
+  alignItems: val.y === 'center' ? 'center' : `flex-${val.y}`,
+  justifyContent: val.x === 'center' ? 'center' : `flex-${val.x}`,
+}));
+
+/** Location variants carry no style; they exist so the props are legal. */
+const locationVariant = { first: {}, last: {}, middle: {} } as const;
 
 const TableContext = createStyledContext<{
   cellWidth: SizeTokens | number;
@@ -111,11 +127,11 @@ const TableContext = createStyledContext<{
   borderColor: string;
   displayMode: 'table' | 'flex';
 }>({
-  cellWidth: '$8',
-  cellHeight: '$8',
+  cellWidth: '8',
+  cellHeight: '8',
   alignHeaderCells: { x: 'start', y: 'center' },
   alignCells: { x: 'start', y: 'center' },
-  borderColor: '$color6',
+  borderColor: 'color6',
   // CSS table display values ("table-row", "table-cell", …) are no-ops in
   // React Native — cells stack vertically and bare Tables are unreadable.
   // Native defaults to the flex composition; web keeps semantic table layout.
@@ -135,8 +151,8 @@ const TableContext = createStyledContext<{
  */
 
 /** Table Components */
-const Row = styled(ThemeableStack, {
-  name: 'TableRow',
+const Row = styled(YStack, {
+  displayName: 'TableRow',
   render: 'tr',
   role: 'row',
   context: TableContext,
@@ -151,23 +167,16 @@ const Row = styled(ThemeableStack, {
         alignItems: 'center',
       },
     },
-    rowLocation: {
-      first: () => ({}),
-      last: () => ({}),
-      middle: () => ({}),
-    },
+    rowLocation: locationVariant,
   } as const,
 });
 
-const Cell = styled(ThemeableStack, {
-  name: 'TableCell',
+const Cell = styled(YStack, {
+  displayName: 'TableCell',
   render: 'td',
   role: 'cell',
   context: TableContext,
   display: tableCellDisplay,
-  // verticalAlign goes via inline style; Tamagui forwards it to the DOM as a JSX
-  // prop otherwise, which React rejects ("React does not recognize verticalAlign").
-  style: { verticalAlign: 'middle' },
   // Cells are ROW-flex so each axis does what it says —
   // justifyContent is horizontal (start by default; align-by-type overrides
   // land here) and alignItems is vertical (center). The previous column
@@ -176,76 +185,59 @@ const Cell = styled(ThemeableStack, {
   flexDirection: 'row',
   alignItems: 'center',
   justifyContent: 'flex-start',
-  paddingHorizontal: '$2',
-  paddingVertical: '$3',
+  paddingHorizontal: '2',
+  paddingVertical: '3',
   overflow: 'hidden',
+  // verticalAlign goes via inline style; Tamagui forwards it to the DOM as a JSX
+  // prop otherwise, which React rejects ("React does not recognize verticalAlign").
+  style: { verticalAlign: 'middle' },
   variants: {
     displayMode: {
-      table: { display: tableCellDisplay, style: { verticalAlign: 'middle' } },
+      // verticalAlign rides the base inline style (variants hold styles only).
+      table: { display: tableCellDisplay },
       flex: { display: 'flex', overflow: 'visible' },
     },
-    cellWidth: cellWidthVariants,
-    cellHeight: cellHeightVariants,
-    // Row-flex axis map: y → alignItems (vertical), x →
-    // justifyContent (horizontal).
-    alignCells: (val: AlignCells) => ({
-      alignItems: val.y === 'center' ? 'center' : `flex-${val.y}`,
-      justifyContent: val.x === 'center' ? 'center' : `flex-${val.x}`,
-    }),
-    cellLocation: {
-      first: () => ({}),
-      last: () => ({}),
-      middle: () => ({}),
-    },
+    cellWidth: cellWidthVariant,
+    cellHeight: cellHeightVariant,
+    alignCells: alignCellsVariant,
+    cellLocation: locationVariant,
   } as const,
-});
+}).resolve(cellHeightResolver);
 
 // `scope` is a DOM attribute Tamagui's style props do not list.
 const headerCellDomProps = { render: 'th', scope: 'col' };
 
-const HeaderCell = styled(ThemeableStack, {
-  name: 'TableHeaderCell',
+const HeaderCell = styled(YStack, {
+  displayName: 'TableHeaderCell',
   ...headerCellDomProps,
-  role: 'columnheader',
-  context: TableContext,
   display: tableCellDisplay,
-  // verticalAlign goes via inline style; see TableCell above for context.
-  // fontWeight/textAlign neutralize the UA styles a real <th> brings
-  // (bold + centered) so header content keeps its pre-migration look;
-  // logical `start` stays RTL-correct.
-  style: { verticalAlign: 'middle', fontWeight: 'normal', textAlign: 'start' },
   // Row-flex like TableCell — header labels start-align on
   // the same column line as body cell text.
   flexDirection: 'row',
   alignItems: 'center',
   justifyContent: 'flex-start',
-  paddingHorizontal: '$2',
-  paddingVertical: '$3',
-  backgroundColor: '$color2',
-
+  paddingHorizontal: '2',
+  paddingVertical: '3',
+  backgroundColor: 'color2',
+  role: 'columnheader',
+  context: TableContext,
+  // verticalAlign goes via inline style; see TableCell above for context.
+  // fontWeight/textAlign neutralize the UA styles a real <th> brings
+  // (bold + centered) so header content keeps its pre-migration look;
+  // logical `start` stays RTL-correct.
+  style: { verticalAlign: 'middle', fontWeight: 'normal', textAlign: 'start' },
   variants: {
     displayMode: {
-      table: {
-        display: tableCellDisplay,
-        style: { verticalAlign: 'middle', fontWeight: 'normal', textAlign: 'start' },
-      },
+      // UA neutralizers ride the base inline style (variants hold styles only).
+      table: { display: tableCellDisplay },
       flex: { display: 'flex' },
     },
-    cellWidth: cellWidthVariants,
-    // Row-flex axis map: y → alignItems (vertical), x →
-    // justifyContent (horizontal).
-    alignHeaderCells: (val: AlignHeaderCells) => ({
-      alignItems: val.y === 'center' ? 'center' : `flex-${val.y}`,
-      justifyContent: val.x === 'center' ? 'center' : `flex-${val.x}`,
-    }),
-    cellHeight: cellHeightVariants,
-    cellLocation: {
-      first: () => ({}),
-      last: () => ({}),
-      middle: () => ({}),
-    },
+    cellWidth: cellWidthVariant,
+    alignHeaderCells: alignCellsVariant,
+    cellHeight: cellHeightVariant,
+    cellLocation: locationVariant,
   } as const,
-});
+}).resolve(cellHeightResolver);
 
 export type TableZebraStripe = 'off' | 'even' | 'odd';
 
@@ -256,34 +248,36 @@ export const tableZebraStripe = (tableZebra: string, index: number): TableZebraS
   return index % 2 === 1 ? 'odd' : 'even';
 };
 
-// `$background` is the ramp's first step.
+// `background` is the ramp's first step.
+const COLOR_STEP = /^color(?<step>\d+)$/u;
+
 const rampStep = (fill: string | undefined): number | undefined => {
-  if (fill === '$background') {
+  if (fill === 'background') {
     return 1;
   }
   if (fill === undefined) {
     return undefined;
   }
-  const step = /^\$color(?<step>\d+)$/u.exec(fill)?.groups?.step;
+  const step = COLOR_STEP.exec(fill)?.groups?.step;
   return step === undefined ? undefined : Number(step);
 };
 
 // A card's own fill climbs the ramp with dark elevation, so a fixed
-// $color2 stripe vanishes on a small-elevation dark card.
-export const tableZebraFill = (hostFill: string | undefined): `$color${number}` =>
-  `$color${Math.min((rampStep(hostFill) ?? 1) + 1, 12)}`;
+// color2 stripe vanishes on a small-elevation dark card.
+export const tableZebraFill = (hostFill: string | undefined): `color${number}` =>
+  `color${Math.min((rampStep(hostFill) ?? 1) + 1, 12)}`;
 
 // One step at the foot of the dark ramp is about 4/255 a channel, too faint to
-// read as a press, so the step floors at the old fixed $color4.
-export const tablePressFill = (restFill: string | undefined): `$color${number}` => {
+// read as a press, so the step floors at the old fixed color4.
+export const tablePressFill = (restFill: string | undefined): `color${number}` => {
   const step = rampStep(restFill);
   if (step === undefined) {
-    return '$color4';
+    return 'color4';
   }
   if (step >= 12) {
-    return '$color11';
+    return 'color11';
   }
-  return `$color${Math.max(step + 1, 4)}`;
+  return `color${Math.max(step + 1, 4)}`;
 };
 
 const BodyRowIndexContext = createContext<number | undefined>(undefined);
@@ -306,8 +300,8 @@ const indexBodyRows = (children: React.ReactNode, counter: { next: number }): Re
     return <BodyRowIndexContext.Provider value={bodyIndex}>{child}</BodyRowIndexContext.Provider>;
   });
 
-const TableBody = styled(ThemeableStack, {
-  name: 'TableBody',
+const TableBody = styled(YStack, {
+  displayName: 'TableBody',
   render: 'tbody',
   role: 'rowgroup',
   context: TableContext,
@@ -333,14 +327,14 @@ const TableBody = styled(ThemeableStack, {
   } as const,
 });
 
-const TableHead = styled(ThemeableStack, {
-  name: 'TableHead',
+const TableHead = styled(YStack, {
+  displayName: 'TableHead',
   render: 'thead',
   role: 'rowgroup',
   context: TableContext,
   display: cssDisplay('table-header-group'),
   borderBottomWidth: 1,
-  borderBottomColor: '$color6',
+  borderBottomColor: 'color6',
   variants: {
     displayMode: {
       table: { display: cssDisplay('table-header-group') },
@@ -354,8 +348,8 @@ const TableHead = styled(ThemeableStack, {
   } as const,
 });
 
-const TableFoot = styled(ThemeableStack, {
-  name: 'TableFoot',
+const TableFoot = styled(YStack, {
+  displayName: 'TableFoot',
   render: 'tfoot',
   role: 'rowgroup',
   context: TableContext,
@@ -373,27 +367,27 @@ const TableFoot = styled(ThemeableStack, {
   } as const,
 });
 
-const TableCaption = styled(ThemeableStack, {
-  name: 'TableCaption',
+const TableCaption = styled(YStack, {
+  displayName: 'TableCaption',
   render: 'caption',
   context: TableContext,
   display: cssDisplay('table-caption'),
+  paddingVertical: '2',
+  paddingHorizontal: '2',
   // Real <caption> centers its text by UA default — keep the primitive's
   // pre-migration start alignment (logical, RTL-correct).
   style: { textAlign: 'start' },
-  paddingVertical: '$2',
-  paddingHorizontal: '$2',
 });
 
-const TableComp = styled(ThemeableStack, {
-  name: 'Table',
+const TableComp = styled(YStack, {
+  displayName: 'Table',
   render: 'table',
   role: 'table',
   context: TableContext,
   display: cssDisplay('table'),
   borderWidth: 1,
-  borderColor: '$color6',
-  backgroundColor: '$background',
+  borderColor: 'color6',
+  backgroundColor: 'background',
   overflow: 'hidden',
   width: '100%',
   variants: {
@@ -410,14 +404,10 @@ const TableComp = styled(ThemeableStack, {
       },
     },
     /** Empty variants to satisfy context-driven props without ts errors on Table */
-    cellWidth: {
-      '...size': () => ({}),
-    },
-    cellHeight: {
-      '...size': () => ({}),
-    },
-    alignHeaderCells: (_val) => ({}),
-    alignCells: (_val) => ({}),
+    cellWidth: styled.dynamic<CellSize | 'auto'>(() => null),
+    cellHeight: styled.dynamic<CellSize>(() => null),
+    alignHeaderCells: styled.dynamic<AlignHeaderCells>(() => null),
+    alignCells: styled.dynamic<AlignCells>(() => null),
   } as const,
 });
 
@@ -450,9 +440,9 @@ const resolveIntent = (
 };
 
 const cellPaddingBySpace = {
-  small: { paddingHorizontal: '$1.5', paddingVertical: '$2' },
-  medium: { paddingHorizontal: '$2', paddingVertical: '$3' },
-  large: { paddingHorizontal: '$3', paddingVertical: '$4' },
+  small: { paddingHorizontal: '1-5', paddingVertical: '2' },
+  medium: { paddingHorizontal: '2', paddingVertical: '3' },
+  large: { paddingHorizontal: '3', paddingVertical: '4' },
 };
 
 const isCellPaddingSpace = (space: string): space is keyof typeof cellPaddingBySpace =>
@@ -510,12 +500,29 @@ const intentRowProps = (intent: IntentName | undefined) => {
     return {};
   }
   const base = {
-    backgroundColor: '$color3' as const,
+    backgroundColor: 'color3' as const,
     // `color: $color` mirrors the inline color the Theme span used
     // to set, so unstyled text in cells inherits the intent color.
-    color: '$color' as const,
+    color: 'color' as const,
   };
   return isWeb ? { ...base, className: `t_${intent}` } : base;
+};
+
+/**
+ * The odd-row stripe as the row's rest fill. A caller's own rest fill wins; a
+ * caller passing only state clauses (`hover:backgroundHover`) keeps the stripe
+ * underneath, since a v3 flat value replaces the whole prop.
+ */
+const zebraBackground = (zebraFill: string | undefined, callerFill: ComponentProps<typeof Row>['backgroundColor']) => {
+  if (zebraFill === undefined) {
+    return {};
+  }
+  if (callerFill == null) {
+    return { backgroundColor: zebraFill };
+  }
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- a flat value is a string; the object form ({ default, hover }) is left as the caller wrote it
+  const stateOnly = typeof callerFill === 'string' && callerFill.split(' ').every((part) => part.includes(':'));
+  return stateOnly ? { backgroundColor: `${zebraFill} ${callerFill}` } : {};
 };
 
 const ThemedRow = ({ accent, error, warning, success, ...props }: ThemedRowProps) => {
@@ -527,8 +534,8 @@ const ThemedRow = ({ accent, error, warning, success, ...props }: ThemedRowProps
   const stripe = bodyIndex === undefined ? undefined : tableZebraStripe(knobProps.tableZebra, bodyIndex);
   // Rows abut, so a slop outset would intersect the neighbor and the
   // painted row is the only press target a pressable row can have.
-  const pressFloor =
-    props.onPress == null ? null : rowMinimum(props.displayMode ?? context.displayMode, MIN_PRESS_TARGET);
+  const displayMode = isDisplayMode(props.displayMode) ? props.displayMode : context.displayMode;
+  const pressFloor = props.onPress == null ? null : rowMinimum(displayMode, MIN_PRESS_TARGET);
 
   // Intent rows must not use the plain <Theme> wrapper: on web it renders a
   // display:contents <span> between <tbody> and <tr>, which is invalid HTML
@@ -546,9 +553,10 @@ const ThemedRow = ({ accent, error, warning, success, ...props }: ThemedRowProps
       data-table-zebra={stripe}
       {...intentRowProps(intent)}
       {...props}
-      {...(stripe === 'odd' && !intent && props.backgroundColor == null
-        ? { backgroundColor: tableZebraFill(knobProps.surface.backgroundColor) }
-        : {})}
+      {...zebraBackground(
+        stripe === 'odd' && !intent ? tableZebraFill(knobProps.surface.backgroundColor) : undefined,
+        props.backgroundColor,
+      )}
     />
   );
 
@@ -737,7 +745,7 @@ const TableCardsList = ({ children, ...props }: WithNodeChildren<Omit<ThemedTabl
 
   const motion = transitionProps(knobProps.transition);
   return (
-    <ThemeableStack
+    <YStack
       flexDirection="column"
       {...knobProps.gap}
       {...motion}
@@ -748,7 +756,7 @@ const TableCardsList = ({ children, ...props }: WithNodeChildren<Omit<ThemedTabl
         (isBareTextChild(caption) ? (
           <SizableText
             fontSize={asToken<FontSizeTokens>(knobProps.sizeToken)}
-            color="$color10">
+            color="color10">
             {caption}
           </SizableText>
         ) : (
@@ -757,26 +765,26 @@ const TableCardsList = ({ children, ...props }: WithNodeChildren<Omit<ThemedTabl
       {rows.map((row, rowIndex) => {
         const stripe = tableZebraStripe(knobProps.tableZebra, rowIndex);
         const card = (
-          <ThemeableStack
+          <YStack
             key={row.key}
             testID="table-card"
             {...knobProps.surface}
             {...knobProps.cardSurface}
-            elevation={knobProps.elevation}
+            {...elevationShadow(knobProps.elevation)}
             {...motion}
-            borderColor="$color6"
+            borderColor="color6"
             {...(stripe === 'odd' ? { backgroundColor: tableZebraFill(knobProps.cardSurface.backgroundColor) } : {})}
-            {...(row.intent ? { backgroundColor: '$color3' as const } : {})}
+            {...(row.intent ? { backgroundColor: 'color3' as const } : {})}
             data-table-zebra={stripe}>
             {row.cells.map((cell, index) => {
               const label = headerLabels[index];
               return (
-                <ThemeableStack
+                <YStack
                   key={cell.key}
                   flexDirection="row"
                   alignItems="center"
-                  gap="$2"
-                  paddingVertical="$1.5">
+                  gap="2"
+                  paddingVertical="1-5">
                   {label != null && (
                     <SizableText
                       fontSize={asToken<FontSizeTokens>(knobProps.sizeToken)}
@@ -787,15 +795,15 @@ const TableCardsList = ({ children, ...props }: WithNodeChildren<Omit<ThemedTabl
                       {label}
                     </SizableText>
                   )}
-                  <ThemeableStack
+                  <YStack
                     flex={1}
                     minWidth={0}>
                     <TableCellSurface isHeader={false}>{cell.content}</TableCellSurface>
-                  </ThemeableStack>
-                </ThemeableStack>
+                  </YStack>
+                </YStack>
               );
             })}
-          </ThemeableStack>
+          </YStack>
         );
         return row.intent ? (
           <Theme
@@ -807,17 +815,19 @@ const TableCardsList = ({ children, ...props }: WithNodeChildren<Omit<ThemedTabl
           card
         );
       })}
-    </ThemeableStack>
+    </YStack>
   );
 };
 
 export interface ThemedTableProps extends React.ComponentProps<typeof TableComp> {
   /** Responsive layout — see {@link TableLayout}. Default `table`. */
   layout?: TableLayout;
+  /** Frame shadow (v3 has no `elevation` style prop). Defaults to the elevation knob; `0` drops it. */
+  elevation?: ElevationInput;
 }
 
 // Themed wrappers that inject resolved knob recipes
-const ThemedTableComp = ({ layout = 'table', ...props }: ThemedTableProps) => {
+const ThemedTableComp = ({ layout = 'table', elevation, ...props }: ThemedTableProps) => {
   const { knobProps } = useResolvedKnobs();
   const { sm } = useMedia();
   // resolveKnobs already floors outlined+none to the hairline (0.5).
@@ -840,7 +850,7 @@ const ThemedTableComp = ({ layout = 'table', ...props }: ThemedTableProps) => {
         {...knobProps.surface}
         {...knobProps.borderRadiusNested}
         borderWidth={resolvedBorderWidth}
-        elevation={knobProps.elevation}
+        {...elevationShadow(elevation ?? knobProps.elevation)}
         {...motion}
         // Size knob sets default row height through the table context; consumer
         // cellHeight (table- or cell-level) still overrides via {...props}.

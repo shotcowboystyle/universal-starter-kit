@@ -41,7 +41,7 @@ describe('markdown icons', () => {
   });
 
   it.each(icons)('$name resolves a $-token color before it reaches the stroke (SB-M-1206)', ({ name, Icon }) => {
-    const { container } = renderWithProviders(<Icon color="$color10" />);
+    const { container } = renderWithProviders(<Icon color="color10" />);
     const painted = strokes(container);
     expect(painted.length, name).toBeGreaterThan(0);
     for (const stroke of painted) {
@@ -67,7 +67,7 @@ describe('markdown icons', () => {
   });
 
   it('an unknown $token degrades to a concrete color rather than an empty stroke', () => {
-    const { container } = renderWithProviders(<CheckIcon color="$notARealToken" />);
+    const { container } = renderWithProviders(<CheckIcon color="notARealToken" />);
     for (const stroke of strokes(container)) {
       expect(stroke).not.toMatch(TOKEN_PREFIX_REGEX);
       expect(stroke).not.toBe('');

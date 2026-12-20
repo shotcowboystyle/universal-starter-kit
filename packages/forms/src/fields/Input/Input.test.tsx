@@ -5,14 +5,18 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Form } from '../../Form';
+import { paintedDecl } from '../../shared/painted-css.test-helper';
 import { TableCellContext } from '../../shared/table-cell-context';
 
 import { Input } from './index';
 
 const EDITABLE_CELL = { inTableCell: true, isHeader: false, editable: true };
 
-const radiusClasses = (el: HTMLElement | null): string[] =>
-  (el?.className ?? '').split(' ').filter((c) => c.startsWith('_btlr-'));
+/** Painted top-left radius (v3 hashes atomic class names). */
+const radiusClasses = (el: HTMLElement | null): string[] => {
+  const radius = el === null ? undefined : paintedDecl(el, ['border-radius', 'border-top-left-radius']);
+  return radius === undefined ? [] : [radius];
+};
 
 const radiusAt = (size: 'small' | 'medium' | 'large'): string[] => {
   const result = renderWithProviders(
@@ -476,7 +480,7 @@ describe(Input, () => {
       expect(box.dataset.density).toBe('compact');
       // Compact steps space, never the size axis — the painted height
       // token must be exactly what a comfortable field resolves to.
-      expect(box.dataset.size).toBe('$4');
+      expect(box.dataset.size).toBe('4');
     });
 
     it('size ejects painted height and leaves density comfortable', () => {
@@ -484,12 +488,12 @@ describe(Input, () => {
         <Input
           label="Name"
           name="n"
-          size="$5"
+          size="5"
         />,
       );
       const box = result.container.querySelector<HTMLElement>("[data-ring-target='box']")!;
       expect(box.dataset.density).toBe('comfortable');
-      expect(box.dataset.size).toBe('$5');
+      expect(box.dataset.size).toBe('5');
     });
 
     it('compact + size stay orthogonal', () => {
@@ -498,12 +502,12 @@ describe(Input, () => {
           label="Name"
           name="n"
           compact
-          size="$5"
+          size="5"
         />,
       );
       const box = result.container.querySelector<HTMLElement>("[data-ring-target='box']")!;
       expect(box.dataset.density).toBe('compact');
-      expect(box.dataset.size).toBe('$5');
+      expect(box.dataset.size).toBe('5');
     });
   });
 
@@ -527,7 +531,7 @@ describe(Input, () => {
         <Input
           label="Name"
           name="n"
-          size="$2"
+          size="2"
         />,
       );
       const box = result.container.querySelector<HTMLElement>("[data-ring-target='box']")!;
@@ -607,7 +611,7 @@ describe(Input, () => {
         </Preset>,
       );
       const noneBox = none.container.querySelector<HTMLElement>("[data-ring-target='box']")!;
-      expect(radiusClasses(noneBox)).toStrictEqual(['_btlr-t-radius-0']);
+      expect(radiusClasses(noneBox)).toStrictEqual(['var(--c-radius-0)']);
 
       const full = renderWithProviders(
         <Preset overrides={{ borderRadius: 'full' }}>
@@ -618,13 +622,13 @@ describe(Input, () => {
         </Preset>,
       );
       const fullBox = full.container.querySelector<HTMLElement>("[data-ring-target='box']")!;
-      expect(radiusClasses(fullBox)).toStrictEqual(['_btlr-t-radius-12']);
+      expect(radiusClasses(fullBox)).toStrictEqual(['var(--c-radius-12)']);
     });
 
     it("paints the size table's corner at medium, as Button does", () => {
-      expect(radiusAt('small')).toStrictEqual(['_btlr-7px']);
-      expect(radiusAt('medium')).toStrictEqual(['_btlr-9px']);
-      expect(radiusAt('large')).toStrictEqual(['_btlr-10px']);
+      expect(radiusAt('small')).toStrictEqual(['7px']);
+      expect(radiusAt('medium')).toStrictEqual(['9px']);
+      expect(radiusAt('large')).toStrictEqual(['10px']);
     });
 
     it('an explicit size prop picks the corner too', () => {
@@ -632,12 +636,12 @@ describe(Input, () => {
         <Input
           label="Name"
           name="n"
-          size="$5"
+          size="5"
         />,
       );
       const box = result.container.querySelector<HTMLElement>("[data-ring-target='box']")!;
-      expect(radiusClasses(box)).toStrictEqual(['_btlr-10px']);
-      expect(box.className).toContain('_h-52px');
+      expect(radiusClasses(box)).toStrictEqual(['10px']);
+      expect(getComputedStyle(box).height).toBe('52px');
     });
 
     it('focus ring offset is 0 (F1 / reference §10 / cover-offset-0)', () => {

@@ -353,7 +353,7 @@ const BottomSheet = ({
         accessibilityLabel={t('Close')}>
         <View
           flex={1}
-          backgroundColor="$shadow6"
+          backgroundColor="shadow6"
         />
       </Pressable>
       {/*
@@ -379,12 +379,9 @@ const BottomSheet = ({
           maxHeight={maxHeight}
           flexShrink={1}
           minHeight={0}
-          // sheetFill opens at full sheet height (flexShrink keeps the
-          // keyboard from pushing the top of the sheet off-screen).
           {...(sheetFill ? { height: maxHeight } : undefined)}
-          paddingTop="$2"
+          paddingTop="2"
           paddingBottom={sheetBottomPadding}
-          // VoiceOver escape gesture (two-finger Z) dismisses the sheet.
           onAccessibilityEscape={onEscape}>
           {/*
           The grab ZONE, not just the 4pt pill: a 4pt tall target is
@@ -406,7 +403,7 @@ const BottomSheet = ({
               width={40}
               height={4}
               borderRadius={2}
-              backgroundColor="$color8"
+              backgroundColor="color8"
             />
           </RNView>
           <YStack
@@ -505,7 +502,7 @@ const framePaddingFor = (
   contentPadding: FloatingPanelProps['contentPadding'],
 ): { framePadding: string; frameGap?: string } =>
   contentPadding === 'none'
-    ? { framePadding: '$0' }
+    ? { framePadding: '0' }
     : { framePadding: knobProps.panelPadding.padding, frameGap: knobProps.gapLg.gap };
 
 /** Everything the sheet and point panel measure from the window, keyboard, safe area and padding knobs. */

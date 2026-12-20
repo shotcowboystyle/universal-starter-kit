@@ -2,11 +2,13 @@
 
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { elevationShadow } from '@repo/theme';
 import { Card, CardHeader, Chip, H3, Paragraph, Text, XStack, YStack } from '@repo/ui';
 import type { ChipColor } from '@repo/ui';
 import { format } from 'date-fns';
 import { Calendar1Icon, FileTextIcon, PointerIcon, UserIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 
 import type { Task, TaskStatus } from '@/types/db-interface';
@@ -59,11 +61,11 @@ const getLastField = (task: Task): string => {
 const InfoRow = ({ divider, children }: { divider: boolean; children: ReactNode }) => (
   <XStack
     alignItems="flex-start"
-    gap="$2"
-    paddingHorizontal="$3"
-    paddingVertical="$2"
+    gap="2"
+    paddingHorizontal="3"
+    paddingVertical="2"
     borderBottomWidth={divider ? 1 : 0}
-    borderColor="$borderColor">
+    borderColor="border-color">
     {children}
   </XStack>
 );
@@ -80,7 +82,7 @@ const TaskStatusChip = ({ status }: { status: Task['status'] }) => {
   return (
     <Chip
       variant="solid"
-      size="$2"
+      size="2"
       color={status ? STATUS_COLOR[status] : 'gray'}>
       {status ? statusLabel[status] : t('noStatus')}
     </Chip>
@@ -95,8 +97,8 @@ const TaskInfoRows = ({ task, lastField }: { task: Task; lastField: string }) =>
         <InfoRow divider={lastField !== 'creator'}>
           <UserIcon {...ICON_PROPS} />
           <Text
-            fontSize="$3"
-            color="$color10">
+            fontSize="3"
+            color="color10">
             {t('createdBy', { name: task.creator.name })}
           </Text>
         </InfoRow>
@@ -105,8 +107,8 @@ const TaskInfoRows = ({ task, lastField }: { task: Task; lastField: string }) =>
         <InfoRow divider={lastField !== 'lastModifier'}>
           <UserIcon {...ICON_PROPS} />
           <Text
-            fontSize="$3"
-            color="$color10">
+            fontSize="3"
+            color="color10">
             {t('lastModifiedBy', { name: task.lastModifier.name })}
           </Text>
         </InfoRow>
@@ -115,8 +117,8 @@ const TaskInfoRows = ({ task, lastField }: { task: Task; lastField: string }) =>
         <InfoRow divider={lastField !== 'assignee'}>
           <UserIcon {...ICON_PROPS} />
           <Text
-            fontSize="$3"
-            color="$color10">
+            fontSize="3"
+            color="color10">
             {t('assignee', { name: task.assignee.name })}
           </Text>
         </InfoRow>
@@ -125,8 +127,8 @@ const TaskInfoRows = ({ task, lastField }: { task: Task; lastField: string }) =>
         <InfoRow divider={lastField !== 'dueDate'}>
           <Calendar1Icon {...ICON_PROPS} />
           <Text
-            fontSize="$3"
-            color="$color10">
+            fontSize="3"
+            color="color10">
             {t('dueDate')}: {format(new Date(task.dueDate), 'yyyy/MM/dd')}
           </Text>
         </InfoRow>
@@ -135,8 +137,8 @@ const TaskInfoRows = ({ task, lastField }: { task: Task; lastField: string }) =>
         <InfoRow divider={false}>
           <FileTextIcon {...ICON_PROPS} />
           <Paragraph
-            fontSize="$3"
-            color="$color10"
+            fontSize="3"
+            color="color10"
             testID="task-card-description">
             {task.description}
           </Paragraph>
@@ -162,6 +164,8 @@ export const TaskCard = ({ task, isOverlay = false, onUpdate, isDragEnabled = fa
       'data-draggable': String(isDragEnabled && !isOverlay),
     },
   });
+  // v3 dropped hoverStyle objects and the elevation prop; hover lift is tracked here.
+  const [isHovered, setIsHovered] = useState(false);
 
   // Return null if task is undefined or marked as deleted
   if (task == null || task._deleted) {
@@ -176,6 +180,8 @@ export const TaskCard = ({ task, isOverlay = false, onUpdate, isDragEnabled = fa
       ref={setNodeRef}
       style={{ transition, transform: CSS.Translate.toString(transform), marginBottom: 12 }}
       data-testid="task-card"
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
       {...(isDragEnabled ? attributes : {})}>
       <Card
         tier="elevated"
@@ -183,15 +189,15 @@ export const TaskCard = ({ task, isOverlay = false, onUpdate, isDragEnabled = fa
         gap={0}
         opacity={isDragging ? 0.3 : 1}
         borderWidth={isOverlay || isDragging ? 2 : undefined}
-        borderColor={isOverlay ? '$blue10' : undefined}
-        hoverStyle={{ elevation: 4 }}>
+        borderColor={isOverlay ? 'blue10' : undefined}
+        {...(isHovered ? elevationShadow(4) : {})}>
         <CardHeader
           flexDirection="row"
           alignItems="flex-start"
-          paddingHorizontal="$3"
-          paddingVertical="$2"
+          paddingHorizontal="3"
+          paddingVertical="2"
           borderBottomWidth={2}
-          borderColor="$borderColor">
+          borderColor="borderColor">
           {isDragEnabled ? (
             <div
               {...attributes}
@@ -219,12 +225,12 @@ export const TaskCard = ({ task, isOverlay = false, onUpdate, isDragEnabled = fa
           )}
           <YStack
             flex={1}
-            marginHorizontal="$2"
+            marginHorizontal="2"
             alignItems="flex-start"
-            gap="$2">
+            gap="2">
             {task.title ? (
               <H3
-                size="$5"
+                size="5"
                 fontWeight="500">
                 {task.title}
               </H3>

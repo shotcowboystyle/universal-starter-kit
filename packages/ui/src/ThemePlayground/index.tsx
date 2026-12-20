@@ -82,13 +82,13 @@ export const ThemePlayground = ({ testID }: ThemePlaygroundProps) => {
         header={
           <YStack>
             <SizableText
-              size="$6"
+              size="6"
               fontWeight="700">
               {t('Theme playground')}
             </SizableText>
             <Text
-              fontSize="$2"
-              color="$color10">
+              fontSize="2"
+              color="color10">
               {t('Changes restyle the page live')}
             </Text>
           </YStack>

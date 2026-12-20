@@ -86,7 +86,7 @@ const columns: DataTableColumn<Task>[] = [
 
 const ListTable = (props: Partial<DataTableRootProps<Task>>) => (
   <YStack
-    padding="$4"
+    padding="4"
     width="100%"
     maxWidth={720}>
     <DataTable
@@ -130,7 +130,7 @@ export const InferredSlots = {
 export const Empty = {
   render: () => (
     <YStack
-      padding="$4"
+      padding="4"
       width="100%"
       maxWidth={720}>
       <DataTable

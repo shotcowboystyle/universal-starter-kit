@@ -251,7 +251,7 @@ describe('Theme Preset System', () => {
     });
 
     it('does not split a small cookie value', () => {
-      const smallValue = JSON.stringify({ borderRadius: '$6' });
+      const smallValue = JSON.stringify({ borderRadius: '6' });
       const chunks = splitCookieValue(smallValue);
       expect(chunks).toHaveLength(1);
       expect(chunks[0]).toBe(smallValue);

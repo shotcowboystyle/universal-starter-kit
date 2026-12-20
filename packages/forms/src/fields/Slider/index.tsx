@@ -20,6 +20,7 @@ import type { SizeTokens, SliderProps as TamaguiSliderProps } from 'tamagui';
 import type { BaseFieldProps } from '../../BoundFieldLayout';
 import { Field, FieldLayout, useFieldA11y, useFieldDescribedBy } from '../../FieldLayout';
 import { formCommonColors, formControlColors, formSelectedColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
 import { t } from '../../shared/t';
 import {
   getElevationWrapperProps,
@@ -51,7 +52,7 @@ const TRACK_HEIGHT = 6;
 type AnyHandler = NonNullable<ComponentProps<typeof FieldLayout>['onBlur']>;
 
 const radiusStopFromToken = (token: number | string): BorderRadius => {
-  if (token === 0 || token === '$0') {
+  if (token === 0 || token === '0') {
     return 'none';
   }
   // SAFETY: borderRadiusMap is keyed exactly by the BorderRadius stops.
@@ -81,7 +82,7 @@ const getTrackProps = (borderRadius: number, outlined = false) => ({
 });
 
 /** Single source for the thumb size: styled default + native jump-delta math. */
-const THUMB_SIZE_TOKEN = '$1.5';
+const THUMB_SIZE_TOKEN = '1-5';
 const THUMB_RENDER_SIZE = getSliderThumbRenderSize(THUMB_SIZE_TOKEN, undefined, !isWeb && isTouchSurface());
 
 const SliderThumbFrame = styled(TamaguiSlider.Thumb, {
@@ -295,38 +296,39 @@ const buildThumbRingProps = ({
   kbThumb: number | null;
   thumbFocusRing: ReturnType<typeof ensureFocusVisibleRing>;
   setKbThumb: Dispatch<SetStateAction<number | null>>;
-}) => ({
-  outlineWidth: 0,
-  borderWidth: 0,
-  borderColor: 'transparent',
-  backgroundColor: thumbFill,
-  hoverStyle: {
+}) =>
+  flattenStateStyles({
+    outlineWidth: 0,
+    borderWidth: 0,
+    borderColor: 'transparent',
     backgroundColor: thumbFill,
-    ...(isWeb ? { cursor: 'grab' } : undefined),
-  },
-  pressStyle: {
-    backgroundColor: thumbFill,
-    opacity: 0.92,
-    ...(isWeb ? { cursor: 'grabbing' } : undefined),
-  },
-  focusStyle: { outlineWidth: 0 },
-  focusVisibleStyle: { outlineWidth: 0 },
-  ...(isWeb
-    ? {
-        onFocus: () => {
-          if (wasKeyboardFocus()) {
-            setKbThumb(thumbIndex);
-          } else {
+    hoverStyle: {
+      backgroundColor: thumbFill,
+      ...(isWeb ? { cursor: 'grab' } : undefined),
+    },
+    pressStyle: {
+      backgroundColor: thumbFill,
+      opacity: 0.92,
+      ...(isWeb ? { cursor: 'grabbing' } : undefined),
+    },
+    focusStyle: { outlineWidth: 0 },
+    focusVisibleStyle: { outlineWidth: 0 },
+    ...(isWeb
+      ? {
+          onFocus: () => {
+            if (wasKeyboardFocus()) {
+              setKbThumb(thumbIndex);
+            } else {
+              setKbThumb((prev) => (prev === thumbIndex ? null : prev));
+            }
+          },
+          onBlur: () => {
             setKbThumb((prev) => (prev === thumbIndex ? null : prev));
-          }
-        },
-        onBlur: () => {
-          setKbThumb((prev) => (prev === thumbIndex ? null : prev));
-        },
-      }
-    : undefined),
-  ...(kbThumb === thumbIndex ? { ...thumbFocusRing, 'data-kb-focus': 'true' } : undefined),
-});
+          },
+        }
+      : undefined),
+    ...(kbThumb === thumbIndex ? { ...thumbFocusRing, 'data-kb-focus': 'true' } : undefined),
+  });
 
 /** One thumb. The elevation wrapper is WEB-ONLY — see the note in `SliderThumbPart`. */
 const SliderThumbPart = ({
@@ -412,7 +414,7 @@ const useSliderFill = (hasError = false) => {
   // `.get()` — the CSS var re-resolves inside the sub-theme).
   const fieldTheme = useTheme();
   const thumbFocusRing = ensureFocusVisibleRing({
-    outlineColor: themeTokenValue(fieldTheme, 'outlineColor') ?? '$outlineColor',
+    outlineColor: themeTokenValue(fieldTheme, 'outlineColor') ?? 'outlineColor',
     // Halo: circular thumb. At offset 0 the band is concentric with
     // the thumb's edge and reads as a fatter thumb rather than a focus ring.
     outlineOffset: FOCUS_RING_HALO_OFFSET,
@@ -606,7 +608,7 @@ const SliderFill = ({
 /** The current value (or range) beside the track. */
 const SliderOutput = ({ values, step, isRange }: { values: number[]; step: number; isRange: boolean }) => (
   <Paragraph
-    size="$2"
+    size="2"
     color={formCommonColors.text}
     minWidth={isRange ? 56 : 32}
     textAlign="right"
@@ -1057,9 +1059,7 @@ const SliderControl = (componentProps: SliderControlProps) => {
       height={hitHeight}
       alignItems="center"
       width="100%"
-      gap="$3"
-      // Disabled-visible: track+thumb+output are text-free chrome —
-      // dim the whole control while the sibling label/helper stay readable.
+      gap="3"
       {...(disabled ? disabledState.chromeKnobProps : undefined)}>
       <View
         flex={1}

@@ -39,10 +39,10 @@ describe(Spinner, () => {
 
   it('maps explicit small/large onto the shared size-token scale', () => {
     const small = renderWithProviders(<Spinner size="small" />);
-    expect(status(small.container).dataset.size).toBe('$1');
+    expect(status(small.container).dataset.size).toBe('1');
     cleanup();
     const large = renderWithProviders(<Spinner size="large" />);
-    expect(status(large.container).dataset.size).toBe('$3');
+    expect(status(large.container).dataset.size).toBe('3');
   });
 
   it('publishes data-animation=none when the animation knob is none', () => {
@@ -65,13 +65,13 @@ describe(Spinner, () => {
         <Spinner />
       </Preset>,
     );
-    expect(status(small.container).dataset.size).toBe('$3');
+    expect(status(small.container).dataset.size).toBe('3');
     cleanup();
     const large = renderWithProviders(
       <Preset overrides={{ size: 'large' }}>
         <Spinner />
       </Preset>,
     );
-    expect(status(large.container).dataset.size).toBe('$5');
+    expect(status(large.container).dataset.size).toBe('5');
   });
 });

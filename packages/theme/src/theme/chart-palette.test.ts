@@ -1,11 +1,11 @@
 // oxlint-disable-next-line sonarjs/no-wildcard-import -- ramps are looked up dynamically by tint hue name, which needs the namespace
 import * as Colors from '@tamagui/colors';
-import { themes as stockThemes } from '@tamagui/themes';
 import { describe, expect, it } from 'vitest';
 
 import { accentIdentityCandidates, chartThemeInputs, resolveChartPalette } from './chart-palette';
 import { contrastRatio, normalizeToHex, relativeLuminance } from './color-rules';
 import { tintHueNames } from './create-themes';
+import { legacyTintCardThemes as stockThemes } from './defaults/legacy-stock-themes';
 
 // The default accent solid (accentBackground) from defaults/accent.ts.
 const lightAccent = 'hsla(250, 50%, 54%, 1)';

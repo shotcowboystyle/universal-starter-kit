@@ -1,5 +1,7 @@
 import { useTheme } from 'tamagui';
 
+import { isResolvableThemeValue } from './theme-value';
+
 interface ThemeToken {
   val?: unknown;
 }
@@ -22,9 +24,10 @@ export const resolveGlyphPaint = (theme: Record<string, ThemeToken | undefined>,
   if (color != null && color.length > 0) {
     const key = color.startsWith('$') ? color.slice(1) : color;
     candidates.push(theme[key]?.val);
-    // Literal CSS colors may pass through; an unresolved theme token cannot paint.
-    const isLiteralColor = color.startsWith('#') || color.startsWith('rgb') || color.startsWith('hsl');
-    if (isLiteralColor || (!theme[key] && !color.startsWith('$'))) {
+    // Literal CSS colors may pass through; an unresolved theme token cannot
+    // paint. v3 token names are bare (`accentColor`), so a bare word only
+    // passes when CSS itself can resolve it (`red`, `currentColor`).
+    if (isResolvableThemeValue(color)) {
       candidates.push(color);
     }
   }

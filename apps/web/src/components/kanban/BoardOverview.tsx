@@ -24,18 +24,18 @@ const stopCardPress = (e: React.SyntheticEvent) => {
 const BoardDetails = ({ board, showOwner }: { board: Board; showOwner: boolean }) => {
   const t = useTranslations('kanban');
   return (
-    <YStack gap="$1">
+    <YStack gap="1">
       <Paragraph
-        size="$3"
-        color="$color10"
-        marginBottom="$1">
+        size="3"
+        color="color10"
+        marginBottom="1">
         {isBlank(board.description) ? t('noDescription') : board.description}
       </Paragraph>
-      {showOwner ? <Paragraph size="$3">{`${t('owner')}: ${ownerName(board.owner)}`}</Paragraph> : null}
-      <Paragraph size="$3">
+      {showOwner ? <Paragraph size="3">{`${t('owner')}: ${ownerName(board.owner)}`}</Paragraph> : null}
+      <Paragraph size="3">
         {`${t('projects')}: ${projectTitles(board.projects)}`}
       </Paragraph>
-      <Paragraph size="$3">{`${t('members')}: ${board.members.map((m) => m.name).join(', ')}`}</Paragraph>
+      <Paragraph size="3">{`${t('members')}: ${board.members.map((m) => m.name).join(', ')}`}</Paragraph>
     </YStack>
   );
 };
@@ -63,48 +63,46 @@ const BoardSection = ({
   return (
     <YStack
       render="section"
-      gap="$2">
+      gap="2">
       <H2
-        size="$8"
-        paddingHorizontal="$4"
+        size="8"
+        paddingHorizontal="4"
         testID={`${titleKey}Title`}>
         {t(titleKey)}
       </H2>
       <Paragraph
-        size="$3"
-        color="$color10"
-        paddingHorizontal="$4">
+        size="3"
+        color="color10"
+        paddingHorizontal="4">
         {t(descriptionKey)}
       </Paragraph>
       {boards?.length === 0 ? (
         <Paragraph
-          color="$color10"
-          paddingHorizontal="$4">
+          color="color10"
+          paddingHorizontal="4">
           {t(emptyKey)}
         </Paragraph>
       ) : (
         <XStack
-          flexWrap="wrap"
-          gap="$4"
-          padding="$4">
+            flexWrap="wrap"
+            gap="4"
+            padding="4">
           {boards?.map((board) => (
             <Card
               key={board._id}
               testID={`board-card-${board._id}`}
               tier="elevated"
               cursor="pointer"
-              width="100%"
-              $md={{ width: 'calc(50% - 8px)' }}
-              $lg={{ width: 'calc(33.333% - 11px)' }}
-              hoverStyle={{ borderColor: '$color8' }}
+              width="100% md:calc(50% - 8px) lg:calc(33.333% - 11px)"
+              borderColor="hover:color8"
               onPress={() => {
-                onBoardClick(board._id);
-              }}>
+                            onBoardClick(board._id);
+                          }}>
               <CardHeader
                 flexDirection="row"
                 alignItems="center"
                 justifyContent="space-between">
-                <H3 size="$6">{board.title}</H3>
+                <H3 size="6">{board.title}</H3>
                 {owned ? (
                   // Plain DOM wrapper: React events from the menu/dialog portals
                   // bubble through the React tree, so stop them before the card.
@@ -120,7 +118,7 @@ const BoardSection = ({
                       }}>
                       <Button
                         chromeless
-                        size="$3"
+                        size="3"
                         icon={MoreHorizontal}
                         aria-label={board.title ? `${board.title} actions` : 'Board actions'}
                       />
@@ -147,7 +145,7 @@ const LoadingBoards = () => {
       flex={1}
       alignItems="center"
       justifyContent="center"
-      gap="$4">
+      gap="4">
       <Spinner size="large" />
       <Paragraph>{t('loading')}</Paragraph>
     </YStack>
@@ -187,15 +185,14 @@ export const BoardOverview = () => {
         position="sticky"
         top={0}
         zIndex={10}
-        backgroundColor="$background"
-        padding="$4"
-        gap="$2"
-        alignItems="flex-start"
+        backgroundColor="background"
+        padding="4"
+        gap="2"
+        alignItems="flex-start sm:center"
         justifyContent="space-between"
-        $sm={{ flexDirection: 'row', alignItems: 'center' }}>
+        flexDirection="sm:row">
         <YStack
-          width="100%"
-          $sm={{ width: 200 }}>
+          width="100% sm:200px">
           <NewBoardDialog>
             <Button
               accent
@@ -206,12 +203,11 @@ export const BoardOverview = () => {
           </NewBoardDialog>
         </YStack>
         <XStack
-          width="100%"
-          gap="$2"
-          $sm={{ width: 'auto' }}>
+          width="100% sm:auto"
+          gap="2">
           <YStack
-            flex={1}
-            $sm={{ width: 200, flex: 0 }}>
+            flex="1 sm:0"
+            width="sm:200px">
             <SearchInput
               placeholder={t('searchBoards')}
               aria-label={t('searchBoards')}
@@ -239,7 +235,7 @@ export const BoardOverview = () => {
       </YStack>
 
       <ScrollView flex={1}>
-        <YStack gap="$6">
+        <YStack gap="6">
           {shouldShowMyBoards && (
             <BoardSection
               titleKey="myBoards"

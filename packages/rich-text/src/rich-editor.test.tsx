@@ -29,14 +29,14 @@ vi.mock<object>(import('@repo/forms'), async (importOriginal) => ({
   ),
   clampRadiusForLargeComponent: (radiusToken: string | undefined, maxTokenNum = 4) => {
     if (radiusToken === undefined || radiusToken === '') {
-      return '$3';
+      return '3';
     }
-    if (radiusToken === '$0') {
+    if (radiusToken === '0') {
       return 0;
     }
-    if (radiusToken.startsWith('$')) {
-      const num = Number(radiusToken.slice(1));
-      return num > maxTokenNum ? `$${maxTokenNum}` : radiusToken;
+    const num = Number(radiusToken);
+    if (Number.isFinite(num)) {
+      return num > maxTokenNum ? String(maxTokenNum) : radiusToken;
     }
     return radiusToken;
   },

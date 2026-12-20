@@ -152,9 +152,9 @@ export const WithBorderRadius: Story = {
 export const Thumbnails: Story = {
   render: () => (
     <XStack
-      gap="$3"
+      gap="3"
       alignItems="flex-end"
-      padding="$4">
+      padding="4">
       <Image
         src={SQUARE_IMG}
         alt="Extra small nested"
@@ -187,7 +187,7 @@ export const FillParent: Story = {
       height={160}
       position="relative"
       overflow="hidden"
-      borderRadius="$4">
+      borderRadius="4">
       <Image
         src={LANDSCAPE_IMG}
         alt="Fill parent"
@@ -247,8 +247,8 @@ export const Pressable: Story = {
 export const Gallery: Story = {
   render: () => (
     <YStack
-      gap="$4"
-      padding="$4"
+      gap="4"
+      padding="4"
       maxWidth={800}>
       <Image
         src={LANDSCAPE_IMG}
@@ -258,7 +258,7 @@ export const Gallery: Story = {
         testID="gallery-both"
       />
       <XStack
-        gap="$3"
+        gap="3"
         alignItems="flex-end">
         <Image
           src={SQUARE_IMG}
@@ -310,7 +310,7 @@ export const Gallery: Story = {
           groupOrientation="horizontal"
         />
       </XStack>
-      <XStack gap="$3">
+      <XStack gap="3">
         <Image
           src={LANDSCAPE_IMG}
           alt="Cover"

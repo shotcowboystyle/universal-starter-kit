@@ -97,9 +97,9 @@ export const DataTableDocumentList = <TData extends DataTableData, TRow extends 
           <XStack
             testID="data-table-list-row"
             alignItems="center"
-            gap="$3"
+            gap="3"
             paddingHorizontal={rowPad}
-            paddingVertical="$2"
+            paddingVertical="2"
             minHeight={chrome.rowPx}
             overflow="hidden"
             display="flex"
@@ -109,11 +109,6 @@ export const DataTableDocumentList = <TData extends DataTableData, TRow extends 
             data-list-wrap="nowrap"
             {...corners}
             {...rowState}
-            hoverStyle={{
-              // SAFETY: tableRowStateProps always sets hoverStyle to a style object
-              ...(rowState.hoverStyle as object),
-              ...corners,
-            }}
             {...getRowPressProps?.(row, index, 'row')}
             {...rowIntentProps(rowData)}>
             {enableRowSelection && (
@@ -128,7 +123,7 @@ export const DataTableDocumentList = <TData extends DataTableData, TRow extends 
             <YStack
               flex={1}
               minWidth={0}
-              gap="$1"
+              gap="1"
               overflow="hidden">
               {titleCell === undefined ? (
                 <View flex={1} />
@@ -157,7 +152,7 @@ export const DataTableDocumentList = <TData extends DataTableData, TRow extends 
             {indicators.length > 0 ? (
               <XStack
                 flexShrink={0}
-                gap="$2"
+                gap="2"
                 alignItems="center"
                 flexWrap="nowrap"
                 maxWidth="40%">
@@ -176,7 +171,7 @@ export const DataTableDocumentList = <TData extends DataTableData, TRow extends 
             {actions.length > 0 ? (
               <XStack
                 flexShrink={0}
-                gap="$1"
+                gap="1"
                 alignItems="center"
                 flexWrap="nowrap">
                 {actions.map((cell) => (
@@ -213,7 +208,7 @@ export const DataTableDocumentList = <TData extends DataTableData, TRow extends 
   const emptyState = queryInFlight ? null : (
     <EmptyState
       compact
-      backgroundColor="$color1"
+      backgroundColor="color1"
       {...knobProps.borderRadius}
       aria-live="polite"
       title={hasActiveFilters ? t('No results found') : t('No data available')}

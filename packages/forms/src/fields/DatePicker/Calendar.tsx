@@ -100,9 +100,7 @@ const renderRangeStripe = (day: Date, selectedDates: Date[], transition: Compone
       height="100%"
       zIndex={0}
       backgroundColor={formInputColors.background.focus}
-      enterStyle={{ opacity: 0 }}
-      exitStyle={{ opacity: 0 }}
-      opacity={1}
+      opacity="1 enter:0 exit:0"
       {...rangeStripePlacement(rangeStatus)}
     />
   );
@@ -217,7 +215,7 @@ const CalendarModeTabs = ({ mode, onModeChange }: { mode: CalendarMode; onModeCh
       {...knobProps.borderRadius}
       borderWidth={knobProps.borderRadius.borderWidth || 1}
       borderColor={formCommonColors.divider}
-      backgroundColor="$backgroundStrong"
+      backgroundColor="backgroundStrong"
       padding={2}>
       {CALENDAR_MODES.map((m) => (
         <View
@@ -227,8 +225,8 @@ const CalendarModeTabs = ({ mode, onModeChange }: { mode: CalendarMode; onModeCh
           alignItems="center"
           justifyContent="center"
           cursor="pointer"
+          backgroundColor={mode === m ? 'background' : 'transparent'}
           theme={mode === m ? 'accent' : undefined}
-          backgroundColor={mode === m ? '$background' : 'transparent'}
           onPress={() => {
             onModeChange(m);
           }}
@@ -382,7 +380,7 @@ export const Calendar = (props: CalendarProps) => {
       )}
 
       <View
-        backgroundColor="$background"
+        backgroundColor="background"
         flexDirection="row"
         {...knobProps.gap}
         {...knobProps.panelPadding}

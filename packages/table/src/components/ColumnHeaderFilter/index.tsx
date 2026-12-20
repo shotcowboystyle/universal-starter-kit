@@ -85,7 +85,7 @@ export const ColumnHeaderFilter = ({
   isFiltered,
 }: ColumnHeaderFilterProps) => {
   const { knobProps } = useResolvedKnobs();
-  const idleColor = useGlyphColor('$color11');
+  const idleColor = useGlyphColor('color11');
   const activeColor = useAccentOnSurface();
   const glyphColor = isFiltered ? activeColor : idleColor;
   ensureCompositeFocusRing();
@@ -168,12 +168,11 @@ export const ColumnHeaderFilter = ({
         aria-expanded={open}>
         <View
           className="mp-chip-dismiss-ring"
-          padding="$1"
-          borderRadius="$2"
+          padding="1"
+          borderRadius="2"
           alignItems="center"
           justifyContent="center"
-          hoverStyle={{ backgroundColor: '$color4' }}
-          pressStyle={{ backgroundColor: '$color5' }}>
+          backgroundColor="hover:color4 press:color5">
           <FunnelIcon
             size={iconPx}
             color={glyphColor}
@@ -198,7 +197,7 @@ export const ColumnHeaderFilter = ({
         <Text
           {...knobProps.label}
           fontWeight="400"
-          color="$color11">
+          color="color11">
           {t('Filter: {{column}}', { column: columnLabel })}
         </Text>
 

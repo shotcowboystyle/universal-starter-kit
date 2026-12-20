@@ -57,12 +57,11 @@ export const TaskFilter = () => {
     <XStack
       width="100%"
       alignItems="center"
-      gap="$2"
+      gap="2"
       flexWrap="wrap"
-      $md={{ justifyContent: 'flex-end' }}>
+      justifyContent="md:flex-end">
       <YStack
-        width="100%"
-        $md={{ width: 300 }}>
+        width="100% md:300px">
         <Input
           placeholder={t('searchPlaceholder')}
           value={filter.search}
@@ -74,7 +73,7 @@ export const TaskFilter = () => {
         />
       </YStack>
       <XStack
-        gap="$2"
+        gap="2"
         flexWrap="wrap"
         testID="status-filter">
         {statusOptions.map(({ value, label }) => (
@@ -93,7 +92,7 @@ export const TaskFilter = () => {
       {hasActiveFilter ? (
         <Button
           chromeless
-          size="$3"
+          size="3"
           onPress={() => {
             setFilter({ status: null, search: '' });
           }}

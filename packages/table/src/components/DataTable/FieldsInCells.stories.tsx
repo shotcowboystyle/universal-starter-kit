@@ -198,7 +198,7 @@ const meta: Meta<typeof DataTable> = {
     (Story) => (
       <View
         flex={1}
-        padding="$4"
+        padding="4"
         width="100%">
         <Story />
       </View>
@@ -226,7 +226,7 @@ const WiredTable = <TData extends DataTableData>({
     <YStack
       flex={1}
       minHeight={0}
-      gap="$3">
+      gap="3">
       <YStack
         flex={1}
         minHeight={0}>
@@ -243,9 +243,9 @@ const WiredTable = <TData extends DataTableData>({
       </YStack>
       <Text
         testID="fields-in-cells-data"
-        fontSize="$1"
-        color="$placeholderColor"
-        fontFamily="$mono">
+        fontSize="1"
+        color="placeholder-color"
+        fontFamily="mono">
         committed: {JSON.stringify(data)}
       </Text>
     </YStack>
@@ -257,12 +257,12 @@ const WiredTable = <TData extends DataTableData>({
 export const ReadOnly: Story = {
   render: (args) => (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
       minHeight={0}>
-      <YStack gap="$2">
+      <YStack gap="2">
         <H3 fontWeight="400">Read-only — every cell routes through FieldDisplay</H3>
-        <Text color="$placeholderColor">Lightweight view-only render per field type. No edit UI mounted.</Text>
+        <Text color="placeholder-color">Lightweight view-only render per field type. No edit UI mounted.</Text>
       </YStack>
       <YStack
         flex={1}
@@ -282,12 +282,12 @@ export const ReadOnly: Story = {
 export const Editable: Story = {
   render: (args) => (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
       minHeight={0}>
-      <YStack gap="$2">
+      <YStack gap="2">
         <H3 fontWeight="400">Editable — cells mount the full Edit field component</H3>
-        <Text color="$placeholderColor">
+        <Text color="placeholder-color">
           Same column set, edit mode, wired: onDataChange commits edits to story state. Use this view to compare field
           heights and spot popover-clipping issues against the read-only baseline above.
         </Text>
@@ -388,12 +388,12 @@ const extendedColumns: DataTableColumn<ExtendedRow>[] = [
 export const EditableExtended: Story = {
   render: (args) => (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
       minHeight={0}>
-      <YStack gap="$2">
+      <YStack gap="2">
         <H3 fontWeight="400">Extended field types — textarea, slider, radio, toggle, time, ranges, otp</H3>
-        <Text color="$placeholderColor">
+        <Text color="placeholder-color">
           The field types the core harness omits: textarea, slider, radiogroup, togglegroup, timepicker,
           daterangepicker, multidatepicker, duration, phoneinput, otp. All wired through onDataChange.
         </Text>
@@ -411,10 +411,10 @@ export const EditableExtended: Story = {
 export const ReadOnlyExtended: Story = {
   render: (args) => (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
       minHeight={0}>
-      <YStack gap="$2">
+      <YStack gap="2">
         <H3 fontWeight="400">Extended field types — read-only</H3>
       </YStack>
       <YStack
@@ -499,12 +499,12 @@ const heavyColumns: DataTableColumn<HeavyRow>[] = [
 export const EditableHeavy: Story = {
   render: (args) => (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
       minHeight={0}>
-      <YStack gap="$2">
+      <YStack gap="2">
         <H3 fontWeight="400">Heavy editors — mention, barcode, file, image, signature, geo, rich text, code</H3>
-        <Text color="$placeholderColor">
+        <Text color="placeholder-color">
           Edits too big for the cell: the cell shows a compact FieldDisplay summary and clicking opens the modal editor
           (CellModalEditor). All wired through onDataChange.
         </Text>

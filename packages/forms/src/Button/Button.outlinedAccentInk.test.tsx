@@ -13,8 +13,8 @@
  * intents.ts), so the knob channel only reaches `theme="accent"`; an explicit
  * `outlined` prop reaches both.
  *
- * jsdom cascades no Tamagui CSS, so this reads what the nodes ask for: the
- * atomic `_col-` class, the injected rule behind it, and for a `var(--token)`
+ * happy-dom cascades no Tamagui CSS, so this reads what the nodes ask for: the
+ * injected color rule behind their own classes, and for a `var(--token)`
  * rule the house theme table of the scope that paints it.
  */
 
@@ -32,6 +32,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { TamaguiProvider, YStack } from 'tamagui';
 import { afterEach, describe, expect, it } from 'vitest';
+
+import { paintedDecl } from '../shared/painted-css.test-helper';
 
 import { Button } from './index';
 import type { ButtonProps } from './index';
@@ -53,7 +55,7 @@ const CASES: { name: string; props: Partial<ButtonProps>; knob: boolean }[] = [
 ];
 
 const houseRender = (ui: ReactElement, scheme: Scheme, knob: boolean) => {
-  const body = <YStack backgroundColor="$background">{ui}</YStack>;
+  const body = <YStack backgroundColor="background">{ui}</YStack>;
   return render(
     <TamaguiProvider
       config={houseConfig.tamagui}
@@ -62,21 +64,6 @@ const houseRender = (ui: ReactElement, scheme: Scheme, knob: boolean) => {
       {knob ? <Preset overrides={{ fillStyle: 'outlined' }}>{body}</Preset> : body}
     </TamaguiProvider>,
   );
-};
-
-const injectedRuleValue = (className: string, property: string): string => {
-  for (const sheet of document.styleSheets) {
-    for (const rule of sheet.cssRules) {
-      if (!(rule instanceof CSSStyleRule) || !rule.selectorText.endsWith(`.${className}`)) {
-        continue;
-      }
-      const value = rule.style.getPropertyValue(property);
-      if (value) {
-        return value.trim();
-      }
-    }
-  }
-  throw new Error(`no injected ${property} rule for .${className}`);
 };
 
 /** The innermost Tamagui theme scope painting `el`, e.g. `accent_Button`. */
@@ -116,11 +103,11 @@ const resolveInScope = (value: string, scheme: Scheme, scope: string | null): st
 };
 
 const paintedColor = (el: Element, scheme: Scheme): string => {
-  const cls = [...el.classList].find((c) => c.startsWith('_col-') && !/^_col-0(?:hover|active|focus|press)/u.test(c));
-  if (cls === undefined) {
-    throw new Error(`${el.tagName} carries no _col- class`);
+  const value = paintedDecl(el, 'color');
+  if (value === undefined) {
+    throw new Error(`${el.tagName} paints no color`);
   }
-  return resolveInScope(injectedRuleValue(cls, 'color'), scheme, scopeOf(el));
+  return resolveInScope(value.trim(), scheme, scopeOf(el));
 };
 
 const SCHEME_CASES = SCHEMES.flatMap((scheme) => CASES.map((c) => ({ scheme, ...c })));
@@ -162,6 +149,6 @@ describe("an outlined accent Button's label reads on its host", () => {
 
   it.each(FILLED_CASES)('$scheme: a filled $name Button keeps its on-fill label', ({ scheme, props, knob }) => {
     houseRender(<Button {...props}>Filled</Button>, scheme, knob);
-    expect(screen.getByText('Filled').className).toMatch(/_col-color\b/u);
+    expect(paintedDecl(screen.getByText('Filled'), 'color')).toBe('var(--color)');
   });
 });

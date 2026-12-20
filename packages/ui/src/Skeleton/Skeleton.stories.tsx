@@ -38,16 +38,16 @@ export const Variants: Story = {
   render: () => {
     const variants: SkeletonVariant[] = ['text', 'circular', 'rectangular', 'rounded'];
     return (
-      <YStack gap="$4">
+      <YStack gap="4">
         {variants.map((variant) => (
           <XStack
             key={variant}
-            gap="$4"
+            gap="4"
             alignItems="center">
             <Text
               width={100}
-              fontSize="$2"
-              color="$color10">
+              fontSize="2"
+              color="color10">
               {variant}
             </Text>
             <Skeleton
@@ -65,21 +65,21 @@ export const Variants: Story = {
 export const TextLines: Story = {
   render: () => (
     <YStack
-      gap="$6"
+      gap="6"
       maxWidth={400}>
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="600">Single line</Text>
         <Skeleton.Text />
       </YStack>
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="600">Multiple lines (3)</Text>
         <Skeleton.Text lines={3} />
       </YStack>
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="600">Paragraph (5 lines)</Text>
         <Skeleton.Text lines={5} />
       </YStack>
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="600">Display (title)</Text>
         <Skeleton.Text
           size="display"
@@ -94,7 +94,7 @@ export const TextLines: Story = {
 export const Circles: Story = {
   render: () => (
     <XStack
-      gap="$4"
+      gap="4"
       alignItems="center">
       <Skeleton.Circle size={32} />
       <Skeleton.Circle size={40} />
@@ -107,21 +107,21 @@ export const Circles: Story = {
 
 export const CustomSizes: Story = {
   render: () => (
-    <YStack gap="$4">
-      <YStack gap="$2">
+    <YStack gap="4">
+      <YStack gap="2">
         <Text fontWeight="600">Fixed width</Text>
         <Skeleton width={100} />
         <Skeleton width={200} />
         <Skeleton width={300} />
       </YStack>
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="600">Percentage width</Text>
         <Skeleton width="25%" />
         <Skeleton width="50%" />
         <Skeleton width="75%" />
         <Skeleton width="100%" />
       </YStack>
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="600">Custom height</Text>
         <Skeleton
           width="100%"
@@ -142,15 +142,15 @@ export const CustomSizes: Story = {
 
 export const NoAnimation: Story = {
   render: () => (
-    <YStack gap="$4">
-      <YStack gap="$2">
+    <YStack gap="4">
+      <YStack gap="2">
         <Text fontWeight="600">Animated (default)</Text>
         <Skeleton
           width={200}
           animate
         />
       </YStack>
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="600">Static (no animation)</Text>
         <Skeleton
           width={200}
@@ -168,12 +168,12 @@ export const CardSkeleton: Story = {
         tier="elevated"
         width={320}>
         <XStack
-          gap="$3"
+          gap="3"
           alignItems="flex-start">
           <Skeleton.Circle size={48} />
           <YStack
             flex={1}
-            gap="$2">
+            gap="2">
             <Skeleton.Text
               size="display"
               lines={1}
@@ -183,16 +183,16 @@ export const CardSkeleton: Story = {
           </YStack>
         </XStack>
         <Skeleton.Text lines={3} />
-        <XStack gap="$2">
+        <XStack gap="2">
           <Skeleton
             variant="rounded"
             width={80}
-            height="$4"
+            height="4"
           />
           <Skeleton
             variant="rounded"
             width={80}
-            height="$4"
+            height="4"
           />
         </XStack>
       </Card>
@@ -204,17 +204,17 @@ export const ListSkeleton: Story = {
   render: () => (
     <Skeleton.Group>
       <YStack
-        gap="$3"
+        gap="3"
         width={400}>
         {Array.from({ length: 4 }).map((_, i) => (
           <XStack
             key={i}
-            gap="$3"
+            gap="3"
             alignItems="center">
             <Skeleton.Circle size={40} />
             <YStack
               flex={1}
-              gap="$1">
+              gap="1">
               <Skeleton width="70%" />
               <Skeleton width="40%" />
             </YStack>
@@ -229,13 +229,13 @@ export const TableSkeleton: Story = {
   render: () => (
     <Skeleton.Group>
       <YStack
-        gap="$2"
+        gap="2"
         width={500}>
         <XStack
-          gap="$3"
-          paddingBottom="$2"
+          gap="3"
+          paddingBottom="2"
           borderBottomWidth={1}
-          borderColor="$color5">
+          borderColor="color5">
           <Skeleton width={120} />
           <Skeleton width={100} />
           <Skeleton width={80} />
@@ -244,8 +244,8 @@ export const TableSkeleton: Story = {
         {Array.from({ length: 5 }).map((_, i) => (
           <XStack
             key={i}
-            gap="$3"
-            paddingVertical="$2">
+            gap="3"
+            paddingVertical="2">
             <Skeleton width={120} />
             <Skeleton width={100} />
             <Skeleton width={80} />
@@ -261,36 +261,36 @@ export const FormSkeleton: Story = {
   render: () => (
     <Skeleton.Group>
       <YStack
-        gap="$4"
+        gap="4"
         width={320}>
-        <YStack gap="$2">
+        <YStack gap="2">
           <Skeleton width={60} />
           <Skeleton
             variant="rounded"
             width="100%"
-            height="$4"
+            height="4"
           />
         </YStack>
-        <YStack gap="$2">
+        <YStack gap="2">
           <Skeleton width={80} />
           <Skeleton
             variant="rounded"
             width="100%"
-            height="$4"
+            height="4"
           />
         </YStack>
-        <YStack gap="$2">
+        <YStack gap="2">
           <Skeleton width={100} />
           <Skeleton
             variant="rounded"
             width="100%"
-            height="$8"
+            height="8"
           />
         </YStack>
         <Skeleton
           variant="rounded"
           width={100}
-          height="$4"
+          height="4"
         />
       </YStack>
     </Skeleton.Group>
@@ -300,8 +300,8 @@ export const FormSkeleton: Story = {
 export const AllStates: Story = {
   render: () => (
     <Skeleton.Group>
-      <YStack gap="$6">
-        <YStack gap="$2">
+      <YStack gap="6">
+        <YStack gap="2">
           <Text fontWeight="600">Display</Text>
           <Skeleton.Text
             size="display"
@@ -310,10 +310,10 @@ export const AllStates: Story = {
           />
         </YStack>
 
-        <YStack gap="$2">
+        <YStack gap="2">
           <Text fontWeight="600">Variants</Text>
           <XStack
-            gap="$4"
+            gap="4"
             alignItems="center">
             <Skeleton
               variant="text"
@@ -337,34 +337,34 @@ export const AllStates: Story = {
           </XStack>
         </YStack>
 
-        <YStack gap="$2">
+        <YStack gap="2">
           <Text fontWeight="600">Text lines</Text>
           <View maxWidth={300}>
             <Skeleton.Text lines={3} />
           </View>
         </YStack>
 
-        <YStack gap="$2">
+        <YStack gap="2">
           <Text fontWeight="600">Circles (avatars)</Text>
-          <XStack gap="$3">
+          <XStack gap="3">
             <Skeleton.Circle size={32} />
             <Skeleton.Circle size={48} />
             <Skeleton.Circle size={64} />
           </XStack>
         </YStack>
 
-        <YStack gap="$2">
+        <YStack gap="2">
           <Text fontWeight="600">Card example</Text>
           <Card
             tier="elevated"
             width={280}>
             <XStack
-              gap="$3"
+              gap="3"
               alignItems="center">
               <Skeleton.Circle size={40} />
               <YStack
                 flex={1}
-                gap="$1">
+                gap="1">
                 <Skeleton.Text
                   size="display"
                   lines={1}

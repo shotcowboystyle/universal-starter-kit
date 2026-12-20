@@ -126,7 +126,7 @@ const meta: Meta<typeof TableInput> = {
     (Story) => (
       <View
         flex={1}
-        padding="$4"
+        padding="4"
         width="100%">
         <Story />
       </View>
@@ -155,7 +155,7 @@ const ControlledTableInput = ({
 }: HarnessProps) => {
   const [data, setData] = React.useState<LineItem[]>(rows);
   return (
-    <YStack gap="$3">
+    <YStack gap="3">
       <TableInput<LineItem>
         data={data}
         columns={columns}
@@ -173,9 +173,9 @@ const ControlledTableInput = ({
       />
       <Text
         testID="tableinput-data"
-        fontSize="$2"
-        color="$color10"
-        fontFamily="$mono">
+        fontSize="2"
+        color="color10"
+        fontFamily="mono">
         rows: {data.length} · data: {JSON.stringify(data)}
       </Text>
     </YStack>
@@ -237,14 +237,14 @@ export const Empty: Story = {
  */
 export const UncontrolledStatic: Story = {
   render: () => (
-    <YStack gap="$3">
+    <YStack gap="3">
       <TableInput<LineItem>
         data={initialRows}
         columns={basicColumns}
       />
       <Text
-        fontSize="$2"
-        color="$color10">
+        fontSize="2"
+        color="color10">
         No onChange wired: typing, Add Row, and Delete Row do not persist. TableInput is fully controlled.
       </Text>
     </YStack>
@@ -280,7 +280,7 @@ const InsideFormStory = () => {
 
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={900}>
       <FieldLayout
         id="line-items"

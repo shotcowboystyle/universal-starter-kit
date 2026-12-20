@@ -64,11 +64,11 @@ export const applyDensity = (knobs: Knobs, compactOverride?: boolean): Knobs => 
 // ── Knob-to-token mapping tables ──────────────────────────────
 
 export const borderRadiusMap = {
-  none: '$0',
-  small: '$2',
-  medium: '$4',
-  large: '$6',
-  full: '$12',
+  none: '0',
+  small: '2',
+  medium: '4',
+  large: '6',
+  full: '12',
 } as const;
 
 // Radius for chrome nested INSIDE a radius-bearing frame. Smaller than
@@ -77,11 +77,11 @@ export const borderRadiusMap = {
 // Was `outerRadiusMap`, feeding a fragment called
 // `borderRadiusOuter` that every consumer used for inner chrome.
 const nestedRadiusMap = {
-  none: '$0',
-  small: '$2',
-  medium: '$3',
-  large: '$4',
-  full: '$5',
+  none: '0',
+  small: '2',
+  medium: '3',
+  large: '4',
+  full: '5',
 } as const;
 
 const borderWidthMap = {
@@ -106,9 +106,9 @@ const cornerSmoothingStyle: Partial<Record<CornerSmoothing, { className: string 
   : {};
 
 const panelPaddingMap = {
-  small: '$3',
-  medium: '$4',
-  large: '$6',
+  small: '3',
+  medium: '4',
+  large: '6',
 } as const;
 
 // Feature tier: the Bento recipe's $10
@@ -116,17 +116,17 @@ const panelPaddingMap = {
 // Uncapped by padding: the tightest pair (full 50 over small 24) still keeps
 // a child corner at the inset inside the arc (padding >= radius x 0.29).
 const featureRadiusMap = {
-  none: '$0',
-  small: '$9',
-  medium: '$10',
-  large: '$11',
-  full: '$12',
+  none: '0',
+  small: '9',
+  medium: '10',
+  large: '11',
+  full: '12',
 } as const;
 
 const featurePaddingMap = {
-  small: '$5',
-  medium: '$6',
-  large: '$7',
+  small: '5',
+  medium: '6',
+  large: '7',
 } as const;
 
 // ── Page-title step (hero-H1 dial) ───────────────────────
@@ -136,8 +136,8 @@ const featurePaddingMap = {
 // marketing hero step. Screens never pick a heading step by hand — they
 // spread `knobProps.pageTitle`, so one knob flip re-scales every title.
 const pageTitleSizeMap: Record<PageTitleScale, FontSizeTokens> = {
-  moderate: '$8',
-  display: '$10',
+  moderate: '8',
+  display: '10',
 };
 
 /**
@@ -244,29 +244,29 @@ export const containerCapProps = (
 };
 
 const gapMap = {
-  small: '$2',
-  medium: '$4',
-  large: '$5',
+  small: '2',
+  medium: '4',
+  large: '5',
 } as const;
 
 // gapLg stays one step above gapMap.
 const gapLgMap = {
-  small: '$3',
-  medium: '$5',
-  large: '$6',
+  small: '3',
+  medium: '5',
+  large: '6',
 } as const;
 
 const sizeTokenMap = {
-  small: '$3',
-  medium: '$4',
-  large: '$5',
+  small: '3',
+  medium: '4',
+  large: '5',
 } as const;
 
 /** Control-chrome type — one step below the matching sizeToken height. */
 const labelFontSizeMap = {
-  small: '$2',
-  medium: '$3',
-  large: '$4',
+  small: '2',
+  medium: '3',
+  large: '4',
 } as const;
 
 /**
@@ -281,31 +281,31 @@ const nestedControlPxMap = {
 } as const;
 
 const headingFontMap = {
-  'sans-serif': '$heading',
-  serif: '$serif',
-  mono: '$mono',
-  slab: '$slab',
-  rounded: '$rounded',
-  condensed: '$condensed',
-  cursive: '$cursive',
-  handwriting: '$handwriting',
-  pixel: '$pixel',
-  blackletter: '$blackletter',
-  geometric: '$geometric',
+  'sans-serif': 'heading',
+  serif: 'serif',
+  mono: 'mono',
+  slab: 'slab',
+  rounded: 'rounded',
+  condensed: 'condensed',
+  cursive: 'cursive',
+  handwriting: 'handwriting',
+  pixel: 'pixel',
+  blackletter: 'blackletter',
+  geometric: 'geometric',
 } as const;
 
 const bodyFontMap = {
-  'sans-serif': '$body',
-  serif: '$serif',
-  mono: '$mono',
-  slab: '$slab',
-  rounded: '$rounded',
-  condensed: '$condensed',
-  cursive: '$cursive',
-  handwriting: '$handwriting',
-  pixel: '$pixel',
-  blackletter: '$blackletter',
-  geometric: '$geometric',
+  'sans-serif': 'body',
+  serif: 'serif',
+  mono: 'mono',
+  slab: 'slab',
+  rounded: 'rounded',
+  condensed: 'condensed',
+  cursive: 'cursive',
+  handwriting: 'handwriting',
+  pixel: 'pixel',
+  blackletter: 'blackletter',
+  geometric: 'geometric',
 } as const;
 
 const fontWeightMap = {
@@ -332,11 +332,11 @@ type ElevationValue = string | number | undefined;
 
 // `none` / `small` (control map) carry no entry: indexing yields undefined.
 export const elevationMap: Record<string, ElevationValue> = isWeb
-  ? { medium: '$2', large: '$4' }
+  ? { medium: '2', large: '4' }
   : { medium: 28, large: 44 };
 
 export const overlayElevationMap: Record<string, ElevationValue> = isWeb
-  ? { small: '$2', medium: '$3', large: '$5' }
+  ? { small: '2', medium: '3', large: '5' }
   : { small: 28, medium: 36, large: 52 };
 
 /** Scheme the resolver was invoked with. Defaults light so unit tests stay stable. */
@@ -346,77 +346,77 @@ export type ColorScheme = 'light' | 'dark';
 // dark elevation is a lighter $color step. Overlay/card rest on $color1;
 // filled inputs rest on $color2 and step from there.
 const elevationTintOverlay: Record<Elevation, string> = {
-  none: '$color1',
-  small: '$color2',
-  medium: '$color3',
-  large: '$color4',
+  none: 'color1',
+  small: 'color2',
+  medium: 'color3',
+  large: 'color4',
 };
 
 const elevationTintInput: Record<Elevation, string> = {
-  none: '$color2',
-  small: '$color3',
-  medium: '$color4',
-  large: '$color5',
+  none: 'color2',
+  small: 'color3',
+  medium: 'color4',
+  large: 'color5',
 };
 
-type ElevationKey = '$1' | '$2' | '$3' | '$4' | '$5';
+type ElevationKey = '1' | '2' | '3' | '4' | '5';
 
 // Axiom 14 light source: y-offset:blur = 0.5. Metrics match the maps
 // InputParts / getElevationWrapperProps already shipped. `$3` and `$5` are
 // the overlay-only stops: the reference §8 popper and dialog
 // shadows. Native paints one shadow, so it takes the first web layer.
 const elevationShadowMetrics: Record<ElevationKey, { offsetY: number; radius: number; android: number }> = {
-  $1: { offsetY: 1, radius: 2, android: 2 },
-  $2: { offsetY: 3, radius: 6, android: 4 },
-  $3: { offsetY: 4, radius: 8, android: 6 },
-  $4: { offsetY: 10, radius: 20, android: 8 },
-  $5: { offsetY: 12, radius: 24, android: 12 },
+  '1': { offsetY: 1, radius: 2, android: 2 },
+  '2': { offsetY: 3, radius: 6, android: 4 },
+  '3': { offsetY: 4, radius: 8, android: 6 },
+  '4': { offsetY: 10, radius: 20, android: 8 },
+  '5': { offsetY: 12, radius: 24, android: 12 },
 };
 
 const elevationKeyAlias = new Map<string, ElevationKey>([
-  ['$1', '$1'],
-  ['$2', '$2'],
-  ['$3', '$3'],
-  ['$4', '$4'],
-  ['$5', '$5'],
-  ['20', '$1'],
-  ['28', '$2'],
-  ['36', '$3'],
-  ['44', '$4'],
-  ['52', '$5'],
+  ['1', '1'],
+  ['2', '2'],
+  ['3', '3'],
+  ['4', '4'],
+  ['5', '5'],
+  ['20', '1'],
+  ['28', '2'],
+  ['36', '3'],
+  ['44', '4'],
+  ['52', '5'],
 ]);
 
 const webShadowLight: Record<ElevationKey, string> = {
-  $1: '0 1px 2px rgba(0,0,0,0.12), 0 0 1px rgba(0,0,0,0.08)',
-  $2: '0 3px 6px rgba(0,0,0,0.15), 0 2px 4px rgba(0,0,0,0.10)',
-  $3: '0 4px 8px rgba(0,0,0,0.10), 0 12px 32px rgba(0,0,0,0.08)',
-  $4: '0 10px 20px rgba(0,0,0,0.15), 0 3px 6px rgba(0,0,0,0.10)',
-  $5: '0 12px 24px rgba(0,0,0,0.12)',
+  '1': '0 1px 2px rgba(0,0,0,0.12), 0 0 1px rgba(0,0,0,0.08)',
+  '2': '0 3px 6px rgba(0,0,0,0.15), 0 2px 4px rgba(0,0,0,0.10)',
+  '3': '0 4px 8px rgba(0,0,0,0.10), 0 12px 32px rgba(0,0,0,0.08)',
+  '4': '0 10px 20px rgba(0,0,0,0.15), 0 3px 6px rgba(0,0,0,0.10)',
+  '5': '0 12px 24px rgba(0,0,0,0.12)',
 };
 
 // Dark keeps each stop's geometry and inverts the hue.
 const webShadowDark: Record<ElevationKey, string> = {
-  $1: '0 1px 2px rgba(255,255,255,0.08), 0 0 1px rgba(255,255,255,0.06)',
-  $2: '0 3px 6px rgba(255,255,255,0.10), 0 2px 4px rgba(255,255,255,0.06)',
-  $3: '0 4px 8px rgba(255,255,255,0.10), 0 12px 32px rgba(255,255,255,0.08)',
-  $4: '0 10px 20px rgba(255,255,255,0.12), 0 3px 6px rgba(255,255,255,0.08)',
-  $5: '0 12px 24px rgba(255,255,255,0.12)',
+  '1': '0 1px 2px rgba(255,255,255,0.08), 0 0 1px rgba(255,255,255,0.06)',
+  '2': '0 3px 6px rgba(255,255,255,0.10), 0 2px 4px rgba(255,255,255,0.06)',
+  '3': '0 4px 8px rgba(255,255,255,0.10), 0 12px 32px rgba(255,255,255,0.08)',
+  '4': '0 10px 20px rgba(255,255,255,0.12), 0 3px 6px rgba(255,255,255,0.08)',
+  '5': '0 12px 24px rgba(255,255,255,0.12)',
 };
 
 const shadowOpacityLight: Record<ElevationKey, number> = {
-  $1: 0.12,
-  $2: 0.15,
-  $3: 0.1,
-  $4: 0.15,
-  $5: 0.12,
+  '1': 0.12,
+  '2': 0.15,
+  '3': 0.1,
+  '4': 0.15,
+  '5': 0.12,
 };
 
 const shadowOpacityDark: Record<ElevationKey, number> = {
-  $1: 0.08,
-  $2: 0.1,
-  $3: 0.1,
-  $4: 0.12,
-  $5: 0.12,
+  '1': 0.08,
+  '2': 0.1,
+  '3': 0.1,
+  '4': 0.12,
+  '5': 0.12,
 };
 
 const elevationTokenKey = (token: ElevationValue): ElevationKey | undefined => {
@@ -434,7 +434,7 @@ const elevationPaint = (token: ElevationValue, scheme: ColorScheme): ElevationPa
   const metrics = elevationShadowMetrics[key];
   const dark = scheme === 'dark';
   const paint: ElevationPaintProps = {
-    shadowColor: dark ? '$color12' : '#000',
+    shadowColor: dark ? 'color12' : '#000',
     shadowOffset: { width: 0, height: metrics.offsetY },
     shadowOpacity: dark ? shadowOpacityDark[key] : shadowOpacityLight[key],
     shadowRadius: metrics.radius,
@@ -460,9 +460,9 @@ const elevationChromeFor = (token: ElevationValue, scheme: ColorScheme): Elevati
 // surface. $color11 is the lowest ramp step that clears AA on color1/2
 // surfaces, so "low" clamps there ($color9 measured 1.29-3.43:1 — SB-R-01).
 const textAccentColorMap = {
-  low: '$color11',
-  medium: '$color11',
-  high: '$color',
+  low: 'color11',
+  medium: 'color11',
+  high: 'color',
 };
 
 // ── Disabled treatment (disabled stays visible) ───────────────
@@ -494,8 +494,8 @@ const disabledCursor = { cursor: 'not-allowed' as const };
 // (the `active` variant beats the wash), so without this tier a dimWhole
 // assembly dim alone could not distinguish selection either.
 const disabledSelectedSurface = {
-  backgroundColor: '$color5',
-  borderColor: '$color8',
+  backgroundColor: 'color5',
+  borderColor: 'color8',
   ...disabledCursor,
 };
 
@@ -512,13 +512,13 @@ const resolveDisabled = (disabledStyle: Knobs['disabledStyle']): DisabledRecipe 
   }
   return {
     surfaceKnobProps: {
-      backgroundColor: '$color3',
-      borderColor: '$color6',
+      backgroundColor: 'color3',
+      borderColor: 'color6',
       ...disabledCursor,
     },
     selectedSurfaceKnobProps: { ...disabledSelectedSurface },
     chromeKnobProps: { opacity: DISABLED_CHROME_OPACITY, ...disabledCursor },
-    textKnobProps: { color: '$color11' },
+    textKnobProps: { color: 'color11' },
     assemblyKnobProps: {},
     style: disabledStyle,
   };
@@ -532,7 +532,7 @@ const resolveStateKnobs = (state: StateKnobs, scheme: ColorScheme) => {
   const elevation: ElevationStateProps = {};
 
   if (state.fillStyle !== undefined) {
-    control.backgroundColor = state.fillStyle === 'outlined' ? 'transparent' : '$backgroundPress';
+    control.backgroundColor = state.fillStyle === 'outlined' ? 'transparent' : 'backgroundPress';
   }
   if (state.borderWidth !== undefined) {
     control.borderWidth = borderWidthMap[state.borderWidth];
@@ -568,8 +568,8 @@ const resolveStateKnobs = (state: StateKnobs, scheme: ColorScheme) => {
 
 // ── Resolver ──────────────────────────────────────────────────
 
-const surfaceBackground = '$background';
-const surfaceBorder = '$borderColor';
+const surfaceBackground = 'background';
+const surfaceBorder = 'borderColor';
 
 const nonEmpty = <T extends object>(obj: T): T | undefined => (Object.keys(obj).length > 0 ? obj : undefined);
 
@@ -606,7 +606,7 @@ export const resolveKnobs = (
   const paddingToken = panelPaddingMap[knobs.space];
   const gapToken = gapMap[knobs.space];
   const fontWeightValue = fontWeightMap[knobs.fontWeight];
-  const bodyFontValue = bodyFontMap[knobs.bodyFont] ?? '$body';
+  const bodyFontValue = bodyFontMap[knobs.bodyFont] ?? 'body';
   // SAFETY: a non-'none' animation knob is one of the animation driver's registered names, which TransitionProp accepts as a string.
   const transition = knobs.animation === 'none' ? undefined : (knobs.animation as TransitionProp);
 
@@ -638,7 +638,7 @@ export const resolveKnobs = (
   // `$background` (not `$color1`) so surface1/2/3 sub-themes move
   // the fill. Dark + elevation still steps the filled rest fill up the ramp.
   const overlayFill = dark && knobs.elevation !== 'none' ? elevationTintOverlay[knobs.elevation] : surfaceBackground;
-  const textAccentColor = textAccentColorMap[knobs.textAccent] ?? '$color';
+  const textAccentColor = textAccentColorMap[knobs.textAccent] ?? 'color';
   // One input surface (Axiom 5 ONE SOURCE): Timeline's composer,
   // RichEditor and form fields agree on what an input surface is.
   // `$background` not `$color2` so a surface sub-theme can move it.

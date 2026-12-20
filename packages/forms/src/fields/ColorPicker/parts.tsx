@@ -5,15 +5,18 @@ import {
   useResolvedKnobs,
   wasKeyboardFocus,
 } from '@repo/theme';
-import { Check, Palette, X } from '@tamagui/lucide-icons-2';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentProps, KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject } from 'react';
-import { View, XStack, isWeb } from 'tamagui';
+import { createStyledHOC, View, XStack, isWeb } from 'tamagui';
 import type { TamaguiElement } from 'tamagui';
 
 import { FloatingPanel } from '../../FloatingPanel';
+// oxlint-disable-next-line react-doctor/no-barrel-import -- generated index of the few icons this package uses (tamagui CLI); pickers' tests mock it as one module
+import { Check, Palette, X } from '../../icons/lucide';
 import { Input as InputParts } from '../../InputParts';
 import { formControlColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
+import type { StyledHOCProps } from '../../shared/styled-hoc-props';
 import { t } from '../../shared/t';
 import { useIsInTableCell } from '../../shared/table-cell-context';
 
@@ -140,11 +143,10 @@ const ColorHandle = ({
   );
 };
 
-const sliderFocusReset = {
+const sliderFocusReset = flattenStateStyles({
   outlineWidth: 0,
-  focusStyle: { outlineWidth: 0 },
   focusVisibleStyle: ensureFocusVisibleRing(),
-} as const;
+});
 
 const ColorRail = (props: {
   orientation?: ColorRailOrientation;
@@ -537,10 +539,18 @@ const SwatchItem = (props: {
       borderColor={formControlColors.boundary}
       borderRadius={radius}
       cursor="pointer"
-      outlineWidth={0}
-      focusStyle={{ outlineWidth: 0 }}
-      focusVisibleStyle={{ outlineWidth: 0 }}
+      outlineWidth="0px focus:0px focus-visible:0px"
       {...(kbFocus ? keyboardFocusRingProps : undefined)}
+      {...(isWeb
+        ? {
+            onKeyDown: (e: ReactKeyboardEvent) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onSelect(entry.value);
+              }
+            },
+          }
+        : undefined)}
       onFocus={() => {
         onFocusIndex();
         if (wasKeyboardFocus()) {
@@ -552,23 +562,13 @@ const SwatchItem = (props: {
       }}
       onPress={() => {
         onSelect(entry.value);
-      }}
-      {...(isWeb
-        ? {
-            onKeyDown: (e: ReactKeyboardEvent) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                onSelect(entry.value);
-              }
-            },
-          }
-        : undefined)}>
+      }}>
       {entry.value === null && (
         <View
           position="absolute"
           width={size - 6}
           height={2}
-          backgroundColor="$red10"
+          backgroundColor="red10"
           transform={[{ rotate: '45deg' }]}
         />
       )}
@@ -671,82 +671,85 @@ interface ColorPickerInputTriggerProps {
 }
 
 // oxlint-disable-next-line react-doctor/only-export-components -- styleable() returns a forwardRef component the rule cannot see through
-export const ColorPickerInputTrigger = InputParts.Area.styleable<ColorPickerInputTriggerProps>((props, ref) => {
-  const { knobProps } = useResolvedKnobs();
-  const inTableCell = useIsInTableCell();
-  const {
-    value,
-    onButtonPress,
-    onReset,
-    disabled,
-    placeholder,
-    error,
-    id,
-    'aria-label': ariaLabel,
-    'aria-labelledby': ariaLabelledBy,
-    'aria-describedby': ariaDescribedBy,
-    'aria-required': ariaRequired,
-    'aria-invalid': ariaInvalid,
-  } = props;
-  const chip = CHIP_PX.get(knobProps.size) ?? 18;
-  const chipRadius = binaryRadius(knobProps.pointy, chip);
-  return (
-    <View ref={ref}>
-      <InputParts
-        cursor="pointer"
-        // Native: FloatingPanel owns open — a second onPress double-toggles closed.
-        onPress={isWeb && !disabled ? onButtonPress : undefined}
-        size={knobProps.sizeToken}>
-        <InputParts.Box
-          theme={error ? 'error' : undefined}
-          {...(disabled ? { opacity: 0.5, pointerEvents: 'none' } : undefined)}>
-          <InputParts.Icon adornment="leading">
-            <View
-              testID="color-picker-trigger-swatch"
-              width={chip}
-              height={chip}
-              borderRadius={chipRadius}
-              borderWidth={1}
-              borderColor={formControlColors.boundary}
-              backgroundColor={value || formControlColors.background}
-              aria-label={t('Color swatch')}
-            />
-          </InputParts.Icon>
-          {!inTableCell && (
-            <InputParts.Area
-              readOnly
-              id={id}
-              value={value}
-              placeholder={placeholder}
-              pointerEvents="none"
-              disabled={disabled}
-              aria-label={ariaLabel}
-              aria-labelledby={ariaLabelledBy}
-              aria-describedby={ariaDescribedBy}
-              aria-required={ariaRequired}
-              aria-invalid={ariaInvalid}
-            />
-          )}
-          <InputParts.Button
-            aria-label={value ? t('Clear color') : t('Pick color')}
-            onPress={(e) => {
-              if (disabled) {
-                return;
-              }
-              if (value) {
-                e.stopPropagation();
-                onReset();
-              } else {
-                onButtonPress();
-              }
-            }}>
-            <InputParts.Icon>{value ? <X /> : <Palette />}</InputParts.Icon>
-          </InputParts.Button>
-        </InputParts.Box>
-      </InputParts>
-    </View>
-  );
-});
+export const ColorPickerInputTrigger = createStyledHOC(
+  InputParts.Area,
+  (props: StyledHOCProps<typeof InputParts.Area, ColorPickerInputTriggerProps>, ref) => {
+    const { knobProps } = useResolvedKnobs();
+    const inTableCell = useIsInTableCell();
+    const {
+      value,
+      onButtonPress,
+      onReset,
+      disabled,
+      placeholder,
+      error,
+      id,
+      'aria-label': ariaLabel,
+      'aria-labelledby': ariaLabelledBy,
+      'aria-describedby': ariaDescribedBy,
+      'aria-required': ariaRequired,
+      'aria-invalid': ariaInvalid,
+    } = props;
+    const chip = CHIP_PX.get(knobProps.size) ?? 18;
+    const chipRadius = binaryRadius(knobProps.pointy, chip);
+    return (
+      <View ref={ref}>
+        <InputParts
+          cursor="pointer"
+          // Native: FloatingPanel owns open — a second onPress double-toggles closed.
+          onPress={isWeb && !disabled ? onButtonPress : undefined}
+          size={knobProps.sizeToken}>
+          <InputParts.Box
+            theme={error ? 'error' : undefined}
+            {...(disabled ? { opacity: 0.5, pointerEvents: 'none' } : undefined)}>
+            <InputParts.Icon adornment="leading">
+              <View
+                testID="color-picker-trigger-swatch"
+                width={chip}
+                height={chip}
+                borderRadius={chipRadius}
+                borderWidth={1}
+                borderColor={formControlColors.boundary}
+                backgroundColor={value || formControlColors.background}
+                aria-label={t('Color swatch')}
+              />
+            </InputParts.Icon>
+            {!inTableCell && (
+              <InputParts.Area
+                readOnly
+                id={id}
+                value={value}
+                placeholder={placeholder}
+                pointerEvents="none"
+                disabled={disabled}
+                aria-label={ariaLabel}
+                aria-labelledby={ariaLabelledBy}
+                aria-describedby={ariaDescribedBy}
+                aria-required={ariaRequired}
+                aria-invalid={ariaInvalid}
+              />
+            )}
+            <InputParts.Button
+              aria-label={value ? t('Clear color') : t('Pick color')}
+              onPress={(e) => {
+                if (disabled) {
+                  return;
+                }
+                if (value) {
+                  e.stopPropagation();
+                  onReset();
+                } else {
+                  onButtonPress();
+                }
+              }}>
+              <InputParts.Icon>{value ? <X /> : <Palette />}</InputParts.Icon>
+            </InputParts.Button>
+          </InputParts.Box>
+        </InputParts>
+      </View>
+    );
+  },
+);
 
 // ---------------------------------------------------------------------------
 // ColorPickerPopoverShell — FloatingPanel (sheet below OVERLAY_BREAKPOINT)

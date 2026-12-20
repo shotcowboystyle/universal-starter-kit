@@ -71,7 +71,7 @@ const ToolbarSpecimen = (args: FixedToolbarStoryArgs) => {
   return (
     <EditorFrame
       maxWidth={720}
-      borderRadius="$3"
+      borderRadius="3"
       hasError={args.hasError}>
       <FixedToolbar
         editorRef={editorRef}
@@ -82,10 +82,10 @@ const ToolbarSpecimen = (args: FixedToolbarStoryArgs) => {
       />
       <YStack
         minHeight={100}
-        padding="$3">
+        padding="3">
         <Paragraph
-          size="$3"
-          color="$color11">
+          size="3"
+          color="color11">
           The bar above drives this space. Commands land in the Actions panel.
         </Paragraph>
       </YStack>
@@ -119,7 +119,7 @@ const meta: Meta<FixedToolbarStoryArgs> = {
   decorators: [
     (Story) => (
       <RichEditorContext.Provider
-        size="$true"
+        size
         compact={false}
         disabled={false}>
         <Story />
@@ -186,7 +186,7 @@ export const FullscreenToggle: Story = {
       return (
         <EditorFrame
           maxWidth={720}
-          borderRadius="$3">
+          borderRadius="3">
           <FixedToolbar
             editorRef={editorRef}
             state={stateFor(args)}
@@ -198,10 +198,10 @@ export const FullscreenToggle: Story = {
           />
           <YStack
             minHeight={100}
-            padding="$3">
+            padding="3">
             <Paragraph
-              size="$3"
-              color="$color11">
+              size="3"
+              color="color11">
               {fullscreen ? 'Fullscreen: on' : 'Fullscreen: off'}
             </Paragraph>
           </YStack>
@@ -224,7 +224,7 @@ const LiveSpecimen = () => {
   return (
     <EditorFrame
       maxWidth={720}
-      borderRadius="$3">
+      borderRadius="3">
       <FixedToolbar
         editorRef={editorRef}
         state={state}

@@ -47,10 +47,9 @@ export const knobImmuneExports: KnobImmuneRegistry = {
   // weight has no knob by ruling, and Circle and
   // Square stay knob-immune lego with no per-role radius.
   // Fold's substrate. Logic shell only; Accordion (and Fold)
-  // own the painted chrome. Restored with the three below after a refactor
+  // own the painted chrome. Restored with the rows below after a refactor
   // (the Adapt drop) rewrote this file from an older copy and took them
   // out as collateral; Adapt itself stays dropped.
-  Unspaced: 'spacing opt-out marker; paints nothing, tells the parent stack to skip gap on its children',
   VisuallyHidden: 'a11y hide utility; paints nothing visible, no chrome for knobs to reach',
   LinearGradient: 'paint primitive (color stops are content); no opinionated chrome, consumers own the stops',
   ListItem:
@@ -84,11 +83,8 @@ export const knobImmuneExports: KnobImmuneRegistry = {
   useDidFinishSSR: 'SSR lifecycle hook; no rendered output',
   useEvent: 'callback identity hook; no rendered output',
   useMedia: 'media query hook; no rendered output',
-  usePropsAndStyle: 'style resolution hook; no rendered output',
   useTheme: 'theme access hook; no rendered output',
   useThemeName: 'theme access hook; no rendered output',
-  useToastController: 'imperative toast controller hook (@tamagui/toast); no rendered output',
-  useToastState: 'toast state hook (@tamagui/toast); no rendered output',
 
   // ── Styling / token utilities (non-visual) ────────────────────────────
   styled: 'component factory; output components consume knobs where house code applies them',

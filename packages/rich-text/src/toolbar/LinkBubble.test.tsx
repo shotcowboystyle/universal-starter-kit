@@ -63,7 +63,7 @@ const makeEditor = (attrs: { href?: string } = {}, active = true) => {
 const render = (editor: any) =>
   renderWithProviders(
     <RichEditorContext.Provider
-      size="$true"
+      size
       compact={false}
       disabled={false}>
       <LinkBubble editor={editor} />

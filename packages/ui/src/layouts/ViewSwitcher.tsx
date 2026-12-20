@@ -1,3 +1,4 @@
+import { flattenStateStyles } from '@repo/forms/shared/flat-states';
 import {
   ensureFocusVisibleRing,
   ensureKeyboardModalityTracking,
@@ -45,8 +46,8 @@ const restSegment = {
   margin: 0,
   backgroundColor: 'transparent',
 } as const;
-const hoverWash = { backgroundColor: '$backgroundHover' as const };
-const pressWash = { backgroundColor: '$backgroundPress' as const };
+const hoverWash = { backgroundColor: 'backgroundHover' as const };
+const pressWash = { backgroundColor: 'backgroundPress' as const };
 
 /**
  * Fused segmented control for switching view modes.
@@ -121,34 +122,11 @@ export const ViewSwitcher = ({ views, currentView, onViewChange, testID = 'view-
       flexDirection="row"
       alignSelf="flex-start"
       gap={0}
-      value={currentView}
-      disableDeactivation
-      onValueChange={(val) => {
-        if (val) {
-          onViewChange(val);
-        }
-      }}
       {...knobProps.borderRadius}
       {...knobProps.inputSurface}
-      testID={testID}
-      data-testid={testID}
-      data-size={knobProps.size}
-      data-density={knobProps.density}
-      // Recessed track (Apple) so unselected segments still read as inside
-      // the control once per-item borders are gone. `$color2` is the surface
-      // tier — a step off the page, not the hover gray that used to fake
-      // selection.
-      backgroundColor="$color2"
-      // R-OUTER (container clip): the outer frame owns the
-      // radius; clip so inner square seams stay square inside the rounded
-      // frame. Segment keyboard rings are inset (outlineOffset −2),
-      // so they survive the clip.
+      backgroundColor="color2"
       overflow="hidden"
-      focusStyle={groupRing}
-      focusVisibleStyle={groupRing}
-      focusWithinStyle={groupRing}
-      // Carbon / Apple equal-width: inline style so Tamagui's flex class
-      // cannot drop `gridAutoFlow` (a Tamagui `display="grid"` prop did).
+      {...flattenStateStyles({ focusStyle: groupRing, focusVisibleStyle: groupRing, focusWithinStyle: groupRing })}
       {...(isWeb
         ? {
             style: {
@@ -157,7 +135,18 @@ export const ViewSwitcher = ({ views, currentView, onViewChange, testID = 'view-
               gridAutoColumns: 'minmax(max-content, 1fr)',
             },
           }
-        : undefined)}>
+        : undefined)}
+      value={currentView}
+      disableDeactivation
+      onValueChange={(val: string) => {
+        if (val) {
+          onViewChange(val);
+        }
+      }}
+      testID={testID}
+      data-testid={testID}
+      data-size={knobProps.size}
+      data-density={knobProps.density}>
       {views.map((view, viewIndex) => {
         const Icon = view.icon;
         const isTabStop = viewIndex === anchorIndex;
@@ -189,36 +178,40 @@ export const ViewSwitcher = ({ views, currentView, onViewChange, testID = 'view-
             // Selecting a segment is a discrete jump, so the fill
             // tweens instead of snapping (undefined at animation=none).
             transition={knobProps.transition}
-            {...restSegment}
-            {...groupedRadius}
-            {...(chosenChip ?? restSegment)}
-            // The selected fill is re-applied through hover/press/focus so the
-            // neutral state layer never paints over the accent chip (the
-            // rule the checked Switch track already follows). `focus` is
-            // not optional: selecting a segment focuses it, and ToggleFrame's
-            // own active recipe carries a neutral `$backgroundActive` focus
-            // fill that would otherwise gray out the chip the moment it is
-            // chosen.
-            hoverStyle={{
+            // One fold: every state clause shares its prop with the rest value.
+            {...flattenStateStyles({
               ...restSegment,
               ...groupedRadius,
-              ...(chosenChip ?? hoverWash),
-            }}
-            pressStyle={{
-              ...restSegment,
-              ...groupedRadius,
-              ...(chosenChip ?? pressWash),
-            }}
-            // Rest outline is off; the keyboard ring is merged into the
-            // focused state so ToggleFrame's focusStyle cannot zero it.
-            outlineWidth={0}
-            focusStyle={{
-              ...restSegment,
-              ...groupedRadius,
-              ...chosenChip,
-              ...kbRing,
-            }}
-            focusVisibleStyle={kbRing}
+              ...(chosenChip ?? restSegment),
+              // The selected fill is re-applied through hover/press/focus so the
+              // neutral state layer never paints over the accent chip (the
+              // rule the checked Switch track already follows). `focus` is
+              // not optional: selecting a segment focuses it, and ToggleFrame's
+              // own active recipe carries a neutral `$backgroundActive` focus
+              // fill that would otherwise gray out the chip the moment it is
+              // chosen.
+              hoverStyle: {
+                ...restSegment,
+                ...groupedRadius,
+                ...(chosenChip ?? hoverWash),
+              },
+              pressStyle: {
+                ...restSegment,
+                ...groupedRadius,
+                ...(chosenChip ?? pressWash),
+              },
+              // Rest outline is off; the keyboard ring is merged into the
+              // focused state so ToggleFrame's focus clause cannot zero it.
+              outlineWidth: 0,
+              focusStyle: {
+                ...restSegment,
+                ...groupedRadius,
+                ...chosenChip,
+                ...kbRing,
+              },
+              focusVisibleStyle: kbRing,
+              ...(kbFocused ? keyboardFocusRingProps : undefined),
+            })}
             {...(isWeb
               ? {
                   onFocus: () => {
@@ -232,8 +225,7 @@ export const ViewSwitcher = ({ views, currentView, onViewChange, testID = 'view-
                     setKbFocusValue((prev) => (prev === view.type ? null : prev));
                   },
                 }
-              : undefined)}
-            {...(kbFocused ? keyboardFocusRingProps : undefined)}>
+              : undefined)}>
             <XStack
               alignItems="center"
               gap={knobProps.control.gap}

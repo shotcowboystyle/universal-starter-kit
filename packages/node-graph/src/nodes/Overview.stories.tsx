@@ -97,29 +97,29 @@ const Readout = ({ nodeId }: { nodeId: string }) => {
       left={0}
       right={0}
       zIndex={6}
-      gap="$5"
-      padding="$2"
+      gap="5"
+      padding="2"
       alignItems="center"
       flexWrap="wrap"
-      backgroundColor="$background"
+      backgroundColor="background"
       borderBottomWidth={1}
-      borderColor="$borderColor"
+      borderColor="border-color"
       pointerEvents="none">
       <SizableText
-        size="$2"
+        size="2"
         fontWeight="600">
         zoom {zoom.toFixed(3)}
       </SizableText>
       <SizableText
-        size="$2"
+        size="2"
         fontWeight="600">
         mode {lodForZoom(zoom, defaultOverviewZoom)}
       </SizableText>
-      <SizableText size="$2">
+      <SizableText size="2">
         {nodeId} height {Math.round(height)}
       </SizableText>
       <SizableText
-        size="$2"
+        size="2"
         opacity={0.7}>
         handles {bounds || 'not measured yet'}
       </SizableText>
@@ -150,8 +150,8 @@ export const main = {
         size="medium"
         density="comfortable">
         <YStack
-          gap="$3"
-          padding="$3">
+          gap="3"
+          padding="3">
           <View
             width="100%"
             height={620}>
@@ -168,7 +168,7 @@ export const main = {
             </NodeGraphWeb>
           </View>
           <SizableText
-            size="$2"
+            size="2"
             opacity={0.7}>
             500 nodes, 333 edges. Zoom through 0.35 with the controls or a pinch and watch the handle numbers: they must
             not move. The bodies fade; the boxes do not resize.
@@ -187,11 +187,11 @@ const CrossoverStory = () => {
         size="medium"
         density="comfortable">
         <YStack
-          gap="$3"
-          padding="$3">
+          gap="3"
+          padding="3">
           <Switch
             id="overview-zoom"
-            size="$2"
+            size="2"
             checked={high}
             onChange={setHigh}
             label={`overviewZoom 1 (everything is overview) instead of ${defaultOverviewZoom}`}
@@ -208,7 +208,7 @@ const CrossoverStory = () => {
             </NodeGraphWeb>
           </View>
           <SizableText
-            size="$2"
+            size="2"
             opacity={0.7}>
             Flip the switch and read the height. The node fades to a plain box and the number does not change — that is
             the invariant, and it is why the children fade instead of unmounting.

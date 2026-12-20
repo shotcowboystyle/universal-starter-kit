@@ -37,7 +37,7 @@ const ThemeToggle = () => {
       ]}>
       <Button
         outlined
-        size="$3"
+        size="3"
         icon={hydrated && resolvedTheme === 'dark' ? MoonIcon : SunIcon}
         aria-label={t('toggleTheme')}
       />

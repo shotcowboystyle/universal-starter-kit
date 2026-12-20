@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { Button } from '../../Button';
 import { Form } from '../../Form';
+import { paintedDecl } from '../../shared/painted-css.test-helper';
 
 import { TextArea } from './index';
 
@@ -52,11 +53,9 @@ const inkWeight = (el: Element | null): string => {
   if (fromStyle !== '' && fromStyle !== 'normal') {
     return fromStyle;
   }
-  for (const cls of el.className.split(/\s+/u)) {
-    const weight = /(?:^|_)(?:fw|fow|fontWeight)-?(?<weight>\d+)/iu.exec(cls)?.groups?.weight;
-    if (weight !== undefined) {
-      return weight;
-    }
+  const painted = paintedDecl(el, 'font-weight');
+  if (painted !== undefined) {
+    return painted;
   }
   return fromStyle;
 };
@@ -73,20 +72,21 @@ const colorToken = (el: Element | null): string => {
   if (!(el instanceof HTMLElement)) {
     return '';
   }
-  // Tamagui atomics (`_col-color11`, `_col-color`) — happy-dom often
-  // leaves getComputedStyle().color empty for theme tokens.
-  const token = /_col-(?<token>color\d*)\b/u.exec(el.className)?.groups?.token;
+  // happy-dom leaves getComputedStyle().color empty for theme tokens; read
+  // the painted `var(--colorN)` and report the token name.
+  const token = /^var\(--(?<token>color\d*)\)$/u.exec(paintedDecl(el, 'color') ?? '')?.groups?.token;
   if (token !== undefined) {
     return token;
   }
   return el.style.color || getComputedStyle(el).color || '';
 };
 
-/** Tamagui atomic top-left radius class on the ring box. */
+/** Painted top-left radius on the ring box (v3 hashes atomic class names). */
 const boxRadiusClasses = (container: HTMLElement): string[] => {
-  const textarea = container.querySelector('textarea');
-  const box = textarea?.closest('.mp-composite-ring');
-  return (box?.className ?? '').split(' ').filter((c) => c.startsWith('_btlr-'));
+  const box = container.querySelector('textarea')?.closest('.mp-composite-ring');
+  const radius =
+    box === null || box === undefined ? undefined : paintedDecl(box, ['border-radius', 'border-top-left-radius']);
+  return radius === undefined ? [] : [radius];
 };
 
 describe(TextArea, () => {
@@ -502,7 +502,7 @@ describe(TextArea, () => {
           />
         </Preset>,
       );
-      expect(boxRadiusClasses(none.container)).toStrictEqual(['_btlr-t-radius-0']);
+      expect(boxRadiusClasses(none.container)).toStrictEqual(['var(--c-radius-0)']);
       none.unmount();
 
       const small = renderWithProviders(
@@ -513,7 +513,7 @@ describe(TextArea, () => {
           />
         </Preset>,
       );
-      expect(boxRadiusClasses(small.container)).toStrictEqual(['_btlr-t-radius-2']);
+      expect(boxRadiusClasses(small.container)).toStrictEqual(['var(--c-radius-2)']);
       small.unmount();
 
       const medium = renderWithProviders(
@@ -524,7 +524,7 @@ describe(TextArea, () => {
           />
         </Preset>,
       );
-      expect(boxRadiusClasses(medium.container)).toStrictEqual(['_btlr-t-radius-4']);
+      expect(boxRadiusClasses(medium.container)).toStrictEqual(['var(--c-radius-4)']);
       medium.unmount();
 
       const large = renderWithProviders(
@@ -535,7 +535,7 @@ describe(TextArea, () => {
           />
         </Preset>,
       );
-      expect(boxRadiusClasses(large.container)).toStrictEqual(['_btlr-t-radius-6']);
+      expect(boxRadiusClasses(large.container)).toStrictEqual(['var(--c-radius-6)']);
       large.unmount();
 
       const full = renderWithProviders(
@@ -547,7 +547,7 @@ describe(TextArea, () => {
         </Preset>,
       );
       const fullClasses = boxRadiusClasses(full.container);
-      expect(fullClasses).toStrictEqual(['_btlr-18px']);
+      expect(fullClasses).toStrictEqual(['18px']);
       expect(fullClasses.join(' ')).not.toMatch(/t-radius-12/u);
     });
 
@@ -575,7 +575,7 @@ describe(TextArea, () => {
           />
         </Preset>,
       );
-      expect(boxRadiusClasses(result.container)).toStrictEqual(['_btlr-13px']);
+      expect(boxRadiusClasses(result.container)).toStrictEqual(['13px']);
     });
 
     it('caps full at the padding px in both schemes, never at the $4 clamp', () => {
@@ -590,7 +590,7 @@ describe(TextArea, () => {
         );
         const result = renderWithProviders(scheme === 'dark' ? <Theme name="dark">{ui}</Theme> : ui);
         const classes = boxRadiusClasses(result.container);
-        expect(classes, scheme).toStrictEqual(['_btlr-18px']);
+        expect(classes, scheme).toStrictEqual(['18px']);
         expect(classes.join(' '), scheme).not.toMatch(/t-radius-(?:4|12)/u);
         result.unmount();
       }

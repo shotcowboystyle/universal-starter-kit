@@ -28,7 +28,7 @@ const FormExample = () => {
 
   return (
     <Form form={form}>
-      <YStack gap="$4">
+      <YStack gap="4">
         <ToggleGroup
           label="Alignment"
           name="alignment"
@@ -59,7 +59,7 @@ const InteractiveExample = () => {
   const [value, setValue] = useState('left');
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <ToggleGroup
         label="Text alignment"
@@ -84,15 +84,15 @@ const ComparisonExample = () => {
   const [tamaguiVal, setTamaguiVal] = useState('left');
   return (
     <XStack
-      gap="$6"
+      gap="6"
       alignItems="flex-start"
-      padding="$4">
+      padding="4">
       <YStack
-        gap="$3"
+        gap="3"
         width={300}>
         <Paragraph
-          size="$2"
-          color="$placeholderColor">
+          size="2"
+          color="placeholder-color">
           Custom ToggleGroup
         </Paragraph>
         <ToggleGroup
@@ -107,11 +107,11 @@ const ComparisonExample = () => {
       </YStack>
 
       <YStack
-        gap="$3"
+        gap="3"
         width={300}>
         <Paragraph
-          size="$2"
-          color="$placeholderColor">
+          size="2"
+          color="placeholder-color">
           Tamagui ToggleGroup
         </Paragraph>
         <TamaguiToggleGroup
@@ -161,7 +161,7 @@ const meta: Meta<typeof ToggleGroup> = {
     },
     size: {
       control: 'select',
-      options: ['$2', '$3', '$4'],
+      options: ['2', '3', '4'],
       description: 'Size of the toggle group',
     },
     type: {
@@ -308,11 +308,11 @@ export const Vertical: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <ToggleGroup
         label="Small"
-        size="$2"
+        size="2"
         type="single"
         defaultValue="left"
         options={[
@@ -323,7 +323,7 @@ export const Sizes: Story = {
       />
       <ToggleGroup
         label="Medium (default)"
-        size="$3"
+        size="3"
         type="single"
         defaultValue="center"
         options={[
@@ -334,7 +334,7 @@ export const Sizes: Story = {
       />
       <ToggleGroup
         label="Large"
-        size="$4"
+        size="4"
         type="single"
         defaultValue="right"
         options={[

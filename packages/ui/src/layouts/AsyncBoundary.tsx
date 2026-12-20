@@ -200,22 +200,22 @@ export const AsyncSkeleton = ({ layout = 'generic', ...rest }: { layout?: AsyncB
     case 'list': {
       return (
         <YStack
-          gap="$3"
+          gap="3"
           width="100%"
+          {...rest}
           data-async-skeleton="list"
           aria-busy
-          aria-label={t('Loading')}
-          {...rest}>
+          aria-label={t('Loading')}>
           {Array.from({ length: 5 }).map((_, i) => (
             <XStack
               key={i}
-              gap="$3"
+              gap="3"
               alignItems="center"
-              paddingVertical="$2">
+              paddingVertical="2">
               <Skeleton.Circle size={40} />
               <YStack
                 flex={1}
-                gap="$1">
+                gap="1">
                 <Skeleton
                   width="70%"
                   height={14}
@@ -233,17 +233,17 @@ export const AsyncSkeleton = ({ layout = 'generic', ...rest }: { layout?: AsyncB
     case 'table': {
       return (
         <YStack
-          gap="$2"
+          gap="2"
           width="100%"
+          {...rest}
           data-async-skeleton="table"
           aria-busy
-          aria-label={t('Loading')}
-          {...rest}>
+          aria-label={t('Loading')}>
           <XStack
-            gap="$3"
-            paddingBottom="$2"
+            gap="3"
+            paddingBottom="2"
             borderBottomWidth={1}
-            borderColor="$color5">
+            borderColor="color5">
             <Skeleton
               width={120}
               height={14}
@@ -264,8 +264,8 @@ export const AsyncSkeleton = ({ layout = 'generic', ...rest }: { layout?: AsyncB
           {Array.from({ length: 5 }).map((_, i) => (
             <XStack
               key={i}
-              gap="$3"
-              paddingVertical="$2">
+              gap="3"
+              paddingVertical="2">
               <Skeleton
                 width={120}
                 height={14}
@@ -290,21 +290,21 @@ export const AsyncSkeleton = ({ layout = 'generic', ...rest }: { layout?: AsyncB
     case 'kanban': {
       return (
         <XStack
-          gap="$3"
+          gap="3"
           width="100%"
+          {...rest}
           data-async-skeleton="kanban"
           aria-busy
-          aria-label={t('Loading')}
-          {...rest}>
+          aria-label={t('Loading')}>
           {Array.from({ length: 3 }).map((_column, col) => (
             <YStack
               key={col}
               width={260}
-              gap="$2"
-              padding="$3"
+              gap="2"
+              padding="3"
               borderWidth={1}
-              borderColor="$borderColor"
-              borderRadius="$4">
+              borderColor="border-color"
+              borderRadius="4">
               <XStack
                 justifyContent="space-between"
                 alignItems="center">
@@ -330,24 +330,24 @@ export const AsyncSkeleton = ({ layout = 'generic', ...rest }: { layout?: AsyncB
     case 'dashboard': {
       return (
         <YStack
-          gap="$4"
+          gap="4"
           width="100%"
+          {...rest}
           data-async-skeleton="dashboard"
           aria-busy
-          aria-label={t('Loading')}
-          {...rest}>
+          aria-label={t('Loading')}>
           <XStack
-            gap="$3"
+            gap="3"
             flexWrap="wrap">
             {Array.from({ length: 4 }).map((_, i) => (
               <YStack
                 key={i}
                 width={180}
-                gap="$2"
-                padding="$3"
+                gap="2"
+                padding="3"
                 borderWidth={1}
-                borderColor="$borderColor"
-                borderRadius="$4">
+                borderColor="border-color"
+                borderRadius="4">
                 <Skeleton
                   width="50%"
                   height={12}
@@ -374,12 +374,12 @@ export const AsyncSkeleton = ({ layout = 'generic', ...rest }: { layout?: AsyncB
     default: {
       return (
         <YStack
-          gap="$3"
+          gap="3"
           width="100%"
+          {...rest}
           data-async-skeleton="generic"
           aria-busy
-          aria-label={t('Loading')}
-          {...rest}>
+          aria-label={t('Loading')}>
           <Skeleton.Text lines={4} />
         </YStack>
       );
@@ -471,7 +471,7 @@ const defaultErrorBody = ({
       action={
         onRetry ? (
           <Button
-            size={compact ? '$3' : '$4'}
+            size={compact ? '3' : '4'}
             onPress={onRetry}>
             <Text fontWeight="400">{retryLabel}</Text>
           </Button>
@@ -552,7 +552,7 @@ const errorView = (args: AsyncViewArgs): AsyncView => {
           onRetry ? (
             <Text
               fontWeight="400"
-              color="$color12"
+              color="color12"
               cursor="pointer"
               userSelect="none"
               // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui Text with onPress; role also maps to the native accessibilityRole and a nested <button> would change the Alert action markup

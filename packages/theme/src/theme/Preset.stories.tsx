@@ -1,5 +1,6 @@
 import { SizableText, XStack, YStack } from 'tamagui';
 
+import { elevationShadow } from './elevation-shadow';
 import { Preset } from './Preset';
 import { useResolvedKnobs } from './use-resolved-knobs';
 
@@ -29,17 +30,17 @@ const Probe = ({ label }: { label: string }) => {
     <YStack
       {...knobProps.surface}
       {...knobProps.borderRadius}
-      backgroundColor={knobProps.outlined ? 'transparent' : '$background'}
-      borderColor="$borderColor"
-      elevation={knobProps.elevation}
-      padding="$3"
+      backgroundColor={knobProps.outlined ? 'transparent' : 'background'}
+      borderColor="border-color"
+      {...elevationShadow(knobProps.elevation)}
+      padding="3"
       minWidth={160}
-      testID={`preset-probe-${label}`}
-      {...attrs}>
+      {...attrs}
+      testID={`preset-probe-${label}`}>
       <SizableText>{label}</SizableText>
       <SizableText
-        color="$color11"
-        fontSize="$2">
+        color="color11"
+        fontSize="2">
         radius {knobProps.borderRadius.borderRadius}, border {String(knobProps.surface.borderWidth)},{' '}
         {knobProps.outlined ? 'outlined' : 'filled'}
       </SizableText>
@@ -52,7 +53,7 @@ export const main = {
   name: 'Main',
   render: () => (
     <XStack
-      gap="$4"
+      gap="4"
       flexWrap="wrap"
       alignItems="flex-start">
       <Probe label="inherited" />
@@ -72,7 +73,7 @@ export const cascade = {
   render: () => (
     <Preset overrides={{ borderRadius: 'full' }}>
       <XStack
-        gap="$4"
+        gap="4"
         flexWrap="wrap"
         alignItems="flex-start">
         <Probe label="parent-full" />

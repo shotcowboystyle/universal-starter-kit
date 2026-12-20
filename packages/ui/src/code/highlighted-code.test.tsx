@@ -9,6 +9,8 @@ import { renderWithProviders } from '@repo/test-utils';
 import { Preset } from '@repo/theme';
 import { describe, expect, it } from 'vitest';
 
+import { fontScope } from '../painted-atoms.test-helper';
+
 import { HighlightedCode } from './HighlightedCode';
 import type { HighlightLine } from './Highlighter';
 
@@ -130,7 +132,7 @@ describe(HighlightedCode, () => {
     expect(line!.dataset.codeFont).toBe('mono');
     // The actual pin: bodyFont serif / fontWeight bold must not reach
     // code text, so the line keeps the mono family class.
-    expect(line!.className).toContain('font_mono');
+    expect(fontScope(line!)).toBe('font_mono');
     // React does not recognize the RN prop map; leaving it on the line logged
     // an unknown-prop error and wrote dataset="[object Object]" on every node.
     expect(container.querySelectorAll('[dataset]')).toHaveLength(0);

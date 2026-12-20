@@ -1,4 +1,5 @@
 import { Spinner } from '@repo/forms';
+import { flattenStateStyles } from '@repo/forms/shared/flat-states';
 import {
   MIN_PRESS_TARGET,
   containerCapProps,
@@ -327,7 +328,7 @@ export interface ListProps<T> extends Omit<YStackProps, 'children'> {
   hotkeys?: ListHotkeys;
 }
 
-const ACCENT_BACKGROUND = '$accentBackground';
+const ACCENT_BACKGROUND = 'accentBackground';
 
 interface ListItemShellProps<T> {
   item: T;
@@ -343,17 +344,21 @@ interface ListItemShellProps<T> {
 }
 
 /** Fill, hover and press surfaces of a row: the filled row stays accent, the rest follow the interactive tokens. */
-const rowSurface = (isSelected: boolean, corners: ReturnType<typeof stackRadiusProps>) => ({
-  backgroundColor: isSelected ? ACCENT_BACKGROUND : 'transparent',
-  hoverStyle: {
-    backgroundColor: isSelected ? ACCENT_BACKGROUND : componentColors.interactive.background,
+const rowSurface = (isSelected: boolean, corners: ReturnType<typeof stackRadiusProps>) =>
+  flattenStateStyles({
+    // The rest corners ride the same fold: a state-only value would replace
+    // the row's own corner props and drop their rest radius.
     ...corners,
-  },
-  pressStyle: {
-    backgroundColor: isSelected ? ACCENT_BACKGROUND : componentColors.interactive.hover,
-    ...corners,
-  },
-});
+    backgroundColor: isSelected ? ACCENT_BACKGROUND : 'transparent',
+    hoverStyle: {
+      backgroundColor: isSelected ? ACCENT_BACKGROUND : componentColors.interactive.background,
+      ...corners,
+    },
+    pressStyle: {
+      backgroundColor: isSelected ? ACCENT_BACKGROUND : componentColors.interactive.hover,
+      ...corners,
+    },
+  });
 
 /** Inset ring on the keyboard-focused filled row, drawn in the on-accent ink; every other row has none. */
 const rowFocusProps = (focused: boolean, onAccent: string | undefined) => {

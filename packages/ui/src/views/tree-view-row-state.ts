@@ -5,7 +5,7 @@ import { componentColors } from '../component-colors';
 import type { TreeDropIndicator } from './tree-view-dnd';
 import type { TreeDragUi, TreeMotion, TreeNode, TreeSettle } from './tree-view-types';
 
-const ACCENT_BACKGROUND = '$accentBackground';
+const ACCENT_BACKGROUND = 'accentBackground';
 
 /** Entering rows rise this many px into their slot (subtle, from the parent). */
 const ENTER_RISE_PX = -4;

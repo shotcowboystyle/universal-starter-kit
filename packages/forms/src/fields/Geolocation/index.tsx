@@ -19,6 +19,7 @@ import { Field, FieldLayout } from '../../FieldLayout';
 import { FloatingPanel, useViewportGtSm } from '../../FloatingPanel';
 import { Input as InputParts } from '../../InputParts';
 import { formCommonColors, formInputColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
 import { pressSlopProps } from '../../shared/press-slop-props';
 import { t } from '../../shared/t';
 import { useIsInTableCell } from '../../shared/table-cell-context';
@@ -186,9 +187,9 @@ interface CoordFieldProps {
 const CoordField = (props: CoordFieldProps) => {
   const { caption, value, placeholder, ariaLabel, onChangeText, onBlur, knobProps, required, hasError } = props;
   return (
-    <YStack gap="$1">
+    <YStack gap="1">
       <Text
-        fontSize="$1"
+        fontSize="1"
         {...knobProps.body}
         color={formCommonColors.muted}>
         {caption}
@@ -236,7 +237,7 @@ const CoordinatesPanel = (props: {
   return (
     <YStack
       testID="geolocation-coords-panel"
-      gap="$3"
+      gap="3"
       minWidth={260}
       {...knobProps.panelPadding}>
       <CoordField
@@ -330,53 +331,54 @@ const ResultRow = ({
   const hasDescription = description !== undefined && description !== '';
   return (
     <YStack
-      testID={testID}
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui YStack is the cross-platform primitive (no native <option> on RN); role supplies the accessibility semantics
-      role="option"
-      aria-selected={false}
-      aria-disabled={disabled ? true : undefined}
-      {...(isWeb
-        ? {
-            tabIndex: disabled ? -1 : 0,
-            onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
-              if (disabled) {
-                return;
-              }
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                onPress();
-              } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                event.preventDefault();
-                const rows = [
-                  ...(event.currentTarget.parentElement?.querySelectorAll<HTMLElement>(
-                    "[role='option']:not([aria-disabled='true'])",
-                  ) ?? []),
-                ];
-                const index = rows.indexOf(event.currentTarget);
-                rows[(index + (event.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length]?.focus();
-              }
-            },
-          }
-        : {})}
-      minHeight={hasDescription ? 62 : 44}
-      justifyContent="center"
-      paddingHorizontal="$3"
-      paddingVertical={hasDescription ? '$2' : 0}
-      cursor={disabled ? 'not-allowed' : 'pointer'}
-      hoverStyle={disabled ? undefined : { backgroundColor: '$color3' }}
-      pressStyle={disabled ? undefined : { backgroundColor: '$color3' }}
-      onPress={disabled ? undefined : onPress}
-      opacity={disabled ? 0.5 : 1}>
+      {...flattenStateStyles({
+        testID,
+        role: 'option',
+        'aria-selected': false,
+        'aria-disabled': disabled ? true : undefined,
+        ...(isWeb
+          ? {
+              tabIndex: disabled ? -1 : 0,
+              onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+                if (disabled) {
+                  return;
+                }
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  onPress();
+                } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                  event.preventDefault();
+                  const rows = [
+                    ...(event.currentTarget.parentElement?.querySelectorAll<HTMLElement>(
+                      "[role='option']:not([aria-disabled='true'])",
+                    ) ?? []),
+                  ];
+                  const index = rows.indexOf(event.currentTarget);
+                  rows[(index + (event.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length]?.focus();
+                }
+              },
+            }
+          : undefined),
+        minHeight: hasDescription ? 62 : 44,
+        justifyContent: 'center',
+        paddingHorizontal: '3',
+        paddingVertical: hasDescription ? '2' : 0,
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        hoverStyle: disabled ? undefined : { backgroundColor: 'color3' },
+        pressStyle: disabled ? undefined : { backgroundColor: 'color3' },
+        opacity: disabled ? 0.5 : 1,
+        onPress: disabled ? undefined : onPress,
+      })}>
       <Text
-        fontSize="$4"
-        lineHeight={25}
-        color="$color12">
+        fontSize="4"
+        lineHeight="25px"
+        color="color12">
         {label}
       </Text>
       {hasDescription ? (
         <Text
-          fontSize="$3"
-          lineHeight={24}
+          fontSize="3"
+          lineHeight="24px"
           color={formCommonColors.muted}>
           {description}
         </Text>
@@ -390,12 +392,12 @@ const StatusRow = ({ children, testID }: { children: ReactNode; testID?: string 
     testID={testID}
     minHeight={44}
     alignItems="center"
-    paddingHorizontal="$3"
+    paddingHorizontal="3"
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui XStack is the cross-platform primitive (no native <output> on RN); role supplies the accessibility semantics
     role="status">
     <Text
-      fontSize="$4"
-      lineHeight={25}
+      fontSize="4"
+      lineHeight="25px"
       color={formCommonColors.muted}>
       {children}
     </Text>
@@ -538,9 +540,9 @@ const CoordLine = ({
 }) => {
   const coordText = (
     <Text
-      fontFamily="$mono"
+      fontFamily="mono"
       fontSize={12}
-      lineHeight={22}
+      lineHeight="22px"
       color={formCommonColors.muted}>
       {hasValue ? formatCoordPair(mapLat, mapLng) : t('Enter coordinates')}
     </Text>
@@ -552,7 +554,7 @@ const CoordLine = ({
         testID="geolocation-coordline"
         alignItems="center"
         minHeight={COORD_LINE_HEIGHT}
-        paddingHorizontal="$2"
+        paddingHorizontal="2"
         hitSlop={pressTargetHitSlop(COORD_LINE_HEIGHT)}>
         {coordText}
       </XStack>
@@ -569,27 +571,29 @@ const CoordLine = ({
       contentPadding="none"
       trigger={
         <XStack
-          testID="geolocation-coordline"
-          alignItems="center"
-          minHeight={COORD_LINE_HEIGHT}
-          paddingHorizontal="$2"
-          cursor="pointer"
-          {...pressSlopProps(COORD_LINE_HEIGHT, true)}
-          hoverStyle={{ backgroundColor: '$color3' }}
-          focusVisibleStyle={overlayFocusRing}
-          {...(isWeb
-            ? {
-                tabIndex: 0,
-                role: 'button',
-                'aria-label': t('Edit coordinates'),
-                onKeyDown: (event: KeyboardEvent) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    onOpenChange(true);
-                  }
-                },
-              }
-            : {})}>
+          {...flattenStateStyles({
+            testID: 'geolocation-coordline',
+            alignItems: 'center',
+            minHeight: COORD_LINE_HEIGHT,
+            paddingHorizontal: '2',
+            cursor: 'pointer',
+            ...pressSlopProps(COORD_LINE_HEIGHT, true),
+            backgroundColor: 'hover:color3',
+            focusVisibleStyle: overlayFocusRing,
+            ...(isWeb
+              ? {
+                  tabIndex: 0,
+                  role: 'button',
+                  'aria-label': t('Edit coordinates'),
+                  onKeyDown: (event: KeyboardEvent) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      onOpenChange(true);
+                    }
+                  },
+                }
+              : undefined),
+          })}>
           {coordText}
         </XStack>
       }>
@@ -638,27 +642,28 @@ const MapFrame = (props: {
   } = props;
   return (
     <YStack
-      testID="geolocation-map"
-      id={id}
-      {...knobProps.borderRadius}
-      {...knobProps.inputSurface}
-      borderRadius={clampRadiusForLargeComponent(knobProps.borderRadius.borderRadius)}
-      borderColor={hasError ? formCommonColors.error : formInputColors.border.base}
-      overflow="hidden"
-      height={mapHeight}
-      position="relative"
-      outlineWidth={0}
-      focusStyle={{ outlineWidth: 0 }}
-      focusVisibleStyle={interactive ? overlayFocusRing : { outlineWidth: 0 }}
-      {...(interactive && isWeb
-        ? {
-            tabIndex: 0,
-            role: 'application',
-            'aria-label': t('Location map'),
-            'aria-valuetext': hasValue ? formatCoordPair(mapLat, mapLng) : noLocationLabel(),
-            onKeyDown,
-          }
-        : {})}>
+      {...flattenStateStyles({
+        testID: 'geolocation-map',
+        id,
+        ...knobProps.borderRadius,
+        ...knobProps.inputSurface,
+        borderRadius: clampRadiusForLargeComponent(knobProps.borderRadius.borderRadius),
+        borderColor: hasError ? formCommonColors.error : formInputColors.border.base,
+        overflow: 'hidden',
+        height: mapHeight,
+        position: 'relative',
+        outlineWidth: '0px focus:0px',
+        focusVisibleStyle: interactive ? overlayFocusRing : { outlineWidth: 0 },
+        ...(interactive && isWeb
+          ? {
+              tabIndex: 0,
+              role: 'application',
+              'aria-label': t('Location map'),
+              'aria-valuetext': hasValue ? formatCoordPair(mapLat, mapLng) : noLocationLabel(),
+              onKeyDown,
+            }
+          : undefined),
+      })}>
       {customMap ?? (
         <GeolocationMap
           lat={mapLat}
@@ -711,8 +716,8 @@ const LocateErrorPanel = ({
     {...knobProps.borderRadius}
     {...knobProps.inputSurface}
     borderColor={formInputColors.border.base}
-    padding="$3"
-    gap="$2"
+    padding="3"
+    gap="2"
     alignItems="center">
     <Text
       {...knobProps.body}
@@ -720,15 +725,15 @@ const LocateErrorPanel = ({
       textAlign="center">
       {message}
     </Text>
-    <XStack gap="$2">
+    <XStack gap="2">
       <Button
-        size="$2"
+        size="2"
         onPress={onRetry}
         aria-label={t('Retry location')}>
         {t('Retry')}
       </Button>
       <Button
-        size="$2"
+        size="2"
         onPress={onClose}
         aria-label={t('Close location')}>
         {t('Close')}
@@ -756,7 +761,7 @@ const MapFooter = (props: {
       testID="geolocation-map-footer"
       alignItems="center"
       flexWrap="wrap"
-      gap="$2">
+      gap="2">
       <YStack
         flexGrow={1}
         flexShrink={1}
@@ -766,7 +771,7 @@ const MapFooter = (props: {
       </YStack>
       {showLocate ? (
         <Button
-          size="$2"
+          size="2"
           disabled={disabled || locating}
           onPress={onUseMyLocation}
           icon={locating ? <Spinner size="small" /> : locationIcon}
@@ -779,7 +784,7 @@ const MapFooter = (props: {
       ) : null}
       {onExpand ? (
         <Button
-          size="$2"
+          size="2"
           disabled={disabled}
           onPress={onExpand}
           icon={expandIcon}
@@ -889,7 +894,7 @@ const GeoMapSurface = (props: {
     : null;
 
   return (
-    <YStack gap="$2">
+    <YStack gap="2">
       <MapFrame
         id={id}
         knobProps={knobProps}
@@ -1024,7 +1029,7 @@ const CellFace = ({
           }
         : {})}
       alignItems="center"
-      gap="$2"
+      gap="2"
       minHeight={44}
       minWidth={0}
       flex={1}>
@@ -1033,9 +1038,9 @@ const CellFace = ({
         color={glyphColor}
       />
       <Text
-        fontSize="$3"
-        lineHeight={24}
-        color="$color12"
+        fontSize="3"
+        lineHeight="24px"
+        color="color12"
         numberOfLines={1}
         flex={1}
         minWidth={0}>
@@ -1293,7 +1298,7 @@ const GeoResultsPanel = (props: { view: GeoView; handlers: GeoHandlers }) => {
       left={0}
       right={0}
       zIndex={zIndex.dropdown}
-      backgroundColor="$color1"
+      backgroundColor="color1"
       borderWidth={1}
       borderColor={formInputColors.border.base}
       borderRadius={view.knobProps.borderRadius.borderRadius}
@@ -1366,20 +1371,20 @@ const GeoMapForView = ({ view, handlers, resolvedError, readOnly }: GeoMapProps)
 };
 
 const GeoReadOnlyBody = (props: GeoMapProps & { displayAddress: string | null }) => (
-  <YStack gap="$2">
+  <YStack gap="2">
     <XStack
       testID="geolocation-readonly-address"
       alignItems="center"
-      gap="$2"
+      gap="2"
       minHeight={25}>
       <MapPinIcon
         size={14}
         color={props.view.glyphColor}
       />
       <Text
-        fontSize="$4"
-        lineHeight={25}
-        color="$color12">
+        fontSize="4"
+        lineHeight="25px"
+        color="color12">
         {props.displayAddress ?? noLocationLabel()}
       </Text>
     </XStack>
@@ -1391,7 +1396,7 @@ const GeoEditableBody = (props: GeoMapProps) => {
   const { view, handlers } = props;
   const { bindSearchRoot } = view.controller.box;
   return (
-    <YStack gap="$2">
+    <YStack gap="2">
       <YStack
         ref={bindSearchRoot}
         position="relative"
@@ -1482,7 +1487,7 @@ const GeoSkeleton = ({ view }: { view: GeoView }) => (
     label={view.props.label}
     size={view.props.size}
     knobProps={view.knobProps}>
-    <YStack gap="$2">
+    <YStack gap="2">
       <Skeleton
         variant="rounded"
         width="100%"

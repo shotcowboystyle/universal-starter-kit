@@ -195,7 +195,7 @@ describe('Svg Component', () => {
   it('defaults color to the scheme token, not a hardcoded fill', () => {
     const src = readFileSync(path.join(import.meta.dirname, 'index.ts'), 'utf-8');
     const stories = readFileSync(path.join(import.meta.dirname, 'Svg.stories.tsx'), 'utf-8');
-    expect(src).toMatch(/color: ['"]\$color['"]/u);
+    expect(src).toMatch(/color: ['"]color['"]/u);
     expect(src).not.toMatch(/#[0-9A-Fa-f]{3,8}/u);
     expect(stories).not.toMatch(/#[0-9A-Fa-f]{3,8}/u);
     expect(stories).toContain('currentColor');

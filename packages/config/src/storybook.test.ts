@@ -27,23 +27,22 @@ describe(createStorybookViteConfig, () => {
     // Mounting a component from it then throws "Can't find Tamagui
     // configuration" and the story renders an empty #storybook-root —
     // measured against ColorPicker, Checkboxes and Calendar, where
-    // @tamagui/lucide-icons-2 was served at a different ?v= hash from the
+    // @tamagui/lucide-icons-2 (pre-v3) was served at a different ?v= hash from the
     // shared tamagui chunk.
     for (const dep of [
       '@tamagui/animations-css',
       '@tamagui/react-native-svg',
       '@tamagui/colors',
-      '@tamagui/config',
       '@tamagui/config/v5',
       '@tamagui/constants',
       '@tamagui/font-inter',
       '@tamagui/get-font-sized',
       '@tamagui/get-token',
+      '@tamagui/helpers-icon',
       '@tamagui/linear-gradient',
-      '@tamagui/lucide-icons-2',
       '@tamagui/roving-focus',
       '@tamagui/shorthands',
-      '@tamagui/theme-builder',
+      '@tamagui/config-v5',
       '@tamagui/themes',
       '@tamagui/toast',
     ]) {

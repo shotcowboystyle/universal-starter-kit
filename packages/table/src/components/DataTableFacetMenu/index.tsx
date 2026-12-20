@@ -162,9 +162,9 @@ const renderFacetOptionRows = ({ options, loading, activeSet, onPress, emptyLabe
       <Text
         {...emptyLabelProps}
         fontWeight="400"
-        color="$color10"
-        paddingHorizontal="$3"
-        paddingVertical="$2">
+        color="color10"
+        paddingHorizontal="3"
+        paddingVertical="2">
         {t('No options')}
       </Text>
     )}
@@ -232,7 +232,7 @@ const DataTableFacetMenuComponent = ({
           <XStack
             alignItems="center"
             justifyContent="center"
-            paddingVertical="$2"
+            paddingVertical="2"
             aria-live="polite"
             data-facet-loading="true">
             <Spinner size="small" />

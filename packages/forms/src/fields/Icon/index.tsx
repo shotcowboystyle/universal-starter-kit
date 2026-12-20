@@ -4,13 +4,14 @@ import type { DeepKeys, DeepValue } from '@tanstack/form-core';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ComponentProps, ComponentRef, RefObject } from 'react';
 import { Pressable as RNPressable } from 'react-native';
-import { Text, View, XStack, YStack, isWeb, useProps } from 'tamagui';
+import { Text, View, XStack, YStack, isWeb } from 'tamagui';
 
 import { Field, FieldLayout } from '../../FieldLayout';
 import type { FormFieldProps } from '../../FieldLayout';
 import { FloatingPanel, useViewportGtSm } from '../../FloatingPanel';
 import { Input as InputParts } from '../../InputParts';
 import { formCommonColors, formSelectedColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
 import { t } from '../../shared/t';
 import { useIsInTableCell } from '../../shared/table-cell-context';
 import { useStandaloneValue } from '../../shared/use-standalone-value';
@@ -94,7 +95,7 @@ const EmptyGlyphWell = () => (
     height={16}
     borderWidth={1}
     borderStyle="dashed"
-    borderColor="$borderColor"
+    borderColor="border-color"
     borderRadius={3}
   />
 );
@@ -130,15 +131,17 @@ const TrailingAdornment = ({
 }) =>
   showClear && isWeb ? (
     <InputParts.Button
-      data-floating-panel-action="true"
-      tabIndex={0}
-      aria-label={t(CLEAR_ICON_LABEL)}
-      disabled={disabled}
-      focusVisibleStyle={adornmentRing}
-      onPress={(e) => {
-        e.stopPropagation();
-        handleClear();
-      }}>
+      {...flattenStateStyles({
+        'data-floating-panel-action': 'true',
+        tabIndex: 0,
+        'aria-label': t(CLEAR_ICON_LABEL),
+        disabled,
+        focusVisibleStyle: adornmentRing,
+        onPress: (e: { stopPropagation: () => void }) => {
+          e.stopPropagation();
+          handleClear();
+        },
+      })}>
       <InputParts.Icon>
         <DrawnIcon
           name="x"
@@ -228,7 +231,7 @@ const IconTrigger = (props: IconTriggerProps) => {
               id={id}
               value={displayValue}
               placeholder={placeholder}
-              fontFamily="$mono"
+              fontFamily="mono"
               readOnly={!open}
               disabled={disabled}
               aria-expanded={open}
@@ -276,10 +279,10 @@ const IconOption = ({ name, selected, markFill, onMark, onPick }: IconOptionProp
     <View
       key={name}
       {...(isWeb ? { role: 'option', 'aria-selected': selected } : { pointerEvents: 'none' as const })}
-      testID={`icon-option-${name}`}
       width={64}
-      padding="$1"
+      padding="1"
       cursor="pointer"
+      testID={`icon-option-${name}`}
       onPress={
         isWeb
           ? () => {
@@ -288,15 +291,15 @@ const IconOption = ({ name, selected, markFill, onMark, onPick }: IconOptionProp
           : undefined
       }>
       <YStack
-        height={60}
-        alignItems="center"
-        justifyContent="center"
-        gap="$1"
-        borderRadius="$3"
-        // The selected mark is the active
-        // accent, never a neutral ramp step.
-        backgroundColor={selected ? markFill : 'transparent'}
-        hoverStyle={selected ? undefined : { backgroundColor: '$color3' }}>
+        {...flattenStateStyles({
+          height: 60,
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '1',
+          borderRadius: '3',
+          backgroundColor: selected ? markFill : 'transparent',
+          hoverStyle: selected ? undefined : { backgroundColor: 'color3' },
+        })}>
         {/* Outside InputParts.Icon, so the color is passed here. */}
         <DrawnIcon
           name={name}
@@ -304,10 +307,8 @@ const IconOption = ({ name, selected, markFill, onMark, onPick }: IconOptionProp
           color={cellInk}
         />
         <Text
-          fontFamily="$mono"
+          fontFamily="mono"
           fontSize={11}
-          // $color10 measures 3.95-4.36:1, under the 4.5:1 AA floor
-          // colorRamps.ts records; step 11 is the lowest that passes.
           color={cellInk}
           numberOfLines={1}>
           {name}
@@ -351,9 +352,9 @@ const IconPanel = ({ id, matches, query, value, markFill, onMark, onPick }: Icon
       <Text
         testID="icon-no-results"
         color={formCommonColors.muted}
-        fontSize="$3"
+        fontSize="3"
         textAlign="center"
-        padding="$4">
+        padding="4">
         {t('No icon matches "{{query}}"', { query })}
       </Text>
     ) : (
@@ -466,9 +467,8 @@ const IconSheetSearch = ({
         testID="icon-sheet-search"
         value={query}
         placeholder={t(SEARCH_ICONS_LABEL)}
-        accessibilityLabel={t(SEARCH_ICONS_LABEL)}
         aria-label={t(SEARCH_ICONS_LABEL)}
-        fontFamily="$mono"
+        fontFamily="mono"
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="search"
@@ -672,7 +672,7 @@ export const Icon = <
     id: idProp,
     icons,
     options,
-  } = useProps(props);
+  } = props;
 
   const catalog = useMemo(() => resolveIconCatalog(icons ?? parseIconOptions(options)), [icons, options]);
 

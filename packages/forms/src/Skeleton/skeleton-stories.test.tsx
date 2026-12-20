@@ -4,13 +4,15 @@ import { renderWithProviders } from '@repo/test-utils';
  * theme hooks stay REAL: text-bone height comes from the size recipe and the
  * pulse gates on knobProps.transition, so a stub would measure neither.
  *
- * Geometry is read off the CLASS, not `style`. Tamagui compiles width, height
- * and radius into atomic classes (`_w-240px`, `_w-7037` for 70%), and only the
- * pulse stays an inline style — so `el.style.width` is empty on every bone.
+ * Geometry is read off the stylesheet, not `style`. Tamagui compiles width,
+ * height and radius into atomic classes (hashed in v3), and only the pulse
+ * stays an inline style — so `el.style.width` is empty on every bone.
  */
 import { cleanup } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
+
+import { paintedDecl } from '../shared/painted-css.test-helper';
 
 import meta, { Basic, Variants, TextLines, Circles, LoadingRow, MotionOff, RadiusKnob } from './Skeleton.stories';
 
@@ -27,12 +29,13 @@ const mount = (story: StoryLike) => {
   return renderWithProviders(story.render({ ...meta.args }));
 };
 
-/** Every bone is a SkeletonFrame, which Tamagui names `is_Skeleton`. */
-const bones = (container: HTMLElement): HTMLElement[] => [...container.querySelectorAll<HTMLElement>('.is_Skeleton')];
+/** Every bone is a SkeletonFrame, which v3 Tamagui marks with its `name="Skeleton"`. */
+const bones = (container: HTMLElement): HTMLElement[] => [
+  ...container.querySelectorAll<HTMLElement>('[name="Skeleton"]'),
+];
 
-const classesOf = (el: HTMLElement) => (el.getAttribute('class') ?? '').split(' ');
-const widthClass = (el: HTMLElement) => classesOf(el).find((c) => c.startsWith('_w-'));
-const heightClass = (el: HTMLElement) => classesOf(el).find((c) => c.startsWith('_h-'));
+const widthOf = (el: HTMLElement) => paintedDecl(el, 'width');
+const heightOf = (el: HTMLElement) => paintedDecl(el, 'height');
 
 const stories = { Basic, Variants, TextLines, Circles, LoadingRow, MotionOff, RadiusKnob } as const;
 
@@ -50,7 +53,7 @@ describe('Forms/Skeleton stories', () => {
   it('Basic paints one bone at the meta width', () => {
     const painted = bones(mount(Basic as StoryLike).container);
     expect(painted).toHaveLength(1);
-    expect(widthClass(painted[0])).toBe('_w-240px');
+    expect(widthOf(painted[0])).toBe('240px');
   });
 
   it('Variants shows all four, and the circular one is 1:1', () => {
@@ -58,33 +61,33 @@ describe('Forms/Skeleton stories', () => {
     for (const name of ['text', 'rounded', 'rectangular', 'circular']) {
       expect(getByText(name)).toBeTruthy();
     }
-    const square = bones(container).find((el) => widthClass(el) === '_w-48px' && heightClass(el) === '_h-48px');
+    const square = bones(container).find((el) => widthOf(el) === '48px' && heightOf(el) === '48px');
     expect(square).toBeTruthy();
   });
 
   it('TextLines shortens the last line so a block reads as prose', () => {
     const { container, getByText } = mount(TextLines as StoryLike);
     expect(getByText('three lines, last at 70%')).toBeTruthy();
-    const widths = bones(container).map(widthClass);
+    const widths = bones(container).map(widthOf);
     // 70% and 40% are the two lastLineWidth values; 100% is every other line.
-    expect(widths).toContain('_w-7037');
-    expect(widths).toContain('_w-4037');
-    expect(widths).toContain('_w-10037');
+    expect(widths).toContain('70%');
+    expect(widths).toContain('40%');
+    expect(widths).toContain('100%');
   });
 
   it('Circles renders three, two of them at explicit sizes', () => {
     const painted = bones(mount(Circles as StoryLike).container);
     expect(painted).toHaveLength(3);
-    const widths = painted.map(widthClass);
-    expect(widths).toContain('_w-32px');
-    expect(widths).toContain('_w-64px');
+    const widths = painted.map(widthOf);
+    expect(widths).toContain('32px');
+    expect(widths).toContain('64px');
   });
 
   it('LoadingRow composes an avatar plus a name and two body lines', () => {
     const painted = bones(mount(LoadingRow as StoryLike).container);
     // 1 circle + 1 name bone + 2 body bones.
     expect(painted).toHaveLength(4);
-    expect(painted.map(widthClass)).toContain('_w-40px');
+    expect(painted.map(widthOf)).toContain('40px');
   });
 
   /** The pulse is on with the knob and gone without it. */

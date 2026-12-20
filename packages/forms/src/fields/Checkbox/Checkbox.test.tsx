@@ -7,7 +7,7 @@ import {
   Preset,
   wasKeyboardFocus,
 } from '@repo/theme';
-import { configWithoutAnimations } from '@tamagui/config';
+import { defaultConfig as configWithoutAnimations } from '@tamagui/config/v5';
 import { animationsCSS } from '@tamagui/config/v5-css';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { TamaguiProvider, createTamagui } from 'tamagui';
@@ -15,6 +15,7 @@ import type { CheckedState } from 'tamagui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Form } from '../../Form';
+import { paintedDecl } from '../../shared/painted-css.test-helper';
 
 import { Checkbox } from './Checkbox';
 import { CheckboxGroup } from './CheckboxGroup';
@@ -64,7 +65,7 @@ const expectVisibleGlyph = (checkbox: Element) => {
 };
 
 const markedDescendants = (root: Element) =>
-  [...root.querySelectorAll('*')].filter((el) => (el.getAttribute('class') ?? '').includes('_bg-accentBackg'));
+  [...root.querySelectorAll('*')].filter((el) => paintedDecl(el, 'background-color') === 'var(--accentBackground)');
 
 describe(Checkbox, () => {
   afterEach(cleanup);
@@ -583,25 +584,31 @@ describe(CheckboxGroup, () => {
   });
 });
 
-const glyphRadiusClasses = (container: HTMLElement): string[] => {
+const RADIUS_PROPS = ['border-radius', 'border-top-left-radius'];
+
+/** The glyph's painted corner (v3 hashes the class that used to spell it). */
+const glyphRadius = (container: HTMLElement): string | undefined => {
   const box = container.querySelector<HTMLElement>('[data-checkbox-box="true"]');
-  return (box?.getAttribute('class') ?? '').split(' ').filter((c) => c.startsWith('_btlr-'));
+  return box ? paintedDecl(box, RADIUS_PROPS) : undefined;
 };
+
+/** The `$2` radius token (the cap), as the variable it paints. */
+const RADIUS_CAP = 'var(--c-radius-2)';
 
 const RADIUS_STOPS = ['none', 'small', 'medium', 'large', 'full'] as const;
 
 describe(clampCheckboxGlyphRadius, () => {
   it('squares when pointy, even if the token is full', () => {
-    expect(clampCheckboxGlyphRadius('$12', { pointy: true })).toBe(0);
-    expect(clampCheckboxGlyphRadius('$0')).toBe(0);
+    expect(clampCheckboxGlyphRadius('12', { pointy: true })).toBe(0);
+    expect(clampCheckboxGlyphRadius('0')).toBe(0);
   });
 
   it('caps every stop at $2 — never $12, never h/2', () => {
-    expect(clampCheckboxGlyphRadius('$2')).toBe('$2');
-    expect(clampCheckboxGlyphRadius('$4')).toBe('$2');
-    expect(clampCheckboxGlyphRadius('$6')).toBe('$2');
-    expect(clampCheckboxGlyphRadius('$8')).toBe('$2');
-    expect(clampCheckboxGlyphRadius('$12')).toBe('$2');
+    expect(clampCheckboxGlyphRadius('2')).toBe('2');
+    expect(clampCheckboxGlyphRadius('4')).toBe('2');
+    expect(clampCheckboxGlyphRadius('6')).toBe('2');
+    expect(clampCheckboxGlyphRadius('8')).toBe('2');
+    expect(clampCheckboxGlyphRadius('12')).toBe('2');
   });
 
   it('treats 5px on a 20px glyph as square and h/2 as circular', () => {
@@ -623,16 +630,9 @@ describe('Checkbox never circular at any radius stop', () => {
         />
       </Preset>,
     );
-    const classes = glyphRadiusClasses(result.container);
-    expect(
-      classes.some((c) => c.includes('100000') || c.includes('radius-12')),
-      `stop ${stop} must not paint a circle: ${classes.join(' ')}`,
-    ).toBe(false);
-    const matchesStop =
-      stop === 'none'
-        ? classes.some((c) => c.includes('radius-0') || c === '_btlr-0px')
-        : classes.length === 1 && classes[0] === '_btlr-t-radius-2';
-    expect(matchesStop, `stop ${stop} painted ${classes.join(' ')}`).toBe(true);
+    const radius = glyphRadius(result.container);
+    const expected = stop === 'none' ? ['0px', '0', 'var(--c-radius-0)'] : [RADIUS_CAP];
+    expect(expected, `stop ${stop} painted ${radius}`).toContain(radius);
   });
 
   it('compound Checkboxes glyph stays capped at full', () => {
@@ -647,9 +647,7 @@ describe('Checkbox never circular at any radius stop', () => {
         </Checkboxes>
       </Preset>,
     );
-    const classes = glyphRadiusClasses(result.container);
-    expect(classes.some((c) => c.includes('radius-12') || c.includes('100000'))).toBe(false);
-    expect(classes).toStrictEqual(['_btlr-t-radius-2']);
+    expect(glyphRadius(result.container)).toBe(RADIUS_CAP);
   });
 
   it('role=checkbox hit target is not a disc (Tamagui size variant override)', () => {
@@ -662,7 +660,8 @@ describe('Checkbox never circular at any radius stop', () => {
       </Preset>,
     );
     const root = result.getCheckbox();
-    const classes = (root?.getAttribute('class') ?? '').split(' ').filter((c) => c.startsWith('_btlr-'));
-    expect(classes.some((c) => c.includes('100000') || c.includes('radius-12'))).toBe(false);
+    const radius = root ? paintedDecl(root, RADIUS_PROPS) : undefined;
+    expect(radius).not.toBe('var(--c-radius-12)');
+    expect(radius).not.toBe('100000px');
   });
 });

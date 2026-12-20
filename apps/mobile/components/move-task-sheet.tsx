@@ -88,7 +88,7 @@ const MessageState = ({ message, isLoading = false }: { message: string; isLoadi
     {isLoading ? <ActivityIndicator size="large" /> : null}
     <Text
       marginTop={isLoading ? 8 : 0}
-      color="$mutedForeground">
+      color="mutedForeground">
       {message}
     </Text>
   </View>
@@ -119,13 +119,13 @@ const ProjectOption = ({ project, isMoving, disabled, onPress }: ProjectOptionPr
       <View flex={1}>
         <Text
           fontWeight="500"
-          color="$color">
+          color="color">
           {project.title}
         </Text>
         {project.description == null || project.description === '' ? null : (
           <Text
             fontSize={14}
-            color="$mutedForeground"
+            color="mutedForeground"
             numberOfLines={1}>
             {project.description}
           </Text>
@@ -212,12 +212,12 @@ const ModalMoveTaskSheet = ({ visible, ...props }: MoveTaskSheetProps) => {
             alignItems="center"
             justifyContent="space-between"
             borderBottomWidth={1}
-            borderColor="$borderColor"
+            borderColor="border-color"
             padding={16}>
             <Text
               fontSize={18}
               fontWeight="600"
-              color="$color">
+              color="color">
               {translateOr(t, 'kanban.task.moveToTitle', 'Move to Project')}
             </Text>
             <Pressable onPress={onClose}>

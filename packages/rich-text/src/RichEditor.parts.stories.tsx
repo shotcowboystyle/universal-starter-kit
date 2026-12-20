@@ -30,7 +30,7 @@ const meta: Meta<RichEditorCombinedProps> = {
     layout: 'padded',
   },
   argTypes: {
-    size: { control: 'select', options: ['$2', '$3', '$4', '$5'] },
+    size: { control: 'select', options: ['2', '3', '4', '5'] },
     compact: { control: 'boolean' },
     showToolbar: { control: 'boolean' },
     showBubbleToolbar: { control: 'boolean' },
@@ -134,7 +134,7 @@ export const WithError: Story = {
 export const Compact: Story = {
   args: {
     compact: true,
-    size: '$2',
+    size: '2',
     minHeight: 160,
   },
 };

@@ -100,7 +100,7 @@ const { TiptapEditor } = await import('./TiptapEditor');
 
 const withContext = (ui: React.ReactElement, ctxProps?: { size?: any; compact?: boolean; disabled?: boolean }) => (
   <RichEditorContext.Provider
-    size={ctxProps?.size ?? '$true'}
+    size={ctxProps?.size ?? true}
     compact={ctxProps?.compact ?? false}
     disabled={ctxProps?.disabled ?? false}>
     {ui}
@@ -126,7 +126,7 @@ describe('TiptapEditor', () => {
     // Render with compact and disabled context
     const { container } = renderWithProviders(
       withContext(<TiptapEditor />, {
-        size: '$2',
+        size: '2',
         compact: true,
         disabled: false,
       }),

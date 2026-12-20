@@ -10,6 +10,7 @@ import type { StringFieldProps } from '../../BoundFieldLayout';
 import { FieldLayout } from '../../FieldLayout';
 import { Input as InputParts } from '../../InputParts';
 import { formButtonColors, formCommonColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
 import { t } from '../../shared/t';
 import { useIsInTableCell } from '../../shared/table-cell-context';
 import { hasContent, hasErrorValue, useFormField, useResolvedValidators } from '../../shared/utils';
@@ -63,15 +64,17 @@ const ScanToggleButton = ({
   }
   return (
     <InputParts.Button
-      tabIndex={0}
-      disabled={disabled}
-      onPress={onPress}
-      aria-label={isScanning ? t('Stop scanning') : t('Scan barcode')}
-      aria-pressed={isScanning ? true : undefined}
-      aria-expanded={isScanning ? true : undefined}
-      focusVisibleStyle={adornmentRing}
-      backgroundColor={isScanning ? formButtonColors.background.active : 'transparent'}
-      {...(hasIcon ? undefined : { width: 'auto', paddingHorizontal: '$3' })}>
+      {...flattenStateStyles({
+        tabIndex: 0,
+        disabled,
+        onPress,
+        'aria-label': isScanning ? t('Stop scanning') : t('Scan barcode'),
+        'aria-pressed': isScanning ? true : undefined,
+        'aria-expanded': isScanning ? true : undefined,
+        focusVisibleStyle: adornmentRing,
+        backgroundColor: isScanning ? formButtonColors.background.active : 'transparent',
+        ...(hasIcon ? undefined : { width: 'auto', paddingHorizontal: '3' }),
+      })}>
       {content}
     </InputParts.Button>
   );
@@ -79,11 +82,13 @@ const ScanToggleButton = ({
 
 const ClearButton = ({ disabled, onPress }: { disabled: boolean; onPress: () => void }) => (
   <InputParts.Button
-    tabIndex={0}
-    aria-label={t('Clear barcode')}
-    disabled={disabled}
-    focusVisibleStyle={adornmentRing}
-    onPress={onPress}>
+    {...flattenStateStyles({
+      tabIndex: 0,
+      'aria-label': t('Clear barcode'),
+      disabled,
+      focusVisibleStyle: adornmentRing,
+      onPress,
+    })}>
     <InputParts.Icon>
       <XIcon />
     </InputParts.Icon>
@@ -125,7 +130,7 @@ const BarcodeArea = ({
     autoComplete="off"
     autoCapitalize="none"
     spellCheck={false}
-    fontFamily="$mono"
+    fontFamily="mono"
     onKeyDown={
       readOnly || disabled
         ? undefined
@@ -172,7 +177,7 @@ const ScanErrorText = ({ message, knobProps }: { message: string | null; knobPro
     <Text
       {...knobProps.body}
       color={formCommonColors.error}
-      fontSize="$2">
+      fontSize="2">
       {message}
     </Text>
   );

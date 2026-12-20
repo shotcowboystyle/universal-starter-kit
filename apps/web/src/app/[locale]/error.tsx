@@ -11,13 +11,13 @@ const LocaleError = ({ error, reset }: { error: Error & { digest?: string }; res
       minHeight="100vh"
       alignItems="center"
       justifyContent="center"
-      gap="$4">
+      gap="4">
       <H2>{t('title')}</H2>
-      <Paragraph color="$color10">{error.message}</Paragraph>
+      <Paragraph color="color10">{error.message}</Paragraph>
       {error.digest !== undefined && error.digest !== '' ? (
         <Paragraph
-          size="$2"
-          color="$color10">
+          size="2"
+          color="color10">
           Error ID: {error.digest}
         </Paragraph>
       ) : null}

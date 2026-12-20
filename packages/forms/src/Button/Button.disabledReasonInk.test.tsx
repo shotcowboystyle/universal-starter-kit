@@ -7,8 +7,8 @@
  * painted 1.17:1 on the white page (Screens/Todos, light).
  *
  * jsdom does not cascade Tamagui CSS, so ink is resolved the way the browser
- * resolves it: the token on the text node's `_col-*` class, looked up in the
- * theme scope that encloses that node. Moving the reason back inside the
+ * resolves it: the `var(--token)` the text node's own rules paint, looked up
+ * in the theme scope that encloses that node. Moving the reason back inside the
  * intent scope changes the looked-up ramp and fails the contrast arm.
  */
 
@@ -24,6 +24,8 @@ import {
 import { render, cleanup, screen } from '@testing-library/react';
 import { TamaguiProvider, YStack } from 'tamagui';
 import { afterEach, describe, expect, it } from 'vitest';
+
+import { paintedDecl } from '../shared/painted-css.test-helper';
 
 import { Button } from './index';
 import type { ButtonProps } from './index';
@@ -54,7 +56,7 @@ const houseRender = (ui: React.ReactElement, scheme: 'light' | 'dark') =>
       config={houseConfig.tamagui}
       defaultTheme={scheme}
       disableInjectCSS>
-      <YStack backgroundColor="$background">{ui}</YStack>
+      <YStack backgroundColor="background">{ui}</YStack>
     </TamaguiProvider>,
   );
 
@@ -84,8 +86,9 @@ interface ResolvedInk {
 }
 
 const resolvedInk = (node: HTMLElement, scheme: string): ResolvedInk => {
-  const token = /(?:^|\s)_col-(?<token>\w+)(?:\s|$)/u.exec(node.className)?.groups?.token;
-  expect(token, `reason carries a color token class: ${node.className}`).toBeTruthy();
+  const painted = paintedDecl(node, 'color');
+  const token = /^var\(--(?<token>\w+)\)$/u.exec(painted ?? '')?.groups?.token;
+  expect(token, `reason paints a color token: ${painted}`).toBeTruthy();
   const key = scopeThemeKey(node, scheme);
   const ink = houseThemes[key]?.[token!];
   expect(ink, `${key}.${token} resolves in the house themes`).toBeTruthy();

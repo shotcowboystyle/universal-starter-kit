@@ -111,15 +111,15 @@ Empty.parameters = {
 
 export const AllStates = () => (
   <YStack
-    gap="$6"
+    gap="6"
     width="100%"
     maxWidth={480}>
-    <YStack gap="$2">
+    <YStack gap="2">
       <Text fontWeight="600">With Tags</Text>
       <TagsPlayground />
     </YStack>
 
-    <YStack gap="$2">
+    <YStack gap="2">
       <Text fontWeight="600">Empty</Text>
       <TagsPlayground
         initialTags={[]}
@@ -127,7 +127,7 @@ export const AllStates = () => (
       />
     </YStack>
 
-    <YStack gap="$2">
+    <YStack gap="2">
       <Text fontWeight="600">Read Only</Text>
       <Tags
         tags={sampleTags.slice(0, 2)}
@@ -136,7 +136,7 @@ export const AllStates = () => (
       />
     </YStack>
 
-    <YStack gap="$2">
+    <YStack gap="2">
       <Text fontWeight="600">Disabled</Text>
       <Tags
         tags={sampleTags.slice(0, 1)}
@@ -144,7 +144,7 @@ export const AllStates = () => (
       />
     </YStack>
 
-    <YStack gap="$2">
+    <YStack gap="2">
       <Text fontWeight="600">Compact</Text>
       <TagsPlayground compact />
     </YStack>

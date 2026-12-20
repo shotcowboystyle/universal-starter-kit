@@ -32,17 +32,17 @@ export const Default: Story = {
   args: { targetId: 'story-main-content', children: 'Skip to content' },
   render: (args) => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={720}>
       <SkipLink {...args} />
       <SizableText
-        color="$color11"
-        fontSize="$3">
+        color="color11"
+        fontSize="3">
         Click the canvas, then press Tab: the skip link appears top-left. Enter jumps focus past the chrome below into
         the main region.
       </SizableText>
       <XStack
-        gap="$2"
+        gap="2"
         alignItems="center"
         flexWrap="wrap">
         <Button compact>File</Button>
@@ -51,9 +51,9 @@ export const Default: Story = {
         <Button compact>Workspace</Button>
         <Button compact>Help</Button>
       </XStack>
-      <XStack gap="$4">
+      <XStack gap="4">
         <YStack
-          gap="$2"
+          gap="2"
           width={160}>
           <Button
             compact
@@ -77,10 +77,10 @@ export const Default: Story = {
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View does not render <main>; role carries the landmark
           role="main"
           aria-label="Main content">
-          <YStack gap="$3">
+          <YStack gap="3">
             <SizableText
               fontWeight="600"
-              fontSize="$5">
+              fontSize="5">
               New Contact
             </SizableText>
             <Input
@@ -104,16 +104,16 @@ export const Default: Story = {
 export const CustomLabel: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={720}>
       <SkipLink targetId="story-form-region">Skip to form</SkipLink>
       <SizableText
-        color="$color11"
-        fontSize="$3">
+        color="color11"
+        fontSize="3">
         The label is any text; Tab once to reveal it.
       </SizableText>
       <View id="story-form-region">
-        <YStack gap="$3">
+        <YStack gap="3">
           <Input
             label="Search"
             placeholder="Type to filter…"

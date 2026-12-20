@@ -256,7 +256,7 @@ export const CodeBlockWithPreview = CodeBlockLowlight.extend({
 
       const sync = (immediate = false) => {
         applyLanguageClass();
-        if (timer) {
+        if (timer !== null) {
           clearTimeout(timer);
         }
         const kind = getPreviewKind(languageOf(currentNode.attrs));
@@ -309,7 +309,7 @@ export const CodeBlockWithPreview = CodeBlockLowlight.extend({
         },
         destroy: () => {
           destroyed = true;
-          if (timer) {
+          if (timer !== null) {
             clearTimeout(timer);
           }
           editor.storage.previewChrome?.listeners.delete(themeListener);

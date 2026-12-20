@@ -67,7 +67,7 @@ const MainExample = () => {
     <Form
       form={form}
       maxWidth={720}>
-      <YStack gap="$4">
+      <YStack gap="4">
         <TimeRangeScrubber
           label="Session review window"
           name="window"
@@ -97,8 +97,8 @@ export const Dark: Story = {
   render: () => (
     <Preset theme="dark">
       <YStack
-        backgroundColor="$background"
-        padding="$4">
+        backgroundColor="background"
+        padding="4">
         <TimeRangeScrubber
           label="Session review window"
           now={NOW}
@@ -137,7 +137,7 @@ const OverflowMenuExample = () => {
   const [value, setValue] = useState<DateRange | null>(null);
   return (
     <YStack
-      gap="$3"
+      gap="3"
       maxWidth={420}>
       <TimeRangeScrubber
         label="Narrow chip row"
@@ -148,7 +148,7 @@ const OverflowMenuExample = () => {
         maxVisibleQuickRanges={2}
       />
       <Text
-        fontFamily="$mono"
+        fontFamily="mono"
         fontSize={12}>
         {value?.start?.toISOString() ?? '—'} → {value?.end?.toISOString() ?? '—'}
       </Text>

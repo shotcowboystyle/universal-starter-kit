@@ -1,10 +1,11 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { Preset } from '@repo/theme';
 import type { Knobs } from '@repo/theme';
 // Regression test for SB-M-301: the borderRadius knob must reach Timeline
 // entry rows (previously only the comment composer and empty state responded).
 // jsdom's getComputedStyle cannot cascade Tamagui's class-based CSS, so this
-// asserts on the atomic border-radius classes (_btlr-*) the knob emits.
+// reads the top-left radius the row's own atomic rules paint.
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -25,9 +26,9 @@ const entryRowRadiusClass = (): string | undefined => {
   const author = screen.getByText('Alice');
   let el: HTMLElement | null = author.parentElement;
   for (let i = 0; i < 12 && el; i += 1) {
-    const radiusClass = el.className.split(' ').find((c) => c.startsWith('_btlr-'));
-    if (radiusClass !== undefined) {
-      return radiusClass;
+    const radius = paintedDecl(el, 'border-top-left-radius');
+    if (radius !== undefined) {
+      return radius;
     }
     el = el.parentElement;
   }
@@ -102,17 +103,17 @@ describe('Timeline comment card is CONTAINER-CAP on its own padding', () => {
   afterEach(cleanup);
 
   it('takes the token while it fits the $3 padding', () => {
-    expect(cardRadius('none')).toBe('_btlr-0px');
-    expect(cardRadius('medium')).toBe('_btlr-9px');
+    expect(cardRadius('none')).toBe('0px');
+    expect(cardRadius('medium')).toBe('9px');
   });
 
   it('caps large and full at the 13px padding', () => {
-    expect(cardRadius('large')).toBe('_btlr-13px');
-    expect(cardRadius('full')).toBe('_btlr-13px');
+    expect(cardRadius('large')).toBe('13px');
+    expect(cardRadius('full')).toBe('13px');
   });
 
   it('caps at the compact $2 padding when compact', () => {
-    expect(cardRadius('medium', true)).toBe('_btlr-7px');
+    expect(cardRadius('medium', true)).toBe('7px');
   });
 
   it('declares an OwnInset cap for the constraint audit', () => {

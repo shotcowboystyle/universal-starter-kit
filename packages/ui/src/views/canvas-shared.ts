@@ -1,8 +1,9 @@
 import { MIN_PRESS_TARGET } from '@repo/theme';
 import { useCallback, useRef } from 'react';
-import type { ScrollView as RNScrollView, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
+import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
+import type { ScrollViewRef } from 'tamagui';
 
-type DensityKey = '$3' | '$5' | 'default';
+type DensityKey = '3' | '5' | 'default';
 
 interface DensityStep {
   height: number;
@@ -24,7 +25,7 @@ export const resolveDensity = <Steps extends Record<DensityKey, DensityStep>>(
   sizeToken: string,
   heightProp: number | undefined,
 ): DensityResult<Steps[DensityKey]> => {
-  const key: DensityKey = sizeToken === '$3' || sizeToken === '$5' ? sizeToken : 'default';
+  const key: DensityKey = sizeToken === '3' || sizeToken === '5' ? sizeToken : 'default';
   const step = steps[key];
   return {
     step,
@@ -35,7 +36,7 @@ export const resolveDensity = <Steps extends Record<DensityKey, DensityStep>>(
 
 /** Pinned axis strip that follows the canvas scroll (the follower is not scrollable itself). */
 export const usePinnedAxisScroll = () => {
-  const axisScrollRef = useRef<RNScrollView>(null);
+  const axisScrollRef = useRef<ScrollViewRef>(null);
   const handleCanvasScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const x = event.nativeEvent.contentOffset?.x ?? 0;
     axisScrollRef.current?.scrollTo?.({ x, animated: false });

@@ -4,6 +4,8 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { atomicClassName } from '../../shared/atomic-classes';
+
 import { DataTableColumnPinning, useColumnPinning } from './index';
 
 const mockData = [
@@ -210,8 +212,8 @@ const floorFor = (columnId: string) =>
 // LC-54 amendment (2026-08-13) VERIFY arm: in hover/press the element
 // carrying the press-target outset keeps `background-color: transparent` —
 // painted feedback lives on the glyph-scale ring inside it. jsdom never
-// applies :hover, but tamagui compiles state backgrounds into value-carrying
-// atomic classes (`_bg-0hover-color4`), so the paint channel is asserted
+// applies :hover, but tamagui compiles state backgrounds into atomic rules
+// (named `_bg-0hover-color4` by atomicClasses), so the paint channel is asserted
 // through the atoms each node carries — red on the old anatomy (the floor
 // carried the hover AND press fills), green only when the floor is
 // paint-free in every state.
@@ -220,7 +222,7 @@ describe('DataTableColumnPinning press-floor paint (LC-54 amendment)', () => {
 
   it('floor node carries no hover/press background paint', () => {
     renderWithProviders(<TestComponent />);
-    expect(floorFor('name').className).not.toMatch(paintedStateAtom);
+    expect(atomicClassName(floorFor('name'))).not.toMatch(paintedStateAtom);
   });
 
   it('positive control: the glyph-scale ring is where the hover fill lives', () => {
@@ -231,7 +233,7 @@ describe('DataTableColumnPinning press-floor paint (LC-54 amendment)', () => {
     // Proves the atom detector can see hover paint in this harness (the
     // no-paint assert above is meaningless without this arm), and pins the
     // fill to the ring: icon + one space token, never the 44px floor.
-    expect(ring.className).toMatch(/_bg-0hover-color4/u);
+    expect(atomicClassName(ring)).toMatch(/_bg-0hover-color4/u);
     expect(ring.querySelector('svg')).not.toBeNull();
   });
 
@@ -248,25 +250,25 @@ describe('DataTableColumnPinning press-floor paint (LC-54 amendment)', () => {
   });
 
   it('a pinned column keeps full rest opacity (honest active state)', async () => {
-    // 0.7 compiles to the `_o-0--7` atom (dots escape as double dashes).
+    // 0.7 rest opacity reads back as the `_o-0.7` atom.
     renderWithProviders(<TestComponent />);
-    expect(floorFor('name').className).toMatch(/_o-0--7/u);
+    expect(atomicClassName(floorFor('name'))).toMatch(/_o-0\.7\b/u);
     fireEvent.click(floorFor('name'));
     await waitFor(() => {
       expect(screen.getByTestId('pinned-name')).toHaveTextContent('pinned');
     });
-    expect(floorFor('name').className).not.toMatch(/_o-0--7/u);
+    expect(atomicClassName(floorFor('name'))).not.toMatch(/_o-0\.7\b/u);
   });
 
   it('an inert trigger keeps its LC-40 dim and paints no ring hover', () => {
     renderWithProviders(<TestComponent disabled />);
     const floor = floorFor('name');
     expect(floor.getAttribute('aria-disabled')).toBe('true');
-    expect(floor.className).toMatch(/_o-0--4/u);
+    expect(atomicClassName(floor)).toMatch(/_o-0\.4\b/u);
     // Feedback on an inert control would promise an action it won't take —
     // the ring's hover fill is gated off with the press handler.
     const ring = floor.firstElementChild as HTMLElement;
-    expect(ring.className).not.toMatch(paintedStateAtom);
+    expect(atomicClassName(ring)).not.toMatch(paintedStateAtom);
   });
 });
 

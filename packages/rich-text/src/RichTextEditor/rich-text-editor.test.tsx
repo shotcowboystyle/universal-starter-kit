@@ -90,13 +90,13 @@ vi.mock<object>(import('@repo/forms'), async () => {
       resolvedForm: form ?? undefined,
       knobProps: {
         body: {},
-        borderRadius: { borderRadius: '$3', borderWidth: 1 },
-        sizeToken: '$4',
+        borderRadius: { borderRadius: '3', borderWidth: 1 },
+        sizeToken: '4',
         outlined: false,
-        inputBackground: '$color2',
-        textAccentColor: '$color',
+        inputBackground: 'color2',
+        textAccentColor: 'color',
         heading: {},
-        gap: { gap: compact === true ? '$1' : '$2' },
+        gap: { gap: compact === true ? '1' : '2' },
       },
       id: id ?? 'test-id',
     }),
@@ -250,7 +250,7 @@ describe('RichTextEditor form-integrated field', () => {
 
   it('feeds compact into useFormField so layout gap and editor density both step down', () => {
     const { getByTestId, rerender } = renderWithProviders(<RichTextEditor label="Content" />);
-    expect(getByTestId('field-layout')).toHaveAttribute('data-gap', '$2');
+    expect(getByTestId('field-layout')).toHaveAttribute('data-gap', '2');
     expect(getByTestId('editor-content')).toHaveAttribute('data-compact', 'false');
     rerender(
       <RichTextEditor
@@ -258,7 +258,7 @@ describe('RichTextEditor form-integrated field', () => {
         compact
       />,
     );
-    expect(getByTestId('field-layout')).toHaveAttribute('data-gap', '$1');
+    expect(getByTestId('field-layout')).toHaveAttribute('data-gap', '1');
     expect(getByTestId('editor-content')).toHaveAttribute('data-compact', 'true');
   });
 

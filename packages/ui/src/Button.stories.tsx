@@ -59,7 +59,7 @@ export const VariantCompat: Story = {
 export const Intents: Story = {
   render: () => (
     <XStack
-      gap="$3"
+      gap="3"
       flexWrap="wrap">
       <Button accent>Accent</Button>
       <Button error>Error</Button>
@@ -72,7 +72,7 @@ export const Intents: Story = {
 export const IconSlots: Story = {
   render: () => (
     <XStack
-      gap="$3"
+      gap="3"
       alignItems="center"
       flexWrap="wrap">
       <Button icon=<PlusIcon size={16} />>Leading</Button>
@@ -98,7 +98,7 @@ export const IconSlots: Story = {
 export const States: Story = {
   render: () => (
     <XStack
-      gap="$3"
+      gap="3"
       alignItems="center"
       flexWrap="wrap">
       <Button loading>Loading</Button>

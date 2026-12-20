@@ -19,8 +19,8 @@ export const InlineCode = ({ children }: InlineCodeProps) => {
     <CodeInline
       fontSize={knobProps.sizeToken}
       lineHeight={knobProps.sizeToken}
-      paddingHorizontal="$1.5"
-      paddingVertical="$0.5"
+      paddingHorizontal="1-5"
+      paddingVertical="0-5"
       {...knobProps.body}
       {...knobProps.borderRadius}>
       {children}

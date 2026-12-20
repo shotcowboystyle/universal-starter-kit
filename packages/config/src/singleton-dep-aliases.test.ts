@@ -52,6 +52,15 @@ describe(singletonDepAliases, () => {
     }
   });
 
+  it('aliases exports-map subpaths of a pinned package to real files', () => {
+    // A directory alias maps `@tamagui/core/theme-update` to a path that does
+    // not exist: v3 ships that subpath only through its exports map.
+    const aliases = singletonDepAliases(workspaceRoot);
+    const target = aliases['@tamagui/core/theme-update'];
+    expect(target).toBeTruthy();
+    expect(fs.statSync(target).isFile()).toBe(true);
+  });
+
   it('does not pin tamagui itself', () => {
     // A directory alias would resolve "tamagui/linear-gradient" to the
     // metro-compat stub that requires the CJS build, instead of the ESM

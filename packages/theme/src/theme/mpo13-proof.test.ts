@@ -19,16 +19,16 @@ import { DEFAULT_SIZE_RECIPE_INPUTS, generateSizeRecipes, sizeRecipeForToken } f
 
 /** Stock Tamagui token scales, read from the live CSS variables (§4). */
 const tamaguiSize = {
-  $1: 20,
-  '$1.5': 24,
-  $2: 28,
-  '$2.5': 32,
-  $3: 36,
-  '$3.5': 40,
-  $4: 44,
-  $true: 44,
-  $5: 52,
-  $6: 64,
+  '1': 20,
+  '1-5': 24,
+  '2': 28,
+  '2-5': 32,
+  '3': 36,
+  '3-5': 40,
+  '4': 44,
+  true: 44,
+  '5': 52,
+  '6': 64,
 } as const;
 
 const tamaguiRadiusTrue = 9;
@@ -43,13 +43,13 @@ describe('$4 means ONE height, and it is 44', () => {
   });
 
   it('baseHeight is $size.true, so recipe and token cannot re-diverge', () => {
-    expect(DEFAULT_SIZE_RECIPE_INPUTS.baseHeight).toBe(tamaguiSize.$true);
-    expect(sizeRecipeForToken('$4').height).toBe(tamaguiSize.$4);
-    expect(sizeRecipeForToken('$true').height).toBe(sizeRecipeForToken('$4').height);
+    expect(DEFAULT_SIZE_RECIPE_INPUTS.baseHeight).toBe(tamaguiSize.true);
+    expect(sizeRecipeForToken('4').height).toBe(tamaguiSize['4']);
+    expect(sizeRecipeForToken('true').height).toBe(sizeRecipeForToken('4').height);
   });
 
   it('the $4 control is the measured 44 / 18 / 14 / 16 / 9', () => {
-    expect(sizeRecipeForToken('$4')).toStrictEqual({
+    expect(sizeRecipeForToken('4')).toStrictEqual({
       height: 44,
       paddingHorizontal: 18,
       fontSize: 14,
@@ -65,11 +65,11 @@ describe('radius is $radius.true = 9', () => {
   });
 
   it("gap tracks radius exactly at $4 (the reference's stated rule)", () => {
-    expect(sizeRecipeForToken('$4').gap).toBe(DEFAULT_SIZE_RECIPE_INPUTS.radiusPx);
+    expect(sizeRecipeForToken('4').gap).toBe(DEFAULT_SIZE_RECIPE_INPUTS.radiusPx);
   });
 
   it('radius steps with the size token; the recipe object still holds no radius field', () => {
-    for (const token of ['$2', '$3', '$4', '$5', '$6'] as const) {
+    for (const token of ['2', '3', '4', '5', '6'] as const) {
       expect(sizeRecipeForToken(token)).not.toHaveProperty('radius');
       expect(sizeRecipeForToken(token)).not.toHaveProperty('borderRadius');
     }
@@ -78,7 +78,7 @@ describe('radius is $radius.true = 9', () => {
 
 describe('the ratios are relationships, not literals', () => {
   it('padding at $4 is $space.true, ~40% of the size step (reference §4)', () => {
-    const recipe = sizeRecipeForToken('$4');
+    const recipe = sizeRecipeForToken('4');
     expect(recipe.paddingHorizontal).toBe(tamaguiSpaceTrue);
     const spaceToSize = recipe.paddingHorizontal / recipe.height;
     expect(spaceToSize).toBeGreaterThan(0.38);
@@ -86,8 +86,8 @@ describe('the ratios are relationships, not literals', () => {
   });
 
   it('compact is one space step below control at the SAME height', () => {
-    const control = sizeRecipeForToken('$4');
-    const compact = sizeRecipeForToken('$4', { family: 'controlCompact' });
+    const control = sizeRecipeForToken('4');
+    const compact = sizeRecipeForToken('4', { family: 'controlCompact' });
     expect(compact.height).toBe(control.height);
     expect(compact.paddingHorizontal).toBeLessThan(control.paddingHorizontal);
     // $space.3.5 = 16 vs $space.true = 18 — Input is one space half-step below Button.
@@ -96,11 +96,11 @@ describe('the ratios are relationships, not literals', () => {
 
   it('re-pointing baseHeight re-derives every channel — no hardcoded 44', () => {
     const scaled = generateSizeRecipes({ baseHeight: 88 });
-    const base = sizeRecipeForToken('$4');
-    expect(scaled.recipes.$4.height).toBe(base.height * 2);
-    expect(scaled.recipes.$4.paddingHorizontal).toBe(base.paddingHorizontal * 2);
-    expect(scaled.recipes.$4.fontSize).toBe(base.fontSize * 2);
-    expect(scaled.recipes.$4.gap).toBe(base.gap * 2);
+    const base = sizeRecipeForToken('4');
+    expect(scaled.recipes['4'].height).toBe(base.height * 2);
+    expect(scaled.recipes['4'].paddingHorizontal).toBe(base.paddingHorizontal * 2);
+    expect(scaled.recipes['4'].fontSize).toBe(base.fontSize * 2);
+    expect(scaled.recipes['4'].gap).toBe(base.gap * 2);
   });
 });
 
@@ -133,8 +133,8 @@ describe('one breakpoint system', () => {
 
 describe('the touch floor stops fighting the desktop ramp', () => {
   it('$4 meets the 44 floor natively; touch lifts it, never shrinks it', () => {
-    const desktop = sizeRecipeForToken('$4');
-    const touch = sizeRecipeForToken('$4', { touch: true });
+    const desktop = sizeRecipeForToken('4');
+    const touch = sizeRecipeForToken('4', { touch: true });
     expect(desktop.height).toBe(DEFAULT_SIZE_RECIPE_INPUTS.touchFloor);
     expect(touch.height).toBeGreaterThanOrEqual(desktop.height);
   });

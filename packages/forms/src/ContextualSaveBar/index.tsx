@@ -11,6 +11,7 @@ import { useFormContext } from '../Form/form-context';
 import type { DefaultFormValues, FormApiFor } from '../Form/form-context';
 import { getFormSubmission } from '../Form/submission-controller';
 import { formCommonColors } from '../shared/color-ramps';
+import { flattenStateStyles } from '../shared/flat-states';
 import { t } from '../shared/t';
 import { getElevationWrapperProps } from '../shared/utils';
 import { zIndex } from '../shared/z-index';
@@ -235,43 +236,43 @@ const SaveBarDock = ({ copy, knobProps, elevation, children }: SaveBarViewProps)
   const motionStyle = transition === undefined ? undefined : { y: 12, opacity: 0 };
   return (
     <XStack
-      data-mp-contextual-savebar=""
-      data-mp-savebar-dock="bottom"
-      data-mp-savebar-radius-class="CONTAINER-CAP"
-      data-mp-savebar-top-radius={String(knobProps.containerRadius.borderRadius)}
-      data-mp-savebar-bottom-radius="0"
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui XStack is the cross-platform primitive (no <section> on RN); role supplies the landmark
-      role="region"
-      aria-label={t('Unsaved changes')}
-      // Tamagui maps sticky to absolute on native; keep the dock in flow there.
-      position={isWeb ? 'sticky' : 'relative'}
-      bottom={isWeb ? 0 : undefined}
-      width="100%"
-      zIndex={zIndex.sheet}
-      flexDirection={copy.failed ? 'column' : 'row'}
-      alignItems={copy.failed ? 'stretch' : 'center'}
-      paddingTop="$2.5"
-      paddingHorizontal={padX}
-      paddingBottom="$2.5"
-      backgroundColor="$color1"
-      borderStyle="solid"
-      borderTopWidth={borderWidth}
-      borderTopColor="$borderColor"
-      borderLeftWidth={0}
-      borderRightWidth={0}
-      borderBottomWidth={0}
-      {...smoothRest}
-      className={smoothClass}
-      {...knobProps.gap}
-      transition={transition}
-      enterStyle={motionStyle}
-      exitStyle={motionStyle}
-      {...elevationProps}
-      {...barRadius(knobProps)}
-      style={{
-        ...(isWeb ? { paddingBottom: 'calc(10px + env(safe-area-inset-bottom, 0px))' } : undefined),
-        ...elevationProps.style,
-      }}>
+      {...flattenStateStyles({
+        'data-mp-contextual-savebar': '',
+        'data-mp-savebar-dock': 'bottom',
+        'data-mp-savebar-radius-class': 'CONTAINER-CAP',
+        'data-mp-savebar-top-radius': String(knobProps.containerRadius.borderRadius),
+        'data-mp-savebar-bottom-radius': '0',
+        role: 'region',
+        'aria-label': t('Unsaved changes'),
+        position: isWeb ? 'sticky' : 'relative',
+        bottom: isWeb ? 0 : undefined,
+        width: '100%',
+        zIndex: zIndex.sheet,
+        flexDirection: copy.failed ? 'column' : 'row',
+        alignItems: copy.failed ? 'stretch' : 'center',
+        paddingTop: '2-5',
+        paddingHorizontal: padX,
+        paddingBottom: '2-5',
+        backgroundColor: 'color1',
+        borderStyle: 'solid',
+        borderTopWidth: borderWidth,
+        borderTopColor: 'border-color',
+        borderLeftWidth: 0,
+        borderRightWidth: 0,
+        borderBottomWidth: 0,
+        ...smoothRest,
+        ...knobProps.gap,
+        transition,
+        enterStyle: motionStyle,
+        exitStyle: motionStyle,
+        ...elevationProps,
+        ...barRadius(knobProps),
+        className: smoothClass,
+        style: {
+          ...(isWeb ? { paddingBottom: 'calc(10px + env(safe-area-inset-bottom, 0px))' } : undefined),
+          ...elevationProps.style,
+        },
+      })}>
       {children}
     </XStack>
   );
@@ -284,25 +285,25 @@ const SaveBarStatus = ({ copy, knobProps }: Pick<SaveBarViewProps, 'copy' | 'kno
       flex={copy.failed ? undefined : 1}
       minWidth={0}
       alignItems="baseline"
-      gap="$2">
+      gap="2">
       <Text
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui Text renders on native too, where there is no <output>; role supplies the live region
         role="status"
         {...knobProps.body}
-        fontSize="$4"
-        lineHeight="$4"
-        color={copy.failed ? formCommonColors.error : '$color'}
+        fontSize="4"
+        lineHeight="4"
+        color={copy.failed ? formCommonColors.error : 'color'}
         flexShrink={1}
         numberOfLines={copy.failed ? undefined : 1}
-        ellipsizeMode={copy.failed ? undefined : 'tail'}
-        {...failedWrapStyle}>
+        {...failedWrapStyle}
+        ellipsizeMode={copy.failed ? undefined : 'tail'}>
         {copy.text}
       </Text>
       {copy.qualifier === undefined ? null : (
         <Text
           {...knobProps.body}
-          fontSize="$4"
-          lineHeight="$4"
+          fontSize="4"
+          lineHeight="4"
           color={knobProps.textAccentColor}
           flexShrink={0}>
           {copy.qualifier}
@@ -337,7 +338,7 @@ const SaveBarActions = ({
     flexShrink={0}>
     <Button
       outlined
-      size="$4"
+      size="4"
       data-mp-savebar-discard=""
       data-mp-cancel-disabled-ignored={discardDisabled ? 'true' : undefined}
       onPress={onDiscard}>
@@ -347,7 +348,7 @@ const SaveBarActions = ({
       theme="active"
       outlined={knobProps.outlined}
       actionRole="primary"
-      size="$4"
+      size="4"
       icon={isSubmitting ? <Spinner size="small" /> : undefined}
       disabled={isSubmitting || undefined}
       disabledReason={isSubmitting ? t('Saving') : undefined}

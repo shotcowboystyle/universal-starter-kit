@@ -54,9 +54,9 @@ export const Anatomy: Story = {
 export const FocusRingOnTheBox: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       width={320}>
-      <Paragraph size="$2">Tab in — the border box rings, the input does not.</Paragraph>
+      <Paragraph size="2">Tab in — the border box rings, the input does not.</Paragraph>
       <InputParts>
         <InputParts.Box>
           <InputParts.Icon adornment="leading">
@@ -76,7 +76,7 @@ export const FocusRingOnTheBox: Story = {
 export const Adornments: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       width={320}>
       <InputParts>
         <InputParts.Box>
@@ -154,7 +154,7 @@ export const TrailingButton: Story = {
 export const MetaReservesOneLine: Story = {
   render: () => (
     <YStack
-      gap="$5"
+      gap="5"
       width={320}>
       <InputParts>
         <InputParts.Label>Helper</InputParts.Label>
@@ -172,7 +172,7 @@ export const MetaReservesOneLine: Story = {
           />
           <InputParts.Icon
             adornment="trailing"
-            color="$red10">
+            color="red10">
             <WarningCircleIcon aria-hidden />
           </InputParts.Icon>
         </InputParts.Box>
@@ -206,7 +206,7 @@ export const MultiLine: Story = {
       <InputParts.Box
         alignItems="flex-start"
         height="auto"
-        paddingVertical="$2">
+        paddingVertical="2">
         <InputParts.TextArea
           id="parts-notes"
           rows={4}
@@ -223,7 +223,7 @@ export const MultiLine: Story = {
 export const DisabledBox: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       width={320}>
       <InputParts>
         <InputParts.Box>

@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { act, fireEvent } from '@testing-library/react';
 import { useState } from 'react';
@@ -131,8 +132,8 @@ describe(AnimateHeight, () => {
     });
     const region = result.container.querySelector('[data-testid="animate-height-outer"]');
     // outer carries the measured numeric height once the target lands —
-    // tamagui emits it as an atomic height class in this environment
-    expect((region as HTMLElement | null)?.className).toContain('_h-120px');
+    // tamagui emits it as an atomic height rule in this environment
+    expect(paintedDecl(region!, 'height')).toBe('120px');
   });
 
   it('reduced motion unmounts immediately on close even with a measurement', () => {

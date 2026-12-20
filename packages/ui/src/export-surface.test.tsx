@@ -75,10 +75,14 @@ describe('export surface partition', () => {
     );
     for (const name of escapeHatches) {
       const stripped = name.slice('Tamagui'.length);
-      const raw = rawTamagui.get(stripped) ?? rawToast.get(stripped);
-      expect(raw, `escape hatch "${name}" names no raw tamagui/@tamagui-toast export "${stripped}"`).toBeDefined();
-      expect(barrel.get(name), `escape hatch "${name}" must be the raw "${stripped}" primitive, nothing else`).toBe(
-        raw,
+      // v3 `tamagui` exports a styled `Toast` skin that shadows @tamagui/toast's
+      // composable one, so a hatch may be either raw primitive of that name.
+      const raws = [rawTamagui.get(stripped), rawToast.get(stripped)].filter((raw) => raw !== undefined);
+      expect(raws, `escape hatch "${name}" names no raw tamagui/@tamagui-toast export "${stripped}"`).not.toHaveLength(
+        0,
+      );
+      expect(raws, `escape hatch "${name}" must be the raw "${stripped}" primitive, nothing else`).toContain(
+        barrel.get(name),
       );
     }
   });
@@ -108,9 +112,9 @@ describe('semantic color layer is importable by a stable name', () => {
 
   it('pins sectionHeading to the subordinate voice (mono 400 at 20/26)', () => {
     expect(sectionHeading).toStrictEqual({
-      fontFamily: '$mono',
+      fontFamily: 'mono',
       fontSize: 20,
-      lineHeight: 26,
+      lineHeight: '26px',
       fontWeight: '400',
     });
   });

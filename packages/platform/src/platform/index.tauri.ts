@@ -1,6 +1,6 @@
-import { isChrome, isClient, isServer, isWeb, isWebTouchable, isWindowDefined } from '@tamagui/constants';
+import { isChrome, isClient, isServer, isWeb, isWebTouchable } from '@tamagui/constants';
 
-import { getBroadName, getPreciseName, platformBase } from './platform-base';
+import { getBroadName, getPreciseName, isWindowDefined, platformBase } from './platform-base';
 import type { Platform } from './platform-base';
 
 declare global {
@@ -11,7 +11,6 @@ declare global {
 }
 
 const isIframe = (() => {
-  // oxlint-disable-next-line typescript/no-deprecated -- same @tamagui/constants flag platformBase exposes as isWindowDefined
   if (!isWindowDefined) {
     return false;
   }

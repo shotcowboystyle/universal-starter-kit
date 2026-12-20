@@ -10,7 +10,6 @@ import {
 } from '@phosphor-icons/react';
 import { Button, FloatingPanel, Select } from '@repo/forms';
 import {
-  ensureFocusVisibleRing,
   formatNumber,
   getGroupPosition,
   hairline,
@@ -25,6 +24,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Separator, Text, View, XStack, YStack, isWeb } from 'tamagui';
 
 import { iconSizeForToken } from '../../utils/chrome-icons';
+import { focusVisibleRingProps } from '../../utils/focus-visible-ring';
 import { groupRows, readField } from '../../utils/group-data';
 import type { AggregationResult, GroupedData } from '../../utils/group-data';
 import { getViewLeafRows } from '../../utils/view-data';
@@ -77,19 +77,19 @@ const EMPTY_EXPANDED_GROUPS = new Set<string>();
 const EMPTY_GROUP_BY: string[] = [];
 const EMPTY_AGGREGATIONS: AggregationConfig[] = [];
 const EMPTY_COLUMNS: GroupingColumn[] = [];
-const HOVER_BACKGROUND = '$backgroundHover';
+const HOVER_BACKGROUND = 'backgroundHover';
 
 // SP-EDGE row density (getTableCellPadding precedent): the space knob moves
 // row padding; medium keeps the previous hardcoded $3/$2 defaults.
 const groupHeaderPaddingMap = new Map([
-  ['small', '$2'],
-  ['medium', '$3'],
-  ['large', '$4'],
+  ['small', '2'],
+  ['medium', '3'],
+  ['large', '4'],
 ]);
 const groupItemPaddingMap = new Map([
-  ['small', '$1'],
-  ['medium', '$2'],
-  ['large', '$3'],
+  ['small', '1'],
+  ['medium', '2'],
+  ['large', '3'],
 ]);
 
 // Tree indent rides the space knob so nested groups stay flush full-bleed
@@ -104,18 +104,18 @@ const groupIndentStepMap = new Map([
 // T-VALUE meta text rides one step below the size-knob body scale (LC-18);
 // medium keeps the previous $3.
 const groupMetaSizeMap = new Map([
-  ['$3', '$2'],
-  ['$4', '$3'],
-  ['$5', '$4'],
+  ['3', '2'],
+  ['4', '3'],
+  ['5', '4'],
 ]);
 
 const popoverMinWidthMap = new Map([
-  ['$3', 320],
-  ['$5', 480],
+  ['3', 320],
+  ['5', 480],
 ]);
 const popoverMaxWidthMap = new Map([
-  ['$3', 400],
-  ['$5', 560],
+  ['3', 400],
+  ['5', 560],
 ]);
 
 const AGGREGATION_FUNCTION_OPTIONS: { value: AggregationFunction; label: string }[] = [
@@ -136,9 +136,9 @@ const groupStartRail = (borderWidth: number) => {
     ? {
         borderInlineStartWidth: width,
         borderInlineStartStyle: 'solid' as const,
-        borderInlineStartColor: '$color6',
+        borderInlineStartColor: 'color6',
       }
-    : { borderStartWidth: width, borderStartColor: '$color6' };
+    : { borderStartWidth: width, borderStartColor: 'color6' };
 };
 
 const groupIndent = (space: string | undefined, level: number): number =>
@@ -286,7 +286,7 @@ interface GroupItemsProps<T> {
 
 const GroupItems = <T,>({ items, columns = EMPTY_COLUMNS, level, stackEnd }: GroupItemsProps<T>) => {
   const { knobProps } = useResolvedKnobs();
-  const metaSize = groupMetaSizeMap.get(knobProps.sizeToken) ?? '$3';
+  const metaSize = groupMetaSizeMap.get(knobProps.sizeToken) ?? '3';
   const indent = groupIndent(knobProps.space, level);
   const iconSize = groupIconSize(knobProps.sizeToken);
   return (
@@ -304,11 +304,10 @@ const GroupItems = <T,>({ items, columns = EMPTY_COLUMNS, level, stackEnd }: Gro
             {index > 0 ? <View {...hairline.line} /> : null}
             <XStack
               {...corners}
-              padding={groupItemPaddingMap.get(knobProps.space) ?? '$2'}
+              padding={groupItemPaddingMap.get(knobProps.space) ?? '2'}
               paddingInlineStart={indent + iconSize}
               overflow="hidden"
-              backgroundColor={index % 2 === 0 ? '$background' : '$color2'}
-              hoverStyle={{ backgroundColor: HOVER_BACKGROUND, ...corners }}
+              backgroundColor={`${index % 2 === 0 ? 'background' : 'color2'} hover:${HOVER_BACKGROUND}`}
               data-testid="data-table-group-item"
               data-group-position={position}
               data-stack-end={stackEnd && isLast ? 'true' : 'false'}>
@@ -382,7 +381,7 @@ const GroupAggregates = <T,>({
   const { knobProps } = useResolvedKnobs();
   return (
     <XStack
-      gap="$3"
+      gap="3"
       flexWrap="wrap"
       justifyContent="flex-end">
       {aggregations.map((agg, index) => (
@@ -390,10 +389,10 @@ const GroupAggregates = <T,>({
           // oxlint-disable-next-line react-doctor/no-array-index-as-key -- aggregation configs carry no id and the same aggregation may repeat
           key={index}
           alignItems="baseline"
-          gap="$1">
+          gap="1">
           <Text
             fontSize={metaSize}
-            color="$color11">
+            color="color11">
             {aggregationLabel(agg)}
           </Text>
           <Text
@@ -426,7 +425,7 @@ const GroupHeader = <T,>({
     end: stackEnd,
   });
   const iconSize = groupIconSize(knobProps.sizeToken);
-  const metaSize = groupMetaSizeMap.get(knobProps.sizeToken) ?? '$3';
+  const metaSize = groupMetaSizeMap.get(knobProps.sizeToken) ?? '3';
   const indent = groupIndent(knobProps.space, level);
   const label = groupLabelOf(group.value);
   const countLabel = groupCountLabel(group.count);
@@ -435,28 +434,27 @@ const GroupHeader = <T,>({
     return <View>{renderCustomHeader(group, level)}</View>;
   }
 
+  const headerRing = focusVisibleRingProps({ outlineOffset: -2 });
+
   return (
     <XStack
       {...corners}
       {...groupStartRail(knobProps.borderRadius.borderWidth || 0)}
       alignItems="center"
-      gap="$2"
+      gap="2"
       minHeight={44}
-      padding={groupHeaderPaddingMap.get(knobProps.space) ?? '$3'}
-      backgroundColor={knobProps.inputBackground}
+      padding={groupHeaderPaddingMap.get(knobProps.space) ?? '3'}
+      backgroundColor={`${knobProps.inputBackground} hover:${HOVER_BACKGROUND} press:backgroundPress`}
       overflow="hidden"
       cursor="pointer"
-      hoverStyle={{ backgroundColor: HOVER_BACKGROUND, ...corners }}
-      pressStyle={{ backgroundColor: '$backgroundPress', ...corners }}
+      {...headerRing}
+      outlineWidth={`0px focus:0px ${headerRing.outlineWidth}`}
       onPress={onToggleExpansion}
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- the header is a full-width XStack flex row (tamagui), not an HTML element; role + keyboard handler make it a button
       role="button"
       tabIndex={0}
       aria-expanded={isExpanded}
       aria-label={`${label}, ${countLabel}`}
-      outlineWidth={0}
-      focusStyle={{ outlineWidth: 0 }}
-      focusVisibleStyle={ensureFocusVisibleRing({ outlineOffset: -2 })}
       data-testid="data-table-group-header"
       data-group-position={position}
       data-stack-start={String(stackStart)}
@@ -483,11 +481,11 @@ const GroupHeader = <T,>({
         flex={1}
         alignItems="center"
         justifyContent="space-between"
-        gap="$3"
+        gap="3"
         flexWrap="wrap">
         <XStack
           alignItems="center"
-          gap="$2"
+          gap="2"
           flexShrink={1}
           minWidth={0}>
           <Text
@@ -498,7 +496,7 @@ const GroupHeader = <T,>({
           </Text>
           <Text
             fontSize={metaSize}
-            color="$color11">
+            color="color11">
             ({countLabel})
           </Text>
         </XStack>
@@ -742,7 +740,7 @@ const AggregationSelector = ({ columns, onAddAggregation }: AggregationSelectorP
   };
 
   return (
-    <YStack gap="$2">
+    <YStack gap="2">
       <Text
         {...knobProps.label}
         fontWeight="400">
@@ -750,7 +748,7 @@ const AggregationSelector = ({ columns, onAddAggregation }: AggregationSelectorP
       </Text>
 
       <XStack
-        gap="$2"
+        gap="2"
         alignItems="flex-end">
         <View flex={1}>
           <Select
@@ -882,21 +880,21 @@ export const DataTableGroupingConfig = <T = unknown,>(props: DataTableGroupingCo
       aria-label="Grouping configuration">
       <XStack
         alignItems="center"
-        gap="$2">
+        gap="2">
         <ChartBarIcon size={iconSize} />
         <Text>Group & Aggregate</Text>
         {(currentConfig.columns.length > 0 || currentConfig.aggregations.length > 0) && (
           <View
-            backgroundColor="$color6"
+            backgroundColor="color6"
             borderRadius={1000}
-            paddingHorizontal="$1"
+            paddingHorizontal="1"
             paddingVertical={2}
             minWidth={20}
             alignItems="center">
             <Text
               {...knobProps.label}
               fontWeight="400"
-              color="$color12">
+              color="color12">
               {currentConfig.columns.length + currentConfig.aggregations.length}
             </Text>
           </View>
@@ -917,7 +915,7 @@ export const DataTableGroupingConfig = <T = unknown,>(props: DataTableGroupingCo
       disabled={disabled}
       scrollable>
       <YStack
-        gap="$4"
+        gap="4"
         minWidth={popoverMinWidth}
         maxWidth={popoverMaxWidth}
         data-dismiss-class="compose">
@@ -928,7 +926,7 @@ export const DataTableGroupingConfig = <T = unknown,>(props: DataTableGroupingCo
         </Text>
 
         {/* Group By Section */}
-        <YStack gap="$3">
+        <YStack gap="3">
           <XStack
             justifyContent="space-between"
             alignItems="center">
@@ -938,8 +936,8 @@ export const DataTableGroupingConfig = <T = unknown,>(props: DataTableGroupingCo
               Group By
             </Text>
             <Text
-              fontSize="$2"
-              color="$color10">
+              fontSize="2"
+              color="color10">
               {currentConfig.columns.length} selected
             </Text>
           </XStack>
@@ -957,15 +955,14 @@ export const DataTableGroupingConfig = <T = unknown,>(props: DataTableGroupingCo
                   {index > 0 ? <View {...hairline.line} /> : null}
                   <XStack
                     alignItems="center"
-                    gap="$2"
-                    padding="$2"
+                    gap="2"
+                    padding="2"
                     overflow="hidden"
-                    backgroundColor="$color2"
+                    backgroundColor={`color2 hover:${HOVER_BACKGROUND}`}
                     {...corners}
-                    hoverStyle={{ backgroundColor: HOVER_BACKGROUND, ...corners }}
                     data-group-position={position}>
                     <Text
-                      fontSize="$3"
+                      fontSize="3"
                       flex={1}
                       numberOfLines={1}>
                       {`${label} · ${index + 1}`}
@@ -1005,10 +1002,10 @@ export const DataTableGroupingConfig = <T = unknown,>(props: DataTableGroupingCo
 
           {/* Add Group By Column */}
           {availableColumns.length > 0 && (
-            <XStack gap="$2">
+            <XStack gap="2">
               <Text
-                fontSize="$3"
-                color="$color10">
+                fontSize="3"
+                color="color10">
                 Add:
               </Text>
               {availableColumns.slice(0, 3).map((column) => {
@@ -1031,7 +1028,7 @@ export const DataTableGroupingConfig = <T = unknown,>(props: DataTableGroupingCo
         <Separator />
 
         {/* Aggregation Section */}
-        <YStack gap="$3">
+        <YStack gap="3">
           <XStack
             justifyContent="space-between"
             alignItems="center">
@@ -1041,8 +1038,8 @@ export const DataTableGroupingConfig = <T = unknown,>(props: DataTableGroupingCo
               Aggregations
             </Text>
             <Text
-              fontSize="$2"
-              color="$color10">
+              fontSize="2"
+              color="color10">
               {currentConfig.aggregations.length} configured
             </Text>
           </XStack>
@@ -1058,15 +1055,14 @@ export const DataTableGroupingConfig = <T = unknown,>(props: DataTableGroupingCo
                   {index > 0 ? <View {...hairline.line} /> : null}
                   <XStack
                     alignItems="center"
-                    gap="$2"
-                    padding="$2"
+                    gap="2"
+                    padding="2"
                     overflow="hidden"
-                    backgroundColor="$color2"
+                    backgroundColor={`color2 hover:${HOVER_BACKGROUND}`}
                     {...corners}
-                    hoverStyle={{ backgroundColor: HOVER_BACKGROUND, ...corners }}
                     data-group-position={position}>
                     <Text
-                      fontSize="$3"
+                      fontSize="3"
                       flex={1}
                       numberOfLines={1}>
                       {agg.function}({agg.column}){agg.label !== undefined && agg.label !== '' && ` as "${agg.label}"`}

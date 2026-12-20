@@ -76,7 +76,7 @@ const DeletableCards = () => {
   const [rows, setRows] = useState(people);
   return (
     <YStack
-      padding="$4"
+      padding="4"
       width="100%"
       maxWidth={480}>
       <DataTable
@@ -112,7 +112,7 @@ export const TitleOnly = {
 export const Empty = {
   render: () => (
     <YStack
-      padding="$4"
+      padding="4"
       width="100%"
       maxWidth={480}>
       <DataTable

@@ -183,44 +183,38 @@ export const ErrorSummary = ({
       aria-labelledby={headingId}
       tabIndex={-1}
       theme="error"
-      backgroundColor="$color3"
+      backgroundColor="color3"
       width="100%"
-      gap="$2"
-      marginBottom="$3"
-      padding={knobProps.panelPadding?.padding ?? '$3'}
+      gap="2"
+      marginBottom="3"
+      padding={knobProps.panelPadding?.padding ?? '3'}
       {...knobProps.borderRadius}
-      outlineWidth={0}
-      focusVisibleStyle={{
-        outlineWidth: 2,
-        outlineStyle: 'solid',
-        outlineColor: '$color8',
-        // Halo: inline text link. The summary sits in a run of prose,
-        // so a band at offset 0 crosses the line box and collides with the
-        // ascenders/descenders around it.
-        outlineOffset: FOCUS_RING_HALO_OFFSET,
-      }}
+      outlineWidth="0px focus-visible:2px"
+      outlineStyle="focus-visible:solid"
+      outlineColor="focus-visible:color8"
+      outlineOffset={`focus-visible:${FOCUS_RING_HALO_OFFSET}px`}
       data-testid="error-summary">
       <YStack
         flexDirection="row"
         alignItems="center"
-        gap="$2">
+        gap="2">
         <WarningCircleIcon
           size={20}
           aria-hidden
         />
         <H4
           id={headingId}
-          size="$4"
-          color="$color12"
+          size="4"
+          color="color12"
           fontWeight="700"
           margin={0}>
           {title}
         </H4>
       </YStack>
       <YStack
-        {...{ tag: 'ul' }}
-        gap="$1"
-        paddingInlineStart="$1"
+        render="ul"
+        gap="1"
+        paddingInlineStart="1"
         margin={0}>
         {errors.map((item) => {
           const message = item.label ?? formatFieldError(item.error);
@@ -228,10 +222,10 @@ export const ErrorSummary = ({
           return (
             <YStack
               key={item.name}
-              {...{ tag: 'li' }}>
+              render="li">
               <Paragraph
-                size="$3"
-                color="$color12"
+                size="3"
+                color="color12"
                 {...knobProps.body}>
                 {isWeb ? (
                   <Anchor

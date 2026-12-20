@@ -58,7 +58,7 @@ const DropdownHarness = ({ initial, disabled = false }: { initial?: ParsedFilter
   const [selected, setSelected] = useState<ParsedFilter | null>(initial ?? null);
   return (
     <YStack
-      padding="$4"
+      padding="4"
       alignItems="flex-start"
       width={280}>
       <SavedFilterDropdown

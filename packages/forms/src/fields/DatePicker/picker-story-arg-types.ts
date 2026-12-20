@@ -9,5 +9,5 @@ export const pickerArgTypes = {
   readOnly: { control: 'boolean', description: 'Read-only display' },
   skeleton: { control: 'boolean', description: 'Render a skeleton placeholder' },
   compact: { control: 'boolean', description: 'Use compact density (tighter layout gaps)' },
-  size: { control: 'select', options: ['$2', '$3', '$4'], description: 'Field size' },
+  size: { control: 'select', options: ['2', '3', '4'], description: 'Field size' },
 } as const;

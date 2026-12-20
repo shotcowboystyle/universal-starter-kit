@@ -16,12 +16,11 @@ export interface StatusBarProps {
 const ModeButton = ({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) => (
   <Text
     fontSize={11}
-    color={active ? '$color12' : '$color11'}
+    color={`${active ? 'color12' : 'color11'} hover:color11`}
     fontWeight={active ? '600' : '400'}
     cursor="pointer"
-    onPress={onPress}
-    hoverStyle={{ color: '$color11' }}
-    userSelect="none">
+    userSelect="none"
+    onPress={onPress}>
     {label}
   </Text>
 );
@@ -29,13 +28,13 @@ const ModeButton = ({ label, active, onPress }: { label: string; active: boolean
 export const StatusBar = ({ state, mode, onModeChange }: StatusBarProps) => (
   <XStack
     borderTopWidth={1}
-    borderTopColor="$color5"
-    paddingHorizontal="$3"
-    paddingVertical="$1.5"
+    borderTopColor="color5"
+    paddingHorizontal="3"
+    paddingVertical="1-5"
     justifyContent="space-between"
     alignItems="center">
     <XStack
-      gap="$1.5"
+      gap="1-5"
       alignItems="center">
       <ModeButton
         label={t('Rich text')}
@@ -46,7 +45,7 @@ export const StatusBar = ({ state, mode, onModeChange }: StatusBarProps) => (
       />
       <Text
         fontSize={11}
-        color="$color8">
+        color="color8">
         |
       </Text>
       <ModeButton
@@ -57,17 +56,17 @@ export const StatusBar = ({ state, mode, onModeChange }: StatusBarProps) => (
         }}
       />
     </XStack>
-    <XStack gap="$3">
+    <XStack gap="3">
       <Text
         fontSize={11}
-        color="$color11">
+        color="color11">
         {state.wordCount === 1
           ? t('{{count}} word', { count: state.wordCount })
           : t('{{count}} words', { count: state.wordCount })}
       </Text>
       <Text
         fontSize={11}
-        color="$color11">
+        color="color11">
         {state.characterCount === 1
           ? t('{{count}} character', { count: state.characterCount })
           : t('{{count}} characters', { count: state.characterCount })}

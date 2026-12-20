@@ -80,7 +80,7 @@ export const Main: Story = {
   render: (args: any) => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       {renderMarkdown(parseMarkdown(kitchenSink), { codeTheme: args.codeTheme })}
     </YStack>
   ),
@@ -91,7 +91,7 @@ export const MermaidFence: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       {renderMarkdown(parseMarkdown(mermaidFence))}
     </YStack>
   ),
@@ -100,17 +100,17 @@ export const MermaidFence: Story = {
 const overrides: Partial<MarkdownComponents> = {
   h1: ({ children }) => (
     <TamaguiParagraph
-      size="$8"
-      color="$blue10">
+      size="8"
+      color="blue10">
       {children}
     </TamaguiParagraph>
   ),
-  p: ({ children }) => <TamaguiParagraph color="$green10">{children}</TamaguiParagraph>,
+  p: ({ children }) => <TamaguiParagraph color="green10">{children}</TamaguiParagraph>,
   blockquote: ({ children }) => (
     <YStack
       borderLeftWidth={4}
-      borderColor="$blue8"
-      paddingLeft="$3">
+      borderColor="blue8"
+      paddingLeft="3">
       {children}
     </YStack>
   ),
@@ -124,7 +124,7 @@ export const CustomComponents: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       {renderMarkdown(parseMarkdown('# Overridden heading\n\nAn overridden paragraph.\n\n> An overridden quote.'), {
         components: overrides,
       })}
@@ -141,8 +141,8 @@ export const UnknownNodes: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4"
-      gap="$3">
+      padding="4"
+      gap="3">
       <TamaguiParagraph>Unknown container keeps its children:</TamaguiParagraph>
       {renderMarkdown({
         type: 'root',

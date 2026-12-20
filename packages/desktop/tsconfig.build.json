@@ -4,7 +4,13 @@
   // against packages/config/tsconfig/, and tamagui-build's TypeScript has no
   // ${configDir}.
   "compilerOptions": {
-    "baseUrl": "./",
+    // TS 7 (tamagui-build) removed baseUrl; paths resolve against this file.
+    "paths": {
+      "@react-navigation/*": [
+        "./node_modules/@react-navigation/*/lib/typescript/src/index",
+        "../../node_modules/@react-navigation/*/lib/typescript/src/index"
+      ]
+    },
     "rootDir": "./src",
     "outDir": "dist",
     "declarationDir": "types",

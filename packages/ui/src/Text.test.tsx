@@ -25,19 +25,16 @@ import { cleanup, screen } from '@testing-library/react';
 import { XStack } from 'tamagui';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { fontScope, paintedAtoms } from './painted-atoms.test-helper';
 import { Anchor, Text } from './Text';
 
 const LABEL = 'Measure the text node';
 
-const classesByPrefix = (el: Element, prefixes: string[]): string[] =>
-  (el as HTMLElement).className
-    .split(' ')
-    .filter((c) => prefixes.some((p) => c.startsWith(p)))
-    .toSorted();
+/** The text node's painted atoms (v2 spelling: `_fow-400`, `_col-color11`). */
+const classesByPrefix = paintedAtoms;
 
 /** Tamagui font-scope class on the TEXT NODE (`font_body` / `font_mono` / …). */
-const fontScopeClass = (el: Element): string =>
-  (el as HTMLElement).className.split(' ').find((c) => c.startsWith('font_')) ?? '';
+const fontScopeClass = fontScope;
 
 /** Render, read the TEXT NODE's prefixed classes, clean up. */
 const renderTextClasses = (node: React.ReactElement, prefixes: string[]): string[] => {
@@ -159,7 +156,7 @@ describe('house Text — fontWeight and bodyFont reach the text node', () => {
     const explicit = renderTextClasses(
       <Text
         fontSize={14}
-        lineHeight={25}
+        lineHeight="25px"
         fontWeight="400">
         {LABEL}
       </Text>,
@@ -167,6 +164,13 @@ describe('house Text — fontWeight and bodyFont reach the text node', () => {
     );
     expect(byDefault).not.toHaveLength(0);
     expect(byDefault).toStrictEqual(explicit);
+  });
+
+  it('paints the default label line-height in px, not as a v3 ratio', () => {
+    // v3 treats a bare lineHeight number as a ratio: 25 painted 25x the font
+    // size (350px rows). The ramp must reach the DOM as 25px.
+    renderWithProviders(<Text>{LABEL}</Text>);
+    expect(paintedAtoms(screen.getByText(LABEL), ['_lh-'])).toStrictEqual(['_lh-25px']);
   });
 
   it('explicit consumer props still eject (STD-EJECT-LAST)', () => {
@@ -207,8 +211,8 @@ describe("house Anchor — link chrome is house Text's, in the accent", () => {
   });
 
   it('a consumer color still ejects (STD-EJECT-LAST)', () => {
-    const ejected = renderTextClasses(<Anchor color="$color9">{LABEL}</Anchor>, ['_col-']);
-    const explicit = renderTextClasses(<Text color="$color9">{LABEL}</Text>, ['_col-']);
+    const ejected = renderTextClasses(<Anchor color="color9">{LABEL}</Anchor>, ['_col-']);
+    const explicit = renderTextClasses(<Text color="color9">{LABEL}</Text>, ['_col-']);
     expect(ejected).toStrictEqual(explicit);
   });
 });

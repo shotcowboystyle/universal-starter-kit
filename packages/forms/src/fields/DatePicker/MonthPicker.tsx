@@ -1,5 +1,4 @@
 import { useGlyphColor } from '@repo/theme';
-import { ChevronLeft, ChevronRight } from '@tamagui/lucide-icons-2';
 import type { DeepKeys, DeepValue } from '@tanstack/form-core';
 import { useCallback, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
@@ -7,6 +6,8 @@ import { Text, View } from 'tamagui';
 import type { Popover } from 'tamagui';
 
 import type { TanstackFieldProps } from '../../form-field-props';
+// oxlint-disable-next-line react-doctor/no-barrel-import -- generated index of the few icons this package uses (tamagui CLI); pickers' tests mock it as one module
+import { ChevronLeft, ChevronRight } from '../../icons/lucide';
 import { Input as InputParts } from '../../InputParts';
 import { t } from '../../shared/t';
 import { useBoundField } from '../../shared/use-bound-field';
@@ -146,7 +147,7 @@ const YearHeader = ({ year, prevDisabled, nextDisabled, onPrevYear, onNextYear, 
 
       <CalendarTextButton onPress={onOpenYears}>
         <Text
-          color="$color"
+          color="color"
           {...knobProps.label}
           {...knobProps.textWeight}>
           {year}

@@ -27,7 +27,7 @@ const FormExample = () => {
     <Form
       form={form}
       maxWidth={400}>
-      <YStack gap="$4">
+      <YStack gap="4">
         <Rating
           label="Quality"
           name="quality"
@@ -65,7 +65,7 @@ const PointyExample = () => {
   const [value, setValue] = useState(0.6);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={300}>
       <Rating
         label="Pointy (explicit prop)"
@@ -91,7 +91,7 @@ const InteractiveExample = () => {
   const [value, setValue] = useState(0.4);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={300}>
       <Rating
         label="How would you rate this?"
@@ -135,7 +135,7 @@ const meta: Meta<typeof Rating> = {
     error: { control: 'text' },
     required: { control: 'boolean' },
     disabled: { control: 'boolean' },
-    size: { control: 'select', options: ['$2', '$3', '$4'] },
+    size: { control: 'select', options: ['2', '3', '4'] },
     value: {
       control: { type: 'number', min: 0, max: 5 },
       description: 'Rating value (0-1 fraction)',
@@ -214,13 +214,13 @@ export const WithError: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={300}>
       <Text fontWeight="bold">Size $2</Text>
       <Rating
         label="Small"
         value={0.6}
-        size="$2"
+        size="2"
         starIcon={StarIcon}
         onChange={action('onChange')}
       />
@@ -228,7 +228,7 @@ export const Sizes: Story = {
       <Rating
         label="Medium"
         value={0.6}
-        size="$3"
+        size="3"
         starIcon={StarIcon}
         onChange={action('onChange')}
       />
@@ -236,7 +236,7 @@ export const Sizes: Story = {
       <Rating
         label="Large"
         value={0.6}
-        size="$4"
+        size="4"
         starIcon={StarIcon}
         onChange={action('onChange')}
       />

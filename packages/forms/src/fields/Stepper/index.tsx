@@ -14,12 +14,13 @@ import type {
 } from 'react';
 import { Pressable } from 'react-native';
 import type { SizeTokens, TamaguiElement } from 'tamagui';
-import { isWeb, Text, useProps, View } from 'tamagui';
+import { isWeb, Text, View } from 'tamagui';
 
 import { Field, FieldLayout } from '../../FieldLayout';
 import type { FormFieldProps } from '../../FieldLayout';
 import { Input as InputParts } from '../../InputParts';
 import { formButtonColors, formInputColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
 import { t } from '../../shared/t';
 import { useWheelIncrement } from '../../shared/use-wheel-increment';
 import { getFieldError, mergeFieldHandler, useFormField, useResolvedValidators } from '../../shared/utils';
@@ -185,22 +186,24 @@ interface SpinButtonFaceProps {
 
 const SpinButtonFace = ({ disabled, blocked, pressed, seam, seamWidth, children }: SpinButtonFaceProps) => (
   <InputParts.Button
-    tabIndex={-1}
-    disabled={disabled}
-    aria-hidden
-    importantForAccessibility="no-hide-descendants"
-    pointerEvents="none"
-    cursor={blocked ? 'not-allowed' : 'pointer'}
-    opacity={blocked ? 0.4 : 1}
-    backgroundColor={pressed && !blocked ? formButtonColors.background.active : 'transparent'}
-    height="100%"
-    alignSelf="stretch"
-    borderBottomWidth={seam === 'bottom' ? seamWidth : 0}
-    {...seamProps(seam, seamWidth)}
-    borderColor={formInputColors.border.base}
-    focusStyle={noButtonRing}
-    focusVisibleStyle={noButtonRing}
-    hoverStyle={disabled ? { backgroundColor: 'transparent' } : undefined}>
+    {...flattenStateStyles({
+      tabIndex: -1,
+      disabled,
+      'aria-hidden': true,
+      importantForAccessibility: 'no-hide-descendants',
+      pointerEvents: 'none',
+      cursor: blocked ? 'not-allowed' : 'pointer',
+      opacity: blocked ? 0.4 : 1,
+      backgroundColor: pressed && !blocked ? formButtonColors.background.active : 'transparent',
+      height: '100%',
+      alignSelf: 'stretch',
+      borderBottomWidth: seam === 'bottom' ? seamWidth : 0,
+      ...seamProps(seam, seamWidth),
+      borderColor: formInputColors.border.base,
+      focusStyle: noButtonRing,
+      focusVisibleStyle: noButtonRing,
+      hoverStyle: disabled ? { backgroundColor: 'transparent' } : undefined,
+    })}>
     {children}
   </InputParts.Button>
 );
@@ -615,10 +618,10 @@ const StepperAffixGlyph = ({
     aria-hidden
     alignSelf="center"
     flexShrink={0}
-    paddingHorizontal="$1.5"
+    paddingHorizontal="1-5"
     {...knobProps.body}
     fontSize={sizeRecipeForToken(String(controlSize), { touch }).fontSize}
-    color="$color"
+    color="color"
     userSelect="none">
     {glyph}
   </Text>
@@ -1530,7 +1533,7 @@ export const Stepper = (props: StepperProps) => {
     compact,
     id: idProp,
     currency,
-  } = useProps(props);
+  } = props;
 
   const { resolvedForm, knobProps, id } = useFormField({ form, id: idProp, compact });
   const affix = currencyAffix(currency);

@@ -64,10 +64,10 @@ const EventDragDemo = () => {
   const [dragEvents, setDragEvents] = useState<CalendarEvent[]>(events);
   const [lastMove, setLastMove] = useState<string | null>(null);
   return (
-    <YStack gap="$2">
+    <YStack gap="2">
       <Text
-        {...{ 'data-testid': 'last-move' }}
-        fontSize="$2">
+        data-testid="last-move"
+        fontSize="2">
         {lastMove ?? 'Drag an event chip onto another day'}
       </Text>
       <Calendar
@@ -152,10 +152,10 @@ const TimeGridDemo = () => {
   };
 
   return (
-    <YStack gap="$2">
+    <YStack gap="2">
       <Text
-        {...{ 'data-testid': 'last-action' }}
-        fontSize="$2">
+        data-testid="last-action"
+        fontSize="2">
         {lastAction ?? 'Drag to move, grab an edge to resize, press-drag empty grid to create'}
       </Text>
       <Calendar
@@ -247,10 +247,10 @@ export const Overflow = {
 const KeyboardDemo = () => {
   const [lastSelect, setLastSelect] = useState<string | null>(null);
   return (
-    <YStack gap="$2">
+    <YStack gap="2">
       <Text
-        {...{ 'data-testid': 'last-select' }}
-        fontSize="$2">
+        data-testid="last-select"
+        fontSize="2">
         {lastSelect ?? 'Focus the grid, then use arrow keys + Enter'}
       </Text>
       <Calendar

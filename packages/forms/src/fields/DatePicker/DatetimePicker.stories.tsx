@@ -52,7 +52,7 @@ const StateContractExample = () => {
   const saved = new Date(2026, 0, 15, 9, 30);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <DatetimePicker
         label="Saved date and time"
@@ -135,7 +135,7 @@ const ControlledRejectionExample = () => {
   const [attempts, setAttempts] = useState(0);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={480}>
       <DatetimePicker
         label="Pinned Value"
@@ -167,7 +167,7 @@ const FormExample = () => {
   return (
     <Form form={form}>
       <YStack
-        gap="$4"
+        gap="4"
         maxWidth={480}>
         <DatetimePicker
           label="Appointment"

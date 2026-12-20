@@ -40,7 +40,7 @@ describe(cardStateProps, () => {
   });
 
   it('fades in new cards', () => {
-    expect(cardStateProps({ ...idle, isNew: true })).toMatchObject({ enterStyle: { opacity: 0, scale: 0.97 } });
+    expect(cardStateProps({ ...idle, isNew: true })).toMatchObject({ opacity: 'enter:0' });
   });
 
   it('draws the ghost as a dashed silhouette', () => {
@@ -49,7 +49,7 @@ describe(cardStateProps, () => {
 
   it('fills and flags the focused card', () => {
     expect(cardStateProps({ ...idle, isFocused: true })).toMatchObject({
-      backgroundColor: '$accentBackground',
+      backgroundColor: 'accentBackground',
       'data-kanban-focused': 'true',
     });
   });

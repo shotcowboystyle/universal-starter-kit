@@ -60,7 +60,7 @@ const meta: Meta<typeof ChildTable<LineItem>> = {
     (Story) => (
       <View
         flex={1}
-        padding="$4"
+        padding="4"
         width="100%">
         <Story />
       </View>
@@ -81,7 +81,7 @@ interface HarnessProps {
 const ControlledChildTable = ({ rows = initialRows, onChange, ...rest }: HarnessProps) => {
   const [data, setData] = React.useState<LineItem[]>(rows);
   return (
-    <YStack gap="$3">
+    <YStack gap="3">
       <ChildTable<LineItem>
         value={data}
         columns={columns}
@@ -93,9 +93,9 @@ const ControlledChildTable = ({ rows = initialRows, onChange, ...rest }: Harness
       />
       <Text
         testID="childtable-data"
-        fontSize="$2"
-        color="$color10"
-        fontFamily="$mono">
+        fontSize="2"
+        color="color10"
+        fontFamily="mono">
         rows: {data.length}
       </Text>
     </YStack>
@@ -148,7 +148,7 @@ const InsideFormStory = () => {
   });
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={900}>
       <ChildTable<LineItem>
         form={form as any}
@@ -252,7 +252,7 @@ const detailColumns: DataTableColumn<OrderLine>[] = [
 const RowDetailStory = (args: Record<string, unknown>) => {
   const [rows, setRows] = React.useState<OrderLine[]>(orderLines);
   return (
-    <YStack gap="$3">
+    <YStack gap="3">
       <ChildTable<OrderLine>
         {...args}
         label="Order lines"
@@ -265,9 +265,9 @@ const RowDetailStory = (args: Record<string, unknown>) => {
       />
       <Text
         testID="childtable-idx"
-        fontSize="$2"
-        color="$color10"
-        fontFamily="$mono">
+        fontSize="2"
+        color="color10"
+        fontFamily="mono">
         idx: {rows.map((row) => `${row.idx}:${row.item}`).join(' | ')}
       </Text>
     </YStack>

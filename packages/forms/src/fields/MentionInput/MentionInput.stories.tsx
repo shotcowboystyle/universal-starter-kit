@@ -31,7 +31,7 @@ const meta: Meta<typeof MentionInput> = {
     disabled: { control: 'boolean', description: 'Disable the input' },
     readOnly: { control: 'boolean', description: 'Read-only display' },
     compact: { control: 'boolean', description: 'Use compact density (tighter layout gaps)' },
-    size: { control: 'select', options: ['$2', '$3', '$4'], description: 'Field size' },
+    size: { control: 'select', options: ['2', '3', '4'], description: 'Field size' },
     minHeight: { control: 'number', description: 'Minimum height of input' },
     maxHeight: { control: 'number', description: 'Maximum height of input' },
   },
@@ -104,7 +104,7 @@ const FormExample = () => {
 
   return (
     <Form form={form}>
-      <YStack gap="$4">
+      <YStack gap="4">
         <MentionInput
           label="Comment"
           name="comment"
@@ -130,7 +130,7 @@ const InteractiveExample = () => {
   const [value, setValue] = useState('');
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <MentionInput
         label="Comment"
@@ -213,23 +213,23 @@ export const WithError: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <MentionInput
         label="Small"
-        size="$2"
+        size="2"
         mentions={[userMentions]}
         placeholder="Type @ to mention"
       />
       <MentionInput
         label="Medium (default)"
-        size="$3"
+        size="3"
         mentions={[userMentions]}
         placeholder="Type @ to mention"
       />
       <MentionInput
         label="Large"
-        size="$4"
+        size="4"
         mentions={[userMentions]}
         placeholder="Type @ to mention"
       />
@@ -254,7 +254,7 @@ export const MultipleTriggersStory: Story = {
       });
 
       return (
-        <YStack gap="$4">
+        <YStack gap="4">
           <MentionInput
             label="Create Post"
             name="post"

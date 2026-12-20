@@ -29,7 +29,7 @@ export const MarkdownTable = ({ children }: TableProps) => {
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      marginVertical="$3">
+      marginVertical="3">
       <YStack minWidth="100%">
         <Table
           render="table"

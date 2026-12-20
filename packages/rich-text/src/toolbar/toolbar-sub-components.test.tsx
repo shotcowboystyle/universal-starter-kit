@@ -32,7 +32,7 @@ const { ImageDialog } = await import('./ImageDialog');
 
 const withContext = (ui: React.ReactElement) => (
   <RichEditorContext.Provider
-    size="$true"
+    size
     compact={false}
     disabled={false}>
     {ui}

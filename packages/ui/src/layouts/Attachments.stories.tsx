@@ -180,14 +180,14 @@ Error.parameters = {
 
 export const AllStates = () => (
   <YStack
-    gap="$6"
+    gap="6"
     maxWidth={360}>
-    <YStack gap="$2">
+    <YStack gap="2">
       <Text fontWeight="600">With Files</Text>
       <Attachments items={sampleItems} />
     </YStack>
 
-    <YStack gap="$2">
+    <YStack gap="2">
       <Text fontWeight="600">Empty</Text>
       <Attachments
         items={[]}
@@ -197,7 +197,7 @@ export const AllStates = () => (
       />
     </YStack>
 
-    <YStack gap="$2">
+    <YStack gap="2">
       <Text fontWeight="600">Read Only</Text>
       <Attachments
         items={sampleItems.slice(0, 1)}
@@ -206,7 +206,7 @@ export const AllStates = () => (
       />
     </YStack>
 
-    <YStack gap="$2">
+    <YStack gap="2">
       <Text fontWeight="600">Compact</Text>
       <Attachments
         items={sampleItems.slice(0, 2)}

@@ -31,7 +31,7 @@ const BoardPage = () => {
     <PageContainer>
       <YStack
         render="main"
-        gap="$4">
+        gap="4">
         <Suspense fallback={<Paragraph>{t('loadingBoard')}</Paragraph>}>
           <MemoizedBoard />
         </Suspense>

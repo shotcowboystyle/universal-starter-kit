@@ -1,5 +1,6 @@
 import { Spinner } from '@repo/forms';
-import { MIN_PRESS_TARGET, useResolvedKnobs } from '@repo/theme';
+import { flattenStateStyles } from '@repo/forms/shared/flat-states';
+import { elevationShadow, MIN_PRESS_TARGET, useResolvedKnobs } from '@repo/theme';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { VirtualItem, Virtualizer } from '@tanstack/react-virtual';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -362,13 +363,21 @@ const KanbanCardSlot = <T,>(slot: CardSlotProps<T>) => {
       pointerEvents={hidden ? 'none' : undefined}>
       <Card
         id={`${kanbanId}-col-${columnIndex}-card-${index}`}
-        elevation={knobProps.elevation}
+        {...elevationShadow(knobProps.elevation)}
         minHeight={MIN_PRESS_TARGET}
         transition={knobProps.transition}
-        {...cardStateProps({ ghost, isFocused, isNew, draggable: onCardPointerDown != null })}
-        hoverStyle={{ backgroundColor: componentColors.interactive.background }}
-        pressStyle={{ scale: 0.98 }}
+        {...flattenStateStyles({
+          ...cardStateProps({ ghost, isFocused, isNew, draggable: onCardPointerDown != null }),
+          hoverStyle: { backgroundColor: componentColors.interactive.background },
+        })}
+        scale={isNew ? 'enter:0.97 press:0.98' : 'press:0.98'}
         overflow="hidden"
+        {...(onCardPointerDown &&
+          webOnlyProps({
+            onPointerDown: (e) => {
+              onCardPointerDown(item, column.id, index, e);
+            },
+          }))}
         data-kanban-card={String(itemKey)}
         onPress={() => {
           onCardFocus?.(columnIndex, index);
@@ -376,13 +385,7 @@ const KanbanCardSlot = <T,>(slot: CardSlotProps<T>) => {
             return;
           }
           onCardSelect?.(item, column.id);
-        }}
-        {...(onCardPointerDown &&
-          webOnlyProps({
-            onPointerDown: (e) => {
-              onCardPointerDown(item, column.id, index, e);
-            },
-          }))}>
+        }}>
         {renderCard(item)}
       </Card>
     </View>
@@ -411,7 +414,8 @@ const LeavingCards = <T,>({
           padding={CARD_INSET_PX}
           pointerEvents="none"
           transition={knobProps.transition}
-          exitStyle={{ opacity: 0, scale: 0.97 }}>
+          opacity="exit:0"
+          scale="exit:0.97">
           <Card overflow="hidden">{renderCard(l.item)}</Card>
         </View>
       ))}
@@ -445,8 +449,7 @@ const DropSlot = ({
       padding={CARD_INSET_PX}
       pointerEvents="none"
       transition={knobProps.transition}
-      enterStyle={{ opacity: 0 }}
-      exitStyle={{ opacity: 0 }}>
+      opacity="enter:0 exit:0">
       <View
         flex={1}
         {...knobProps.borderRadius}
@@ -736,8 +739,10 @@ export const KanbanDragOverlay = (overlay: KanbanDragOverlayProps) => {
       transition={phase === 'pointer' ? 'none' : transition}>
       <View
         transition={transition}
-        enterStyle={{ scale: 1, rotate: '0deg' }}
         {...liftStyle(phase !== 'settling')}
+        // Mounts flat, then tweens up to the lift.
+        scale={`${liftStyle(phase !== 'settling').scale} enter:1`}
+        rotate={`${liftStyle(phase !== 'settling').rotate} enter:0deg`}
         overflow="hidden"
         height="100%">
         <Card

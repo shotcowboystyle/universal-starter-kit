@@ -112,7 +112,7 @@ export const NestedScreens: Story = {
       <PageHeader title="Outer screen" />
       <YStack
         borderWidth={1}
-        borderColor="$color6"
+        borderColor="color6"
         borderStyle="dashed">
         <Screen
           {...args}
@@ -158,7 +158,7 @@ const SheetOverKeyboardHarness = (args: Story['args']) => {
         open={open}
         onOpenChange={setOpen}
         header={<SizableText fontWeight="600">Pick a project</SizableText>}>
-        <YStack gap="$2">
+        <YStack gap="2">
           <Input
             label="Search"
             placeholder="Focus to raise the keyboard"

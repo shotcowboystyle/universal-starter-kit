@@ -6,7 +6,7 @@ import { useDirection } from '../hooks/use-direction';
 import { treeEdgeRowPad, treeIndentStep, treeDefaultHeight } from './tree-view-layout';
 import type { TreeViewProps } from './tree-view-types';
 
-export const ACCENT_BACKGROUND = '$accentBackground';
+export const ACCENT_BACKGROUND = 'accentBackground';
 
 /** The knob-resolved geometry and ink every part of the tree draws from. */
 export const useTreeLook = ({

@@ -76,13 +76,13 @@ const PieLegend = ({
       flex={1}
       minWidth={140}
       justifyContent="center"
-      gap="$2"
-      {...{ 'data-pie-legend': 'true' }}>
+      gap="2"
+      data-pie-legend="true">
       {data.map((datum, index) => (
         <XStack
           key={datumKeys[index]}
           {...chartDatumTextProps(index)}
-          gap="$2"
+          gap="2"
           alignItems="center"
           minWidth={0}>
           {/* Legend keys are chart CHROME, not marks: the swatch follows
@@ -100,7 +100,7 @@ const PieLegend = ({
           <Text
             {...chartWebProps({ 'data-mpo-chart-datum-label': 'true' })}
             {...knobProps.body}
-            fontSize="$2"
+            fontSize="2"
             color={knobProps.textAccentColor}
             flex={1}
             numberOfLines={1}>
@@ -109,7 +109,7 @@ const PieLegend = ({
           <Text
             {...chartWebProps({ 'data-mpo-chart-datum-value': 'true' })}
             {...knobProps.body}
-            fontSize="$2"
+            fontSize="2"
             flexShrink={0}>
             {format(datum.value)}
           </Text>

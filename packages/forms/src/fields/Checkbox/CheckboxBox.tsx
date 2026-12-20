@@ -2,9 +2,10 @@ import { ensureFocusVisibleRing, ensureKeyboardModalityTracking, wasKeyboardFocu
 import { getSize } from '@tamagui/get-token';
 import type { ComponentProps, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import type { SizeTokens, TransitionProp } from 'tamagui';
-import { View, getVariableValue, isWeb } from 'tamagui';
+import { View, getVariableValue, isWeb, style } from 'tamagui';
 
 import { formControlColors, formSelectedColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
 import { clampRadiusForControl } from '../../shared/utils';
 
 import type { CheckboxFieldFrame } from './CheckboxFieldFrame';
@@ -57,7 +58,7 @@ export const getCheckboxIconSize = (glyphSize: number): number => Math.max(10, M
  * the label+box group. The visible box carries both channels.
  */
 // oxlint-disable-next-line react-doctor/only-export-components -- geometry helper shared with Checkbox, CheckboxGroup and the Checkboxes compound; moving it would change import paths
-export const checkboxTargetFrameProps = {
+export const checkboxTargetFrameProps = flattenStateStyles({
   width: CHECKBOX_TARGET_PX,
   height: CHECKBOX_TARGET_PX,
   minWidth: CHECKBOX_TARGET_PX,
@@ -83,8 +84,9 @@ export const checkboxTargetFrameProps = {
     borderColor: 'transparent',
     outlineWidth: 0,
   },
-  activeStyle: { backgroundColor: 'transparent', borderColor: 'transparent' },
-} as const;
+  // v3 activeStyle is a compiled style piece.
+  activeStyle: style({ backgroundColor: 'transparent', borderColor: 'transparent' }),
+});
 
 type FrameProps = ComponentProps<typeof CheckboxFieldFrame>;
 

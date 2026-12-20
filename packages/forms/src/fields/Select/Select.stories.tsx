@@ -37,7 +37,7 @@ const meta: Meta<typeof Select> = {
     error: { control: 'text' },
     required: { control: 'boolean' },
     disabled: { control: 'boolean' },
-    size: { control: 'select', options: ['$2', '$3', '$4'] },
+    size: { control: 'select', options: ['2', '3', '4'] },
     value: { control: 'text' },
     options: { control: 'object' },
     multiple: { control: 'boolean' },
@@ -157,7 +157,7 @@ const FormExample = () => {
     <Form
       form={form}
       className="max-w-md">
-      <YStack gap="$4">
+      <YStack gap="4">
         <Select
           label="User Role"
           name="role"
@@ -209,8 +209,8 @@ const DynamicExample = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Select
         label="Category"
         name="category"
@@ -244,11 +244,10 @@ const ComparisonExample = () => {
   const isDesktop = typeof window === 'undefined' ? media.sm : viewportGtSm;
   const selectItems = (
     <TamaguiSelect.Group>
-      {sampleOptions.map((option, i) => (
+      {sampleOptions.map((option) => (
         <TamaguiSelect.Item
           key={option.value}
-          value={option.value}
-          index={i}>
+          value={option.value}>
           <TamaguiSelect.ItemText>{option.label}</TamaguiSelect.ItemText>
         </TamaguiSelect.Item>
       ))}
@@ -256,15 +255,15 @@ const ComparisonExample = () => {
   );
   return (
     <XStack
-      gap="$4"
+      gap="4"
       alignItems="flex-start"
-      padding="$4">
+      padding="4">
       <YStack
-        gap="$2"
+        gap="2"
         width={320}>
         <Paragraph
-          size="$2"
-          color="$placeholderColor">
+          size="2"
+          color="placeholder-color">
           Custom Select
         </Paragraph>
         <Select
@@ -280,11 +279,11 @@ const ComparisonExample = () => {
       </YStack>
 
       <YStack
-        gap="$2"
+        gap="2"
         width={320}>
         <Paragraph
-          size="$2"
-          color="$placeholderColor">
+          size="2"
+          color="placeholder-color">
           Tamagui Select
         </Paragraph>
         <TamaguiSelect
@@ -293,8 +292,9 @@ const ComparisonExample = () => {
             setTamaguiValue(val);
             action('tamagui.onValueChange')(val);
           }}>
-          <TamaguiSelect.Trigger iconAfter={CaretDownIcon}>
+          <TamaguiSelect.Trigger>
             <TamaguiSelect.Value placeholder="Select an option" />
+            <TamaguiSelect.Icon />
           </TamaguiSelect.Trigger>
           {isDesktop ? (
             <TamaguiSelect.Content {...raiseAbovePortal}>
@@ -303,7 +303,7 @@ const ComparisonExample = () => {
                 justifyContent="center"
                 position="relative"
                 width="100%"
-                height="$3">
+                height="3">
                 <YStack zIndex={10}>
                   <CaretUpIcon size={20} />
                 </YStack>
@@ -314,7 +314,7 @@ const ComparisonExample = () => {
                 justifyContent="center"
                 position="relative"
                 width="100%"
-                height="$3">
+                height="3">
                 <YStack zIndex={10}>
                   <CaretDownIcon size={20} />
                 </YStack>
@@ -325,13 +325,13 @@ const ComparisonExample = () => {
               modal
               dismissOnSnapToBottom
               transition={knobProps.transition}>
-              <Sheet.Frame>
+              <Sheet.Container>
+                <Sheet.Background />
                 <Sheet.ScrollView>{selectItems}</Sheet.ScrollView>
-              </Sheet.Frame>
+              </Sheet.Container>
               <Sheet.Overlay
                 transition={knobProps.transition}
-                enterStyle={{ opacity: 0 }}
-                exitStyle={{ opacity: 0 }}
+                opacity="enter:0 exit:0"
               />
             </Sheet>
           )}
@@ -353,7 +353,7 @@ export const Standalone: Story = {
     helperText: 'Choose your country',
     disabled: false,
     required: false,
-    size: '$3',
+    size: '3',
     options: countryOptions,
   },
   render: (args) => <Select {...args} />,
@@ -425,23 +425,23 @@ export const WithError: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Select
         label="Small"
-        size="$2"
+        size="2"
         options={sampleOptions}
         placeholder="Small select"
       />
       <Select
         label="Medium (default)"
-        size="$3"
+        size="3"
         options={sampleOptions}
         placeholder="Medium select"
       />
       <Select
         label="Large"
-        size="$4"
+        size="4"
         options={sampleOptions}
         placeholder="Large select"
       />

@@ -238,7 +238,6 @@ export const RichTextEditor = <
     sections,
     capabilities,
     skeleton,
-    // oxlint-disable-next-line typescript/no-deprecated -- our own controlled-fullscreen prop; the deprecation belongs to tamagui's style shorthand merged into the props type
     fullscreen,
     defaultFullscreen,
     onFullscreenChange,

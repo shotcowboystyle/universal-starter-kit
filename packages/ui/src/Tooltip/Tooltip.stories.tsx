@@ -23,7 +23,7 @@ export const Default: Story = {
   name: 'Main',
   render: () => (
     <YStack
-      padding="$8"
+      padding="8"
       alignItems="center">
       <Tooltip content="This is a tooltip">
         <Button>{triggerLabel}</Button>
@@ -35,15 +35,15 @@ export const Default: Story = {
 export const Placements: Story = {
   render: () => (
     <YStack
-      padding="$8"
-      gap="$4"
+      padding="8"
+      gap="4"
       alignItems="center">
       <Tooltip
         content="Top tooltip"
         placement="top">
         <Button>Top</Button>
       </Tooltip>
-      <XStack gap="$4">
+      <XStack gap="4">
         <Tooltip
           content="Left tooltip"
           placement="left">
@@ -67,7 +67,7 @@ export const Placements: Story = {
 export const LongContent: Story = {
   render: () => (
     <YStack
-      padding="$8"
+      padding="8"
       alignItems="center">
       <Tooltip content="Saving applies your new settings right away. You can change them later from Preferences.">
         <Button>Save</Button>
@@ -79,7 +79,7 @@ export const LongContent: Story = {
 export const IconOnly: Story = {
   render: () => (
     <YStack
-      padding="$8"
+      padding="8"
       alignItems="center">
       <Tooltip content="Print">
         <Button
@@ -95,7 +95,7 @@ export const IconOnly: Story = {
 export const Disabled: Story = {
   render: () => (
     <YStack
-      padding="$8"
+      padding="8"
       alignItems="center">
       <Tooltip
         content="You should not see this"

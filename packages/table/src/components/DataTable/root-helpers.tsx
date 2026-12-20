@@ -31,16 +31,16 @@ export const headerText = <T,>(header: ColumnDef<T>['header']): string | undefin
   typeof header === 'string' ? header : undefined;
 
 export const resolveSizeFromToken = (sizeToken: string): 'sm' | 'md' | 'lg' => {
-  if (sizeToken === '$3') {
+  if (sizeToken === '3') {
     return 'sm';
   }
-  if (sizeToken === '$5') {
+  if (sizeToken === '5') {
     return 'lg';
   }
   return 'md';
 };
 
-export const CELL_HEIGHT_BY_SIZE = { sm: '$3', md: '$4', lg: '$5' } as const;
+export const CELL_HEIGHT_BY_SIZE = { sm: '3', md: '4', lg: '5' } as const;
 
 export type EdgeLocation = 'first' | 'middle' | 'last';
 

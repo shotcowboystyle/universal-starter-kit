@@ -113,15 +113,13 @@ const renderRangeStripe = (
   return (
     <View
       {...transitionProps(transition)}
-      data-range-stripe={rangeStatus}
       position="absolute"
       height="100%"
       zIndex={0}
       backgroundColor={formInputColors.background.focus}
-      enterStyle={{ opacity: 0 }}
-      exitStyle={{ opacity: 0 }}
-      opacity={1}
+      opacity="1 enter:0 exit:0"
       {...rangeStripeInsets[rangeStatus]}
+      data-range-stripe={rangeStatus}
     />
   );
 };

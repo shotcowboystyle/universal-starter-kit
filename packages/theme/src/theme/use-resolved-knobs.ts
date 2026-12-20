@@ -105,13 +105,13 @@ export interface UseResolvedKnobsOptions {
 }
 
 const sizeTokenToKnobSize = new Map<string, Knobs['size']>([
-  ['$1', 'small'],
-  ['$2', 'small'],
-  ['$3', 'small'],
-  ['$4', 'medium'],
-  ['$5', 'large'],
-  ['$6', 'large'],
-  ['$true', 'medium'],
+  ['1', 'small'],
+  ['2', 'small'],
+  ['3', 'small'],
+  ['4', 'medium'],
+  ['5', 'large'],
+  ['6', 'large'],
+  ['true', 'medium'],
 ]);
 
 export const solidButtonIntents = new Set(['error', 'warning', 'success']);
@@ -226,7 +226,7 @@ export const useResolvedKnobs = (options?: UseResolvedKnobsOptions): ResolvedKno
     const resolved = resolveKnobs(merged, override, scheme, { touch });
 
     if (intent !== undefined && intent !== '' && component === 'Button' && solidButtonIntents.has(intent)) {
-      const labelColor = merged.fillStyle === 'filled' ? '$color' : '$color11';
+      const labelColor = merged.fillStyle === 'filled' ? 'color' : 'color11';
       return {
         ...resolved,
         knobProps: {

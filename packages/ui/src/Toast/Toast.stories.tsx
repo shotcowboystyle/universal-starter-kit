@@ -31,7 +31,7 @@ const meta: Meta<ToastShowOptions> = {
     docs: {
       description: {
         component:
-          'Imperative feedback toasts: mount `<ToastViewport />` once at the app shell (a second mounted viewport no-ops), then fire from anywhere with `useToast().show({ title, description, intent, duration, sticky, action })`. Expiry policy: accent/success auto-dismiss at 5s, warning at 8s, error persists to a 12s ceiling and always carries the dismiss (X) affordance; `sticky: true` opts out of expiry (dismiss stays forced). Stacks bottom-right on web (top on native), pauses on hover, swipe/Escape/close-button dismissal, F8 focuses the viewport. Toasts layer BELOW modal overlays (sheets/dialogs) and only the card itself is interactive — clicks beside a toast pass through.',
+          'Imperative feedback toasts: mount `<ToastViewport />` once at the app shell (a second mounted viewport no-ops), then fire from anywhere with `useToast().show({ title, description, intent, duration, sticky, action })`. Expiry policy: accent/success auto-dismiss at 5s, warning at 8s, error persists to a 12s ceiling and always carries the dismiss (X) affordance; `sticky: true` opts out of expiry (dismiss stays forced). Stacks bottom-right on web (top on native), pauses on hover (web), Escape/close-button dismissal. Toasts layer BELOW modal overlays (sheets/dialogs) and only the card itself is interactive — clicks beside a toast pass through.',
       },
     },
   },
@@ -60,7 +60,7 @@ const DefaultStory = (args: ToastShowOptions) => {
   const toast = useToast();
   return (
     <YStack
-      gap="$4"
+      gap="4"
       alignItems={ALIGN_START}>
       <StoryReset />
       <Button
@@ -91,11 +91,11 @@ const IntentsStory = () => {
   };
   return (
     <YStack
-      gap="$4"
+      gap="4"
       alignItems={ALIGN_START}>
       <StoryReset />
       <XStack
-        gap="$2"
+        gap="2"
         flexWrap="wrap">
         {intents.map((intent) => (
           <Button
@@ -118,7 +118,7 @@ const WithActionStory = () => {
   const toast = useToast();
   return (
     <YStack
-      gap="$4"
+      gap="4"
       alignItems={ALIGN_START}>
       <StoryReset />
       <Button
@@ -150,10 +150,10 @@ const StackingStory = () => {
   const counter = useRef(0);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       alignItems={ALIGN_START}>
       <StoryReset />
-      <XStack gap="$2">
+      <XStack gap="2">
         <Button
           onPress={() => {
             counter.current += 1;
@@ -190,11 +190,11 @@ const ErrorExpiryStory = () => {
   const toast = useToast();
   return (
     <YStack
-      gap="$4"
+      gap="4"
       alignItems={ALIGN_START}>
       <StoryReset />
       <XStack
-        gap="$2"
+        gap="2"
         flexWrap="wrap">
         <Button
           error
@@ -242,11 +242,11 @@ const StickyErrorOverSheetStory = () => {
   const [presses, setPresses] = useState(0);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       alignItems={ALIGN_START}>
       <StoryReset />
       <XStack
-        gap="$2"
+        gap="2"
         flexWrap="wrap">
         <Button
           error
@@ -279,8 +279,8 @@ const StickyErrorOverSheetStory = () => {
         onOpenChange={setSheetOpen}
         snapPoint={70}>
         <YStack
-          gap="$3"
-          padding="$4"
+          gap="3"
+          padding="4"
           alignItems={ALIGN_START}>
           <Text fontWeight="600">Modal sheet above the toasts</Text>
           <Button
@@ -347,7 +347,7 @@ export const ViewportPopulated: Story = {
 export const AllIntentsStatic: Story = {
   render: () => (
     <YStack
-      gap="$3"
+      gap="3"
       maxWidth={400}>
       <Text fontWeight="600">Standalone controlled toasts</Text>
       <Toast

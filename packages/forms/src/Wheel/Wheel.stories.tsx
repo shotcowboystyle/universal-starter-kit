@@ -35,7 +35,7 @@ const meta: Meta<typeof Wheel> = {
     width: { control: 'number' },
     itemHeight: { control: 'number' },
     highlightEdges: { control: 'select', options: ['all', 'start', 'end', 'none'] },
-    size: { control: 'select', options: ['$6', '$8', '$9'] },
+    size: { control: 'select', options: ['6', '8', '9'] },
   },
   args: {
     items: hours,
@@ -56,7 +56,7 @@ export const Basic: Story = {
       const [value, setValue] = useState<number>((args.value as number) ?? 9);
       return (
         <YStack
-          gap="$3"
+          gap="3"
           alignItems="flex-start">
           <Wheel
             {...args}
@@ -67,7 +67,7 @@ export const Basic: Story = {
             }}
             aria-label="Hour"
           />
-          <Paragraph size="$3">selected: {pad2(value)}</Paragraph>
+          <Paragraph size="3">selected: {pad2(value)}</Paragraph>
         </YStack>
       );
     };
@@ -95,14 +95,14 @@ export const PlainValues: Story = {
 export const VisibleItems: Story = {
   render: () => (
     <XStack
-      gap="$6"
+      gap="6"
       alignItems="flex-start">
       {([3, 5, 7] as const).map((count) => (
         <YStack
           key={count}
-          gap="$2"
+          gap="2"
           alignItems="center">
-          <Paragraph size="$2">visibleItems={count}</Paragraph>
+          <Paragraph size="2">visibleItems={count}</Paragraph>
           <Wheel
             items={hours}
             value={9}
@@ -123,12 +123,12 @@ export const VisibleItems: Story = {
 export const LoopingAndBounded: Story = {
   render: () => (
     <XStack
-      gap="$6"
+      gap="6"
       alignItems="flex-start">
       <YStack
-        gap="$2"
+        gap="2"
         alignItems="center">
-        <Paragraph size="$2">loop</Paragraph>
+        <Paragraph size="2">loop</Paragraph>
         <Wheel
           items={minutes}
           value={30}
@@ -138,9 +138,9 @@ export const LoopingAndBounded: Story = {
         />
       </YStack>
       <YStack
-        gap="$2"
+        gap="2"
         alignItems="center">
-        <Paragraph size="$2">bounded</Paragraph>
+        <Paragraph size="2">bounded</Paragraph>
         <Wheel
           items={periods}
           value="AM"
@@ -192,12 +192,12 @@ export const JoinedColumns: Story = {
 export const Disabled: Story = {
   render: () => (
     <XStack
-      gap="$6"
+      gap="6"
       alignItems="flex-start">
       <YStack
-        gap="$2"
+        gap="2"
         alignItems="center">
-        <Paragraph size="$2">enabled</Paragraph>
+        <Paragraph size="2">enabled</Paragraph>
         <Wheel
           items={hours}
           value={9}
@@ -205,9 +205,9 @@ export const Disabled: Story = {
         />
       </YStack>
       <YStack
-        gap="$2"
+        gap="2"
         alignItems="center">
-        <Paragraph size="$2">disabled</Paragraph>
+        <Paragraph size="2">disabled</Paragraph>
         <Wheel
           items={hours}
           value={9}
@@ -234,7 +234,7 @@ export const CustomRenderItem: Story = {
       aria-label="Currency"
       renderItem={(item, _index, isSelected) => (
         <Paragraph
-          size="$5"
+          size="5"
           fontWeight={isSelected ? '700' : '400'}>
           {currencyNames[item as keyof typeof currencyNames]}
         </Paragraph>
@@ -247,22 +247,22 @@ export const CustomRenderItem: Story = {
 export const EdgeCases: Story = {
   render: () => (
     <XStack
-      gap="$6"
+      gap="6"
       alignItems="flex-start"
       flexWrap="wrap">
       <YStack
-        gap="$2"
+        gap="2"
         alignItems="center">
-        <Paragraph size="$2">empty</Paragraph>
+        <Paragraph size="2">empty</Paragraph>
         <Wheel
           items={[]}
           aria-label="Empty"
         />
       </YStack>
       <YStack
-        gap="$2"
+        gap="2"
         alignItems="center">
-        <Paragraph size="$2">single item</Paragraph>
+        <Paragraph size="2">single item</Paragraph>
         <Wheel
           items={[{ value: 'only', label: 'Only' }]}
           value="only"
@@ -270,9 +270,9 @@ export const EdgeCases: Story = {
         />
       </YStack>
       <YStack
-        gap="$2"
+        gap="2"
         alignItems="center">
-        <Paragraph size="$2">long labels</Paragraph>
+        <Paragraph size="2">long labels</Paragraph>
         <Wheel
           items={[
             { value: 'a', label: 'Asia/Kolkata' },
@@ -295,12 +295,12 @@ export const EdgeCases: Story = {
 export const MotionOff: Story = {
   render: () => (
     <XStack
-      gap="$6"
+      gap="6"
       alignItems="flex-start">
       <YStack
-        gap="$2"
+        gap="2"
         alignItems="center">
-        <Paragraph size="$2">animation: medium</Paragraph>
+        <Paragraph size="2">animation: medium</Paragraph>
         <Wheel
           items={hours}
           value={9}
@@ -310,9 +310,9 @@ export const MotionOff: Story = {
       </YStack>
       <Preset overrides={{ animation: 'none' }}>
         <YStack
-          gap="$2"
+          gap="2"
           alignItems="center">
-          <Paragraph size="$2">animation: none</Paragraph>
+          <Paragraph size="2">animation: none</Paragraph>
           <Wheel
             items={hours}
             value={9}

@@ -181,6 +181,6 @@ describe(SvgUri, () => {
     const native = readFileSync(path.join(import.meta.dirname, 'index.native.ts'), 'utf-8');
     expect(src).toContain('getVariable(useTheme().color)');
     expect(src).not.toMatch(/#[0-9A-Fa-f]{3,8}/u);
-    expect(native).toMatch(/color: ['"]\$color['"]/u);
+    expect(native).toMatch(/color: ['"]color['"]/u);
   });
 });

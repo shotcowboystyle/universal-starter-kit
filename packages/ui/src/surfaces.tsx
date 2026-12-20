@@ -1,4 +1,5 @@
 import { Surface, useResolvedKnobs } from '@repo/theme';
+import { createChangeEventDetails } from '@tamagui/core';
 import type { ReactNode } from 'react';
 import { forwardRef, useEffect, useLayoutEffect, useRef } from 'react';
 import { AlertDialog, Dialog, isWeb, Popover, Sheet, useDialogContext, View } from 'tamagui';
@@ -37,22 +38,19 @@ export type { CardFooterProps, CardHeaderProps, CardProps, SurfaceTier } from '.
 // panel. Inner controls ring on keyboard-origin focus.
 
 const overlayFrameFocus = {
-  outlineWidth: 0,
-  outlineStyle: 'none' as const,
-};
-
-const overlayFrameFocusStyle = {
-  outlineWidth: 0,
-  outlineStyle: 'none' as const,
+  outlineWidth: '0px focus:0px focus-visible:0px',
+  outlineStyle: 'none focus:none focus-visible:none',
 } as const;
 
 // ── Overlay open focus ───────────────────────────────────────────────────
-// Tamagui 2.7's FocusScope decides "focus is not inside yet", waits for
+// Tamagui's FocusScope decides "focus is not inside yet", waits for
 // idle (up to 200 ms), then focuses the first tabbable that does not
 // already hold focus: a click into a field during that wait had focus
 // moved to another control, so the typing that followed went there. The
-// house handler checks and focuses in one step. With no tabbable yet,
-// tamagui's deferred path still runs. Dialog content sits in a native
+// house handler checks and focuses in one step, then cancels the details.
+// With no tabbable yet, tamagui's deferred path still runs. v3 hands the
+// handler change details with no event target, so the container comes from
+// the caller (dialog content id / popover ref). Dialog content sits in a native
 // <dialog> whose show() puts focus inside before the check in browsers,
 // so there FocusScope never calls the handler; useDialogShowFocus does
 // when show() left focus on something that is not a tab stop.
@@ -78,33 +76,44 @@ const isTabbableWithin = (node: HTMLElement, container: HTMLElement): boolean =>
   return true;
 };
 
-const focusFirstTabbableOnOpen = (event: Event): void => {
-  const container = event.currentTarget;
+/** Focuses the container's first tab stop; false when there is none (yet). */
+const focusFirstTabbableIn = (container: Element | TamaguiElement | null): boolean => {
   if (typeof HTMLElement === 'undefined' || !(container instanceof HTMLElement)) {
-    return;
+    return false;
   }
   const first = [...container.querySelectorAll<HTMLElement>('*')].find((node) => isTabbableWithin(node, container));
   if (!first) {
-    return;
+    return false;
   }
-  event.preventDefault();
   first.focus({ preventScroll: true });
   if (first instanceof HTMLInputElement) {
     first.select();
   }
+  return true;
 };
 
-type OpenAutoFocus = (event: Event) => void;
+type OpenAutoFocus = NonNullable<TamaguiDialogContentProps['onOpenAutoFocus']>;
 
-/** The caller's handler runs first; its `preventDefault()` skips the house open focus. */
+/** The caller's handler runs first; its `details.cancel()` skips the house open focus. */
 const withHouseOpenFocus =
-  (onOpenAutoFocus?: OpenAutoFocus): OpenAutoFocus =>
-  (event) => {
-    onOpenAutoFocus?.(event);
-    if (!event.defaultPrevented) {
-      focusFirstTabbableOnOpen(event);
+  (onOpenAutoFocus: OpenAutoFocus | undefined, getContainer: () => Element | TamaguiElement | null): OpenAutoFocus =>
+  (details) => {
+    onOpenAutoFocus?.(details);
+    if (!details.isCanceled && focusFirstTabbableIn(getContainer())) {
+      details.cancel();
     }
   };
+
+const dialogContentById = (contentId: string | undefined): Element | null =>
+  contentId === undefined || contentId === '' || typeof document === 'undefined'
+    ? null
+    : document.querySelector(`[id="${contentId}"]`);
+
+/** The house open focus bound to the current dialog's content element. */
+const useDialogHouseOpenFocus = (onOpenAutoFocus: OpenAutoFocus | undefined): OpenAutoFocus => {
+  const { contentId } = useDialogContext();
+  return withHouseOpenFocus(onOpenAutoFocus, () => dialogContentById(contentId));
+};
 
 const DIALOG_SHOW_FOCUS_EVENT = 'mp.dialogShowFocus';
 
@@ -114,7 +123,7 @@ const findContentWithStrandedFocus = (open: boolean, contentId: string | undefin
   if (!open || !hasContentId || !isWeb || typeof document === 'undefined') {
     return null;
   }
-  const content = document.querySelector(`[id="${contentId}"]`);
+  const content = dialogContentById(contentId);
   const focused = document.activeElement;
   if (!content || !(focused instanceof HTMLElement)) {
     return null;
@@ -142,7 +151,7 @@ const useDialogShowFocus = (onOpenAutoFocus: OpenAutoFocus): void => {
   useEffect(() => {
     const content = findContentWithStrandedFocus(open, contentId);
     const handler = (event: Event) => {
-      onOpenAutoFocusRef.current(event);
+      onOpenAutoFocusRef.current(createChangeEventDetails('trigger-focus', event));
     };
     if (content !== null) {
       content.addEventListener(DIALOG_SHOW_FOCUS_EVENT, handler, { once: true });
@@ -161,7 +170,7 @@ const useDialogShowFocus = (onOpenAutoFocus: OpenAutoFocus): void => {
  * runs, then the first tabbable takes focus.
  */
 export const DialogShowFocus = ({ onOpenAutoFocus }: { onOpenAutoFocus?: OpenAutoFocus }): null => {
-  useDialogShowFocus(withHouseOpenFocus(onOpenAutoFocus));
+  useDialogShowFocus(useDialogHouseOpenFocus(onOpenAutoFocus));
   return null;
 };
 
@@ -177,12 +186,16 @@ const IN_DIALOG_REGION: DialogRegionContextValue = { inDialogRegion: true };
 
 // ── DialogContent ────────────────────────────────────────────────────────
 
-const overlayEnterExit = { opacity: 0, y: -4, scale: 0.97 } as const;
+const overlayEnterExit = {
+  opacity: 'enter:0 exit:0',
+  y: 'enter:-4px exit:-4px',
+  scale: 'enter:0.97 exit:0.97',
+} as const;
 
 const DialogContentInner = forwardRef<TamaguiElement, TamaguiDialogContentProps & { children?: ReactNode }>(
   function DialogContentInner({ children, onOpenAutoFocus, ...props }, ref) {
     const { knobProps } = useResolvedKnobs({ component: 'DialogContent' });
-    const openFocus = withHouseOpenFocus(onOpenAutoFocus);
+    const openFocus = useDialogHouseOpenFocus(onOpenAutoFocus);
     useDialogShowFocus(openFocus);
     // ThemeableStack unstyled:false defaults `elevate: true`, which paints
     // getElevation(size) — `$true` is a control stop. `elevate={false}` leaves
@@ -198,11 +211,8 @@ const DialogContentInner = forwardRef<TamaguiElement, TamaguiDialogContentProps 
         {...knobProps.gap}
         elevate={false}
         transition={knobProps.transition}
-        enterStyle={overlayEnterExit}
-        exitStyle={overlayEnterExit}
+        {...overlayEnterExit}
         {...overlayFrameFocus}
-        focusStyle={overlayFrameFocusStyle}
-        focusVisibleStyle={overlayFrameFocusStyle}
         onOpenAutoFocus={openFocus}
         {...props}>
         <DialogRegionContext.Provider value={IN_DIALOG_REGION}>
@@ -231,7 +241,7 @@ export const DialogContent = forwardRef<TamaguiElement, TamaguiDialogContentProp
 
 // A scrim only fades — sliding or scaling a full-bleed backdrop reads as a
 // glitch, so this stays opacity-only rather than reusing `overlayEnterExit`.
-const scrimFade = { opacity: 0 } as const;
+const scrimFade = { opacity: 'enter:0 exit:0' } as const;
 
 /**
  * Knob-aware dialog scrim. Bare `Dialog.Overlay` carries no transition, so
@@ -246,10 +256,9 @@ export const DialogOverlay = forwardRef<TamaguiElement, TamaguiDialogOverlayProp
     return (
       <Dialog.Overlay
         ref={ref}
-        backgroundColor="$shadow6"
+        backgroundColor="shadow6"
         transition={knobProps.transition}
-        enterStyle={scrimFade}
-        exitStyle={scrimFade}
+        {...scrimFade}
         {...props}>
         {children}
       </Dialog.Overlay>
@@ -260,27 +269,23 @@ export const DialogOverlay = forwardRef<TamaguiElement, TamaguiDialogOverlayProp
 // ── AlertDialogContent ───────────────────────────────────────────────────
 // Tamagui's AlertDialog.Content is Dialog.Content under a different name:
 // the styled frame bakes `elevate: true` (plus bg/border/radius/padding).
-// `unstyled` drops that chrome so elevatedSurface is the only surface source.
+// The knob fragments below override that chrome; `elevate={false}` drops the shadow.
 
 const AlertDialogContentInner = forwardRef<TamaguiElement, TamaguiDialogContentProps & { children?: ReactNode }>(
   function AlertDialogContentInner({ children, ...props }, ref) {
     const { knobProps } = useResolvedKnobs({ component: 'AlertDialogContent' });
-    useDialogShowFocus(withHouseOpenFocus(props.onOpenAutoFocus));
+    useDialogShowFocus(useDialogHouseOpenFocus(props.onOpenAutoFocus));
     return (
       <AlertDialog.Content
         ref={ref}
-        unstyled
         {...knobProps.elevatedSurface}
         {...knobProps.containerRadius}
         {...knobProps.panelPadding}
         {...knobProps.gap}
         elevate={false}
         transition={knobProps.transition}
-        enterStyle={overlayEnterExit}
-        exitStyle={overlayEnterExit}
+        {...overlayEnterExit}
         {...overlayFrameFocus}
-        focusStyle={overlayFrameFocusStyle}
-        focusVisibleStyle={overlayFrameFocusStyle}
         {...props}>
         <DialogRegionContext.Provider value={IN_DIALOG_REGION}>
           <NestedScale density={knobProps.density}>{children}</NestedScale>
@@ -296,10 +301,9 @@ export const AlertDialogOverlay = forwardRef<TamaguiElement, TamaguiDialogOverla
     return (
       <AlertDialog.Overlay
         ref={ref}
-        backgroundColor="$shadow6"
+        backgroundColor="shadow6"
         transition={knobProps.transition}
-        enterStyle={scrimFade}
-        exitStyle={scrimFade}
+        {...scrimFade}
         {...props}>
         {children}
       </AlertDialog.Overlay>
@@ -332,7 +336,7 @@ export const AlertDialogContent = forwardRef<TamaguiElement, TamaguiDialogConten
 
 type PopoverContentProps = ViewProps & {
   children?: ReactNode;
-  /** Runs first; `preventDefault()` skips the house open focus. */
+  /** Runs first; `details.cancel()` skips the house open focus. */
   onOpenAutoFocus?: OpenAutoFocus;
 };
 
@@ -341,18 +345,25 @@ export const PopoverContent = forwardRef<TamaguiElement, PopoverContentProps>(fu
   ref,
 ) {
   const { knobProps } = useResolvedKnobs({ component: 'PopoverContent' });
+  const contentRef = useRef<TamaguiElement | null>(null);
   return (
     <Popover.Content
-      ref={ref}
+      ref={(node: TamaguiElement | null) => {
+        contentRef.current = node;
+        // oxlint-disable-next-line anti-slop/no-runtime-typeof -- a forwarded ref is a callback or an object ref; typeof is how React tells them apart
+        if (typeof ref === 'function') {
+          ref(node);
+        } else if (ref) {
+          ref.current = node;
+        }
+      }}
       {...knobProps.elevatedSurface}
       {...knobProps.containerRadius}
       transition={knobProps.transition}
-      enterStyle={overlayEnterExit}
-      exitStyle={overlayEnterExit}
+      {...overlayEnterExit}
       {...overlayFrameFocus}
-      focusStyle={overlayFrameFocusStyle}
-      focusVisibleStyle={overlayFrameFocusStyle}
-      onOpenAutoFocus={withHouseOpenFocus(onOpenAutoFocus)}
+      // oxlint-disable-next-line react/refs -- the getter runs inside the focus handler after mount, never during render
+      onOpenAutoFocus={withHouseOpenFocus(onOpenAutoFocus, () => contentRef.current)}
       {...props}>
       <NestedScale density={knobProps.density}>{children}</NestedScale>
     </Popover.Content>
@@ -375,18 +386,17 @@ export const SheetFrame = forwardRef<TamaguiElement, ViewProps & { children?: Re
     ref,
     ...knobProps.elevatedSurface,
     ...knobProps.containerRadius,
-    backgroundColor: '$background',
+    backgroundColor: 'background',
     ...knobProps.panelPadding,
     transition: knobProps.transition,
     ...overlayFrameFocus,
-    focusStyle: overlayFrameFocusStyle,
-    focusVisibleStyle: overlayFrameFocusStyle,
     ...props,
   };
   return (
-    <Sheet.Frame {...frameProps}>
+    <Sheet.Container {...frameProps}>
+      <Sheet.Background />
       <NestedScale density={knobProps.density}>{children}</NestedScale>
-    </Sheet.Frame>
+    </Sheet.Container>
   );
 });
 

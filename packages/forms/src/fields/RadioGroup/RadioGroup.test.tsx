@@ -1,6 +1,6 @@
 import { renderWithProviders } from '@repo/test-utils';
 import { Preset, createThemesBuilder, defaultAccentTheme, defaultBaseTheme, defaultBuilderOptions } from '@repo/theme';
-import { configWithoutAnimations } from '@tamagui/config';
+import { defaultConfig as configWithoutAnimations } from '@tamagui/config/v5';
 import { animationsCSS } from '@tamagui/config/v5-css';
 import { useForm } from '@tanstack/react-form';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
@@ -10,6 +10,7 @@ import type { MockInstance } from 'vitest';
 
 import { Button } from '../../Button';
 import { Form } from '../../Form';
+import { paintedDecl } from '../../shared/painted-css.test-helper';
 
 import { RadioGroup } from './index';
 
@@ -33,10 +34,8 @@ const houseConfig = createTamagui({
 const getRadioByValue = (container: ParentNode, value: string) =>
   [...container.querySelectorAll("[role='radio']")].find((radio) => radio.id.endsWith(`-${value}`));
 
-const classOf = (el: Element) => el.getAttribute('class') ?? '';
-
 const treeHasRing = (el: Element) =>
-  [el, ...el.querySelectorAll('*')].some((node) => classOf(node).includes('outlineWidth-2px'));
+  [el, ...el.querySelectorAll('*')].some((node) => paintedDecl(node, 'outline-width') === '2px');
 
 type SubmittedValues = Record<string, string>;
 
@@ -551,14 +550,14 @@ describe('RadioGroup Components', () => {
         expect(checked).toBeTruthy();
         // Selected = fill: the glyph (not a sibling outline) carries the
         // shared accent mark token ($accentBackground).
-        const marked = [...checked!.querySelectorAll('*')].filter((el) =>
-          (el.getAttribute('class') ?? '').includes('_bg-accentBackg'),
+        const marked = [...checked!.querySelectorAll('*')].filter(
+          (el) => paintedDecl(el, 'background-color') === 'var(--accentBackground)',
         );
         expect(marked.length).toBeGreaterThan(0);
         const unchecked = container.querySelector('[role="radio"][aria-checked="false"]');
         expect(unchecked).toBeTruthy();
-        const uncheckedMarked = [...unchecked!.querySelectorAll('*')].filter((el) =>
-          (el.getAttribute('class') ?? '').includes('_bg-accentBackg'),
+        const uncheckedMarked = [...unchecked!.querySelectorAll('*')].filter(
+          (el) => paintedDecl(el, 'background-color') === 'var(--accentBackground)',
         );
         expect(uncheckedMarked).toHaveLength(0);
       });
@@ -592,8 +591,8 @@ describe('RadioGroup Components', () => {
         );
         const radios = [...result.container.querySelectorAll('[role="radio"]')];
         for (const radio of radios) {
-          expect(classOf(radio)).toMatch(/outlineWidth-0focus-visible-0px/u);
-          expect(classOf(radio)).not.toMatch(/outlineWidth-2px/u);
+          expect(paintedDecl(radio, 'outline-width', 'focus-visible')).toBe('0px');
+          expect(paintedDecl(radio, 'outline-width')).not.toBe('2px');
         }
       });
     });
@@ -623,7 +622,7 @@ describe('RadioGroup Components', () => {
         );
         const el = disc(result.container);
         expect(el).toBeTruthy();
-        expect(classOf(el!)).toMatch(/1000/u);
+        expect(paintedDecl(el!, ['border-radius', 'border-top-left-radius'])).toBe('1000px');
         expect(el?.dataset.radiusClass).toBe('R-IDENTITY');
       });
 
@@ -639,7 +638,7 @@ describe('RadioGroup Components', () => {
         );
         const el = disc(result.container);
         expect(el).toBeTruthy();
-        expect(classOf(el!)).toMatch(/1000/u);
+        expect(paintedDecl(el!, ['border-radius', 'border-top-left-radius'])).toBe('1000px');
         expect(el?.dataset.radiusClass).toBe('R-IDENTITY');
       });
     });

@@ -56,7 +56,7 @@ const Canvas = ({ children, height = 560 }: { children: React.ReactNode; height?
   <YStack
     width="100%"
     height={height}
-    padding="$3">
+    padding="3">
     {children}
   </YStack>
 );
@@ -157,12 +157,12 @@ const ControlledCanvas = () => {
   return (
     <Canvas>
       <XStack
-        gap="$3"
+        gap="3"
         alignItems="center"
-        paddingBottom="$2">
-        <SizableText size="$2">{`onDocumentChange calls: ${changes}`}</SizableText>
+        paddingBottom="2">
+        <SizableText size="2">{`onDocumentChange calls: ${changes}`}</SizableText>
         <SizableText
-          size="$2"
+          size="2"
           opacity={0.6}>
           {`node a at ${Math.round(document.nodes[0]?.position.x ?? 0)}, ${Math.round(
             document.nodes[0]?.position.y ?? 0,
@@ -252,27 +252,27 @@ const fuzzCombos: readonly { readonly label: string; readonly knobs: Partial<Kno
 export const KnobFuzz: Story = {
   render: () => (
     <YStack
-      padding="$3"
-      gap="$5">
+      padding="3"
+      gap="5">
       {(['light', 'dark'] as const).map((scheme) => (
         <Theme
           key={scheme}
           name={scheme}>
           <YStack
-            gap="$3"
-            padding="$3"
-            backgroundColor="$background">
+            gap="3"
+            padding="3"
+            backgroundColor="background">
             <SizableText
-              size="$3"
+              size="3"
               fontWeight="600">
               {scheme}
             </SizableText>
             {fuzzCombos.map((combo) => (
               <YStack
                 key={combo.label}
-                gap="$2">
+                gap="2">
                 <SizableText
-                  size="$2"
+                  size="2"
                   opacity={0.7}>
                   {combo.label}
                 </SizableText>

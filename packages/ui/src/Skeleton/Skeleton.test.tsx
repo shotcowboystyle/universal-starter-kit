@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 /**
  * Skeleton / SkeletonText / SkeletonCircle — design-law contract.
@@ -11,7 +12,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { Skeleton, SkeletonCircle, SkeletonGroup, SkeletonText } from './index';
 
-const radiusClasses = (el: Element): string[] => el.className.split(' ').filter((c) => c.startsWith('_btlr-'));
+/** The painted top-left corner (shorthand or longhand); empty when none is painted. */
+const radiusClasses = (el: Element): string[] =>
+  [paintedDecl(el, ['border-radius', 'border-top-left-radius'])].filter((v): v is string => v !== undefined);
 
 describe('Skeleton named exports', () => {
   afterEach(cleanup);
@@ -85,7 +88,7 @@ describe('Skeleton — announcer and motion', () => {
       />,
     );
     const bone = container.querySelector<HTMLElement>('[data-skeleton]')!;
-    expect(bone.className).toMatch(/_pe-none/u);
+    expect(paintedDecl(bone, 'pointer-events')).toBe('none');
   });
 
   it('fillStyle does not recolor the bone (neutral chrome)', () => {
@@ -99,18 +102,8 @@ describe('Skeleton — announcer and motion', () => {
         <Skeleton width={80} />
       </Preset>,
     );
-    const filledBg = filled.container
-      .querySelector('[data-skeleton]')!
-      .className.split(' ')
-      .filter((c) => c.startsWith('_bg-'))
-      .toSorted()
-      .join(' ');
-    const outlinedBg = outlined.container
-      .querySelector('[data-skeleton]')!
-      .className.split(' ')
-      .filter((c) => c.startsWith('_bg-'))
-      .toSorted()
-      .join(' ');
+    const filledBg = paintedDecl(filled.container.querySelector('[data-skeleton]')!, 'background-color') ?? '';
+    const outlinedBg = paintedDecl(outlined.container.querySelector('[data-skeleton]')!, 'background-color') ?? '';
     expect(filledBg).toBe(outlinedBg);
     expect(filledBg.length).toBeGreaterThan(0);
   });
@@ -128,7 +121,7 @@ describe('Skeleton — radius classes', () => {
         />
       </Preset>,
     );
-    expect(radiusClasses(none.container.querySelector('[data-skeleton]')!)).toStrictEqual(['_btlr-t-radius-0']);
+    expect(radiusClasses(none.container.querySelector('[data-skeleton]')!)).toStrictEqual(['var(--c-radius-0)']);
     cleanup();
 
     const full = renderWithProviders(
@@ -139,7 +132,7 @@ describe('Skeleton — radius classes', () => {
         />
       </Preset>,
     );
-    expect(radiusClasses(full.container.querySelector('[data-skeleton]')!)).toStrictEqual(['_btlr-t-radius-12']);
+    expect(radiusClasses(full.container.querySelector('[data-skeleton]')!)).toStrictEqual(['var(--c-radius-12)']);
   });
 
   it('rounded bones track the radius knob (R-SCALE)', () => {
@@ -152,7 +145,7 @@ describe('Skeleton — radius classes', () => {
         />
       </Preset>,
     );
-    expect(radiusClasses(none.container.querySelector('[data-skeleton]')!)).toStrictEqual(['_btlr-t-radius-0']);
+    expect(radiusClasses(none.container.querySelector('[data-skeleton]')!)).toStrictEqual(['var(--c-radius-0)']);
     cleanup();
 
     const full = renderWithProviders(
@@ -164,7 +157,7 @@ describe('Skeleton — radius classes', () => {
         />
       </Preset>,
     );
-    expect(radiusClasses(full.container.querySelector('[data-skeleton]')!)).toStrictEqual(['_btlr-t-radius-12']);
+    expect(radiusClasses(full.container.querySelector('[data-skeleton]')!)).toStrictEqual(['var(--c-radius-12)']);
   });
 
   it('circular bones declare R-PILL and stay round at radius:none', () => {
@@ -195,7 +188,7 @@ describe('Skeleton — radius classes', () => {
     );
     const bone = container.querySelector<HTMLElement>('[data-skeleton]')!;
     expect(bone.dataset.radiusClass).toBeUndefined();
-    expect(radiusClasses(bone)).toStrictEqual(['_btlr-0px']);
+    expect(radiusClasses(bone)).toStrictEqual(['0px']);
   });
 });
 
@@ -261,7 +254,7 @@ describe(SkeletonCircle, () => {
     const mediumBone = medium.container.querySelector<HTMLElement>('[data-skeleton]')!;
     expect(mediumBone.dataset.radiusClass).toBe('R-PILL');
     expect(mediumBone.dataset.skeletonVariant).toBe('circular');
-    const mediumMax = sizeRecipeForToken('$5').height;
+    const mediumMax = sizeRecipeForToken('5').height;
     expect(Number(mediumBone.dataset.diameter)).toBe(mediumMax);
     cleanup();
 
@@ -271,7 +264,7 @@ describe(SkeletonCircle, () => {
       </Preset>,
     );
     const smallBone = small.container.querySelector<HTMLElement>('[data-skeleton]')!;
-    const smallMax = sizeRecipeForToken('$4').height;
+    const smallMax = sizeRecipeForToken('4').height;
     const smallVal = Number(smallBone.dataset.diameter);
     expect(smallVal).toBe(smallMax);
     expect(smallVal).toBeLessThan(mediumMax);

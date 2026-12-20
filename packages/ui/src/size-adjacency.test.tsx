@@ -6,8 +6,8 @@
  * value lands on a token step; nothing checked that siblings agree.
  *
  * The DOM here cannot lay out and does not resolve Tamagui's CSS variables,
- * so each frame's box is read from the atoms it paints (`_h-44px`,
- * `_btlr-t-radius-4`, `_mih-t-size-4`) and resolved through the live token
+ * so each frame's box is read from the declarations its own classes paint
+ * (`44px`, `var(--c-radius-4)`) and resolved through the live token
  * table. That is the same box a browser computes for these frames: none of
  * them grows past its height or min-height with one line of content.
  *
@@ -16,10 +16,13 @@
  * `medium` radius stop the controls paint the size table's corner. ListItem
  * joins the height check
  * only: it is a flush row (SP-EDGE, radius 0) and never takes the controls'
- * radius.
+ * radius. Tamagui v3's raw ListItem sizes by padding (named `sm|md|lg` rungs)
+ * and paints no min-height of its own, so the fixture states the size-token
+ * min-height v2's ListItem painted.
  */
 
 import { Input, Select } from '@repo/forms';
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { Preset } from '@repo/theme';
 import type { Size } from '@repo/theme';
@@ -38,18 +41,12 @@ interface Box {
 type Row = Record<'Button' | 'Input' | 'Select trigger' | 'ListItem', Box>;
 
 const stops = [
-  ['small', '$3'],
-  ['medium', '$4'],
-  ['large', '$5'],
+  ['small', '3'],
+  ['medium', '4'],
+  ['large', '5'],
 ] as const satisfies readonly (readonly [Size, string])[];
 
-const atom = (el: HTMLElement, prop: string) =>
-  el.className
-    .split(/\s+/u)
-    .filter((cls) => cls.startsWith(`_${prop}-`))
-    .map((cls) => cls.slice(prop.length + 2))
-    .find((value) => /^-?\d+(?:\.\d+)?px$|^t-(?:size|radius)-\d+$/u.test(value));
-
+/** The painted declaration, resolved through the live token table to px. */
 const px = (value: string | undefined): number | undefined => {
   if (value === undefined) {
     return undefined;
@@ -58,20 +55,23 @@ const px = (value: string | undefined): number | undefined => {
   if (literal) {
     return Number(literal.groups!.length);
   }
-  const { scale, step } = /^t-(?<scale>size|radius)-(?<step>\d+)$/u.exec(value)?.groups ?? {};
+  const { scale, step } = /^var\(--c-(?<scale>size|radius)-(?<step>[\w-]+)\)$/u.exec(value)?.groups ?? {};
   const tokens = getTokens() as unknown as Record<string, Record<string, { val: unknown }>>;
-  return Number(tokens[scale ?? '']?.[`$${step}`]?.val);
+  return Number(tokens[scale ?? '']?.[step ?? '']?.val);
 };
 
 const box = (el: HTMLElement | null, name: string): Box => {
   if (!el) {
     throw new Error(`${name} frame not rendered`);
   }
-  const height = px(atom(el, 'h') ?? atom(el, 'mih'));
+  const height = px(paintedDecl(el, 'height') ?? paintedDecl(el, 'min-height'));
   if (height === undefined) {
     throw new Error(`${name} paints no height`);
   }
-  return { height, radius: px(atom(el, 'btlr')) ?? 0 };
+  return {
+    height,
+    radius: px(paintedDecl(el, ['border-radius', 'border-top-left-radius', 'border-start-start-radius'])) ?? 0,
+  };
 };
 
 const measure = (ui: ReactElement): Row => {
@@ -89,7 +89,7 @@ const measure = (ui: ReactElement): Row => {
 const atKnob = (knob: Size, token: string) =>
   measure(
     <Preset overrides={{ size: knob }}>
-      <XStack gap="$2">
+      <XStack gap="2">
         <Button>Save</Button>
         <Input placeholder="Name" />
         <Select
@@ -97,7 +97,8 @@ const atKnob = (knob: Size, token: string) =>
           placeholder="Pick"
         />
         <ListItem
-          size={token as '$4'}
+          size={token as '4'}
+          minHeight={token}
           title="Row"
           data-testid="l1-list-item"
         />
@@ -106,9 +107,9 @@ const atKnob = (knob: Size, token: string) =>
   );
 
 /** The same token handed to each component directly. */
-const atSizeProp = (token: '$3' | '$4' | '$5') =>
+const atSizeProp = (token: '3' | '4' | '5') =>
   measure(
-    <XStack gap="$2">
+    <XStack gap="2">
       <Button size={token}>Save</Button>
       <Input
         size={token}
@@ -121,6 +122,7 @@ const atSizeProp = (token: '$3' | '$4' | '$5') =>
       />
       <ListItem
         size={token}
+        minHeight={token}
         title="Row"
         data-testid="l1-list-item"
       />
@@ -149,7 +151,7 @@ describe('adjacency: Button, Input, Select trigger and ListItem at one size toke
   it('catches a deliberate violation: a Button ejected to its own height', () => {
     const row = heights(
       measure(
-        <XStack gap="$2">
+        <XStack gap="2">
           <Button
             height={30}
             sizeRecipeEscape="L1 adjacency fixture">
@@ -161,7 +163,8 @@ describe('adjacency: Button, Input, Select trigger and ListItem at one size toke
             placeholder="Pick"
           />
           <ListItem
-            size="$4"
+            size="4"
+            minHeight="4"
             title="Row"
             data-testid="l1-list-item"
           />
@@ -172,7 +175,7 @@ describe('adjacency: Button, Input, Select trigger and ListItem at one size toke
     expect(row).not.toStrictEqual(agreed(row));
   });
 
-  const sizeTableRadius = { $3: 7, $4: 9, $5: 10 } as const;
+  const sizeTableRadius = { '3': 7, '4': 9, '5': 10 } as const;
 
   it.each(stops)('Button, Input and Select trigger paint one radius at size %s (%s)', (knob, token) => {
     const row = radii(atKnob(knob, token), controls);
@@ -181,7 +184,7 @@ describe('adjacency: Button, Input, Select trigger and ListItem at one size toke
   });
 
   it("ListItem stays a flush row beside them: radius 0, never the controls' radius", () => {
-    const row = radii(atKnob('medium', '$4'), [...controls, 'ListItem']);
+    const row = radii(atKnob('medium', '4'), [...controls, 'ListItem']);
     expect(row.ListItem).toBe(0);
     expect(row.Button).toBeGreaterThan(0);
   });
@@ -190,7 +193,7 @@ describe('adjacency: Button, Input, Select trigger and ListItem at one size toke
     const row = radii(
       measure(
         <Preset overrides={{ size: 'small', borderRadius: 'large' }}>
-          <XStack gap="$2">
+          <XStack gap="2">
             <Button>Save</Button>
             <Input placeholder="Name" />
             <Select
@@ -198,7 +201,8 @@ describe('adjacency: Button, Input, Select trigger and ListItem at one size toke
               placeholder="Pick"
             />
             <ListItem
-              size="$3"
+              size="3"
+              minHeight="3"
               title="Row"
               data-testid="l1-list-item"
             />
@@ -210,7 +214,7 @@ describe('adjacency: Button, Input, Select trigger and ListItem at one size toke
     expect(row).toStrictEqual({ Button: 16, Input: 16, 'Select trigger': 16 });
   });
 
-  it.each(['$3', '$4', '$5'] as const)(
+  it.each(['3', '4', '5'] as const)(
     "an explicit size=%s moves all four heights and the controls' radius together",
     (token) => {
       const row = atSizeProp(token);

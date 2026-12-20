@@ -1,31 +1,30 @@
 import { useResolvedKnobs } from '@repo/theme';
 import type { CSSProperties } from 'react';
 import type { GetProps } from 'tamagui';
-import { Paragraph, styled } from 'tamagui';
+import { Paragraph, createStyledHOC, styled } from 'tamagui';
 
 import { componentColors } from '../../component-colors';
 
 const CodeFrame = styled(Paragraph, {
-  name: 'Code',
+  displayName: 'Code',
   render: 'code',
-  fontFamily: '$mono',
-  size: '$3',
+  fontFamily: 'mono',
+  size: '3',
   cursor: 'inherit',
   whiteSpace: 'pre',
-  padding: '$1',
-  borderRadius: '$4',
-
+  padding: '1',
+  borderRadius: '4',
   variants: {
     colored: {
       true: {
-        color: '$color',
-        backgroundColor: '$background',
+        color: 'color',
+        backgroundColor: 'background',
       },
     },
   } as const,
 });
 
-export const Code = CodeFrame.styleable((props, ref) => {
+export const Code = createStyledHOC(CodeFrame, (props, ref) => {
   const { knobProps } = useResolvedKnobs();
   // Code content is always the mono code font with normal tracking — the
   // bodyFont/fontWeight knobs must never restyle code text, and
@@ -36,10 +35,10 @@ export const Code = CodeFrame.styleable((props, ref) => {
     <CodeFrame
       ref={ref}
       {...knobProps.borderRadius}
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: sizeToken is a `$n` size stop, a valid CodeFrame size variant
+      // SAFETY: sizeToken is a size stop, a valid CodeFrame size variant
       size={knobProps.sizeToken as CodeProps['size']}
       {...props}
-      fontFamily="$mono"
+      fontFamily="mono"
       letterSpacing={0}
       data-code-font="mono"
     />
@@ -47,9 +46,9 @@ export const Code = CodeFrame.styleable((props, ref) => {
 });
 
 const CodeInlineFrame = styled(Paragraph, {
-  name: 'CodeInline',
+  displayName: 'CodeInline',
   render: 'code',
-  fontFamily: '$mono',
+  fontFamily: 'mono',
   // letter-spacing inherits in CSS: without this pin, inline code picks up
   // the surrounding prose tracking (font-knob condensed curves included)
   // while block code stays immune. Code text is always normal-tracked mono.
@@ -57,7 +56,7 @@ const CodeInlineFrame = styled(Paragraph, {
   color: componentColors.code.foreground,
   backgroundColor: componentColors.code.background,
   cursor: 'inherit',
-  borderRadius: '$3',
+  borderRadius: '3',
   // Pin (dial: surrounding prose): 0.9× size / 0.7× leading. Size reaches
   // the chip through context, not sizeToken. Lettered in spec § Code and
   // CodeInline; these ratios are the house metrics already shipping.
@@ -74,7 +73,7 @@ const CodeInlineFrame = styled(Paragraph, {
 // Inline code sizes relative to the surrounding prose (percentage font), so
 // the size knob reaches it through its context; only the radius surface is
 // owned chrome (R-SCALE, spec "Code and CodeInline").
-export const CodeInline = CodeInlineFrame.styleable((props, ref) => {
+export const CodeInline = createStyledHOC(CodeInlineFrame, (props, ref) => {
   const { knobProps } = useResolvedKnobs();
   return (
     <CodeInlineFrame
@@ -82,7 +81,7 @@ export const CodeInline = CodeInlineFrame.styleable((props, ref) => {
       {...knobProps.borderRadius}
       borderWidth={0}
       {...props}
-      fontFamily="$mono"
+      fontFamily="mono"
       letterSpacing={0}
       data-code-font="mono"
     />

@@ -31,7 +31,7 @@ export const Default: Story = {
       <Paragraph>Card body content.</Paragraph>
       <Card.Footer>
         Ready to submit
-        <XStack gap="$2">
+        <XStack gap="2">
           <Button>Cancel</Button>
           <Button>Confirm</Button>
         </XStack>
@@ -56,11 +56,11 @@ export const ManyActionsNarrow: Story = {
         <Paragraph>Narrow card body.</Paragraph>
         <Card.Footer>
           <XStack
-            gap="$2"
+            gap="2"
             flexWrap="wrap">
-            <Button size="$2">A very long action label</Button>
-            <Button size="$2">Another action</Button>
-            <Button size="$2">Primary confirm</Button>
+            <Button size="2">A very long action label</Button>
+            <Button size="2">Another action</Button>
+            <Button size="2">Primary confirm</Button>
           </XStack>
         </Card.Footer>
       </Card>

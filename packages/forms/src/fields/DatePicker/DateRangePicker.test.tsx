@@ -16,12 +16,14 @@ vi.mock(import('react-native'), () => ({
   } as never,
 }));
 
-vi.mock(import('@tamagui/lucide-icons-2'), () => ({
-  Calendar: () => null,
-  ChevronLeft: () => null,
-  ChevronRight: () => null,
-  X: () => null,
+/* oxlint-disable react/jsx-no-useless-fragment -- icon stubs must return an Element to type-check against the icon components; an empty fragment renders nothing */
+vi.mock(import('../../icons/lucide'), () => ({
+  Calendar: () => <></>,
+  ChevronLeft: () => <></>,
+  ChevronRight: () => <></>,
+  X: () => <></>,
 }));
+/* oxlint-enable react/jsx-no-useless-fragment */
 
 const loadDateRangePicker = async () => {
   const { DateRangePicker } = await import('./DateRangePicker');
@@ -235,7 +237,7 @@ describe('DateRangePicker', () => {
       expect(result.container.querySelector('input')).toBeNull();
       const skeleton = result.container.querySelector<HTMLElement>('[data-daterange-skeleton]')!;
       expect(skeleton).toBeTruthy();
-      expect(skeletonHeight(skeleton)).toBe(getFieldHeight('$4'));
+      expect(skeletonHeight(skeleton)).toBe(getFieldHeight('4'));
     });
 
     it('rings the outer trigger box, never the inner field', async () => {

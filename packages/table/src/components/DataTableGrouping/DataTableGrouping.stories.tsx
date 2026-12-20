@@ -131,10 +131,10 @@ export default {
 
 export const BasicGrouping = () => (
   <YStack
-    gap="$4"
-    padding="$4">
+    gap="4"
+    padding="4">
     <Text
-      fontSize="$4"
+      fontSize="4"
       fontWeight="600">
       Basic Grouping by Region
     </Text>
@@ -146,8 +146,8 @@ export const BasicGrouping = () => (
     />
 
     <Text
-      fontSize="$3"
-      color="$gray11">
+      fontSize="3"
+      color="gray11">
       Data is grouped by region with default expand/collapse functionality.
     </Text>
   </YStack>
@@ -156,10 +156,10 @@ export const BasicGrouping = () => (
 BasicGrouping.storyName = 'Main';
 export const MultiLevelGrouping = () => (
   <YStack
-    gap="$4"
-    padding="$4">
+    gap="4"
+    padding="4">
     <Text
-      fontSize="$4"
+      fontSize="4"
       fontWeight="600">
       Multi-Level Grouping
     </Text>
@@ -171,8 +171,8 @@ export const MultiLevelGrouping = () => (
     />
 
     <Text
-      fontSize="$3"
-      color="$gray11">
+      fontSize="3"
+      color="gray11">
       Hierarchical grouping by region, then by category within each region.
     </Text>
   </YStack>
@@ -199,10 +199,10 @@ export const WithAggregations = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         Grouping with Aggregations
       </Text>
@@ -215,29 +215,29 @@ export const WithAggregations = () => {
       />
 
       <Card
-        padding="$3"
-        borderRadius="$4"
-        backgroundColor="$blue2">
-        <YStack gap="$2">
+        padding="3"
+        borderRadius="4"
+        backgroundColor="blue2">
+        <YStack gap="2">
           <Text
-            fontSize="$3"
+            fontSize="3"
             fontWeight="500"
-            color="$blue11">
+            color="blue11">
             Aggregations:
           </Text>
           <Text
-            fontSize="$2"
-            color="$blue11">
+            fontSize="2"
+            color="blue11">
             • Sum: Total of all values
           </Text>
           <Text
-            fontSize="$2"
-            color="$blue11">
+            fontSize="2"
+            color="blue11">
             • Average: Mean of all values
           </Text>
           <Text
-            fontSize="$2"
-            color="$blue11">
+            fontSize="2"
+            color="blue11">
             • Count: Number of items
           </Text>
         </YStack>
@@ -277,10 +277,10 @@ export const ComprehensiveAggregations = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         Comprehensive Aggregations
       </Text>
@@ -293,41 +293,41 @@ export const ComprehensiveAggregations = () => {
       />
 
       <Text
-        fontSize="$3"
-        color="$gray11">
+        fontSize="3"
+        color="gray11">
         Multiple aggregation functions applied to grouped data.
       </Text>
     </YStack>
   );
 };
 
-const GROUP_LEVEL_BACKGROUNDS = ['$blue2', '$green2'];
+const GROUP_LEVEL_BACKGROUNDS = ['blue2', 'green2'];
 
 const renderGroupHeader = (group: GroupedData<SalesRecord>, level: number) => (
   <YStack
-    padding="$3"
-    backgroundColor={GROUP_LEVEL_BACKGROUNDS[level] ?? '$yellow2'}
-    borderRadius="$2"
-    marginBottom="$1">
+    padding="3"
+    backgroundColor={GROUP_LEVEL_BACKGROUNDS[level] ?? 'yellow2'}
+    borderRadius="2"
+    marginBottom="1">
     <XStack
       alignItems="center"
       justifyContent="space-between">
       <YStack>
         <Text
-          fontSize="$4"
+          fontSize="4"
           fontWeight="600">
           {group.key}
         </Text>
         <Text
-          fontSize="$2"
-          color="$gray11">
+          fontSize="2"
+          color="gray11">
           Level {level + 1} • {group.count} items
         </Text>
       </YStack>
       <Text
-        fontSize="$3"
+        fontSize="3"
         fontWeight="500"
-        color="$blue11">
+        color="blue11">
         {formatCurrency(group.aggregations.totalRevenue?.sum ?? 0, {
           symbol: '$',
           fractionDigits: 'auto',
@@ -339,13 +339,13 @@ const renderGroupHeader = (group: GroupedData<SalesRecord>, level: number) => (
 
 const renderGroupFooter = (group: GroupedData<SalesRecord>, _level: number) => (
   <YStack
-    padding="$2"
-    backgroundColor="$gray2"
-    borderRadius="$2"
-    marginTop="$1">
+    padding="2"
+    backgroundColor="gray2"
+    borderRadius="2"
+    marginTop="1">
     <Text
-      fontSize="$2"
-      color="$gray11"
+      fontSize="2"
+      color="gray11"
       textAlign="center">
       End of {group.key} group • {group.count} total items
     </Text>
@@ -362,10 +362,10 @@ export const CustomGroupHeaders = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         Custom Group Headers
       </Text>
@@ -379,8 +379,8 @@ export const CustomGroupHeaders = () => {
       />
 
       <Text
-        fontSize="$3"
-        color="$gray11">
+        fontSize="3"
+        color="gray11">
         Custom styled group headers with additional information.
       </Text>
     </YStack>
@@ -389,10 +389,10 @@ export const CustomGroupHeaders = () => {
 
 export const CustomGroupFooters = () => (
   <YStack
-    gap="$4"
-    padding="$4">
+    gap="4"
+    padding="4">
     <Text
-      fontSize="$4"
+      fontSize="4"
       fontWeight="600">
       Custom Group Footers
     </Text>
@@ -405,8 +405,8 @@ export const CustomGroupFooters = () => (
     />
 
     <Text
-      fontSize="$3"
-      color="$gray11">
+      fontSize="3"
+      color="gray11">
       Custom footer content for each group.
     </Text>
   </YStack>
@@ -431,19 +431,19 @@ export const WithGroupingControls = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         Interactive Grouping Controls
       </Text>
 
       <XStack
-        gap="$3"
+        gap="3"
         flexWrap="wrap">
         <Button
-          size="$3"
+          size="3"
           onPress={() => {
             setGroupingConfig({
               columns: ['region'],
@@ -453,7 +453,7 @@ export const WithGroupingControls = () => {
           Group by Region
         </Button>
         <Button
-          size="$3"
+          size="3"
           onPress={() => {
             setGroupingConfig({
               columns: ['category'],
@@ -463,7 +463,7 @@ export const WithGroupingControls = () => {
           Group by Category
         </Button>
         <Button
-          size="$3"
+          size="3"
           onPress={() => {
             setGroupingConfig({
               columns: ['region', 'category'],
@@ -476,7 +476,7 @@ export const WithGroupingControls = () => {
           Multi-Level Grouping
         </Button>
         <Button
-          size="$3"
+          size="3"
           onPress={() => {
             setGroupingConfig({
               columns: [],
@@ -496,24 +496,24 @@ export const WithGroupingControls = () => {
       />
 
       <Card
-        padding="$3"
-        borderRadius="$4"
-        backgroundColor="$green2">
-        <YStack gap="$2">
+        padding="3"
+        borderRadius="4"
+        backgroundColor="green2">
+        <YStack gap="2">
           <Text
-            fontSize="$3"
+            fontSize="3"
             fontWeight="500"
-            color="$green11">
+            color="green11">
             Current Grouping:
           </Text>
           <Text
-            fontSize="$2"
-            color="$green11">
+            fontSize="2"
+            color="green11">
             Columns: {groupingConfig.columns.join(', ') || 'None'}
           </Text>
           <Text
-            fontSize="$2"
-            color="$green11">
+            fontSize="2"
+            color="green11">
             Aggregations: {groupingConfig.aggregations.length}
           </Text>
         </YStack>
@@ -555,38 +555,38 @@ export const PerformanceTest = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         Performance Test (1000 items)
       </Text>
 
       <Card
-        padding="$3"
-        borderRadius="$4"
-        backgroundColor="$orange2">
-        <YStack gap="$2">
+        padding="3"
+        borderRadius="4"
+        backgroundColor="orange2">
+        <YStack gap="2">
           <Text
-            fontSize="$3"
+            fontSize="3"
             fontWeight="500"
-            color="$orange11">
+            color="orange11">
             Dataset Information:
           </Text>
           <Text
-            fontSize="$2"
-            color="$orange11">
+            fontSize="2"
+            color="orange11">
             • Total records: {largeDataset.length}
           </Text>
           <Text
-            fontSize="$2"
-            color="$orange11">
+            fontSize="2"
+            color="orange11">
             • Regions: North America, Europe, Asia Pacific, South America
           </Text>
           <Text
-            fontSize="$2"
-            color="$orange11">
+            fontSize="2"
+            color="orange11">
             • Categories: Electronics, Furniture, Appliances, Books
           </Text>
         </YStack>
@@ -600,8 +600,8 @@ export const PerformanceTest = () => {
       />
 
       <Text
-        fontSize="$3"
-        color="$gray11">
+        fontSize="3"
+        color="gray11">
         Test performance with large datasets and complex grouping.
       </Text>
     </YStack>

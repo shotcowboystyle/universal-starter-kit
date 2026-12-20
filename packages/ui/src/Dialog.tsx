@@ -84,7 +84,10 @@ const namedByContent = <C extends ComponentType<any>>(Part: C, displayName: stri
     );
   };
   Close.displayName = displayName;
-  return Close;
+  // SAFETY: Close renders Part with the same props; v3's TamaguiComponent type also carries
+  // static config / __tama markers a plain wrapper cannot satisfy structurally.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions -- wrapper stands in for the part it renders
+  return Close as unknown as C;
 };
 
 export const Dialog: typeof TamaguiDialog = withStaticProperties(TamaguiDialog, {

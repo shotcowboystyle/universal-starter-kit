@@ -52,11 +52,11 @@ export const ImageDialog = ({ editorRef, disabled }: ImageDialogProps) => {
       </Popover.Trigger>
       <PopoverContent {...knobProps.panelPadding}>
         <Popover.Arrow
-          borderColor="$borderColor"
-          backgroundColor="$background"
+          borderColor="border-color"
+          backgroundColor="background"
         />
         <YStack
-          gap="$2"
+          gap="2"
           minWidth={250}>
           <Text
             fontSize={knobProps.sizeToken}
@@ -64,7 +64,7 @@ export const ImageDialog = ({ editorRef, disabled }: ImageDialogProps) => {
             {t('Insert Image')}
           </Text>
           <Input
-            size="$3"
+            size="3"
             placeholder="https://example.com/image.jpg"
             value={imageUrl}
             onChangeText={setImageUrl}
@@ -72,10 +72,10 @@ export const ImageDialog = ({ editorRef, disabled }: ImageDialogProps) => {
             autoFocus
           />
           <XStack
-            gap="$2"
+            gap="2"
             justifyContent="flex-end">
             <Button
-              size="$2"
+              size="2"
               theme="active"
               onPress={handleInsert}
               disabled={!imageUrl.trim()}

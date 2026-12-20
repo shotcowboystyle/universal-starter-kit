@@ -7,19 +7,13 @@ import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { CardHeader } from './CardHeader';
+import { paintedAtoms } from './painted-atoms.test-helper';
 import { Card } from './surfaces';
 
 const readSibling = (name: string) => readFileSync(path.join(import.meta.dirname, name), 'utf-8');
 
-const atoms = (el: Element | null, prefixes: string[]): string[] => {
-  if (!el) {
-    return [];
-  }
-  return (el as HTMLElement).className
-    .split(' ')
-    .filter((c) => prefixes.some((p) => c.startsWith(p)))
-    .toSorted();
-};
+/** Painted atoms on the node (v2 spelling, `_fow-400`). */
+const atoms = (el: Element | null, prefixes: string[]): string[] => (el ? paintedAtoms(el, prefixes) : []);
 
 const titleText = (container: HTMLElement, label: string): HTMLElement =>
   container.querySelector('[data-heading-font]') ?? screen.getByText(label);
@@ -125,7 +119,7 @@ describe('CardHeader design-law — T-HEADING text node', () => {
       </Preset>,
     );
     expect(sansFamily).toBeTruthy();
-    expect(titleText(mono.container, 'Header title').dataset.headingFont).toBe('$mono');
+    expect(titleText(mono.container, 'Header title').dataset.headingFont).toBe('mono');
     expect(titleText(mono.container, 'Header title').dataset.headingFont).not.toBe(sansFamily);
   });
 

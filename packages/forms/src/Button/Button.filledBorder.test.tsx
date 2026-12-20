@@ -4,23 +4,34 @@
  * A filled Button keeps a 1px
  * TRANSPARENT border so filled and outlined share box geometry, and only
  * the outlined variant paints `$borderColor` (tamagui-rendered-reference
- * §6.1). jsdom cannot cascade Tamagui CSS — assertions read the atomic
- * border-color / border-width / height classes the FRAME emits.
+ * §6.1). Assertions read the border-color / border-width / height the
+ * FRAME's own rules declare.
  */
 
 import { renderWithProviders } from '@repo/test-utils';
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { paintedDecl } from '../shared/painted-css.test-helper';
+
 import { Button } from './index';
+
+/** The painted declaration, `''` when none of `props` is set. */
+const declared = (el: Element, props: string | readonly string[], state?: string): string =>
+  paintedDecl(el, props, state) ?? '';
 
 const frame = (): HTMLElement => screen.getByRole('button');
 
-const atoms = (el: HTMLElement, prefix: string): string[] =>
-  el.className
-    .split(/\s+/u)
-    .filter((c) => c.startsWith(prefix))
-    .toSorted();
+const edgeColor = (el: HTMLElement): string[] =>
+  ['top', 'right', 'bottom', 'left'].map((side) => declared(el, [`border-${side}-color`, 'border-color']));
+const box = (el: HTMLElement): string[] => [
+  declared(el, 'height'),
+  declared(el, ['border-top-width', 'border-width']),
+  declared(el, ['padding-left', 'padding-inline']),
+  declared(el, ['padding-right', 'padding-inline']),
+];
+const TRANSPARENT_EDGE = ['transparent', 'transparent', 'transparent', 'transparent'];
+const PAINTED_EDGE = Array.from({ length: 4 }, () => 'var(--borderColor)');
 
 describe('Button filled border is transparent', () => {
   afterEach(cleanup);
@@ -28,35 +39,23 @@ describe('Button filled border is transparent', () => {
   it('filled paints no visible edge; outlined does; boxes match', () => {
     renderWithProviders(<Button>Filled</Button>);
     const filled = frame();
-    const filledHeight = atoms(filled, '_h-');
-    const filledPad = [...atoms(filled, '_pr-'), ...atoms(filled, '_pl-')];
-    const filledWidth = atoms(filled, '_btw-');
-    expect(filled.className).toMatch(/_btc-transparent\b/u);
-    expect(filled.className).toMatch(/_brc-transparent\b/u);
-    expect(filled.className).toMatch(/_bbc-transparent\b/u);
-    expect(filled.className).toMatch(/_blc-transparent\b/u);
-    expect(filled.className).not.toMatch(/_btc-borderColor\b/u);
-    expect(filledWidth).toStrictEqual(['_btw-1px']);
+    expect(edgeColor(filled)).toStrictEqual(TRANSPARENT_EDGE);
+    expect(declared(filled, ['border-top-width', 'border-width'])).toBe('1px');
+    const filledBox = box(filled);
     cleanup();
 
     renderWithProviders(<Button outlined>Outlined</Button>);
     const outlined = frame();
-    expect(outlined.className).toMatch(/_btc-borderColor\b/u);
-    expect(outlined.className).toMatch(/_brc-borderColor\b/u);
-    expect(outlined.className).toMatch(/_bbc-borderColor\b/u);
-    expect(outlined.className).toMatch(/_blc-borderColor\b/u);
-    expect(outlined.className).not.toMatch(/_btc-transparent\b/u);
-    expect(atoms(outlined, '_btw-')).toStrictEqual(filledWidth);
-    expect(atoms(outlined, '_h-')).toStrictEqual(filledHeight);
-    expect([...atoms(outlined, '_pr-'), ...atoms(outlined, '_pl-')]).toStrictEqual(filledPad);
+    expect(edgeColor(outlined)).toStrictEqual(PAINTED_EDGE);
+    expect(box(outlined)).toStrictEqual(filledBox);
   });
 
   it('intent filled Buttons keep the invisible 1px edge', () => {
     renderWithProviders(<Button error>Destroy</Button>);
     const filled = frame();
-    expect(filled.className).toMatch(/_btc-transparent\b/u);
-    expect(atoms(filled, '_btw-')).toStrictEqual(['_btw-1px']);
-    expect(filled.className).toMatch(/_h-44px\b/u);
+    expect(edgeColor(filled)).toStrictEqual(TRANSPARENT_EDGE);
+    expect(declared(filled, ['border-top-width', 'border-width'])).toBe('1px');
+    expect(declared(filled, 'height')).toBe('44px');
     cleanup();
 
     renderWithProviders(
@@ -67,8 +66,8 @@ describe('Button filled border is transparent', () => {
       </Button>,
     );
     const outlined = frame();
-    expect(outlined.className).toMatch(/_btc-borderColor\b/u);
-    expect(atoms(outlined, '_btw-')).toStrictEqual(['_btw-1px']);
-    expect(outlined.className).toMatch(/_h-44px\b/u);
+    expect(edgeColor(outlined)).toStrictEqual(PAINTED_EDGE);
+    expect(declared(outlined, ['border-top-width', 'border-width'])).toBe('1px');
+    expect(declared(outlined, 'height')).toBe('44px');
   });
 });

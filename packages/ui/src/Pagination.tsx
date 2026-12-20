@@ -8,6 +8,7 @@ import {
   CheckIcon,
 } from '@phosphor-icons/react';
 import { Button } from '@repo/forms';
+import { flattenStateStyles } from '@repo/forms/shared/flat-states';
 import {
   FOCUS_VISIBLE_RING,
   ensureKeyboardModalityTracking,
@@ -42,8 +43,8 @@ export { getPaginationItems } from './pagination-items';
  * instead of authoring a second geometry under a variant name.
  */
 const stripSteps = {
-  base: { mark: '$0.75', active: '$2' },
-  large: { mark: '$1.5', active: '$3' },
+  base: { mark: '0-75', active: '2' },
+  large: { mark: '1-5', active: '3' },
 } as const;
 
 /** Every page control paints at least 44×44. */
@@ -54,7 +55,7 @@ const restRing = { outlineWidth: 0 } as const;
 type StepVariant = 'dots' | 'bars';
 type PageVariant = 'numbered' | 'simple';
 
-export interface PaginationProps extends Omit<XStackProps, 'children' | 'onChange'> {
+export interface PaginationProps extends Omit<XStackProps, 'children' | 'onChange' | 'page'> {
   /** Total number of pages/steps */
   total: number;
   /** Current active index (0-based, controlled). Prefer `page` for the numbered variant. */
@@ -137,28 +138,32 @@ const useDirectionalIcons = () => {
  */
 const usePageControlProps = () => {
   const [kbFocus, setKbFocus] = useState<string | null>(null);
-  return (id: string) => ({
-    ...pageControlFloor,
-    elevation: 0,
-    borderWidth: 0,
-    borderColor: 'transparent',
-    shadowColor: 'transparent',
-    focusStyle: restRing,
-    focusVisibleStyle: restRing,
-    ...(isWeb
-      ? {
-          onFocus: () => {
-            if (wasKeyboardFocus()) {
-              setKbFocus(id);
-            }
-          },
-          onBlur: () => {
-            setKbFocus((prev) => (prev === id ? null : prev));
-          },
-        }
-      : undefined),
-    ...(kbFocus === id ? FOCUS_VISIBLE_RING : restRing),
-  });
+  return (id: string) => {
+    // The control's own focus / focus-visible clauses carry the same ring
+    // as rest, so only the keyboard-origin state below ever paints one.
+    const ring = kbFocus === id ? FOCUS_VISIBLE_RING : restRing;
+    return flattenStateStyles({
+      ...pageControlFloor,
+      borderWidth: 0,
+      borderColor: 'transparent',
+      shadowColor: 'transparent',
+      ...(isWeb
+        ? {
+            onFocus: () => {
+              if (wasKeyboardFocus()) {
+                setKbFocus(id);
+              }
+            },
+            onBlur: () => {
+              setKbFocus((prev) => (prev === id ? null : prev));
+            },
+          }
+        : undefined),
+      ...ring,
+      focusStyle: ring,
+      focusVisibleStyle: ring,
+    });
+  };
 };
 
 type PageControlProps = ReturnType<typeof usePageControlProps>;
@@ -338,7 +343,7 @@ const NumberedPages = ({
               aria-hidden
               userSelect="none"
               textAlign="center"
-              minWidth="$2"
+              minWidth="2"
               minHeight={pageControlFloor.minHeight}
               {...knobProps.body}
               color={knobProps.textAccentColor}>

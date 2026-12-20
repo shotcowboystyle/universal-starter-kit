@@ -453,5 +453,5 @@ export const renderNode = (node: AnyNode, key: NodeKey, options: RenderOptions =
  * Render a complete markdown AST to React elements
  */
 export const renderMarkdown = (root: Root, options: RenderOptions = {}): ReactNode => (
-  <View gap="$1">{root.children.map((child, i): ReactNode => renderNode(child, i, options))}</View>
+  <View gap="1">{root.children.map((child, i): ReactNode => renderNode(child, i, options))}</View>
 );

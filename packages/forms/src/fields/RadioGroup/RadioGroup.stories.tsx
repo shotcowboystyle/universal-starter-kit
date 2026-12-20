@@ -43,7 +43,7 @@ const meta: Meta<typeof RadioGroup> = {
     },
     size: {
       control: 'select',
-      options: ['$2', '$3', '$4'],
+      options: ['2', '3', '4'],
       description: 'Size of the radio group',
     },
     value: {
@@ -83,7 +83,7 @@ const FormExample = () => {
     <Form
       form={form}
       className="max-w-md">
-      <YStack gap="$4">
+      <YStack gap="4">
         <RadioGroup
           label="User Role"
           name="role"
@@ -204,11 +204,11 @@ export const WithChildren: Story = {
   },
   render: (args) => (
     <RadioGroup {...args}>
-      <YStack gap="$2">
+      <YStack gap="2">
         {sampleOptions.map((option) => (
           <XStack
             key={option.value}
-            gap="$2"
+            gap="2"
             alignItems="center">
             <RadioGroup.Item
               value={option.value}
@@ -231,7 +231,7 @@ export const Pointy: Story = {
   name: 'Identity (always round)',
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <RadioGroup
         label="pointy prop (ignored — disc stays round)"
@@ -271,21 +271,21 @@ export const WithError: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <RadioGroup
         label="Small"
-        size="$2"
+        size="2"
         options={sampleOptions}
       />
       <RadioGroup
         label="Medium (default)"
-        size="$3"
+        size="3"
         options={sampleOptions}
       />
       <RadioGroup
         label="Large"
-        size="$4"
+        size="4"
         options={sampleOptions}
       />
     </YStack>
@@ -296,7 +296,7 @@ const InteractiveExample = () => {
   const [value, setValue] = useState('');
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <RadioGroup
         label="Select an option"
@@ -318,15 +318,15 @@ const ComparisonExample = () => {
   const [tamaguiVal, setTamaguiVal] = useState('option1');
   return (
     <XStack
-      gap="$6"
+      gap="6"
       alignItems="flex-start"
-      padding="$4">
+      padding="4">
       <YStack
-        gap="$3"
+        gap="3"
         width={250}>
         <Paragraph
-          size="$2"
-          color="$placeholderColor">
+          size="2"
+          color="placeholder-color">
           Custom RadioGroup
         </Paragraph>
         <RadioGroup
@@ -340,11 +340,11 @@ const ComparisonExample = () => {
       </YStack>
 
       <YStack
-        gap="$3"
+        gap="3"
         width={250}>
         <Paragraph
-          size="$2"
-          color="$placeholderColor">
+          size="2"
+          color="placeholder-color">
           Tamagui RadioGroup
         </Paragraph>
         <TamaguiRadioGroup
@@ -353,11 +353,11 @@ const ComparisonExample = () => {
             setTamaguiVal(val);
             action('tamagui.onValueChange')(val);
           }}>
-          <YStack gap="$2">
+          <YStack gap="2">
             {sampleOptions.map((option) => (
               <XStack
                 key={option.value}
-                gap="$2"
+                gap="2"
                 alignItems="center">
                 <TamaguiRadioGroup.Item
                   value={option.value}

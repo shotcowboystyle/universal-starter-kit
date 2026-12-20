@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
@@ -34,11 +35,11 @@ import type { GanttRange } from './gantt-math';
 
 const mar = (day: number, hours = 0, minutes = 0) => new Date(2026, 2, day, hours, minutes);
 
-const atoms = (el: Element, prefixes: string[]): string[] =>
-  el.className
-    .split(' ')
-    .filter((c) => prefixes.some((p) => c.startsWith(p)))
-    .toSorted();
+/** The declaration the node's own classes paint for `prop`, as a 0/1-item list. */
+const painted = (el: Element, prop: string): string[] => {
+  const value = paintedDecl(el, prop);
+  return value === undefined ? [] : [value];
+};
 
 const handleOf = (container: Element) => container.querySelector<HTMLElement>('[data-gantt-marker-handle="true"]')!;
 
@@ -1097,7 +1098,7 @@ describe('Gantt suite', () => {
         const taskName = screen.getByText('Implementation');
         const axis = screen.getByText('Task');
         for (const node of [taskName, axis]) {
-          const weight = atoms(node, ['_fow-']);
+          const weight = painted(node, 'font-weight');
           expect(weight.length).toBeGreaterThan(0);
           expect(weight.join(' ')).not.toMatch(/500|600|weight-5|weight-6|fow-5|fow-6/u);
         }

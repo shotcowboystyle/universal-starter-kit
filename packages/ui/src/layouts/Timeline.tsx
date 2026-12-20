@@ -10,6 +10,7 @@ import {
   UserIcon,
   UserPlusIcon,
 } from '@phosphor-icons/react';
+import { flattenStateStyles } from '@repo/forms/shared/flat-states';
 import {
   MIN_PRESS_TARGET,
   containerCapProps,
@@ -26,26 +27,12 @@ import {
 } from '@repo/theme';
 import type React from 'react';
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import {
-  Button,
-  H2,
-  H3,
-  H4,
-  H5,
-  H6,
-  Spinner,
-  Text,
-  TextArea,
-  XStack,
-  YStack,
-  getTokenValue,
-  isWeb,
-  styled,
-} from 'tamagui';
+import { H2, H3, H4, H5, H6, Spinner, Text, TextArea, XStack, YStack, getTokenValue, isWeb, styled } from 'tamagui';
 import type { YStackProps } from 'tamagui';
 
 import { Avatar } from '../Avatar';
 import type { AvatarSize } from '../Avatar';
+import { Button } from '../Button';
 import { componentColors, sectionHeading } from '../component-colors';
 import { useDirection } from '../hooks/use-direction';
 import { useTranslation } from '../shared/i18n';
@@ -438,7 +425,7 @@ const TimelineSkeleton = ({
   loadingLabel: string;
 }) => (
   <YStack
-    gap={compact ? '$3' : '$4'}
+    gap={compact ? '3' : '4'}
     width="100%"
     data-async-skeleton="timeline"
     aria-busy
@@ -446,7 +433,7 @@ const TimelineSkeleton = ({
     {Array.from({ length: 3 }).map((_, i) => (
       <XStack
         key={i}
-        gap={compact ? '$2' : '$3'}
+        gap={compact ? '2' : '3'}
         alignItems="flex-start">
         <Skeleton
           variant="rounded"
@@ -455,7 +442,7 @@ const TimelineSkeleton = ({
         />
         <YStack
           flex={1}
-          gap="$1.5"
+          gap="1-5"
           paddingTop={2}>
           <Skeleton
             width="35%"
@@ -481,14 +468,14 @@ type ResolvedControl = ResolvedKnobs['control'];
 type RadiusToken = ResolvedKnobProps['borderRadius']['borderRadius'];
 type TranslateFn = ReturnType<typeof useTranslation>['t'];
 type TimelineLabels = NonNullable<TimelineProps['labels']>;
-type CommentPad = '$2' | '$3';
+type CommentPad = '2' | '3';
 
 const NO_LABELS: TimelineLabels = {};
 const EMPTY_VALUE_LABEL = '(empty)';
 const MAX_VISIBLE_CHANGES = 5;
 
 const resolveMutedColor = (textAccentColor: string): string =>
-  textAccentColor === '$color' ? '$color12' : textAccentColor;
+  textAccentColor === 'color' ? 'color12' : textAccentColor;
 
 const hasText = (value: string | undefined): value is string => value !== undefined && value !== '';
 
@@ -508,22 +495,22 @@ const resolveTimelineLabels = (labels: TimelineLabels, t: TranslateFn) => ({
 });
 
 const bySize = <T extends number | string>(sizeToken: string, small: T, medium: T, large: T): T => {
-  if (sizeToken === '$3') {
+  if (sizeToken === '3') {
     return small;
   }
-  if (sizeToken === '$5') {
+  if (sizeToken === '5') {
     return large;
   }
   return medium;
 };
 
 const computeTimelineMetrics = (compact: boolean, sizeToken: string) => ({
-  bodyFontSize: compact ? ('$2' as const) : bySize(sizeToken, '$2', '$3', '$4'),
-  nameFontSize: compact ? ('$2' as const) : bySize(sizeToken, '$2', '$3', '$4'),
-  metaFontSize: compact ? ('$1' as const) : ('$2' as const),
-  systemFontSize: compact ? ('$1' as const) : ('$2' as const),
-  avatarSize: compact ? ('$1.5' as const) : bySize(sizeToken, '$2', '$2', '$3'),
-  replyAvatarSize: compact ? ('$1' as const) : ('$1.5' as const),
+  bodyFontSize: compact ? ('2' as const) : bySize(sizeToken, '2', '3', '4'),
+  nameFontSize: compact ? ('2' as const) : bySize(sizeToken, '2', '3', '4'),
+  metaFontSize: compact ? ('1' as const) : ('2' as const),
+  systemFontSize: compact ? ('1' as const) : ('2' as const),
+  avatarSize: compact ? ('1-5' as const) : bySize(sizeToken, '2', '2', '3'),
+  replyAvatarSize: compact ? ('1' as const) : ('1-5' as const),
   // Twin of the live avatar/badge column — spine centers on this well.
   columnPx: compact ? 20 : bySize(sizeToken, 24, 24, 34),
   rowPad: compact ? 8 : bySize(sizeToken, 12, 12, 16),
@@ -533,7 +520,7 @@ const computeTimelineMetrics = (compact: boolean, sizeToken: string) => ({
 type TimelineMetrics = ReturnType<typeof computeTimelineMetrics>;
 
 const resolveCommentPaddingPx = (commentPad: CommentPad): number | undefined => {
-  // SAFETY: '$2' and '$3' are space tokens in the Tamagui config; getTokenValue's Token union omits specific tokens.
+  // SAFETY: '2' and '3' are space tokens in the Tamagui config; getTokenValue's Token union omits specific tokens.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the config's specific space tokens are absent from getTokenValue's Token type, so the literal needs the cast
   const px: unknown = getTokenValue(commentPad as Parameters<typeof getTokenValue>[0], 'space');
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- getTokenValue is typed `any`; space tokens resolve to a number, anything else must not feed the radius cap
@@ -645,7 +632,7 @@ const EntryAvatar = ({ entry, size }: { entry: TimelineEntry; size: AvatarSize }
   <Avatar
     size={size}
     name={getEntryDisplayName(entry)}
-    fallbackBackgroundColor="$accentBackground"
+    fallbackBackgroundColor="accentBackground"
   />
 );
 
@@ -653,22 +640,22 @@ const VersionChanges = ({ changes }: { changes: VersionChange[] }) => {
   const { knobProps } = useTimelineView();
   return (
     <YStack
-      gap="$1"
-      marginTop="$1">
+      gap="1"
+      marginTop="1">
       {changes.slice(0, MAX_VISIBLE_CHANGES).map((change) => (
         <XStack
           key={change.field}
-          gap="$2"
+          gap="2"
           flexWrap="wrap">
           <Text
-            fontSize="$1"
+            fontSize="1"
             color={knobProps.textAccentColor}
             fontWeight="400">
             {hasText(change.fieldLabel) ? change.fieldLabel : change.field}:
           </Text>
           {change.old !== undefined && (
             <Text
-              fontSize="$1"
+              fontSize="1"
               color={componentColors.semantic.error}
               textDecorationLine="line-through">
               {formatChangeValue(change.old)}
@@ -676,14 +663,14 @@ const VersionChanges = ({ changes }: { changes: VersionChange[] }) => {
           )}
           {change.old !== undefined && change.new !== undefined && (
             <Text
-              fontSize="$1"
+              fontSize="1"
               color={knobProps.textAccentColor}>
               →
             </Text>
           )}
           {change.new !== undefined && (
             <Text
-              fontSize="$1"
+              fontSize="1"
               color={componentColors.semantic.success}>
               {formatChangeValue(change.new)}
             </Text>
@@ -692,7 +679,7 @@ const VersionChanges = ({ changes }: { changes: VersionChange[] }) => {
       ))}
       {changes.length > MAX_VISIBLE_CHANGES && (
         <Text
-          fontSize="$1"
+          fontSize="1"
           color={knobProps.textAccentColor}
           fontStyle="italic">
           +{changes.length - MAX_VISIBLE_CHANGES} more changes
@@ -731,7 +718,7 @@ const TimelineCommentEntry = ({
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui XStack feed row; the feed is a Tamagui role="feed" stack, not native <article> markup
       role="article"
       aria-label={`${displayName}, ${formatVisible(entry)}`}
-      gap={compact ? '$2' : '$3'}
+      gap={compact ? '2' : '3'}
       alignItems="flex-start">
       <YStack
         width={metrics.columnPx}
@@ -747,14 +734,14 @@ const TimelineCommentEntry = ({
       <YStack
         flex={1}
         minWidth={0}
-        gap="$1"
+        gap="1"
         backgroundColor={componentColors.surface.background}
         {...knobProps.borderRadius}
         borderRadius={commentRadius}
         {...containerCapProps('OwnInset', radiusToken, knobProps.space)}
         padding={commentPad}>
         <XStack
-          gap="$2"
+          gap="2"
           alignItems="center"
           flexWrap="wrap">
           <Text
@@ -793,13 +780,12 @@ const TimelineCommentEntry = ({
                 transparent and feedback rides subtree opacity instead. */}
             <Button
               chromeless
-              size={compact ? '$1' : '$2'}
+              size={compact ? '1' : '2'}
               {...pressTargetStyle()}
-              hitSlop={pressTargetHitSlop(compact ? 20 : 28)}
               borderRadius={radiusToken}
-              opacity={0.8}
-              hoverStyle={{ backgroundColor: 'transparent', opacity: 1 }}
-              pressStyle={{ backgroundColor: 'transparent', opacity: 0.9 }}
+              opacity="0.8 hover:1 press:0.9"
+              backgroundColor="hover:transparent press:transparent"
+              hitSlop={pressTargetHitSlop(compact ? 20 : 28)}
               icon=<ReplyIcon size={compact ? 10 : 12} />
               aria-label={`${replyLabel} ${displayName}`}
               onPress={(e) => {
@@ -828,7 +814,7 @@ const TimelineSystemEntry = ({ entry }: { entry: TimelineEntry }) => {
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui XStack feed row; the feed is a Tamagui role="feed" stack, not native <article> markup
       role="article"
       aria-label={`${displayName} ${actionLabel ?? entry.content ?? ''}`.trim()}
-      gap={compact ? '$2' : '$3'}
+      gap={compact ? '2' : '3'}
       alignItems="flex-start">
       <YStack
         width={metrics.columnPx}
@@ -842,11 +828,11 @@ const TimelineSystemEntry = ({ entry }: { entry: TimelineEntry }) => {
       </YStack>
       <YStack
         flex={1}
-        gap="$0.5"
+        gap="0-5"
         paddingTop={2}
         minWidth={0}>
         <XStack
-          gap="$1.5"
+          gap="1-5"
           alignItems="center"
           flexWrap="wrap">
           <Text
@@ -919,19 +905,22 @@ const TimelineStackedRow = ({ index, count, entry, onEntryClick, children }: Tim
     <YStack
       position="relative"
       overflow="hidden"
-      {...corners}
       padding={metrics.rowPad}
       borderBottomWidth={position === 'last' || position === 'only' ? 0 : 1}
       borderBottomColor={componentColors.divider}
-      backgroundColor="transparent"
-      hoverStyle={{ ...control.hoverKnobProps, ...corners }}
-      pressStyle={clickable ? { ...control.pressKnobProps, ...corners } : undefined}
-      onPress={handleClick}
       cursor={clickable ? 'pointer' : 'default'}
-      outlineWidth={0}
-      focusStyle={{ outlineWidth: 0 }}
-      focusVisibleStyle={clickable ? ensureFocusVisibleRing({ outlineOffset: -2 }) : undefined}
-      {...{ 'data-group-position': position }}>
+      // One fold: every state clause shares its prop with the rest value.
+      {...flattenStateStyles({
+        ...corners,
+        backgroundColor: 'transparent',
+        outlineWidth: 0,
+        hoverStyle: { ...control.hoverKnobProps, ...corners },
+        pressStyle: clickable ? { ...control.pressKnobProps, ...corners } : undefined,
+        focusStyle: { outlineWidth: 0 },
+        focusVisibleStyle: clickable ? ensureFocusVisibleRing({ outlineOffset: -2 }) : undefined,
+      })}
+      data-group-position={position}
+      onPress={handleClick}>
       <TimelineSpine
         show={count > 1}
         clipStart={position === 'first'}
@@ -1059,16 +1048,16 @@ const ComposerBox = (allProps: ComposerBoxProps) => {
       {avatar}
       <YStack
         flex={1}
-        gap="$2">
+        gap="2">
         <TextArea
           value={value}
           onChangeText={onChange}
           placeholder={placeholder}
           aria-label={ariaLabel}
-          size={compact ? '$2' : '$3'}
+          size={compact ? '2' : '3'}
           minHeight={composerMinHeight(expanded, compact)}
           backgroundColor={knobProps.inputBackground}
-          {...{ borderRadius: radiusToken }}
+          borderRadius={radiusToken}
           autoFocus={autoFocus}
           onFocus={onFocus}
           onBlur={onBlur}
@@ -1086,15 +1075,15 @@ const ComposerBox = (allProps: ComposerBoxProps) => {
             {...knobProps.gap}
             justifyContent="flex-end">
             <Button
-              size={compact ? '$2' : '$3'}
-              variant="outlined"
+              size={compact ? '2' : '3'}
               borderRadius={radiusToken}
+              variant="outlined"
               onPress={onCancel}
               disabled={isAddingComment}>
               {cancelLabel}
             </Button>
             <Button
-              size={compact ? '$2' : '$3'}
+              size={compact ? '2' : '3'}
               borderRadius={radiusToken}
               icon={isAddingComment ? <Spinner size="small" /> : <PaperPlaneTiltIcon size={14} />}
               onPress={onSubmit}
@@ -1249,12 +1238,12 @@ const TimelineHeader = ({
       justifyContent="space-between">
       {/* Semantic tag follows headingLevel (default h2); the explicit
           size spreads pin the visual scale at every level. */}
-      <LabelTag {...(compact ? { fontSize: '$4', fontWeight: '600' } : sectionHeading)}>{label}</LabelTag>
+      <LabelTag {...(compact ? { fontSize: '4', fontWeight: '600' } : sectionHeading)}>{label}</LabelTag>
       {/* Entry count hides on error so the badge can't lie.
           Bidi-isolated so RTL contexts keep "7 entries" in one run. */}
       {entryCount > 0 && !hasError && (
         <Text
-          fontSize="$2"
+          fontSize="2"
           color={textAccentColor}>
           {bidiIsolate(`${entryCount} ${entryCount === 1 ? entryLabel : entriesLabel}`)}
         </Text>
@@ -1277,14 +1266,14 @@ interface TimelineEmptyStateProps {
 
 const TimelineEmptyState = ({ compact, iconSize, sizeToken, label, knobProps }: TimelineEmptyStateProps) => (
   <YStack
-    {...(compact ? { padding: '$3' } : knobProps.panelPadding)}
+    {...(compact ? { padding: '3' } : knobProps.panelPadding)}
     alignItems="center"
-    gap="$2"
+    gap="2"
     opacity={0.5}>
     <ClockIcon size={iconSize} />
     <Text
       color={knobProps.textAccentColor}
-      fontSize={compact ? '$2' : sizeToken}>
+      fontSize={compact ? '2' : sizeToken}>
       {label}
     </Text>
   </YStack>
@@ -1409,7 +1398,7 @@ const TimelineBody = (props: {
         )
       }
       empty={showEmpty ? emptyState : false}>
-      <YStack paddingTop={canCompose ? '$2' : undefined}>
+      <YStack paddingTop={canCompose ? '2' : undefined}>
         <TimelineFeed
           items={props.feedItems}
           feedLabel={props.feedLabel}
@@ -1477,7 +1466,7 @@ const TimelineContent = (allProps: ResolvedTimelineProps) => {
   const metrics = computeTimelineMetrics(compact, knobProps.sizeToken);
   // The comment card is a padded content container, so it caps
   // at its own padding, not at the panelPadding knob it does not use.
-  const commentPad: CommentPad = compact ? '$2' : '$3';
+  const commentPad: CommentPad = compact ? '2' : '3';
 
   const view = buildTimelineView({
     compact,

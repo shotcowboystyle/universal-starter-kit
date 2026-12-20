@@ -98,9 +98,8 @@ describe(Icon, () => {
       expect(document.querySelector('[data-testid="icon-panel"]')).toBeTruthy();
     });
     for (const cell of document.querySelectorAll('[data-testid^="icon-option-"]')) {
-      // Tamagui extracts literal geometry into atomic classes in this test build.
-      expect(cell).toHaveClass('_w-64px');
-      expect(cell.firstElementChild).toHaveClass('_h-60px');
+      expect(getComputedStyle(cell).width).toBe('64px');
+      expect(getComputedStyle(cell.firstElementChild!).height).toBe('60px');
     }
     fireEvent.change(input, { target: { value: 'chev' } });
     await waitFor(() => {
@@ -313,7 +312,7 @@ describe(Icon, () => {
     const color = svg?.getAttribute('color');
     expect(color).toBeTruthy();
     expect(color).not.toBe('currentColor');
-    // No token survives to the renderer either: "$color11" is not a paint.
+    // No token survives to the renderer either: "color11" is not a paint.
     expect(color?.startsWith('$')).toBe(false);
     const strokes = [...(svg?.querySelectorAll('[stroke]') ?? [])].map((el) => el.getAttribute('stroke'));
     expect(strokes.length).toBeGreaterThan(0);
@@ -329,15 +328,11 @@ describe(Icon, () => {
         <DrawnIcon name="mail" />
         <DrawnIcon
           name="mail"
-          color="$color11"
+          color="color11"
         />
         <DrawnIcon
           name="mail"
           color="currentColor"
-        />
-        <DrawnIcon
-          name="grip"
-          color="$unknownIconToken"
         />
         <DrawnIcon
           name="mail"
@@ -349,7 +344,7 @@ describe(Icon, () => {
     const ink = svgs[0].getAttribute('color');
     expect(ink).toBeTruthy();
     expect(ink).not.toMatch(/^(?:currentColor|\$)/u);
-    for (const svg of svgs.slice(0, 4)) {
+    for (const svg of svgs.slice(0, 3)) {
       expect(svg.getAttribute('color')).toBe(ink);
       for (const part of svg.querySelectorAll('[stroke], [fill]')) {
         for (const attr of ['stroke', 'fill']) {
@@ -358,6 +353,7 @@ describe(Icon, () => {
         }
       }
     }
-    expect(svgs[4].getAttribute('color')).toBe('rebeccapurple');
+    // v3 tokens are bare theme keys, so a name that is not one is a literal paint.
+    expect(svgs[3].getAttribute('color')).toBe('rebeccapurple');
   });
 });

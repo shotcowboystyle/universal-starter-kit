@@ -4,6 +4,8 @@ import { cleanup } from '@testing-library/react';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { paintedDecl } from '../shared/painted-css.test-helper';
+
 import { Input } from './index';
 
 const measure = (size: 'small' | 'medium', space: 'small' | 'large', gap?: number) => {
@@ -23,9 +25,10 @@ const measure = (size: 'small' | 'medium', space: 'small' | 'large', gap?: numbe
   );
   const root = getByTestId('root');
   expect(ref.current).toBe(root);
-  // Happy DOM leaves token-backed CSS gaps unresolved; browser coverage reads
-  // the actual pixels. Keep this test checking the rendered gap owner.
-  const value = getComputedStyle(root).gap || [...root.classList].find((name) => name.startsWith('_gap-'));
+  // Happy DOM leaves token-backed CSS gaps unresolved (`var(--c-space-3)`);
+  // browser coverage reads the actual pixels. Keep this test checking the
+  // rendered gap owner.
+  const value = getComputedStyle(root).gap || paintedDecl(root, 'gap');
   expect(value).toBeTruthy();
   cleanup();
   return value;

@@ -54,7 +54,7 @@ describe('FieldGroup design-law', () => {
       </Preset>,
     );
     const group = result.container.querySelector<HTMLElement>('[data-mpo-field-group]');
-    expect(group?.dataset.fieldGap).toBe('$2');
+    expect(group?.dataset.fieldGap).toBe('2');
     expect(group?.dataset.size).toBe('large');
   });
 
@@ -69,6 +69,6 @@ describe('FieldGroup design-law', () => {
     const group = result.container.querySelector<HTMLElement>('[data-mpo-field-group]');
     expect(group?.dataset.density).toBe('compact');
     expect(group?.dataset.size).toBe('medium');
-    expect(group?.dataset.fieldGap).toBe('$2');
+    expect(group?.dataset.fieldGap).toBe('2');
   });
 });

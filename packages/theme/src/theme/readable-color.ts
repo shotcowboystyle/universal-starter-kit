@@ -52,6 +52,10 @@ const resolveTokenValue = (theme: ThemeValues, token: string): string | undefine
   return typeof val === 'string' ? val : undefined;
 };
 
+// v3 tokens are bare theme keys (`color11`), so a value is a token when the theme has it.
+const resolveTokenOrLiteral = (theme: ThemeValues, value: string | undefined): string | undefined =>
+  value === undefined ? undefined : (resolveTokenValue(theme, value) ?? value);
+
 const splitKey = (key: string): (string | undefined)[] =>
   key.split('|').map((part) => (part === '' ? undefined : part));
 
@@ -68,8 +72,8 @@ const readableTextOn = (fill?: string, paper?: string, ink?: string): string | u
 };
 
 /**
- * Readable text/glyph color to sit ON `fill` (a token like "$accentBackground"
- * / "$color8", or an already-resolved color value — e.g. the step returned by
+ * Readable text/glyph color to sit ON `fill` (a token like "accentBackground"
+ * / "color8", or an already-resolved color value — e.g. the step returned by
  * `useAccentTintedSurface`): the scheme's paper (`$color1`) or ink (`$color12`)
  * anchor, whichever contrasts more on the resolved fill, returned as a concrete
  * value so no nested sub-theme can flip it. When neither anchor clears AA on
@@ -78,7 +82,7 @@ const readableTextOn = (fill?: string, paper?: string, ink?: string): string | u
  */
 export const useReadableTextOn = (fillInput: string | undefined): string | undefined => {
   const theme = useThemeValues();
-  const fill = fillInput?.startsWith('$') ? resolveTokenValue(theme, fillInput) : fillInput;
+  const fill = resolveTokenOrLiteral(theme, fillInput);
   const paper = resolveTokenValue(theme, 'color1');
   const ink = resolveTokenValue(theme, 'color12');
   return useMemo(() => readableTextOn(fill, paper, ink), [fill, paper, ink]);
@@ -124,8 +128,8 @@ export const resolveLegibleInkOn = ({
  */
 export const useLegibleInkOn = (fillInput: string | undefined, preferred: string): string => {
   const theme = useThemeValues();
-  const fill = fillInput?.startsWith('$') ? resolveTokenValue(theme, fillInput) : fillInput;
-  const preferredValue = preferred.startsWith('$') ? resolveTokenValue(theme, preferred) : preferred;
+  const fill = resolveTokenOrLiteral(theme, fillInput);
+  const preferredValue = resolveTokenOrLiteral(theme, preferred) ?? preferred;
   const paper = resolveTokenValue(theme, 'color1');
   const ink = resolveTokenValue(theme, 'color12');
   return useMemo(() => {
@@ -173,7 +177,7 @@ export const useAccentOnSurface = (): string => {
   const theme = useThemeValues();
   const c1 = resolveTokenValue(theme, 'color1');
   const c2 = resolveTokenValue(theme, 'color2');
-  const ink = resolveTokenValue(theme, 'color12') ?? '$color12';
+  const ink = resolveTokenValue(theme, 'color12') ?? 'color12';
   const stepsKey = resolveRamp(theme, 12).join('|');
   return useMemo(() => accentOnSurface(c1, c2, ink, stepsKey), [c1, c2, ink, stepsKey]);
 };
@@ -342,7 +346,7 @@ export const useAaSolidFill = (preferredToken: string): string => {
   const theme = useThemeValues();
   const paper = resolveTokenValue(theme, 'color1');
   const ink = resolveTokenValue(theme, 'color12');
-  const preferredValue = preferredToken.startsWith('$') ? resolveTokenValue(theme, preferredToken) : preferredToken;
+  const preferredValue = resolveTokenOrLiteral(theme, preferredToken) ?? preferredToken;
   const solidsKey = resolveRamp(theme, 10).join('|');
   return useMemo(
     () =>

@@ -1,5 +1,6 @@
 import { EraserIcon } from '@phosphor-icons/react';
 import {
+  elevationShadow,
   useTouchSurface,
   ensureFocusVisibleRing,
   ensureKeyboardModalityTracking,
@@ -9,7 +10,6 @@ import {
 import type { DisabledSurfaceProps, KnobProps } from '@repo/theme';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
-import type { LayoutChangeEvent } from 'react-native';
 // Named import (not default): under tamagui 2.7.6 the vitest/vite pipeline
 // resolves this module's CJS build with node-style interop, so a default
 // import binds the module object instead of the Svg component. The named
@@ -24,6 +24,7 @@ import type { StringFieldProps } from '../../BoundFieldLayout';
 import { Button } from '../../Button';
 import { FieldLayout, useFieldDescribedBy } from '../../FieldLayout';
 import { formCommonColors, formInputColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
 import { t } from '../../shared/t';
 import { clampRadiusForLargeComponent, getFieldHeight, useFormField, useResolvedValidators } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
@@ -117,7 +118,7 @@ const CLEAR_KEYS = new Set(['Backspace', 'Delete', 'Escape']);
 /** The measured pad size; strokes are stored normalized against it. */
 const usePadSize = () => {
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
-  const handleLayout = useCallback((event: LayoutChangeEvent) => {
+  const handleLayout = useCallback((event: { nativeEvent: { layout: { width: number; height: number } } }) => {
     const { width, height } = event.nativeEvent.layout;
     setDimensions({ width, height });
   }, []);
@@ -203,13 +204,13 @@ const PadBaseline = ({ knobProps }: { knobProps: KnobProps }) => (
 const PadClearButton = (props: { knobProps: KnobProps; clearIcon: ReactNode; onClear: () => void }) => (
   <XStack
     position="absolute"
-    bottom="$2"
-    insetInlineEnd="$2"
+    bottom="2"
+    insetInlineEnd="2"
     pointerEvents="box-none"
     alignItems="flex-end"
     justifyContent="flex-end">
     <Button
-      size="$2"
+      size="2"
       onPress={props.onClear}
       icon={props.clearIcon}>
       <Button.Text {...props.knobProps.body}>{t('Clear')}</Button.Text>
@@ -282,13 +283,13 @@ const errorBorderColors = {
 const padChromeProps = (props: SignatureCanvasProps, minHeightPx: number, kbFocus: boolean) => {
   const { knobProps, disabled, disabledSurface, backgroundColor, error } = props;
   const borderColors = hasErrorValue(error) ? errorBorderColors : formInputColors.border;
-  return {
+  return flattenStateStyles({
     ...knobProps.inputSurface,
     backgroundColor: backgroundColor ?? knobProps.inputBackground,
     ...(disabled ? disabledSurface : undefined),
     borderRadius: clampRadiusForLargeComponent(knobProps.borderRadius.borderRadius),
     borderWidth: knobProps.borderRadius.borderWidth,
-    elevation: knobProps.elevation,
+    ...elevationShadow(knobProps.elevation),
     borderColor: borderColors.base,
     aspectRatio: props.width / props.height,
     minHeight: minHeightPx,
@@ -297,7 +298,7 @@ const padChromeProps = (props: SignatureCanvasProps, minHeightPx: number, kbFocu
     focusVisibleStyle: ensureFocusVisibleRing({ outlineOffset: -2, borderColor: borderColors.focus }),
     ...(kbFocus ? ensureFocusVisibleRing({ outlineOffset: -2 }) : undefined),
     ...transitionProps(knobProps.transition),
-  };
+  });
 };
 
 const SignatureCanvasImpl = (props: SignatureCanvasProps) => {
@@ -334,8 +335,7 @@ const SignatureCanvasImpl = (props: SignatureCanvasProps) => {
       onLayout={handleLayout}
       {...padChromeProps(props, minHeightPx, kbFocus)}
       cursor={cursor}
-      focusable={canFocus}
-      tabIndex={isWeb ? padTabIndex(canFocus) : undefined}
+      tabIndex={padTabIndex(canFocus)}
       onFocus={handleFocus}
       onBlur={handleBlur}
       onKeyDown={isWeb ? handlePadKeyDown : undefined}

@@ -54,7 +54,7 @@ const DefaultStory = () => {
   return (
     <YStack
       width={280}
-      padding="$4">
+      padding="4">
       <TreeSelect
         label="Account"
         nodes={accounts}
@@ -75,7 +75,7 @@ const OpenStory = () => {
   return (
     <YStack
       width={280}
-      padding="$4">
+      padding="4">
       <TreeSelect
         label="Account"
         nodes={accounts}
@@ -106,7 +106,7 @@ export const Empty: Story = {
   render: () => (
     <YStack
       width={280}
-      padding="$4">
+      padding="4">
       <TreeSelect
         label="Account"
         nodes={accounts}
@@ -120,7 +120,7 @@ export const Disabled: Story = {
   render: () => (
     <YStack
       width={280}
-      padding="$4">
+      padding="4">
       <TreeSelect
         label="Account"
         nodes={accounts}
@@ -136,7 +136,7 @@ export const WithError: Story = {
   render: () => (
     <YStack
       width={280}
-      padding="$4">
+      padding="4">
       <TreeSelect
         label="Account"
         nodes={accounts}
@@ -152,7 +152,7 @@ export const ReadOnly: Story = {
   render: () => (
     <YStack
       width={280}
-      padding="$4">
+      padding="4">
       <TreeSelect
         label="Account"
         nodes={accounts}
@@ -168,7 +168,7 @@ export const Skeleton: Story = {
   render: () => (
     <YStack
       width={280}
-      padding="$4">
+      padding="4">
       <TreeSelect
         label="Account"
         nodes={accounts}

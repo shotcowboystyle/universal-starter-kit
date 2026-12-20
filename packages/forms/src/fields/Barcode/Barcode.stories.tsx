@@ -32,7 +32,7 @@ const FormExample = () => {
     <Form
       form={form}
       maxWidth={400}>
-      <YStack gap="$4">
+      <YStack gap="4">
         <Barcode
           label="Item Barcode"
           name="barcode"
@@ -50,7 +50,7 @@ const InteractiveExample = () => {
   const [value, setValue] = useState('');
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Barcode
         label="Scan Product"
@@ -92,7 +92,7 @@ const meta: Meta<typeof Barcode> = {
     error: { control: 'text' },
     required: { control: 'boolean' },
     disabled: { control: 'boolean' },
-    size: { control: 'select', options: ['$2', '$3', '$4'] },
+    size: { control: 'select', options: ['2', '3', '4'] },
     value: { control: 'text' },
     enableScan: { control: 'boolean', description: 'Enable camera scanner' },
     formats: { control: 'object', description: 'Decoder symbologies (e.g. code128, qr, ean13)' },
@@ -182,26 +182,26 @@ export const WithError: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Text fontWeight="bold">Size $2</Text>
       <Barcode
         label="Small"
-        size="$2"
+        size="2"
         {...iconProps}
         onChange={action('onChange')}
       />
       <Text fontWeight="bold">Size $3</Text>
       <Barcode
         label="Medium"
-        size="$3"
+        size="3"
         {...iconProps}
         onChange={action('onChange')}
       />
       <Text fontWeight="bold">Size $4</Text>
       <Barcode
         label="Large"
-        size="$4"
+        size="4"
         {...iconProps}
         onChange={action('onChange')}
       />

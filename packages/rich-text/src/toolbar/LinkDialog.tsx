@@ -70,11 +70,11 @@ export const LinkDialog = ({ editorRef, state, disabled, open: openProp, onOpenC
       </Popover.Trigger>
       <PopoverContent {...knobProps.panelPadding}>
         <Popover.Arrow
-          borderColor="$borderColor"
-          backgroundColor="$background"
+          borderColor="border-color"
+          backgroundColor="background"
         />
         <YStack
-          gap="$2"
+          gap="2"
           minWidth={250}>
           <Text
             fontSize={knobProps.sizeToken}
@@ -82,7 +82,7 @@ export const LinkDialog = ({ editorRef, state, disabled, open: openProp, onOpenC
             {state.isLink ? t('Edit Link') : t('Add Link')}
           </Text>
           <Input
-            size="$3"
+            size="3"
             placeholder="https://example.com"
             value={linkUrl}
             onChangeText={setLinkUrl}
@@ -90,7 +90,7 @@ export const LinkDialog = ({ editorRef, state, disabled, open: openProp, onOpenC
             autoFocus
           />
           <XStack
-            gap="$2"
+            gap="2"
             justifyContent="flex-end">
             <LinkActionButtons
               isLink={state.isLink}

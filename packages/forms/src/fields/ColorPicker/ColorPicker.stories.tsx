@@ -27,7 +27,7 @@ const meta: Meta<typeof ColorPicker> = {
     error: { control: 'text', description: 'Error message' },
     required: { control: 'boolean', description: 'Mark field as required' },
     disabled: { control: 'boolean', description: 'Disable the color picker' },
-    size: { control: 'select', options: ['$2', '$3', '$4'], description: 'Field size' },
+    size: { control: 'select', options: ['2', '3', '4'], description: 'Field size' },
     format: {
       control: 'select',
       options: ['hex', 'rgb', 'hsl'],
@@ -55,7 +55,7 @@ const FormExample = () => {
 
   return (
     <Form form={form}>
-      <YStack gap="$4">
+      <YStack gap="4">
         <ColorPicker
           label="Brand Color"
           name="brandColor"
@@ -103,21 +103,21 @@ export const Basic: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <ColorPicker
         label="Small"
-        size="$2"
+        size="2"
         placeholder="Pick a color"
       />
       <ColorPicker
         label="Medium (default)"
-        size="$3"
+        size="3"
         placeholder="Pick a color"
       />
       <ColorPicker
         label="Large"
-        size="$4"
+        size="4"
         placeholder="Pick a color"
       />
     </YStack>
@@ -128,7 +128,7 @@ const InteractiveExample = () => {
   const [color, setColor] = useState('#3B82F6');
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <ColorPicker
         label="Pick a Color"

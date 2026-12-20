@@ -32,8 +32,8 @@ export const InlineBaseline: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4"
-      gap="$2">
+      padding="4"
+      gap="2">
       <Paragraph>
         Plain text with <Strong>bold</Strong>, <Emphasis>italic</Emphasis>, and <Strikethrough>struck</Strikethrough>{' '}
         inline runs.
@@ -64,7 +64,7 @@ export const StrikethroughLinked: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Paragraph>
         A struck link:{' '}
         <Strikethrough>
@@ -83,8 +83,8 @@ export const InlineCodeStory: Story = {
   render: (args: any) => (
     <YStack
       maxWidth={700}
-      padding="$4"
-      gap="$2">
+      padding="4"
+      gap="2">
       <Paragraph>
         Inline <InlineCode>{args.children}</InlineCode> in a sentence.
       </Paragraph>
@@ -112,8 +112,8 @@ export const LinkVariants: Story = {
   render: (args: any) => (
     <YStack
       maxWidth={700}
-      padding="$4"
-      gap="$2">
+      padding="4"
+      gap="2">
       <Paragraph>
         Knob-driven: <Link href={args.href}>{args.children}</Link>
       </Paragraph>
@@ -142,8 +142,8 @@ export const ExternalIconStory: Story = {
   render: () => (
     <YStack
       maxWidth={300}
-      padding="$4"
-      gap="$2">
+      padding="4"
+      gap="2">
       <Paragraph>
         Bare icon: <ExternalIcon />
       </Paragraph>
@@ -164,7 +164,7 @@ export const BreakStory: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Paragraph>
         line one
         <Break />

@@ -19,29 +19,29 @@ const expectBinaryRadius = (value: number | undefined, heightPx: number) => {
 const makeField = (errors: string[]) => ({ state: { meta: { errors } } }) as any;
 
 describe(clampRadiusForControl, () => {
-  it('returns "$4" fallback when undefined', () => {
+  it('returns "4" fallback when undefined', () => {
     // oxlint-disable-next-line unicorn/no-useless-undefined -- undefined is the case under test
-    expect(clampRadiusForControl(undefined)).toBe('$4');
+    expect(clampRadiusForControl(undefined)).toBe('4');
   });
 
   it('returns 0 for $0', () => {
-    expect(clampRadiusForControl('$0')).toBe(0);
+    expect(clampRadiusForControl('0')).toBe(0);
   });
 
   it('passes through tokens within the limit', () => {
-    expect(clampRadiusForControl('$2')).toBe('$2');
-    expect(clampRadiusForControl('$4')).toBe('$4');
-    expect(clampRadiusForControl('$6')).toBe('$6');
+    expect(clampRadiusForControl('2')).toBe('2');
+    expect(clampRadiusForControl('4')).toBe('4');
+    expect(clampRadiusForControl('6')).toBe('6');
   });
 
   it('clamps tokens exceeding the max', () => {
-    expect(clampRadiusForControl('$12')).toBe('$6');
-    expect(clampRadiusForControl('$8')).toBe('$6');
+    expect(clampRadiusForControl('12')).toBe('6');
+    expect(clampRadiusForControl('8')).toBe('6');
   });
 
   it('uses custom max token number', () => {
-    expect(clampRadiusForControl('$5', 4)).toBe('$4');
-    expect(clampRadiusForControl('$3', 4)).toBe('$3');
+    expect(clampRadiusForControl('5', 4)).toBe('4');
+    expect(clampRadiusForControl('3', 4)).toBe('3');
   });
 
   it('passes through non-token strings', () => {
@@ -50,23 +50,23 @@ describe(clampRadiusForControl, () => {
 });
 
 describe(clampRadiusForLargeComponent, () => {
-  it('returns "$3" fallback when undefined', () => {
+  it('returns "3" fallback when undefined', () => {
     // oxlint-disable-next-line unicorn/no-useless-undefined -- undefined is the case under test
-    expect(clampRadiusForLargeComponent(undefined)).toBe('$3');
+    expect(clampRadiusForLargeComponent(undefined)).toBe('3');
   });
 
   it('returns 0 for $0', () => {
-    expect(clampRadiusForLargeComponent('$0')).toBe(0);
+    expect(clampRadiusForLargeComponent('0')).toBe(0);
   });
 
   it('clamps to $4 by default', () => {
-    expect(clampRadiusForLargeComponent('$12')).toBe('$4');
-    expect(clampRadiusForLargeComponent('$6')).toBe('$4');
+    expect(clampRadiusForLargeComponent('12')).toBe('4');
+    expect(clampRadiusForLargeComponent('6')).toBe('4');
   });
 
   it('passes through tokens within the limit', () => {
-    expect(clampRadiusForLargeComponent('$2')).toBe('$2');
-    expect(clampRadiusForLargeComponent('$4')).toBe('$4');
+    expect(clampRadiusForLargeComponent('2')).toBe('2');
+    expect(clampRadiusForLargeComponent('4')).toBe('4');
   });
 });
 
@@ -74,12 +74,12 @@ describe(getOTPCellRadius, () => {
   const H = 44;
 
   it('is a thin CIRCULAR-AT-FULL alias: 0 at none, token scale, height/2 at full', () => {
-    expect(getOTPCellRadius('$0', H)).toBe(0);
+    expect(getOTPCellRadius('0', H)).toBe(0);
     expect(getOTPCellRadius('none', H)).toBe(0);
-    expect(getOTPCellRadius('$2', H)).toBe(5);
-    expect(getOTPCellRadius('$4', H)).toBe(9);
-    expect(getOTPCellRadius('$6', H)).toBe(16);
-    expect(getOTPCellRadius('$12', H)).toBe(H / 2);
+    expect(getOTPCellRadius('2', H)).toBe(5);
+    expect(getOTPCellRadius('4', H)).toBe(9);
+    expect(getOTPCellRadius('6', H)).toBe(16);
+    expect(getOTPCellRadius('12', H)).toBe(H / 2);
     expect(getOTPCellRadius('full', 40)).toBe(20);
   });
 
@@ -100,13 +100,13 @@ describe(stripRadiusFromStateProps, () => {
   });
 
   it('removes borderRadius and keeps other props', () => {
-    const result = stripRadiusFromStateProps({ borderRadius: '$4', color: 'blue' });
+    const result = stripRadiusFromStateProps({ borderRadius: '4', color: 'blue' });
     expect(result).toStrictEqual({ color: 'blue' });
     expect(result).not.toHaveProperty('borderRadius');
   });
 
   it('returns undefined when borderRadius was the only prop', () => {
-    expect(stripRadiusFromStateProps({ borderRadius: '$4' })).toBeUndefined();
+    expect(stripRadiusFromStateProps({ borderRadius: '4' })).toBeUndefined();
   });
 });
 
@@ -122,13 +122,13 @@ describe(clampRadiusInStateProps, () => {
   });
 
   it('clamps borderRadius in the props', () => {
-    const result = clampRadiusInStateProps({ borderRadius: '$12', color: 'blue' });
-    expect(result).toStrictEqual({ borderRadius: '$6', color: 'blue' });
+    const result = clampRadiusInStateProps({ borderRadius: '12', color: 'blue' });
+    expect(result).toStrictEqual({ borderRadius: '6', color: 'blue' });
   });
 
   it('uses custom max token number', () => {
-    const result = clampRadiusInStateProps({ borderRadius: '$8', color: 'blue' }, 4);
-    expect(result).toStrictEqual({ borderRadius: '$4', color: 'blue' });
+    const result = clampRadiusInStateProps({ borderRadius: '8', color: 'blue' }, 4);
+    expect(result).toStrictEqual({ borderRadius: '4', color: 'blue' });
   });
 
   // BINARY covers thumb AND track. A per-state override bag may not inject
@@ -138,7 +138,7 @@ describe(clampRadiusInStateProps, () => {
     const STATES = ['hover', 'press', 'focus', 'focusVisible'] as const;
     const THUMB_H = 44;
     const TRACK_H = 28;
-    const INTERMEDIATE = ['$2', '$4', '$6', '$8', '$12', 9, '9px'] as const;
+    const INTERMEDIATE = ['2', '4', '6', '8', '12', 9, '9px'] as const;
 
     it.each(STATES)("snaps a %s bag's token clamp to 0 or h/2 (thumb)", (state) => {
       for (const token of INTERMEDIATE) {
@@ -163,7 +163,7 @@ describe(clampRadiusInStateProps, () => {
     });
 
     it.each(STATES)('resolves a none stop to 0 in a %s bag', (state) => {
-      for (const none of ['$0', 0, 'none'] as const) {
+      for (const none of ['0', 0, 'none'] as const) {
         const result = clampRadiusInStateProps(
           { borderRadius: none, state },
           { radiusClass: 'BINARY', heightPx: THUMB_H },
@@ -175,11 +175,11 @@ describe(clampRadiusInStateProps, () => {
     it('walks nested state styles so a composite bag cannot sneak an intermediate radius', () => {
       const result = clampRadiusInStateProps(
         {
-          borderRadius: '$4',
-          hoverStyle: { borderRadius: '$6' },
-          pressStyle: { borderRadius: '$12' },
+          borderRadius: '4',
+          hoverStyle: { borderRadius: '6' },
+          pressStyle: { borderRadius: '12' },
           focusStyle: { borderRadius: 9 },
-          focusVisibleStyle: { borderRadius: '$2' },
+          focusVisibleStyle: { borderRadius: '2' },
         },
         { radiusClass: 'BINARY', heightPx: THUMB_H },
       );
@@ -219,8 +219,8 @@ describe(clampRadiusInStateProps, () => {
     });
 
     it('refuses a BINARY bag with no height instead of guessing one', () => {
-      expect(() => clampRadiusInStateProps({ borderRadius: '$12' }, { radiusClass: 'BINARY' })).toThrow(/heightPx/u);
-      expect(() => clampRadiusInStateProps({ borderRadius: '$0' }, { radiusClass: 'BINARY', heightPx: 0 })).toThrow(
+      expect(() => clampRadiusInStateProps({ borderRadius: '12' }, { radiusClass: 'BINARY' })).toThrow(/heightPx/u);
+      expect(() => clampRadiusInStateProps({ borderRadius: '0' }, { radiusClass: 'BINARY', heightPx: 0 })).toThrow(
         /heightPx/u,
       );
     });

@@ -1,7 +1,9 @@
 import { formatMonthYear } from '@repo/theme';
 import type { KnobProps } from '@repo/theme';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import type { ScrollView as RNScrollView, LayoutChangeEvent } from 'react-native';
+import type { ScrollViewRef } from 'tamagui';
+
+import type { ViewLayoutEvent } from '../shared/layout-event';
 
 import { resolveDensity, usePinnedAxisScroll } from './canvas-shared';
 import {
@@ -24,8 +26,8 @@ import type { GanttTask } from './gantt-types';
 
 /** Geometry per size-knob step: `$3` compact, `$5` roomy, anything else default. */
 const SIZE_STEPS = {
-  $3: { height: 400, rowHeight: 44, axisHeight: 40, pxPerDay: { day: 48, week: 18, month: 6 } },
-  $5: { height: 560, rowHeight: 56, axisHeight: 52, pxPerDay: { day: 80, week: 30, month: 10 } },
+  '3': { height: 400, rowHeight: 44, axisHeight: 40, pxPerDay: { day: 48, week: 18, month: 6 } },
+  '5': { height: 560, rowHeight: 56, axisHeight: 52, pxPerDay: { day: 80, week: 30, month: 10 } },
   default: { height: 480, rowHeight: 48, axisHeight: 46, pxPerDay: { day: 64, week: 24, month: 8 } },
 } as const;
 
@@ -167,7 +169,7 @@ interface ScrollOptions {
 
 /** Scroll-to-date (mount + Today button) and the pinned-axis sync. */
 export const useGanttScroll = ({ range, pxPerDay, labelWidth, chartWidth, rtl, zoom, initialDate }: ScrollOptions) => {
-  const hScrollRef = useRef<RNScrollView>(null);
+  const hScrollRef = useRef<ScrollViewRef>(null);
   const { axisScrollRef, handleCanvasScroll } = usePinnedAxisScroll();
   const canvasViewportRef = useRef<number | null>(null);
   // Re-anchor in either direction once the canvas viewport has been measured.
@@ -204,7 +206,7 @@ export const useGanttScroll = ({ range, pxPerDay, labelWidth, chartWidth, rtl, z
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the effect reads the newest anchor through a ref; zoom/initialDate/rtl are the re-anchor triggers
   }, [zoom, initialDate, rtl]);
 
-  const handleCanvasLayout = useCallback((event: LayoutChangeEvent) => {
+  const handleCanvasLayout = useCallback((event: ViewLayoutEvent) => {
     const { width } = event.nativeEvent.layout;
     if (!Number.isFinite(width) || width <= 0) {
       return;

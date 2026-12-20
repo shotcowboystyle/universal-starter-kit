@@ -29,7 +29,7 @@ export interface KanbanColumn<T> {
  *
  * @template T - The card item type
  */
-export interface KanbanBaseProps<T> extends Omit<YStackProps, 'children'> {
+export interface KanbanBaseProps<T> extends Omit<YStackProps, 'children' | 'columns'> {
   /** Column definitions with their items */
   columns: KanbanColumn<T>[];
   /** Render function for each card */
@@ -88,8 +88,8 @@ export interface KanbanBaseProps<T> extends Omit<YStackProps, 'children'> {
 
 /** Board geometry per size-knob step: `$3` compact, `$5` roomy, anything else default. */
 const SIZE_STEPS = {
-  $3: { columnWidth: 240, minColumnHeight: 320, estimateSize: 64 },
-  $5: { columnWidth: 320, minColumnHeight: 480, estimateSize: 96 },
+  '3': { columnWidth: 240, minColumnHeight: 320, estimateSize: 64 },
+  '5': { columnWidth: 320, minColumnHeight: 480, estimateSize: 96 },
   default: { columnWidth: 280, minColumnHeight: 400, estimateSize: 80 },
 } as const;
 
@@ -103,7 +103,7 @@ export const useKanbanBoardBasics = ({
   const { t } = useTranslation();
   const { knobProps } = useResolvedKnobs();
   const sz = knobProps.sizeToken;
-  const steps = SIZE_STEPS[sz === '$3' || sz === '$5' ? sz : 'default'];
+  const steps = SIZE_STEPS[sz === '3' || sz === '5' ? sz : 'default'];
   return {
     t,
     knobProps,

@@ -171,7 +171,7 @@ const ProjectList = ({ projects, boardId, statusFilter, isRefetching, onRefresh 
       justifyContent="center"
       padding={20}>
       <Text
-        color="$mutedForeground"
+        color="mutedForeground"
         style={{ fontSize: 16, textAlign: 'center' }}>
         {t('kanban.noBoardsFound')}
       </Text>
@@ -215,7 +215,7 @@ const BoardDetailScreen = () => {
   return (
     <View
       flex={1}
-      backgroundColor="$background">
+      backgroundColor="background">
       <Stack.Screen
         options={{
           title: boardHeaderTitle(board, t('kanban.title')),

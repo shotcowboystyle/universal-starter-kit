@@ -94,17 +94,17 @@ const EditorHarness = ({ fieldType, options, initialOperator, initialValue = '',
 
   return (
     <YStack
-      gap="$3"
+      gap="3"
       width={280}>
       {heading && (
         <Text
-          fontSize="$3"
+          fontSize="3"
           fontWeight="600">
           {fieldTypeLabels[fieldType]}
         </Text>
       )}
       {/* Same vertical rhythm the funnel popover gives the editor. */}
-      <YStack gap="$2">
+      <YStack gap="2">
         <FilterOperatorValueEditor
           fieldType={fieldType}
           operator={operator}
@@ -115,15 +115,15 @@ const EditorHarness = ({ fieldType, options, initialOperator, initialValue = '',
         />
       </YStack>
       <Card
-        padding="$3"
-        borderRadius="$4">
-        <YStack gap="$1">
+        padding="3"
+        borderRadius="4">
+        <YStack gap="1">
           <Text
-            fontSize="$2"
-            color="$color10">
+            fontSize="2"
+            color="color10">
             Filter the surface would commit
           </Text>
-          <Text fontSize="$3">{summary}</Text>
+          <Text fontSize="3">{summary}</Text>
         </YStack>
       </Card>
     </YStack>
@@ -131,7 +131,7 @@ const EditorHarness = ({ fieldType, options, initialOperator, initialValue = '',
 };
 
 export const Default = () => (
-  <YStack padding="$4">
+  <YStack padding="4">
     <EditorHarness fieldType="text" />
   </YStack>
 );
@@ -139,7 +139,7 @@ Default.storyName = 'Main';
 
 /** Text fields: contains / starts with / ends with plus the empty checks. */
 export const TextField = () => (
-  <YStack padding="$4">
+  <YStack padding="4">
     <EditorHarness
       fieldType="text"
       initialValue="ada"
@@ -149,7 +149,7 @@ export const TextField = () => (
 
 /** Number fields: comparison operators and a numeric keyboard on the value. */
 export const NumberField = () => (
-  <YStack padding="$4">
+  <YStack padding="4">
     <EditorHarness
       fieldType="number"
       initialOperator="isGreaterThan"
@@ -160,7 +160,7 @@ export const NumberField = () => (
 
 /** Date fields: before / after / on-or-before / on-or-after, typed as YYYY-MM-DD. */
 export const DateField = () => (
-  <YStack padding="$4">
+  <YStack padding="4">
     <EditorHarness
       fieldType="date"
       initialOperator="isAfter"
@@ -171,7 +171,7 @@ export const DateField = () => (
 
 /** Boolean fields: the value is a True / False select, not free text. */
 export const BooleanField = () => (
-  <YStack padding="$4">
+  <YStack padding="4">
     <EditorHarness
       fieldType="boolean"
       initialValue="true"
@@ -181,7 +181,7 @@ export const BooleanField = () => (
 
 /** Select fields: the value picks from the field's own options. */
 export const SelectField = () => (
-  <YStack padding="$4">
+  <YStack padding="4">
     <EditorHarness
       fieldType="select"
       options={statusOptions}
@@ -192,7 +192,7 @@ export const SelectField = () => (
 
 /** isEmpty / isNotEmpty carry no value, so the value editor is not rendered. */
 export const NoValueOperator = () => (
-  <YStack padding="$4">
+  <YStack padding="4">
     <EditorHarness
       fieldType="text"
       initialOperator="isEmpty"
@@ -203,8 +203,8 @@ export const NoValueOperator = () => (
 /** Every field type on one board, for theme-state verification. */
 export const AllFieldTypes = () => (
   <XStack
-    padding="$4"
-    gap="$6"
+    padding="4"
+    gap="6"
     flexWrap="wrap">
     <EditorHarness
       fieldType="text"

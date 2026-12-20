@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { Preset } from '@repo/theme';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
@@ -7,11 +8,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Accordion } from './index';
 import type { AccordionProps } from './index';
 
-const atoms = (el: Element, prefixes: string[]): string[] =>
-  (el.getAttribute('class') ?? '')
-    .split(' ')
-    .filter((c) => prefixes.some((p) => c.startsWith(p)))
-    .toSorted();
+/** The declarations the element's own classes paint for each CSS property (unset ones dropped). */
+const atoms = (el: Element, props: string[]): string[] =>
+  props.map((prop) => paintedDecl(el, prop)).filter((v): v is string => v !== undefined);
 
 const renderAccordion = (props: AccordionProps = {}) =>
   renderWithProviders(
@@ -186,10 +185,10 @@ describe('Accordion labels — weight 400 on the TEXT NODE', () => {
     const [trigger] = getTriggers(result.container);
     const textNode = screen.getByText('Section A');
     expect(textNode).not.toBe(trigger);
-    const weight = atoms(textNode, ['_fow-']);
+    const weight = atoms(textNode, ['font-weight']);
     expect(weight.length).toBeGreaterThan(0);
     expect(weight.join(' ')).not.toMatch(/600|weight-6|fow-6/u);
-    expect(atoms(trigger, ['_fow-'])).toHaveLength(0);
+    expect(atoms(trigger, ['font-weight'])).toHaveLength(0);
   });
 
   it('keeps the description at weight 400 on its text node', () => {
@@ -202,7 +201,7 @@ describe('Accordion labels — weight 400 on the TEXT NODE', () => {
       </Accordion>,
     );
     const textNode = screen.getByText('Where should we deliver?');
-    const weight = atoms(textNode, ['_fow-']);
+    const weight = atoms(textNode, ['font-weight']);
     expect(weight.length).toBeGreaterThan(0);
     expect(weight.join(' ')).not.toMatch(/600|weight-6|fow-6/u);
   });
@@ -211,9 +210,10 @@ describe('Accordion labels — weight 400 on the TEXT NODE', () => {
 describe('Accordion density — pad and gap move, control height holds', () => {
   afterEach(cleanup);
 
-  const padX = ['_px-', '_pl-', '_pr-'];
-  const gap = ['_gap-'];
-  const height = ['_h-', '_mih-', '_mah-'];
+  // v3 collapses equal sides into the `padding` shorthand, so read it too.
+  const padX = ['padding', 'padding-inline', 'padding-left', 'padding-right'];
+  const gap = ['gap', 'column-gap'];
+  const height = ['height', 'min-height', 'max-height'];
 
   it('density knob restyles trigger pad/gap without changing minHeight', () => {
     const comfortable = renderWithProviders(

@@ -17,7 +17,7 @@ import { resolveSpans } from './gantt-types';
 import type { GanttTask } from './gantt-types';
 import { isNonEmpty } from './guards';
 
-const ACCENT_BACKGROUND = '$accentBackground';
+const ACCENT_BACKGROUND = 'accentBackground';
 
 const isGanttZoom = (value: string): value is GanttZoom => value === 'day' || value === 'week' || value === 'month';
 
@@ -49,7 +49,7 @@ const GanttTaskName = ({ title, selected, body }: { title: string; selected: boo
     <Text
       {...body}
       numberOfLines={1}
-      color={selected && isNonEmpty(ink) ? ink : '$color'}>
+      color={selected && isNonEmpty(ink) ? ink : 'color'}>
       {title}
     </Text>
   );
@@ -106,7 +106,7 @@ export const GanttHeader = ({
       justifyContent="space-between"
       {...knobProps.gap}
       {...hairline.bottom}
-      borderColor="$borderColor">
+      borderColor="border-color">
       {showNavigation && (
         <Button
           size={knobProps.sizeToken}
@@ -170,7 +170,7 @@ const MarkerHandle = ({ ctx }: { ctx: GanttViewContext }) => {
         top={0}
         bottom={0}
         width={2}
-        backgroundColor="$color12"
+        backgroundColor="color12"
         opacity={0.9}
         pointerEvents="none"
       />
@@ -204,7 +204,7 @@ const MarkerHandle = ({ ctx }: { ctx: GanttViewContext }) => {
           width={11}
           height={9}
           borderRadius={2}
-          backgroundColor="$color12"
+          backgroundColor="color12"
           opacity={markerDragging ? 1 : 0.9}
           pointerEvents="none"
         />
@@ -246,7 +246,7 @@ const AxisStrip = ({ ctx }: { ctx: GanttViewContext }) => {
           top={0}
           bottom={0}
           width={pxPerDay}
-          backgroundColor="$accentBackground"
+          backgroundColor="accent-background"
           opacity={0.16}
           pointerEvents="none"
         />
@@ -309,8 +309,8 @@ export const GanttAxisRow = ({
   return (
     <XStack
       {...hairline.bottom}
-      borderColor="$borderColor"
-      {...{ 'data-gantt-axis-row': 'true' }}>
+      borderColor="border-color"
+      data-gantt-axis-row="true">
       <XStack
         width={labelWidth}
         flexShrink={0}
@@ -318,8 +318,8 @@ export const GanttAxisRow = ({
         alignItems="center"
         paddingHorizontal={knobProps.panelPadding.padding}
         {...hairlineEnd}
-        borderColor="$borderColor"
-        {...{ backgroundColor: componentColors.surface.background }}>
+        borderColor="border-color"
+        backgroundColor={componentColors.surface.background}>
         <Text
           {...knobProps.label}
           color={knobProps.textAccentColor}
@@ -363,7 +363,7 @@ export const GanttLabelColumn = ({ ctx }: { ctx: GanttViewContext }) => {
       width={labelWidth}
       flexShrink={0}
       {...hairlineEnd}
-      borderColor="$borderColor">
+      borderColor="border-color">
       {tasks.map((task, index) => {
         const { refs, selected, hovered, last } = rowStateFor(ctx, task, index);
         return (
@@ -418,10 +418,10 @@ const GanttGrid = ({ ctx }: { ctx: GanttViewContext }) => {
           top={0}
           bottom={0}
           width={pxPerDay}
-          backgroundColor="$accentBackground"
+          backgroundColor="accent-background"
           opacity={0.12}
           pointerEvents="none"
-          {...{ 'data-gantt-today-col': 'true' }}
+          data-gantt-today-col="true"
         />
       )}
       {ticks.map((tick) => (
@@ -432,7 +432,7 @@ const GanttGrid = ({ ctx }: { ctx: GanttViewContext }) => {
           top={0}
           bottom={0}
           width={hairlineWidth}
-          backgroundColor={tick.major ? '$borderColor' : componentColors.divider}
+          backgroundColor={tick.major ? 'borderColor' : componentColors.divider}
           pointerEvents="none"
         />
       ))}
@@ -454,11 +454,11 @@ const GanttLines = ({ ctx }: { ctx: GanttViewContext }) => {
           top={0}
           bottom={0}
           width={2}
-          backgroundColor="$color12"
+          backgroundColor="color12"
           opacity={markerDragging ? 0.95 : 0.75}
           pointerEvents="none"
           zIndex={2}
-          {...{ 'data-gantt-marker': 'true' }}
+          data-gantt-marker="true"
         />
       )}
 
@@ -470,11 +470,11 @@ const GanttLines = ({ ctx }: { ctx: GanttViewContext }) => {
           top={0}
           bottom={0}
           width={2}
-          backgroundColor="$accentBackground"
+          backgroundColor="accent-background"
           opacity={0.9}
           pointerEvents="none"
           zIndex={2}
-          {...{ 'data-gantt-today': 'true' }}
+          data-gantt-today="true"
         />
       )}
     </>

@@ -15,7 +15,7 @@ const renderHeaderLeft = (label: string, onCancel: () => void) => (
   <Pressable onPress={onCancel}>
     <Text
       fontSize={17}
-      color="$primary">
+      color="primary">
       {label}
     </Text>
   </Pressable>
@@ -29,9 +29,9 @@ const renderHeaderRight = (label: string, isPending: boolean, canSubmit: boolean
       <ActivityIndicator />
     ) : (
       <Text
-        fontSize={17}
-        fontWeight="600"
-        color={canSubmit ? '$primary' : '$mutedForeground'}>
+          fontSize={17}
+          fontWeight="600"
+          color={`${canSubmit ? "primary" : "mutedForeground"}`}>
         {label}
       </Text>
     )}
@@ -63,7 +63,7 @@ const BoardFormFields = ({ title, description, onTitleChange, onDescriptionChang
       <View gap={8}>
         <Text
           fontWeight="600"
-          color="$color">
+          color="color">
           {t('kanban.actions.boardTitleLabel')}
         </Text>
         <TextInput
@@ -78,7 +78,7 @@ const BoardFormFields = ({ title, description, onTitleChange, onDescriptionChang
       <View gap={8}>
         <Text
           fontWeight="600"
-          color="$color">
+          color="color">
           {t('kanban.actions.descriptionLabel')}
         </Text>
         <TextInput

@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { Text } from 'tamagui';
@@ -17,7 +18,35 @@ const clearDirs = () => {
   document.body.removeAttribute('dir');
 };
 
-const classesOf = (el: Element | null | undefined) => (el?.getAttribute('class') ?? '').split(' ');
+// happy-dom drops the body of a `flex` shorthand rule, so the fill checks read
+// the raw rule text Tamagui hands to `insertRule` instead of the CSSOM.
+// Tamagui inserts each atomic rule once per run, so the spy is never reset.
+const insertRuleSpy = vi.spyOn(CSSStyleSheet.prototype, 'insertRule');
+
+/** The raw value an element's own (non-pseudo) class rules set for `prop`. */
+const rawDecl = (el: Element | null | undefined, prop: string): string | undefined => {
+  if (!el) {
+    return undefined;
+  }
+  const classes = [...el.classList];
+  const pattern = new RegExp(`(?:^|[{;\\s])${prop}\\s*:\\s*([^;}]+)`, 'u');
+  let found: string | undefined;
+  for (const [rule] of insertRuleSpy.mock.calls) {
+    const brace = rule.indexOf('{');
+    const selector = rule.slice(0, brace);
+    if (!selector.includes(':') && classes.some((c) => new RegExp(`\\.${c}(?![\\w-])`, 'u').test(selector))) {
+      found = pattern.exec(rule.slice(brace))?.[1]?.trim() ?? found;
+    }
+  }
+  return found;
+};
+
+/** What the element's own classes paint for `prop`; `undefined` when unset. */
+const decl = (el: Element | null | undefined, prop: string | readonly string[]) =>
+  el ? paintedDecl(el, prop) : undefined;
+
+/** The fill chain link: `flex: 1 0px` (grow 1, basis 0px) plus the 0px min-height floor. */
+const grows = (el: Element | null | undefined) => rawDecl(el, 'flex') === '1 0px' && decl(el, 'min-height') === '0px';
 
 const fillChain = (container: HTMLElement) => ({
   root: container.querySelector('[data-tabs-variant]'),
@@ -134,21 +163,21 @@ describe(Tabs, () => {
     const { rerender } = renderWithProviders(
       <Tabs
         items={items}
-        size="$5"
+        size="5"
       />,
     );
     const list = screen.getByRole('tablist');
-    expect(list).toHaveAttribute('data-size-token', '$5');
+    expect(list).toHaveAttribute('data-size-token', '5');
     const comfortableDensity = list.dataset.density;
     rerender(
       <Tabs
         items={items}
-        size="$5"
+        size="5"
         compact
       />,
     );
     const compactList = screen.getByRole('tablist');
-    expect(compactList).toHaveAttribute('data-size-token', '$5');
+    expect(compactList).toHaveAttribute('data-size-token', '5');
     expect(compactList).toHaveAttribute('data-density', 'compact');
     expect(comfortableDensity).not.toBe('compact');
   });
@@ -162,18 +191,19 @@ describe(Tabs, () => {
     );
     const list = screen.getByRole('tablist');
     expect(list).toHaveAttribute('data-density', 'compact');
-    expect(list).toHaveAttribute('data-size-token', '$4');
+    expect(list).toHaveAttribute('data-size-token', '4');
   });
 
   it('recipe horizontal padding paints once per tab (no double pad)', () => {
-    // jsdom cannot cascade Tamagui's class CSS, so measure via atomic
-    // classes (tags-trigger.spec idiom): exactly ONE node in each tab's
+    // jsdom cannot cascade Tamagui's class CSS, so measure the declarations
+    // each node's own classes paint: exactly ONE node in each tab's
     // subtree may carry the recipe's horizontal padding.
     renderWithProviders(<Tabs items={items} />);
     for (const tab of screen.getAllByRole('tab')) {
-      const padded = [tab, ...tab.querySelectorAll('*')].filter((el) =>
-        ((el as HTMLElement).className || '').split(' ').some((c) => c.startsWith('_pl-')),
-      );
+      const padded = [tab, ...tab.querySelectorAll('*')].filter((el) => {
+        const pad = decl(el, ['padding-inline', 'padding-left']);
+        return pad !== undefined && pad !== '0px';
+      });
       expect(padded).toHaveLength(1);
     }
   });
@@ -196,11 +226,8 @@ describe(Tabs, () => {
   // parent on request. The chain is three boxes deep — tamagui root, panel
   // host, active panel — and every one needs BOTH `flex: 1` and
   // `minHeight: 0`, so the assertions measure all three. jsdom cannot cascade
-  // Tamagui's class CSS, so geometry is read off the atomic classes
-  // (the idiom above): `_fg-1` grow, `_fb-0px` basis, `_mih-0px` floor.
-
-  const growClasses = ['_fg-1', '_fb-0px', '_mih-0px'];
-  const grows = (el: Element | null | undefined) => growClasses.every((c) => classesOf(el).includes(c));
+  // Tamagui's class CSS, so geometry is read off the painted declarations
+  // (the idiom above): `flex: 1 0px` (grow 1, basis 0px), min-height floor 0px.
 
   it('fill opens the whole flex chain: root, panel host, and active panel', () => {
     const { container } = renderWithProviders(
@@ -221,8 +248,8 @@ describe(Tabs, () => {
     const { root, host, panel } = fillChain(container);
     expect(root).not.toHaveAttribute('data-tabs-fill');
     for (const el of [root, host, panel]) {
-      expect(classesOf(el)).not.toContain('_fg-1');
-      expect(classesOf(el)).not.toContain('_mih-0px');
+      expect(grows(el)).toBe(false);
+      expect(decl(el, 'min-height')).not.toBe('0px');
     }
   });
 
@@ -237,7 +264,8 @@ describe(Tabs, () => {
     );
     const strip = container.querySelector('[data-tabs-panels]')?.previousElementSibling;
     expect(strip).toContainElement(screen.getByRole('tablist'));
-    expect(classesOf(strip)).not.toContain('_fg-1');
+    expect(grows(strip)).toBe(false);
+    expect(rawDecl(strip, 'flex') ?? '').not.toMatch(/^1\b/u);
   });
 
   it('fill + lazyMount: the visited panel hides, the active one still fills', () => {
@@ -256,7 +284,7 @@ describe(Tabs, () => {
     fireEvent.click(screen.getByText('One'));
     const panelTwo = screen.getByText('Panel two').closest('[role="tabpanel"]');
     expect(panelTwo).toBeInTheDocument();
-    expect(classesOf(panelTwo)).toContain('_dsp-none');
+    expect(decl(panelTwo, 'display')).toBe('none');
     const { panel } = fillChain(container);
     expect(grows(panel)).toBe(true);
   });
@@ -426,8 +454,8 @@ describe(Tabs, () => {
       />,
     );
     const chrome = screen.getByRole('tab', { name: 'One' }).firstElementChild!;
-    expect(chrome.className).toContain('_fs-1');
-    expect(chrome.className).toContain('_fb-0px');
+    expect(decl(chrome, 'flex-shrink')).toBe('1');
+    expect(decl(chrome, 'flex-basis')).toBe('0px');
   });
 
   it('ariaLabel overrides the default tablist name', () => {

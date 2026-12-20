@@ -37,7 +37,7 @@ export const Default = {
   name: 'Main',
   render: () => (
     <YStack
-      padding="$4"
+      padding="4"
       alignItems="flex-start">
       <FilterManager
         currentFilters={currentFilters}
@@ -53,7 +53,7 @@ export const Default = {
 export const DisabledEmpty = {
   render: () => (
     <YStack
-      padding="$4"
+      padding="4"
       alignItems="flex-start">
       <FilterManager
         currentFilters={[]}
@@ -68,7 +68,7 @@ export const DisabledEmpty = {
 export const CanCreateGlobal = {
   render: () => (
     <YStack
-      padding="$4"
+      padding="4"
       alignItems="flex-start">
       <FilterManager
         currentFilters={currentFilters}

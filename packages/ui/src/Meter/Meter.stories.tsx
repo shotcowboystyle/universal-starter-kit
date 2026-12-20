@@ -55,7 +55,7 @@ export const Default: Story = {
 export const Thresholds: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={360}>
       <Meter
         label={DISK_LABEL}

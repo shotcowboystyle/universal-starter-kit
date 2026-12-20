@@ -54,23 +54,23 @@ describe('picker desktop recipe sizing', () => {
       );
       const trigger = result.container.querySelector<HTMLElement>('[data-testid$="-trigger"]')!;
       expect(trigger).toBeTruthy();
-      expect(trigger.className).not.toContain('_mih-44px');
-      expect(trigger.className).toContain('_h-37px');
+      expect(getComputedStyle(trigger).minHeight).not.toBe('44px');
+      expect(getComputedStyle(trigger).height).toBe('37px');
       expect(trigger.dataset.visualHeight).toBe('37');
       expect(trigger.dataset.mpPressSlop).toBe('4');
       expect(trigger.dataset.mpPressAxis).toBe('vertical');
-      expect(trigger.className).toContain('_miw-44px');
-      expect(trigger.className).toContain('_oy-visible');
+      expect(getComputedStyle(trigger).minWidth).toBe('44px');
+      expect(getComputedStyle(trigger).overflow).toBe('visible');
       const targetCss = document.querySelector('#mp-button-press-slop')?.textContent;
       expect(targetCss).toContain('isolation:isolate');
       expect(targetCss).toContain('z-index:-1');
       const label = result.getByText('First choice');
-      expect(label.className).toContain('_fos-14px');
+      expect(getComputedStyle(label).fontSize).toBe('14px');
     },
   );
 
   it.each(CASES)('$name table=$table retains the shared touch recipe floor', ({ Picker, table }) => {
-    const recipe = sizeRecipeForToken('$3', { touch: true });
+    const recipe = sizeRecipeForToken('3', { touch: true });
     mode.height = recipe.height;
     mode.fontSize = recipe.fontSize;
     mode.table = table;
@@ -85,7 +85,7 @@ describe('picker desktop recipe sizing', () => {
       />,
     );
     const trigger = result.container.querySelector<HTMLElement>('[data-testid$="-trigger"]')!;
-    expect(trigger.className).toContain(`_h-${recipe.height}px`);
+    expect(getComputedStyle(trigger).height).toBe(`${recipe.height}px`);
     expect(trigger.dataset.pressFloor).toBe('box');
   });
 });

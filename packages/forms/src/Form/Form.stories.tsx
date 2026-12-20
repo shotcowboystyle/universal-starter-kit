@@ -739,7 +739,7 @@ export const AllFields = () => {
 
   return (
     <Form form={form}>
-      <YStack gap="$4">
+      <YStack gap="4">
         <H3>Field Height Comparison (2 columns)</H3>
         <FormGrid columns={2}>
           <Input
@@ -894,7 +894,7 @@ export const AllFields = () => {
           />
         </FormGrid>
 
-        <YStack paddingTop="$4">
+        <YStack paddingTop="4">
           <Separator />
         </YStack>
         <H3>Multi-line Fields</H3>
@@ -935,11 +935,11 @@ export const AllFields = () => {
           {themeAlignmentToggles}
         </FormGrid>
 
-        <YStack paddingTop="$4">
+        <YStack paddingTop="4">
           <Separator />
         </YStack>
         <H3>Full-width Fields</H3>
-        <YStack gap="$4">
+        <YStack gap="4">
           {/* Rich-text form integration is covered by the rich-text package's
               own stories — importing it here would cycle forms → rich-text. */}
           <TextArea
@@ -995,7 +995,7 @@ export const AllFields = () => {
           />
         </YStack>
 
-        <YStack paddingTop="$4">
+        <YStack paddingTop="4">
           <Separator />
         </YStack>
         <Button action="submit">Submit All Fields</Button>
@@ -1101,7 +1101,7 @@ export const AllFieldsShortLists = () => {
   return (
     <Form form={form}>
       <YStack
-        gap="$4"
+        gap="4"
         maxWidth={500}>
         <H3>Text Inputs</H3>
         <Input

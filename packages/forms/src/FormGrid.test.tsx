@@ -57,9 +57,9 @@ describe('formSpacing tokens', () => {
   afterEach(restoreStubs);
 
   it('encodes section gap larger than field gap', () => {
-    expect(formFieldGap).toBe('$4');
-    expect(formSectionGap).toBe('$8');
-    expect(Number(formSectionGap.slice(1))).toBeGreaterThan(Number(formFieldGap.slice(1)));
+    expect(formFieldGap).toBe('4');
+    expect(formSectionGap).toBe('8');
+    expect(Number(formSectionGap)).toBeGreaterThan(Number(formFieldGap));
   });
 
   it('exposes a readable max width in the 480–600 band', () => {
@@ -83,7 +83,7 @@ describe(FormGrid, () => {
     expect(grid?.dataset.columns).toBe('1');
     expect(grid?.dataset.requestedColumns).toBe('1');
     expect(grid?.dataset.maxColumns).toBe('2');
-    expect(grid?.dataset.gap).toBe('$4');
+    expect(grid?.dataset.gap).toBe('4');
     expect(grid?.dataset.density).toBe('comfortable');
     expect(grid?.dataset.size).toBe('medium');
   });
@@ -146,7 +146,7 @@ describe(FormGrid, () => {
       </Preset>,
     );
     const grid = result.container.querySelector<HTMLElement>('[data-mpo-form-grid]');
-    expect(grid?.dataset.gap).toBe('$2');
+    expect(grid?.dataset.gap).toBe('2');
     expect(grid?.dataset.size).toBe('large');
   });
 
@@ -159,7 +159,7 @@ describe(FormGrid, () => {
     const grid = result.container.querySelector<HTMLElement>('[data-mpo-form-grid]');
     expect(grid?.dataset.density).toBe('compact');
     expect(grid?.dataset.size).toBe('medium');
-    expect(grid?.dataset.gap).toBe('$2');
+    expect(grid?.dataset.gap).toBe('2');
   });
 
   it('spreads the space-recipe gap fragment (not a raw 16)', () => {
@@ -171,7 +171,7 @@ describe(FormGrid, () => {
       </Preset>,
     );
     const grid = result.container.querySelector<HTMLElement>('[data-mpo-form-grid]');
-    expect(grid?.dataset.gap).toBe('$5');
+    expect(grid?.dataset.gap).toBe('5');
   });
 });
 
@@ -212,7 +212,7 @@ describe(FieldGroup, () => {
       </Preset>,
     );
     const group = result.container.querySelector<HTMLElement>('[data-mpo-field-group]');
-    expect(group?.dataset.fieldGap).toBe('$2');
+    expect(group?.dataset.fieldGap).toBe('2');
     expect(group?.dataset.size).toBe('large');
   });
 });
@@ -280,10 +280,10 @@ describe('FormSection semantic gaps', () => {
     const section = result.container.querySelector<HTMLElement>('[data-mpo-form-section]');
     const stack = result.container.querySelector<HTMLElement>('[data-mpo-form-section-stack]');
     // knob defaults: gap $4 (within-group), gapLg $5 (between-groups)
-    expect(section?.dataset.fieldGap).toBe('$4');
-    expect(stack?.dataset.sectionGap).toBe('$5');
-    const fieldStep = Number(section?.dataset.fieldGap?.slice(1));
-    const sectionStep = Number(stack?.dataset.sectionGap?.slice(1));
+    expect(section?.dataset.fieldGap).toBe('4');
+    expect(stack?.dataset.sectionGap).toBe('5');
+    const fieldStep = Number(section?.dataset.fieldGap);
+    const sectionStep = Number(stack?.dataset.sectionGap);
     expect(sectionStep).toBeGreaterThan(fieldStep);
   });
 
@@ -299,23 +299,23 @@ describe('FormSection semantic gaps', () => {
     );
     const section = result.container.querySelector<HTMLElement>('[data-mpo-form-section]');
     const stack = result.container.querySelector<HTMLElement>('[data-mpo-form-section-stack]');
-    expect(section?.dataset.fieldGap).toBe('$2');
-    expect(stack?.dataset.sectionGap).toBe('$3');
+    expect(section?.dataset.fieldGap).toBe('2');
+    expect(stack?.dataset.sectionGap).toBe('3');
   });
 
   it('explicit gap props eject from the knob defaults', () => {
     const result = renderWithProviders(
-      <FormSectionStack gap="$10">
+      <FormSectionStack gap="10">
         <FormSection
           label="A"
-          gap="$1">
+          gap="1">
           <div>1</div>
         </FormSection>
       </FormSectionStack>,
     );
     const section = result.container.querySelector<HTMLElement>('[data-mpo-form-section]');
     const stack = result.container.querySelector<HTMLElement>('[data-mpo-form-section-stack]');
-    expect(section?.dataset.fieldGap).toBe('$1');
-    expect(stack?.dataset.sectionGap).toBe('$10');
+    expect(section?.dataset.fieldGap).toBe('1');
+    expect(stack?.dataset.sectionGap).toBe('10');
   });
 });

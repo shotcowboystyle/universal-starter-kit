@@ -2,6 +2,7 @@ import type { ThemeName } from '@tamagui/web';
 import { createTamagui } from 'tamagui';
 import type { CreateTamaguiProps } from 'tamagui';
 
+import { withKebabThemeKeys } from './kebab-theme-keys';
 import type { Knobs } from './knobs';
 import { defaultKnobs } from './knobs';
 import type { Preset } from './preset.types';
@@ -129,9 +130,13 @@ export const createThemeConfig = <T extends CreateTamaguiProps>(
   // Extract color names from the raw themes BEFORE createTamagui processes them.
   const themeColors = tamagui.themes ? extractThemeColors(tamagui.themes) : [];
 
-  // SAFETY: the spread of T is passed through unchanged apart from `settings`, so the result is the config for T.
+  const props: T = { ...tamagui };
+  if (tamagui.themes) {
+    props.themes = withKebabThemeKeys(tamagui.themes);
+  }
+  // SAFETY: the spread of T is passed through unchanged apart from `settings` and the additive kebab theme aliases, so the result is the config for T.
   const tamaguiConfig = createTamagui({
-    ...tamagui,
+    ...props,
     settings: {
       disableRootThemeClass: false,
       themeClassNameOnRoot: true,

@@ -7,8 +7,8 @@
  * SizableText re-resolved `$color` — the on-fill foreground (measured
  * ~1.03:1 on the page).
  *
- * jsdom cannot cascade Tamagui CSS, so the DOM arm reads the atomic
- * classes the text node emits (`_col-color11`, `_fow-400`). Contrast is
+ * The DOM arm reads the color / font-weight the text node's own rules
+ * declare (`var(--color11)`, `400`). Contrast is
  * the theme-table arm: intent `$color11` against EVERY page surface the
  * house theme paints, in both schemes — `$background`/`$color1` (white)
  * and `$color2` (#f9f9fa, what the gallery boards are shot on).
@@ -27,7 +27,13 @@ import { render, cleanup, screen } from '@testing-library/react';
 import { TamaguiProvider, YStack } from 'tamagui';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { paintedDecl } from '../shared/painted-css.test-helper';
+
 import { Button } from './index';
+
+/** The painted declaration, `''` when none of `props` is set. */
+const declared = (el: Element, props: string | readonly string[], state?: string): string =>
+  paintedDecl(el, props, state) ?? '';
 
 const houseConfig = createDefaultThemeConfig();
 const houseThemes = createThemesBuilder(defaultBaseTheme, defaultAccentTheme, defaultBuilderOptions).themes();
@@ -50,7 +56,7 @@ const houseRender = (ui: React.ReactElement, theme: 'light' | 'dark' = 'light') 
       config={houseConfig.tamagui}
       defaultTheme={theme}
       disableInjectCSS>
-      <YStack backgroundColor="$background">{ui}</YStack>
+      <YStack backgroundColor="background">{ui}</YStack>
     </TamaguiProvider>,
   );
 
@@ -94,10 +100,8 @@ describe('Button outlined intent label ink', () => {
       // TEXT NODE — not the frame. The frame already carried $color11
       // and hid this defect.
       expect(outlined.tagName).not.toBe('BUTTON');
-      expect(outlined.className).toMatch(/_col-color11\b/u);
-      expect(outlined.className).not.toMatch(/_col-color\b/u);
-      expect(solid.className).toMatch(/_col-color\b/u);
-      expect(solid.className).not.toMatch(/_col-color11\b/u);
+      expect(declared(outlined, 'color')).toBe('var(--color11)');
+      expect(declared(solid, 'color')).toBe('var(--color)');
     }
   });
 
@@ -118,9 +122,7 @@ describe('Button outlined intent label ink', () => {
 
     for (const text of ['Filled-label', 'Outlined-label', 'Outlined-error-label', 'Solid-error-label']) {
       const node = labelNode(text);
-      expect(node.className).toMatch(/_fow-400\b/u);
-      expect(node.className).not.toMatch(/_fow-500\b/u);
-      expect(node.className).not.toMatch(/_fow-600\b/u);
+      expect(declared(node, 'font-weight')).toBe('400');
     }
   });
 

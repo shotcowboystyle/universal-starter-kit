@@ -91,7 +91,7 @@ const meta: Meta<typeof GraphPort> = {
       <ReactFlowProvider>
         <YStack
           className="mp-graph"
-          padding="$6">
+          padding="6">
           <Story />
         </YStack>
       </ReactFlowProvider>
@@ -108,13 +108,13 @@ type Story = StoryObj<typeof GraphPort>;
  */
 export const Main: Story = {
   render: () => (
-    <YStack gap="$7">
+    <YStack gap="7">
       {([true, false] as const).map((coarsePointer) => (
         <YStack
           key={String(coarsePointer)}
-          gap="$4">
+          gap="4">
           <SizableText
-            size="$3"
+            size="3"
             fontWeight="600">
             {coarsePointer ? 'coarse pointer (touch)' : 'fine pointer (mouse)'}
           </SizableText>
@@ -124,10 +124,10 @@ export const Main: Story = {
               size={size}
               density="comfortable">
               <XStack
-                gap="$8"
+                gap="8"
                 alignItems="center">
                 <SizableText
-                  size="$2"
+                  size="2"
                   opacity={0.6}
                   width={70}>
                   size {size}
@@ -135,7 +135,7 @@ export const Main: Story = {
                 {sides.map((side) => (
                   <YStack
                     key={side}
-                    gap="$2"
+                    gap="2"
                     alignItems="center"
                     width={90}>
                     <YStack
@@ -145,9 +145,9 @@ export const Main: Story = {
                       alignItems="center"
                       justifyContent="center"
                       borderWidth={1}
-                      borderColor="$borderColor"
+                      borderColor="border-color"
                       borderStyle="dashed"
-                      borderRadius="$3">
+                      borderRadius="3">
                       <GraphPort
                         id={`${size}-${side}`}
                         side={side}
@@ -156,12 +156,12 @@ export const Main: Story = {
                       />
                     </YStack>
                     <SizableText
-                      size="$1"
+                      size="1"
                       opacity={0.6}>
                       {side}
                     </SizableText>
                     <SizableText
-                      size="$1"
+                      size="1"
                       opacity={0.45}>
                       {paintedPortSize(size)} / {portHitSize({ size, coarsePointer })}
                     </SizableText>
@@ -180,20 +180,20 @@ const CrowdedStory = () => {
   const [coarsePointer, setCoarsePointer] = useState(true);
   const [squareKnob, setSquareKnob] = useState(false);
   return (
-    <YStack gap="$5">
+    <YStack gap="5">
       <XStack
-        gap="$6"
+        gap="6"
         alignItems="center">
         <Switch
           id="coarse"
-          size="$2"
+          size="2"
           checked={coarsePointer}
           onChange={setCoarsePointer}
           label="coarse pointer (44pt pitch)"
         />
         <Switch
           id="square"
-          size="$2"
+          size="2"
           checked={squareKnob}
           onChange={setSquareKnob}
           label="borderRadius: none — the port stays round anyway"
@@ -210,7 +210,7 @@ const CrowdedStory = () => {
       */}
       <Preset overrides={squareKnob ? { borderRadius: 'none' } : undefined}>
         <XStack
-          gap="$9"
+          gap="9"
           alignItems="flex-start">
           <GraphNode
             id="crowded"
@@ -317,27 +317,27 @@ const EndpointRow = ({ label, painted, hit }: { label: string; painted: number; 
   const point = getHandlePosition(node, handle, Position.Left);
   return (
     <XStack
-      gap="$5"
+      gap="5"
       alignItems="center">
       <SizableText
-        size="$2"
+        size="2"
         width={190}>
         {label}
       </SizableText>
       <SizableText
-        size="$2"
+        size="2"
         opacity={0.6}
         width={110}>
         box {geometry.box.width}
       </SizableText>
       <SizableText
-        size="$2"
+        size="2"
         opacity={0.6}
         width={110}>
         region {geometry.region.width}
       </SizableText>
       <SizableText
-        size="$2"
+        size="2"
         fontWeight="600"
         width={190}>
         endpoint {point.x} , {point.y}
@@ -349,12 +349,12 @@ const EndpointRow = ({ label, painted, hit }: { label: string; painted: number; 
 const HitTargetStory = () => {
   const [debug, setDebug] = useState(true);
   return (
-    <YStack gap="$6">
+    <YStack gap="6">
       {/* oxlint-disable-next-line react/no-danger -- story-local debug paint from a module constant, no user input */}
       <style dangerouslySetInnerHTML={{ __html: hitDebugCss }} />
       <Switch
         id="hit-debug"
-        size="$2"
+        size="2"
         checked={debug}
         onChange={setDebug}
         label="paint the ::after hit region"
@@ -362,18 +362,18 @@ const HitTargetStory = () => {
 
       <YStack
         className={debug ? hitDebugClass : undefined}
-        gap="$5">
+        gap="5">
         {([true, false] as const).map((coarsePointer) => (
           <YStack
             key={String(coarsePointer)}
-            gap="$3">
+            gap="3">
             <SizableText
-              size="$3"
+              size="3"
               fontWeight="600">
               {coarsePointer ? 'coarse — 44pt press floor' : 'fine — max(painted, 24)'}
             </SizableText>
             <XStack
-              gap="$9"
+              gap="9"
               alignItems="center">
               {(['small', 'medium', 'large'] as const satisfies readonly GraphNodeSizeKnob[]).map((size) => (
                 <Surface
@@ -381,7 +381,7 @@ const HitTargetStory = () => {
                   size={size}
                   density="comfortable">
                   <YStack
-                    gap="$3"
+                    gap="3"
                     alignItems="center"
                     width={120}>
                     {/*
@@ -397,9 +397,9 @@ const HitTargetStory = () => {
                       alignItems="center"
                       justifyContent="center"
                       borderWidth={1}
-                      borderColor="$borderColor"
+                      borderColor="border-color"
                       borderStyle="dashed"
-                      borderRadius="$3"
+                      borderRadius="3"
                       overflow="visible">
                       <GraphPort
                         id={`hit-${size}-${String(coarsePointer)}`}
@@ -409,12 +409,12 @@ const HitTargetStory = () => {
                       />
                     </YStack>
                     <SizableText
-                      size="$1"
+                      size="1"
                       opacity={0.6}>
                       {size}
                     </SizableText>
                     <SizableText
-                      size="$1"
+                      size="1"
                       opacity={0.45}>
                       {paintedPortSize(size)} painted / {portHitSize({ size, coarsePointer })} hit
                     </SizableText>
@@ -426,9 +426,9 @@ const HitTargetStory = () => {
         ))}
       </YStack>
 
-      <YStack gap="$2">
+      <YStack gap="2">
         <SizableText
-          size="$3"
+          size="3"
           fontWeight="600">
           getHandlePosition, center defaulting to false — both rows print the same point
         </SizableText>
@@ -448,7 +448,7 @@ const HitTargetStory = () => {
           hit={44}
         />
         <SizableText
-          size="$2"
+          size="2"
           opacity={0.6}>
           The third row is what element growth would do: x moves 18 outward, and every edge on an LR graph moves with
           it.

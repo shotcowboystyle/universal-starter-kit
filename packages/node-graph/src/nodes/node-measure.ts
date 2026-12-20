@@ -148,17 +148,17 @@ export const graphNodeRadius = (knobs: {
  *
  * Mirrors `borderRadiusMap` / `radiusPxMap` in `resolveKnobs.ts`, both private
  * to that module. Needed because `capContainerRadius` returns either a token
- * (`"$4"`) or a px number, and a rendered node has to report ONE number.
+ * (`"4"`) or a px number, and a rendered node has to report ONE number.
  * `graphNode.spec.ts` pins the whole map against the doctrine table at every
  * stop and space, so a token that stops meaning what it says fails there.
  */
 // oxlint-disable-next-line anti-slop/no-known-value-widening -- public lookup indexed by whatever token string the resolver returns; the miss is handled below
 export const nodeRadiusTokenPx: Readonly<Record<string, number>> = {
-  $0: 0,
-  $2: 5,
-  $4: 9,
-  $6: 16,
-  $12: 50,
+  '0': 0,
+  '2': 5,
+  '4': 9,
+  '6': 16,
+  '12': 50,
 };
 
 /**

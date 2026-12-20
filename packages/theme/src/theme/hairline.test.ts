@@ -13,7 +13,7 @@ describe('hairline (Axiom 15 OPTICS)', () => {
       maxHeight: 0.5,
       flexBasis: 0.5,
       borderBottomWidth: 0,
-      backgroundColor: '$borderColor',
+      backgroundColor: 'borderColor',
       className: 'mp-hairline-h',
     });
     expect(hairline.vline).toStrictEqual({
@@ -21,7 +21,7 @@ describe('hairline (Axiom 15 OPTICS)', () => {
       maxWidth: 0.5,
       flexBasis: 0.5,
       borderRightWidth: 0,
-      backgroundColor: '$borderColor',
+      backgroundColor: 'borderColor',
       className: 'mp-hairline-w',
     });
     expect(hairline.height).toStrictEqual({ height: 0.5, className: 'mp-hairline-h' });

@@ -13,9 +13,9 @@ const isZebraRow = (zebraOn = false, index = 0) => zebraOn && index % 2 === 1;
 
 const restFill = (selected: boolean, zebra: boolean) => {
   if (selected) {
-    return '$color4';
+    return 'color4';
   }
-  return zebra ? tableZebraFill('$color1') : '$color1';
+  return zebra ? tableZebraFill('color1') : 'color1';
 };
 
 const stateFlag = (on: boolean) => (on ? 'true' : 'false');
@@ -32,13 +32,11 @@ export const tableRowStateProps = (opts: {
   const selected = Boolean(opts.selected);
   const keyboardFocused = Boolean(opts.keyboardFocused);
   const rest = restFill(selected, isZebraRow(opts.zebraOn, opts.index));
-  const hover = selected ? tablePressFill(rest) : '$color3';
+  const hover = selected ? tablePressFill(rest) : 'color3';
+  // A pointer press is hovered too, so the press steps off the hover fill.
+  const press = opts.pressable ? ` press:${tablePressFill(hover)}` : '';
   return {
-    backgroundColor: rest,
-    hoverStyle: { backgroundColor: hover },
-    // A pointer press is hovered too, so the press steps off the hover fill.
-    // oxlint-disable-next-line anti-slop/no-conditional-empty-object-spread -- an inactive state must leave the style key absent so Tamagui defaults apply
-    ...(opts.pressable ? { pressStyle: { backgroundColor: tablePressFill(hover) } } : {}),
+    backgroundColor: `${rest} hover:${hover}${press}`,
     ...focusRingProps(keyboardFocused),
     'aria-selected': selected || undefined,
     'data-row-selected': stateFlag(selected),

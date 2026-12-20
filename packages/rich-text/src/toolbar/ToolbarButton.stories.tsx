@@ -54,7 +54,7 @@ const meta: Meta<ToolbarButtonStoryArgs> = {
   decorators: [
     (Story) => (
       <RichEditorContext.Provider
-        size="$true"
+        size
         compact={false}
         disabled={false}>
         <Story />
@@ -157,7 +157,7 @@ export const DropdownButton: Story = {
       justifyContent="center">
       <XStack
         alignItems="center"
-        gap="$1">
+        gap="1">
         <ToolbarDropdownButton
           aria-label="Heading"
           onPress={() => action('onPress')('Heading')}>
@@ -189,8 +189,8 @@ export const Row: Story = {
     <ToolbarFrame width={320}>
       <XStack
         alignItems="center"
-        gap="$1"
-        paddingHorizontal="$2">
+        gap="1"
+        paddingHorizontal="2">
         <ToolbarGroup>
           <ToolbarButton
             disabled

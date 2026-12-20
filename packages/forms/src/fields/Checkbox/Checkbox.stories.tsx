@@ -19,7 +19,7 @@ const meta: Meta<typeof Checkbox> = {
   argTypes: {
     ...fieldArgTypes,
     pointy: { control: 'boolean' },
-    size: { control: 'select', options: ['$2', '$3', '$4'] },
+    size: { control: 'select', options: ['2', '3', '4'] },
     checked: { control: 'boolean' },
   },
 };
@@ -90,7 +90,7 @@ export const WithError: Story = {
 export const Pointy: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Checkbox
         label="Pointy (hard angles)"
@@ -109,19 +109,19 @@ export const Pointy: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Checkbox
         label="Small"
-        size="$2"
+        size="2"
       />
       <Checkbox
         label="Medium (default)"
-        size="$3"
+        size="3"
       />
       <Checkbox
         label="Large"
-        size="$4"
+        size="4"
       />
     </YStack>
   ),
@@ -135,7 +135,7 @@ const CompoundExample = () => {
   });
 
   return (
-    <YStack gap="$4">
+    <YStack gap="4">
       <Checkboxes
         values={values}
         onValuesChange={(nextValues) => {
@@ -203,7 +203,7 @@ const ComparisonExample = () => {
       foreignTitle="Tamagui Checkbox"
       foreign={
         <XStack
-          gap="$2"
+          gap="2"
           alignItems="center">
           <TamaguiCheckbox
             id="tamagui-cb"
@@ -233,7 +233,7 @@ export const Comparison: StoryObj = {
 export const CheckboxGroupBasic: StoryObj = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <CheckboxGroup
         label="Features"
@@ -263,7 +263,7 @@ const GroupFormExample = () => {
   return (
     <Form form={form}>
       <YStack
-        gap="$4"
+        gap="4"
         maxWidth={400}>
         <CheckboxGroup
           label="Features"
@@ -301,7 +301,7 @@ export const CheckboxGroupWithForm: StoryObj = {
 export const CheckboxGroupHorizontal: StoryObj = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={600}>
       <CheckboxGroup
         label="Size"
@@ -321,7 +321,7 @@ export const CheckboxGroupHorizontal: StoryObj = {
 export const CheckboxGroupWithDisabled: StoryObj = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <CheckboxGroup
         label="Options"
@@ -341,7 +341,7 @@ const InteractiveExample = () => {
   const [selected, setSelected] = useState<string[]>(['opt1']);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <CheckboxGroup
         label="Interactive Selection"
@@ -356,7 +356,7 @@ const InteractiveExample = () => {
           action('onValueChange')(values);
         }}
       />
-      <Paragraph size="$2">Selected: {selected.join(', ') || 'None'}</Paragraph>
+      <Paragraph size="2">Selected: {selected.join(', ') || 'None'}</Paragraph>
     </YStack>
   );
 };

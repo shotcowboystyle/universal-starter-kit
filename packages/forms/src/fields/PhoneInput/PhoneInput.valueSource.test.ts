@@ -6,11 +6,11 @@ import { describe, expect, it } from 'vitest';
 const src = readFileSync(path.join(import.meta.dirname, 'index.tsx'), 'utf-8');
 
 describe('PhoneInput T-VALUE source contract', () => {
-  it('puts dial and Area on $color so textAccent cannot dim them', () => {
+  it('puts dial and Area on the color token so textAccent cannot dim them', () => {
     expect(src).toContain('data-testid="phone-dial"');
     expect(src).toContain('data-testid="phone-input"');
     expect(src).toContain('data-text-class="T-VALUE"');
-    expect((src.match(/color="\$color"/gu) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect((src.match(/color="color"/gu) ?? []).length).toBeGreaterThanOrEqual(2);
     expect(src).not.toContain('formCommonColors.muted');
   });
 

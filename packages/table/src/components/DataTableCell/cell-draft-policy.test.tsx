@@ -90,7 +90,7 @@ vi.mock('@repo/theme', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useResolvedKnobs: () => ({
     knobProps: {
-      sizeToken: '$3',
+      sizeToken: '3',
       borderRadius: { borderRadius: 4 },
       gap: { gap: 4 },
       body: {},
@@ -104,7 +104,7 @@ vi.mock('@repo/theme', async (importOriginal) => ({
       focusVisibleKnobProps: {
         outlineWidth: 2,
         outlineStyle: 'solid',
-        outlineColor: '$outlineColor',
+        outlineColor: 'outlineColor',
         outlineOffset: -2,
       },
     },

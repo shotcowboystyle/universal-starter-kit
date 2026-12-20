@@ -25,7 +25,7 @@ const AccountCard = ({ user, onLogout }: { user: AuthUser; onLogout: () => void 
       <View
         gap={16}
         borderRadius={12}
-        backgroundColor="$card"
+        backgroundColor="card"
         padding={16}
         style={{ borderCurve: 'continuous' }}>
         {/* User Info Row */}
@@ -39,26 +39,26 @@ const AccountCard = ({ user, onLogout }: { user: AuthUser; onLogout: () => void 
             alignItems="center"
             justifyContent="center"
             borderRadius={9999}
-            backgroundColor="$primary">
+            backgroundColor="primary">
             <Text
               fontSize={18}
               fontWeight="700"
-              color="$primaryForeground">
+              color="primaryForeground">
               {userInitial(user)}
             </Text>
           </View>
           <View flex={1}>
             <Text
-              selectable
+              userSelect="text"
               fontSize={16}
               fontWeight="600"
-              color="$color">
+              color="color">
               {userDisplayName(user)}
             </Text>
             <Text
-              selectable
+              userSelect="text"
               fontSize={14}
-              color="$mutedForeground">
+              color="mutedForeground">
               {user?.email}
             </Text>
           </View>
@@ -67,7 +67,7 @@ const AccountCard = ({ user, onLogout }: { user: AuthUser; onLogout: () => void 
         {/* Divider */}
         <View
           height={1}
-          backgroundColor="$borderColor"
+          backgroundColor="border-color"
         />
 
         {/* Logout Button */}
@@ -77,7 +77,7 @@ const AccountCard = ({ user, onLogout }: { user: AuthUser; onLogout: () => void 
           <Text
             fontSize={16}
             fontWeight="500"
-            color="$destructive">
+            color="destructive">
             {t('user.logOut')}
           </Text>
         </Pressable>
@@ -100,14 +100,14 @@ const SegmentedSection = ({ title, values, selectedIndex, isDark, onSelect }: Se
       fontSize={12}
       fontWeight="600"
       letterSpacing={0.8}
-      color="$mutedForeground"
+      color="mutedForeground"
       textTransform="uppercase">
       {title}
     </Text>
     <View
       gap={12}
       borderRadius={12}
-      backgroundColor="$card"
+      backgroundColor="card"
       padding={16}
       style={{ borderCurve: 'continuous' }}>
       <SegmentedControl

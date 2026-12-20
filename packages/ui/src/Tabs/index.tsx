@@ -24,6 +24,7 @@
 
 import {
   MIN_PRESS_TARGET,
+  elevationShadow,
   ensureKeyboardModalityTracking,
   getGroupPosition,
   hairline,
@@ -52,7 +53,7 @@ import { isBareTextChild, wrapBareTextChildren } from '../shared/text-rides-text
 // ── Types ─────────────────────────────────────────────────────
 
 export type TabsVariant = 'underline' | 'contained' | 'band';
-export type TabsSize = '$2' | '$3' | '$4' | '$5';
+export type TabsSize = '2' | '3' | '4' | '5';
 export type TabsDirection = 'ltr' | 'rtl';
 
 export interface TabsItem {
@@ -220,7 +221,7 @@ const fillProps = { flex: 1, minHeight: 0 } as const;
 // ── Styled components ─────────────────────────────────────────
 
 const StripWrapper = styled(View, {
-  name: 'MpTabsStrip',
+  displayName: 'MpTabsStrip',
   alignSelf: 'stretch',
   minWidth: 0,
   position: 'relative',
@@ -231,8 +232,7 @@ const StripWrapper = styled(View, {
 const TabStripScroll = ScrollView;
 
 const TabsList = styled(TamaguiTabs.List, {
-  name: 'MpTabsList',
-  unstyled: true,
+  displayName: 'MpTabsList',
   flexDirection: 'row',
   alignItems: 'stretch',
   alignSelf: 'flex-start',
@@ -248,45 +248,45 @@ const TabsList = styled(TamaguiTabs.List, {
 });
 
 const Trigger = styled(TamaguiTabs.Tab, {
-  name: 'MpTabsTab',
-  unstyled: true,
+  displayName: 'MpTabsTab',
   flexDirection: 'row',
   alignItems: 'center',
   justifyContent: 'center',
   backgroundColor: 'transparent',
   borderWidth: 0,
+  // v3's tamagui tab skin pads the trigger frame; the inner chrome owns the
+  // recipe padding, so the frame stays unpadded (no double pad, no taller tab).
+  padding: 0,
   cursor: 'pointer',
   zIndex: 1,
   // Rest and mouse-focus paint no ring. Keyboard ring is applied
   // per-item via keyboardFocusRingProps when wasKeyboardFocus().
-  outlineWidth: 0,
-  outlineStyle: 'none' as const,
-  focusStyle: { outlineWidth: 0, outlineStyle: 'none' as const },
-  focusVisibleStyle: { outlineWidth: 0, outlineStyle: 'none' as const },
+  outlineWidth: '0px focus:0px focus-visible:0px',
+  outlineStyle: 'none focus:none focus-visible:none',
 });
 
 const UnderlineIndicator = styled(View, {
-  name: 'MpTabsUnderline',
+  displayName: 'MpTabsUnderline',
   position: 'absolute',
   bottom: 0,
   height: 2,
   // Token scale (design-audit): 0, not a 1px radius that isn't a stop.
   // A 2px selection mark is a rectangle sitting on the G10 hairline.
   borderRadius: 0,
-  backgroundColor: '$color9',
+  backgroundColor: 'color9',
 });
 
 // Selected fill: accent-tinted thumb, never a border on every tab.
 // Neutral `$background` thumbs were indistinguishable from hover; selection
 // is the accent language (as in ViewSwitcher).
 const ThumbIndicator = styled(View, {
-  name: 'MpTabsThumb',
+  displayName: 'MpTabsThumb',
   position: 'absolute',
   zIndex: 0,
 });
 
 const TabLabel = styled(Text, {
-  name: 'MpTabsLabel',
+  displayName: 'MpTabsLabel',
   numberOfLines: 1,
   userSelect: 'none',
 
@@ -543,10 +543,10 @@ const TabIndicator = ({
         y={activeLayout.y}
         width={activeLayout.width}
         height={activeLayout.height}
-        backgroundColor={selectedTint ?? '$color4'}
+        backgroundColor={selectedTint ?? 'color4'}
         data-tabs-indicator="thumb"
         {...thumbRadius}
-        {...(knobProps.elevation === undefined ? undefined : { elevation: knobProps.elevation })}
+        {...elevationShadow(knobProps.elevation)}
         {...transitionProps(transition)}
       />
     </Theme>
@@ -578,10 +578,8 @@ const TabPanels = ({ items, currentValue, lazyMount, visited, fill, panelPadding
           {...lazyProps}
           {...(fill ? fillProps : undefined)}
           {...panelPadding}
-          tabIndex={-1}
-          outlineWidth={0}
-          focusStyle={{ outlineWidth: 0 }}
-          focusVisibleStyle={{ outlineWidth: 0 }}>
+          outlineWidth="0px focus:0px focus-visible:0px"
+          tabIndex={-1}>
           {item.content}
         </TamaguiTabs.Content>
       );
@@ -682,7 +680,7 @@ const TabItemChrome = (allProps: TabItemChromeProps) => {
       // padding).
       {...knobProps.control}
       // Band columns share width; a minimal inset keeps labels off the edges.
-      paddingHorizontal={isBand ? '$1' : knobProps.control.paddingHorizontal}
+      paddingHorizontal={isBand ? '1' : knobProps.control.paddingHorizontal}
       alignSelf="stretch"
       flexGrow={equalDistribution ? 1 : undefined}
       flexShrink={equalDistribution ? 1 : undefined}
@@ -758,9 +756,12 @@ const tabPlatformProps = ({ item, isActive, isDisabled, isTabStop, onKeyDown }: 
     ? {
         tabIndex: isDisabled || !isTabStop ? -1 : 0,
         'aria-label': item.accessibilityLabel,
-        onKeyDownCapture: (event: React.KeyboardEvent) => {
+        // SAFETY: web-only branch — react-dom delivers a React.KeyboardEvent here; v3 types
+        // capture handlers with react-native's event shape.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions -- web runtime event differs from the RN prop type
+        onKeyDownCapture: ((event: React.KeyboardEvent) => {
           onKeyDown(event, item.value);
-        },
+        }) as unknown as GetProps<typeof Trigger>['onKeyDownCapture'],
       }
     : {
         accessible: true,
@@ -885,7 +886,7 @@ const TabStrip = ({
   const maskStyle = edgeFadeMask(fades);
   return (
     <StripWrapper
-      backgroundColor={isBand ? '$color2' : undefined}
+      backgroundColor={isBand ? 'color2' : undefined}
       borderBottomWidth={isBand ? 1 : undefined}
       borderBottomColor={isBand ? componentColors.surface.border : undefined}
       {...(isUnderline ? { ...hairline.bottom, borderColor: componentColors.surface.border } : undefined)}

@@ -23,8 +23,15 @@ describe('markdown CodeBlock (canonical code family)', () => {
     const { container } = renderWithProviders(<CodeBlock lang="typescript">const x = 1;</CodeBlock>);
     await waitFor(
       () => {
-        const colored = [...container.querySelectorAll('span')].some((el) => el.style.color !== '');
-        expect(colored).toBe(true);
+        // v3 paints token colors through hashed atomic `_c-` classes, not
+        // inline styles; one class per distinct ink, so count them on the leaves.
+        const inks = new Set(
+          [...container.querySelectorAll('span')]
+            .filter((el) => el.children.length === 0)
+            .map((el) => [...el.classList].find((name) => name.startsWith('_c-')))
+            .filter((name) => name !== undefined),
+        );
+        expect(inks.size).toBeGreaterThan(1);
       },
       { timeout: 30_000 },
     );

@@ -139,11 +139,11 @@ export interface WebInputProps {
 // ---------------------------------------------------------------------------
 
 /**
- * Color value that can be either a theme token (e.g., "$red10") or a raw CSS color.
+ * Color value that can be either a theme token (e.g., "red10") or a raw CSS color.
  * This allows dynamic colors while maintaining type safety.
  */
 export type ColorValue =
-  | `$${string}`
+  | (string & Record<never, never>)
   | `#${string}`
   | `rgb(${string})`
   | `rgba(${string})`

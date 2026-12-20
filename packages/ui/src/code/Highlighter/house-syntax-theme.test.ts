@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import { highlightCode, houseSyntaxTheme } from './index';
 
-const houseInk = /^\$(?:color11|color12|syntax(?:Purple|Green|Blue|Orange|Red))$/u;
+const houseInk = /^(?:color11|color12|syntax(?:Purple|Green|Blue|Orange|Red))$/u;
 
 const sample = `// Greets a user
 export function greet(user: User, retries = 3): string {
@@ -39,28 +39,28 @@ describe('the default highlighter theme paints the held syntax tokens', () => {
   });
 
   it.each([
-    ['// Greets a user', '$color11'],
-    ['export', '$syntaxPurple'],
-    ['function', '$syntaxPurple'],
-    ['greet', '$syntaxBlue'],
-    ['User', '$syntaxBlue'],
-    ['3', '$syntaxBlue'],
-    ['true', '$syntaxBlue'],
-    ['string', '$syntaxOrange'],
-    ['retries', '$syntaxOrange'],
-    ['`Hello, ${', '$syntaxGreen'],
+    ['// Greets a user', 'color11'],
+    ['export', 'syntaxPurple'],
+    ['function', 'syntaxPurple'],
+    ['greet', 'syntaxBlue'],
+    ['User', 'syntaxBlue'],
+    ['3', 'syntaxBlue'],
+    ['true', 'syntaxBlue'],
+    ['string', 'syntaxOrange'],
+    ['retries', 'syntaxOrange'],
+    ['`Hello, ${', 'syntaxGreen'],
   ])('%s paints %s', { timeout: 30_000 }, async (content, ink) => {
     await expect(inkOf(sample, 'typescript', content)).resolves.toBe(ink);
   });
 
   it('diff lines paint the red and green the washes are held for', { timeout: 30_000 }, async () => {
     const diff = '- const retries = 1;\n+ const retries = 3;';
-    await expect(inkOf(diff, 'diff', '- const retries = 1;')).resolves.toBe('$syntaxRed');
-    await expect(inkOf(diff, 'diff', '+ const retries = 3;')).resolves.toBe('$syntaxGreen');
+    await expect(inkOf(diff, 'diff', '- const retries = 1;')).resolves.toBe('syntaxRed');
+    await expect(inkOf(diff, 'diff', '+ const retries = 3;')).resolves.toBe('syntaxGreen');
   });
 
   it("markup tags paint green like the editor's", { timeout: 30_000 }, async () => {
-    await expect(inkOf('<a href="/x">hi</a>', 'html', 'a')).resolves.toBe('$syntaxGreen');
+    await expect(inkOf('<a href="/x">hi</a>', 'html', 'a')).resolves.toBe('syntaxGreen');
   });
 
   it('an explicit theme still ejects to its literal palette', { timeout: 30_000 }, async () => {

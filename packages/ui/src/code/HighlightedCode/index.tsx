@@ -17,16 +17,16 @@ import type { HighlightLine } from '../Highlighter';
 
 /** Line-number gutter width steps with the size knob. */
 const lineNumberGutterBySize = new Map<string, number>([
-  ['$2', 28],
-  ['$3', 32],
-  ['$4', 40],
-  ['$5', 48],
-  ['$6', 56],
+  ['2', 28],
+  ['3', 32],
+  ['4', 40],
+  ['5', 48],
+  ['6', 56],
 ]);
 
-// SAFETY: '$2' is a registered space token; getTokenValue's Token union is only a type-level subset of them
+// SAFETY: '2' is a registered space token; getTokenValue's Token union is only a type-level subset of them
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the literal is not part of the generated Token union
-const gutterGapToken = '$2' as Parameters<typeof getTokenValue>[0];
+const gutterGapToken = '2' as Parameters<typeof getTokenValue>[0];
 
 const NO_HIGHLIGHT_LINES: number[] = [];
 
@@ -84,9 +84,7 @@ export const HighlightedCode = ({
               backgroundColor: componentColors.code.highlightLine,
             })}
             fontSize={resolvedFontSize}
-            // Code text stays mono with normal tracking; the bodyFont /
-            // fontWeight knobs never restyle code content.
-            fontFamily="$mono"
+            fontFamily="mono"
             letterSpacing={0}
             data-code-font="mono">
             {showLineNumbers && (
@@ -98,7 +96,7 @@ export const HighlightedCode = ({
                 data-line-number=""
                 display="inline-flex"
                 // "end" is web-only CSS; native textAlign has no logical values
-                // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: 'end' is a web-only CSS value that RN-typed textAlign omits; only emitted when isWeb
+                // SAFETY: 'end' is a web-only CSS value that RN-typed textAlign omits; only emitted when isWeb
                 textAlign={(isWeb ? 'end' : 'right') as TextProps['textAlign']}
                 userSelect="none">
                 {lineNumber}
@@ -110,7 +108,7 @@ export const HighlightedCode = ({
                 color={token.color}
                 {...(hasFontStyleBit(token.fontStyle, 0) ? { fontStyle: 'italic' } : {})}
                 {...(hasFontStyleBit(token.fontStyle, 1) ? { fontWeight: 'bold' } : {})}
-                fontFamily="$mono"
+                fontFamily="mono"
                 letterSpacing={0}
                 fontSize={resolvedFontSize}>
                 {token.content}

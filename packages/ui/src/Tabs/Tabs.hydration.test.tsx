@@ -5,6 +5,7 @@
  * touch floor; a first client render at touch size is an attribute mismatch
  * React never patches.
  */
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { TestProviders } from '@repo/test-utils';
 import { act } from 'react';
 import { hydrateRoot } from 'react-dom/client';
@@ -51,10 +52,10 @@ const Fixture = () => (
   </TestProviders>
 );
 
-/** Every `_h-` height atom painted inside each tab, in document order. */
+/** Every height painted inside each tab, in document order. */
 const tabHeights = (root: ParentNode): string[][] =>
   [...root.querySelectorAll('[role="tab"]')].map((tab) =>
-    [tab, ...tab.querySelectorAll('*')].flatMap((node) => [...node.classList].filter((name) => /^_h-\d/u.test(name))),
+    [tab, ...tab.querySelectorAll('*')].flatMap((node) => paintedDecl(node, 'height') ?? []),
   );
 
 let container: HTMLDivElement;
@@ -109,7 +110,7 @@ describe('Tabs sizing through hydration', () => {
     const clientHeights = tabHeights(container);
     expect(clientHeights).not.toStrictEqual(serverHeights);
     for (const heights of clientHeights) {
-      expect(heights).toContain('_h-48px');
+      expect(heights).toContain('48px');
     }
   });
 
@@ -126,7 +127,7 @@ describe('Tabs sizing through hydration', () => {
     host.touch = true;
     setServerHtml(renderToString(<Fixture />));
     for (const heights of tabHeights(container)) {
-      expect(heights).toContain('_h-48px');
+      expect(heights).toContain('48px');
     }
   });
 });

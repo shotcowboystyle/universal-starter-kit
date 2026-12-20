@@ -39,7 +39,7 @@ const meta: Meta<typeof DatePicker> = {
     compact: { control: 'boolean', description: 'Use compact density (tighter layout gaps)' },
     value: { control: 'text', description: 'Controlled value (ISO string)' },
     defaultValue: { control: 'text', description: 'Initial value (ISO string)' },
-    size: { control: 'select', options: ['$2', '$3', '$4'], description: 'Field size' },
+    size: { control: 'select', options: ['2', '3', '4'], description: 'Field size' },
     format: { control: 'text', description: 'Date format string' },
     minDate: { control: 'date', description: 'Minimum selectable date' },
     maxDate: { control: 'date', description: 'Maximum selectable date' },
@@ -68,7 +68,7 @@ const FormExample = () => {
   return (
     <Form form={form}>
       <YStack
-        gap="$4"
+        gap="4"
         maxWidth={400}>
         <DatePicker
           label="Birth Date"
@@ -110,7 +110,7 @@ const StateContractExample = () => {
   const [edits, setEdits] = useState(0);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <DatePicker
         label="Saved date"
@@ -176,21 +176,21 @@ export const WithError: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <DatePicker
         label="Small"
-        size="$2"
+        size="2"
         placeholder="Pick a date"
       />
       <DatePicker
         label="Medium (default)"
-        size="$3"
+        size="3"
         placeholder="Pick a date"
       />
       <DatePicker
         label="Large"
-        size="$4"
+        size="4"
         placeholder="Pick a date"
       />
     </YStack>
@@ -201,7 +201,7 @@ const InteractiveExample = () => {
   const [date, setDate] = useState('');
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <DatePicker
         label="Pick a Date"
@@ -267,7 +267,7 @@ export const MonthPickerBasic = {
 export const MonthPickerWithYearRange = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <MonthPicker
         label="Fiscal Period"
@@ -294,7 +294,7 @@ export const DatetimePickerBasic = {
 export const DatetimePicker24Hour = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <DatetimePicker
         label="Meeting Time"
@@ -309,7 +309,7 @@ export const DatetimePicker24Hour = {
 export const DatetimePickerWithSeconds = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <DatetimePicker
         label="Precise Timestamp"

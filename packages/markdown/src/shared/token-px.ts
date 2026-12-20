@@ -1,4 +1,4 @@
-import type { Variable } from 'tamagui';
+import type { FontSizeTokens, Variable } from 'tamagui';
 import { getTokens, getVariableValue } from 'tamagui';
 
 type TokenScale = 'size' | 'radius' | 'space' | 'fontSize';
@@ -9,7 +9,11 @@ type TokenBuckets = Partial<Record<TokenScale, Partial<Record<string, Variable>>
  * markdown chrome (cutoff, marker column, media fallback) scales with knobs
  * instead of hardcoded geometry.
  */
-export const tokenPx = (token: string | number | undefined, fallback: number, scale: TokenScale = 'size'): number => {
+export const tokenPx = (
+  token: FontSizeTokens | string | undefined,
+  fallback: number,
+  scale: TokenScale = 'size',
+): number => {
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- discriminates the declared string | number token union
   if (typeof token === 'number' && Number.isFinite(token)) {
     return token;

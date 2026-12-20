@@ -1,4 +1,5 @@
 import { TagIcon } from '@phosphor-icons/react';
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { Preset } from '@repo/theme';
 import type { Knobs } from '@repo/theme';
@@ -9,6 +10,10 @@ import { Chip, ChipFrame, ChipText, chipIconSize, chipTone } from './index';
 
 const noop = (): void => undefined;
 
+/** The painted top-left corner (shorthand or longhand); empty when none is painted. */
+const cornerOf = (el: Element): string[] =>
+  [paintedDecl(el, ['border-radius', 'border-top-left-radius'])].filter((v): v is string => v !== undefined);
+
 const radiusAt = (borderRadius: Knobs['borderRadius']) => {
   const result = renderWithProviders(
     <Preset overrides={{ borderRadius }}>
@@ -17,7 +22,7 @@ const radiusAt = (borderRadius: Knobs['borderRadius']) => {
   );
   const button = result.container.querySelector<HTMLElement>("[aria-label='Remove']")!;
   const ring = button.querySelector<HTMLElement>('.mp-chip-dismiss-ring')!;
-  const atoms = [button, ring].map((el) => el.className.split(' ').filter((c) => c.startsWith('_btlr-')));
+  const atoms = [button, ring].map(cornerOf);
   result.unmount();
   return atoms;
 };
@@ -73,9 +78,11 @@ describe(Chip, () => {
     const ghost = renderWithProviders(<Chip variant="ghost">Tint</Chip>);
     const filledFrame = filled.container.querySelector<HTMLElement>('[data-chip]')!;
     const ghostFrame = ghost.container.querySelector<HTMLElement>('[data-chip]')!;
-    expect(filledFrame.className).toMatch(/_bg-/u);
-    expect(ghostFrame.className).toMatch(/_bg-/u);
-    expect(filledFrame.className).not.toStrictEqual(ghostFrame.className);
+    const filledBg = paintedDecl(filledFrame, 'background-color');
+    const ghostBg = paintedDecl(ghostFrame, 'background-color');
+    expect(filledBg).toBeDefined();
+    expect(ghostBg).toBeDefined();
+    expect(filledBg).not.toBe(ghostBg);
   });
 
   it('maps solid/subtle/outline onto filled/ghost/outlined', () => {
@@ -141,12 +148,13 @@ describe(Chip, () => {
   });
 
   it('dismiss floor carries no hover/press background paint', () => {
-    const paintedStateAtom = /_bg-0(?:hover|active)-(?!transparent)/u;
     const result = renderWithProviders(<Chip onDismiss={noop}>Tag</Chip>);
     const floor = result.container.querySelector<HTMLElement>("[aria-label='Remove']")!;
-    expect(floor.className).not.toMatch(paintedStateAtom);
+    for (const state of ['hover', 'active']) {
+      expect(paintedDecl(floor, 'background-color', state) ?? 'transparent').toBe('transparent');
+    }
     const ring = floor.firstElementChild as HTMLElement;
-    expect(ring.className).toMatch(/_bg-0hover-color5/u);
+    expect(paintedDecl(ring, 'background-color', 'hover')).toBe('var(--color5)');
   });
 
   it('static chip is not a tab stop; interactive chip is', () => {
@@ -168,7 +176,7 @@ describe(Chip, () => {
     expect(mod.ChipText).toBe(ChipText);
     expect(mod.chipTone).toBe(chipTone);
     expect(mod.chipIconSize).toBeTypeOf('function');
-    expect(chipIconSize('$3')).toBeGreaterThan(0);
+    expect(chipIconSize('3')).toBeGreaterThan(0);
     expect('default' in mod).toBe(false);
   });
 
@@ -187,9 +195,7 @@ describe(Chip, () => {
     );
     for (const text of ['Ghost-label', 'Filled-label', 'Outlined-label', 'Selected-label']) {
       const node = result.findTextElement(text) as HTMLElement;
-      expect(node.className).toMatch(/_fow-400\b/u);
-      expect(node.className).not.toMatch(/_fow-500\b/u);
-      expect(node.className).not.toMatch(/_fow-600\b/u);
+      expect(paintedDecl(node, 'font-weight')).toBe('400');
     }
   });
 
@@ -200,7 +206,7 @@ describe(Chip, () => {
       </Preset>,
     );
     const noneFrame = none.container.querySelector<HTMLElement>('[data-chip]')!;
-    expect(noneFrame.className.split(' ').filter((c) => c.startsWith('_btlr-'))).toStrictEqual(['_btlr-t-radius-0']);
+    expect(cornerOf(noneFrame)).toStrictEqual(['var(--c-radius-0)']);
     expect(noneFrame.dataset.radiusClass).toBeUndefined();
 
     const full = renderWithProviders(
@@ -209,13 +215,13 @@ describe(Chip, () => {
       </Preset>,
     );
     const fullFrame = full.container.querySelector<HTMLElement>('[data-chip]')!;
-    expect(fullFrame.className.split(' ').filter((c) => c.startsWith('_btlr-'))).toStrictEqual(['_btlr-t-radius-12']);
+    expect(cornerOf(fullFrame)).toStrictEqual(['var(--c-radius-12)']);
   });
 
   it('dismiss is CIRCULAR-AT-FULL: the token below full, a circle at full', () => {
-    expect(radiusAt('none')).toStrictEqual([['_btlr-0px'], ['_btlr-0px']]);
-    expect(radiusAt('small')).toStrictEqual([['_btlr-5px'], ['_btlr-5px']]);
-    expect(radiusAt('medium')).toStrictEqual([['_btlr-9px'], ['_btlr-9px']]);
-    expect(radiusAt('full')).toStrictEqual([['_btlr-1000px'], ['_btlr-1000px']]);
+    expect(radiusAt('none')).toStrictEqual([['0px'], ['0px']]);
+    expect(radiusAt('small')).toStrictEqual([['5px'], ['5px']]);
+    expect(radiusAt('medium')).toStrictEqual([['9px'], ['9px']]);
+    expect(radiusAt('full')).toStrictEqual([['1000px'], ['1000px']]);
   });
 });

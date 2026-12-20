@@ -48,16 +48,16 @@ export const ProjectColumn = ({ project, boardId, statusFilter }: ProjectColumnP
       overflow="hidden"
       borderRadius={12}
       borderWidth={1}
-      borderColor="$borderColor"
-      backgroundColor="$secondary">
+      borderColor="border-color"
+      backgroundColor="secondary">
       {/* Header */}
       <View
         flexDirection="row"
         alignItems="center"
         justifyContent="space-between"
         borderBottomWidth={1}
-        borderColor="$borderColor"
-        backgroundColor="$card"
+        borderColor="border-color"
+        backgroundColor="card"
         padding={12}>
         <View
           flex={1}
@@ -66,18 +66,18 @@ export const ProjectColumn = ({ project, boardId, statusFilter }: ProjectColumnP
           gap={8}>
           <Text
             fontWeight="600"
-            color="$color"
+            color="color"
             numberOfLines={1}>
             {project.title}
           </Text>
           <View
             borderRadius={9999}
-            backgroundColor="$secondary"
+            backgroundColor="secondary"
             paddingHorizontal={8}
             paddingVertical={2}>
             <Text
               fontSize={12}
-              color="$mutedForeground"
+              color="mutedForeground"
               style={{ fontVariant: ['tabular-nums'] }}>
               {taskCountLabel(tasks.length, allTasks.length, statusFilter != null)}
             </Text>
@@ -117,8 +117,8 @@ export const ProjectColumn = ({ project, boardId, statusFilter }: ProjectColumnP
       {/* Add Task — positioned above task list for easy access */}
       <View
         borderBottomWidth={1}
-        borderColor="$borderColor"
-        backgroundColor="$card"
+        borderColor="border-color"
+        backgroundColor="card"
         paddingHorizontal={8}
         paddingVertical={6}>
         <Link
@@ -143,7 +143,7 @@ export const ProjectColumn = ({ project, boardId, statusFilter }: ProjectColumnP
             <Text
               fontSize={14}
               fontWeight="500"
-              color="$color">
+              color="color">
               {translateOr(t, 'kanban.task.addNewTask', '+ Add New Task')}
             </Text>
           </Pressable>

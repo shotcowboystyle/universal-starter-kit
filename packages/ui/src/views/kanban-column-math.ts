@@ -34,7 +34,7 @@ const GHOST_BORDER = {
   borderStyle: 'dashed' as const,
 };
 
-const FOCUSED_BACKGROUND = { backgroundColor: '$accentBackground' } as const;
+const FOCUSED_BACKGROUND = { backgroundColor: 'accentBackground' } as const;
 
 const NO_OUTLINE = { outlineWidth: 0 } as const;
 
@@ -59,7 +59,8 @@ export interface CardStateInput {
 
 /** Per-state chrome of one card: ghost silhouette, focus, enter animation and drag affordance. */
 export const cardStateProps = ({ ghost, isFocused, isNew, draggable }: CardStateInput) => ({
-  ...(isNew ? { enterStyle: { opacity: 0, scale: 0.97 } } : undefined),
+  // Enter clauses (the card's press scale lives at the call site, which owns `scale`).
+  ...(isNew ? { opacity: 'enter:0' } : undefined),
   ...ghostProps(ghost),
   ...focusProps(isFocused),
   ...(draggable ? { 'data-kanban-draggable': 'true' } : undefined),

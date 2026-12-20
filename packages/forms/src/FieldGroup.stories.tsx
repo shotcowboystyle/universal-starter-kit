@@ -47,12 +47,12 @@ export const TwoColumnGroup: Story = {
   name: 'Two-column group (responsive)',
   render: () => (
     <YStack
-      gap="$8"
+      gap="8"
       maxWidth={720}>
       <YStack
         borderWidth={1}
-        borderColor="$borderColor"
-        padding="$3">
+        borderColor="border-color"
+        padding="3">
         <FieldGroup
           legend="Name (wide)"
           columns={2}>
@@ -69,8 +69,8 @@ export const TwoColumnGroup: Story = {
       <YStack
         maxWidth={280}
         borderWidth={1}
-        borderColor="$borderColor"
-        padding="$2">
+        borderColor="border-color"
+        padding="2">
         <FieldGroup
           legend="Name (narrow → 1 col)"
           columns={2}>

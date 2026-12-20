@@ -10,7 +10,7 @@
  */
 
 import { Table, tableZebraFill } from '@repo/table-primitives';
-import { ensureFocusVisibleRing, useResolvedKnobs, transitionProps } from '@repo/theme';
+import { elevationShadow, useResolvedKnobs, transitionProps } from '@repo/theme';
 import type { DisabledRecipe } from '@repo/theme';
 import { EmptyState } from '@repo/ui';
 import { useCallback, useState } from 'react';
@@ -20,6 +20,7 @@ import type { FontSizeTokens, ViewProps } from 'tamagui';
 import { Text, View, isWeb, useMedia } from 'tamagui';
 
 import type { DataTableLayout } from '../../types';
+import { focusVisibleRingProps } from '../../utils/focus-visible-ring';
 import { ROW_PRESS_SELECTOR, handleRowPressKeyDown, shouldIgnoreRowPress } from '../../utils/row-press';
 import type { RowPressEvent } from '../../utils/row-press';
 import { withInterp } from '../../utils/with-interp';
@@ -53,7 +54,7 @@ export interface SimpleTableColumn {
   cell?: (value: unknown, row: SimpleTableRow, rowIndex: number) => ReactNode;
 }
 
-export interface SimpleTableProps extends ViewProps {
+export interface SimpleTableProps extends Omit<ViewProps, 'columns'> {
   /** Array of data objects to render */
   data: SimpleTableRow[];
   /** Column configuration */
@@ -143,7 +144,7 @@ const gridRule = (borderWidth: number, on: boolean) => {
   }
   return {
     borderBottomWidth: borderWidth,
-    borderBottomColor: '$borderColor' as const,
+    borderBottomColor: 'borderColor' as const,
   };
 };
 
@@ -151,6 +152,16 @@ const gridRule = (borderWidth: number, on: boolean) => {
 const cellPad = (gap: string) => ({ paddingHorizontal: gap, paddingVertical: gap });
 
 /** LC-40: disabled rows wash chrome (keepLabel) or dim the assembly (dimWhole). */
+/**
+ * A row or card fill with its hover and press clauses. Hover paints unless
+ * disabled; press paints only on a pressable row. `undefined` leaves the host fill.
+ */
+const rowFill = (rest: string | undefined, { hover, press }: { hover: boolean; press: boolean }) => {
+  const clauses = [rest, hover ? 'hover:backgroundHover' : undefined, press ? 'press:backgroundPress' : undefined];
+  const fill = clauses.filter((clause) => clause !== undefined).join(' ');
+  return fill === '' ? undefined : fill;
+};
+
 const disabledChrome = (disabled: boolean, disabledState: DisabledRecipe) => {
   if (!disabled) {
     return {};
@@ -175,14 +186,14 @@ const AlignedCellText = ({
   <Text
     {...body}
     fontSize={fontSize}
-    color="$color12"
+    color="color12"
     display="block"
     width="100%"
     textAlign={align ?? 'left'}
     numberOfLines={1}
-    ellipsizeMode="tail"
     {...(isWeb ? { title: String(children) } : {})}
-    {...(align === 'right' ? { fontVariant: ['tabular-nums' as const] } : {})}>
+    {...(align === 'right' ? { fontVariant: ['tabular-nums' as const] } : {})}
+    ellipsizeMode="tail">
     {children}
   </Text>
 );
@@ -265,7 +276,6 @@ const useSimpleTableRowPress = ({
         'aria-label': deriveRowLabel(row, rowIndex),
         onPress: handlePress,
         cursor: 'pointer' as const,
-        pressStyle: { backgroundColor: '$backgroundPress' },
         role: variant === 'card' ? ('button' as const) : undefined,
       };
       if (!isWeb || isSSR) {
@@ -275,9 +285,9 @@ const useSimpleTableRowPress = ({
         ...pressProps,
         tabIndex: rowIndex === effectiveRowPressAnchor ? 0 : -1,
         // LC-71: inset ring on the row (table/card clip severs an outer
-        // ring). focusVisibleStyle = keyboard-origin only — mouse click
+        // ring). focus-visible = keyboard-origin only — mouse click
         // paints fill/press, never a ring. Selected/`_intent` is fill.
-        focusVisibleStyle: ensureFocusVisibleRing({ outlineOffset: -2 }),
+        ...focusVisibleRingProps({ outlineOffset: -2 }),
         'data-row-press': 'true',
         onFocus: (e: FocusEvent<HTMLElement>) => {
           if (e.target === e.currentTarget) {
@@ -341,7 +351,7 @@ const SimpleTableMobileCards = ({
   const typeSize = knobProps.label.fontSize;
   const motion = transitionProps(knobProps.transition);
   const hasCaption = caption !== undefined && caption !== '';
-  const cardElevation: HostPassthroughProps = { elevation: knobProps.elevation };
+  const cardElevation = elevationShadow(knobProps.elevation);
   const titleDivider =
     detailCols.length > 0
       ? {
@@ -387,6 +397,10 @@ const SimpleTableMobileCards = ({
       ) : null}
       {data.map((row, rowIndex) => {
         const intent = row._intent;
+        const zebraOdd = tableZebraOn && rowIndex % 2 === 1;
+        const zebraOrSurface = zebraOdd
+          ? tableZebraFill(knobProps.cardSurface.backgroundColor)
+          : knobProps.cardSurface.backgroundColor;
 
         return (
           <View
@@ -395,11 +409,11 @@ const SimpleTableMobileCards = ({
             {...knobProps.surface}
             {...knobProps.cardSurface}
             {...cardElevation}
-            {...(tableZebraOn && rowIndex % 2 === 1
-              ? { backgroundColor: tableZebraFill(knobProps.cardSurface.backgroundColor) }
-              : {})}
-            {...(intent === undefined ? {} : { theme: intent, backgroundColor: '$color3' as const })}
-            {...(disabled ? {} : { hoverStyle: { backgroundColor: '$backgroundHover' } })}
+            {...(intent === undefined ? {} : { theme: intent })}
+            backgroundColor={rowFill(intent === undefined ? zebraOrSurface : 'color3', {
+              hover: !disabled,
+              press: rowPressActive,
+            })}
             {...motion}
             {...disabledChrome(Boolean(disabled), disabledState)}
             data-table-zebra={zebraParity(tableZebraOn, rowIndex)}
@@ -442,7 +456,7 @@ const SimpleTableMobileCards = ({
 // Desktop Table Layout
 // ===========================================================================
 
-export interface SimpleTableDesktopProps extends ViewProps {
+export interface SimpleTableDesktopProps extends Omit<ViewProps, 'columns'> {
   /** Array of data objects to render */
   data: SimpleTableRow[];
   /** Column configuration */
@@ -507,7 +521,7 @@ export const SimpleTableDesktop = ({
       ) : null}
       <Table.Head
         borderBottomWidth={frameBorder}
-        borderBottomColor="$borderColor">
+        borderBottomColor="border-color">
         <Table.Row>
           {columns.map((col, colIndex) => (
             <Table.HeaderCell
@@ -556,17 +570,18 @@ export const SimpleTableDesktop = ({
             const intentProps = intent === undefined ? {} : { [intent]: true };
             const isLast = rowIndex === data.length - 1;
             const zebraFill =
-              intent === undefined && tableZebraOn && rowIndex % 2 === 1
-                ? { backgroundColor: tableZebraFill(knobProps.surface.backgroundColor) }
-                : {};
+              tableZebraOn && rowIndex % 2 === 1 ? tableZebraFill(knobProps.surface.backgroundColor) : undefined;
 
             return (
               <Table.Row
                 key={resolveRowId(row, rowIndex, getRowId)}
                 rowLocation={locationFor(rowIndex, data.length)}
-                {...(disabled ? {} : { hoverStyle: { backgroundColor: '$backgroundHover' } })}
                 {...motion}
-                {...zebraFill}
+                // The intent tint (color3) rides this fill too: a set backgroundColor replaces the row's own.
+                backgroundColor={rowFill(intent === undefined ? zebraFill : 'color3', {
+                  hover: !disabled,
+                  press: rowPressActive,
+                })}
                 {...intentProps}
                 data-table-zebra={zebraParity(tableZebraOn, rowIndex)}
                 {...getRowPressProps(row, rowIndex)}>

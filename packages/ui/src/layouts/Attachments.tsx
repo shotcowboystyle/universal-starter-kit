@@ -9,6 +9,7 @@ import {
   TrashIcon,
   XIcon,
 } from '@phosphor-icons/react';
+import { flattenStateStyles } from '@repo/forms/shared/flat-states';
 import { downloadFile } from '@repo/platform';
 import {
   containerCapProps,
@@ -198,12 +199,12 @@ const getFileKind = (attachment: AttachmentItem): FileKind => {
 
 /** Notion-style type scan: the well hue IS the file class, not a decoration. */
 const FILE_KIND_TONE: Record<FileKind, { bg: string; fg: string }> = {
-  image: { bg: '$color3', fg: '$color11' },
-  pdf: { bg: '$red3', fg: '$red11' },
-  doc: { bg: '$blue3', fg: '$blue11' },
-  sheet: { bg: '$green3', fg: '$green11' },
-  archive: { bg: '$orange3', fg: '$orange11' },
-  file: { bg: '$color3', fg: '$color11' },
+  image: { bg: 'color3', fg: 'color11' },
+  pdf: { bg: 'red3', fg: 'red11' },
+  doc: { bg: 'blue3', fg: 'blue11' },
+  sheet: { bg: 'green3', fg: 'green11' },
+  archive: { bg: 'orange3', fg: 'orange11' },
+  file: { bg: 'color3', fg: 'color11' },
 };
 
 const getSizeLabel = (attachment: AttachmentItem): string =>
@@ -278,9 +279,9 @@ const AttachmentsSkeleton = ({
       <YStack key={i}>
         {i > 0 ? <Separator {...hairline.line} /> : null}
         <XStack
-          gap="$3"
+          gap="3"
           alignItems="center"
-          paddingVertical="$2"
+          paddingVertical="2"
           paddingHorizontal={rowPad}
           minHeight={44}>
           <Skeleton
@@ -290,7 +291,7 @@ const AttachmentsSkeleton = ({
           />
           <YStack
             flex={1}
-            gap="$1">
+            gap="1">
             <Skeleton
               width="55%"
               height={14}
@@ -355,11 +356,11 @@ interface AttachmentActionButtonsProps {
 
 const AttachmentActionButtons = ({ show, labels, actions }: AttachmentActionButtonsProps) => (
   <XStack
-    gap="$1"
+    gap="1"
     alignItems="center">
     {show.preview && (
       <Button
-        size="$2"
+        size="2"
         chromeless
         nested
         icon={EyeIcon}
@@ -372,7 +373,7 @@ const AttachmentActionButtons = ({ show, labels, actions }: AttachmentActionButt
     )}
     {show.download && (
       <Button
-        size="$2"
+        size="2"
         chromeless
         nested
         icon={DownloadSimpleIcon}
@@ -385,7 +386,7 @@ const AttachmentActionButtons = ({ show, labels, actions }: AttachmentActionButt
     )}
     {show.remove && (
       <Button
-        size="$2"
+        size="2"
         chromeless
         nested
         icon={TrashIcon}
@@ -409,22 +410,22 @@ const AttachmentMeta = ({
   textAccentColor: ResolvedKnobProps['textAccentColor'];
 }) => (
   <XStack
-    gap="$2"
+    gap="2"
     alignItems="center">
     <Text
-      fontSize="$2"
+      fontSize="2"
       color={textAccentColor}>
       {sizeLabel}
     </Text>
     {ext !== undefined && ext !== '' ? (
       <>
         <Text
-          fontSize="$2"
+          fontSize="2"
           color={componentColors.text.subtle}>
           ·
         </Text>
         <Text
-          fontSize="$2"
+          fontSize="2"
           color={componentColors.text.subtle}>
           {ext}
         </Text>
@@ -535,24 +536,22 @@ const AttachmentRow = (allProps: AttachmentRowProps) => {
         data-stack-position={position}
         {...containerCapProps('StackedRow', knobProps.borderRadius.borderRadius, knobProps.space)}
         alignItems="center"
-        paddingVertical="$2"
+        paddingVertical="2"
         paddingHorizontal={rowPad}
         minHeight={44}
         overflow="hidden"
         cursor="pointer"
-        {...corners}
         transition={knobProps.transition}
-        hoverStyle={{
-          backgroundColor: componentColors.interactive.background,
-          ...control.hoverKnobProps,
+        {...flattenStateStyles({
           ...corners,
-        }}
-        pressStyle={{
-          backgroundColor: componentColors.interactive.hover,
-          ...control.pressKnobProps,
-          ...corners,
-        }}
-        {...(kbFocus ? ensureFocusVisibleRing({ outlineOffset: -2 }) : { outlineWidth: 0 })}
+          hoverStyle: {
+            backgroundColor: componentColors.interactive.background,
+            ...control.hoverKnobProps,
+            ...corners,
+          },
+          pressStyle: { backgroundColor: componentColors.interactive.hover, ...control.pressKnobProps, ...corners },
+          ...(kbFocus ? ensureFocusVisibleRing({ outlineOffset: -2 }) : { outlineWidth: 0 }),
+        })}
         onPress={() => {
           onAttachmentClick?.(attachment);
           if (enablePreview) {
@@ -571,14 +570,14 @@ const AttachmentRow = (allProps: AttachmentRowProps) => {
           flex={1}
           alignItems="center"
           minWidth={0}
-          gap="$3">
+          gap="3">
           {mediaSlot}
           <YStack
             flex={1}
             minWidth={0}>
             <Text
               {...knobProps.body}
-              fontSize={compact ? '$3' : '$4'}
+              fontSize={compact ? '3' : '4'}
               numberOfLines={1}>
               {attachment.fileName}
             </Text>
@@ -628,10 +627,10 @@ const resolveAttachmentLabels = (labels: AttachmentLabels, t: TranslateFn) => ({
 
 /** Shared by the live rows and their skeleton twin so geometry matches. */
 const thumbSizeFor = (compact: boolean, sizeToken: string): number => {
-  if (sizeToken === '$3') {
+  if (sizeToken === '3') {
     return compact ? 24 : 32;
   }
-  if (sizeToken === '$5') {
+  if (sizeToken === '5') {
     return compact ? 40 : 48;
   }
   return compact ? 32 : 40;
@@ -734,6 +733,12 @@ interface AttachmentsEmptyStateProps {
   dropHandlers?: ReturnType<typeof useAttachmentUpload>['dropHandlers'];
 }
 
+/** Drop-zone fill: the interactive tint while dragging, plus a hover tint when adding is allowed. */
+const dropZoneBackground = (dragOver: boolean, canAdd: boolean): string => {
+  const base = dragOver ? componentColors.interactive.background : 'transparent';
+  return canAdd ? `${base} hover:${componentColors.interactive.background}` : base;
+};
+
 const AttachmentsEmptyState = ({
   compact,
   canAdd,
@@ -744,23 +749,22 @@ const AttachmentsEmptyState = ({
   dropHandlers,
 }: AttachmentsEmptyStateProps) => (
   <YStack
-    {...(compact ? { padding: '$2' } : knobProps.panelPadding)}
+    {...(compact ? { padding: '2' } : knobProps.panelPadding)}
     alignItems="center"
-    gap="$2"
+    gap="2"
     {...knobProps.borderRadius}
     borderWidth={canAdd ? 1 : 0}
     borderStyle={canAdd ? 'dashed' : undefined}
     borderColor={dragOver ? componentColors.interactive.border : componentColors.surface.border}
-    backgroundColor={dragOver ? componentColors.interactive.background : 'transparent'}
+    backgroundColor={dropZoneBackground(dragOver, canAdd)}
     cursor={canAdd ? 'pointer' : 'default'}
     opacity={canAdd ? 1 : 0.5}
-    hoverStyle={canAdd ? { backgroundColor: componentColors.interactive.background } : undefined}
-    onPress={onPress}
-    {...dropHandlers}>
+    {...dropHandlers}
+    onPress={onPress}>
     <PaperclipIcon size={compact ? 20 : 28} />
     <Text
       color={knobProps.textAccentColor}
-      fontSize={compact ? '$2' : '$3'}>
+      fontSize={compact ? '2' : '3'}>
       {label}
     </Text>
   </YStack>
@@ -798,13 +802,13 @@ const AttachmentsHeader = ({
       alignItems="center"
       justifyContent={hasLabel ? 'space-between' : 'flex-end'}>
       {hasLabel && (
-        <Label {...(compact ? { fontSize: '$3', fontWeight: '400' } : sectionHeading)}>
+        <Label {...(compact ? { fontSize: '3', fontWeight: '400' } : sectionHeading)}>
           {label}
           {/* Count hides on error so the badge can't lie */}
           {maxAttachments > 0 && !hasError && (
             <Text
               color={textAccentColor}
-              fontSize="$2">
+              fontSize="2">
               {' '}
               ({itemCount}/{maxAttachments})
             </Text>
@@ -813,7 +817,7 @@ const AttachmentsHeader = ({
       )}
       {canAdd && (
         <Button
-          size={compact ? '$2' : '$3'}
+          size={compact ? '2' : '3'}
           icon={PlusIcon}
           onPress={onUpload}>
           <Text fontWeight="400">{uploadLabel}</Text>
@@ -853,7 +857,7 @@ const AttachmentPreviewBody = ({
     <YStack
       alignItems="center"
       {...knobProps.gap}
-      paddingVertical="$4">
+      paddingVertical="4">
       {getFileIcon(file, 40)}
       <Text
         color={knobProps.textAccentColor}
@@ -893,7 +897,7 @@ const AttachmentPreviewDialog = ({
               knobProps={knobProps}
               previewUnavailableLabel={previewUnavailableLabel}
             />
-            <XStack gap="$2">
+            <XStack gap="2">
               <Button
                 icon={DownloadSimpleIcon}
                 onPress={() => {
@@ -922,19 +926,19 @@ interface UploadErrorBannerProps {
 
 const UploadErrorBanner = ({ message, borderRadius, onDismiss }: UploadErrorBannerProps) => (
   <XStack
-    backgroundColor="$red2"
-    padding="$2"
+    backgroundColor="red2"
+    padding="2"
     borderRadius={borderRadius}
     alignItems="center"
-    gap="$2">
+    gap="2">
     <Text
       color={componentColors.semantic.error}
-      fontSize="$2"
+      fontSize="2"
       flex={1}>
       {message}
     </Text>
     <Button
-      size="$1"
+      size="1"
       chromeless
       icon={XIcon}
       onPress={onDismiss}

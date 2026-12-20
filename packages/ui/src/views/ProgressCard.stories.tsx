@@ -39,7 +39,7 @@ export const Main: Story = {
   render: (args) => (
     <YStack
       width={280}
-      padding="$4">
+      padding="4">
       <ProgressCard {...args} />
     </YStack>
   ),
@@ -49,7 +49,7 @@ export const NumberFormat: Story = {
   render: () => (
     <YStack
       width={280}
-      padding="$4">
+      padding="4">
       <ProgressCard
         config={{
           id: 'seats',

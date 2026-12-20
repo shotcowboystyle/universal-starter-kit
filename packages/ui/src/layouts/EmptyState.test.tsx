@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { Preset } from '@repo/theme';
 import { cleanup, screen } from '@testing-library/react';
@@ -9,11 +10,16 @@ import { EmptyState } from './EmptyState';
 
 const RADIUS_STOPS = ['none', 'small', 'medium', 'large', 'full'] as const;
 
+const CORNERS = [
+  'border-top-left-radius',
+  'border-top-right-radius',
+  'border-bottom-right-radius',
+  'border-bottom-left-radius',
+] as const;
+
+/** The painted corner radii (shorthand or per-corner); empty when none is painted. */
 const radiusAtoms = (el: Element): string[] =>
-  el.className
-    .split(' ')
-    .filter((c) => /^_(?:btlr|btrr|bbrr|bblr)-/u.test(c))
-    .toSorted();
+  CORNERS.map((corner) => paintedDecl(el, ['border-radius', corner])).filter((v): v is string => v !== undefined);
 
 describe(EmptyState, () => {
   afterEach(cleanup);
@@ -106,11 +112,6 @@ describe('EmptyState icon well radius (R2e)', () => {
       </Preset>,
     );
     const well = screen.getByTestId('empty-icon').parentElement!;
-    expect(radiusAtoms(well)).toStrictEqual([
-      '_bblr-t-radius-0',
-      '_bbrr-t-radius-0',
-      '_btlr-t-radius-0',
-      '_btrr-t-radius-0',
-    ]);
+    expect(radiusAtoms(well)).toStrictEqual(Array.from({ length: 4 }, () => 'var(--c-radius-0)'));
   });
 });

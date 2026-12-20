@@ -268,13 +268,14 @@ const DragOverlay = <T,>({ dragUi, settle, look }: DragOverlayProps<T>) => {
         paddingHorizontal={rowPad.paddingHorizontal}
         gap={rowGap}
         {...knobProps.borderRadius}
-        backgroundColor="$background"
+        backgroundColor="background"
         borderWidth={1}
-        borderColor="$borderColor"
+        borderColor="border-color"
         overflow="hidden"
         transition={transition}
-        enterStyle={{ scale: 1 }}
-        {...overlayLift(phase)}>
+        {...overlayLift(phase)}
+        // Mounts at rest scale, then tweens up to the lift.
+        scale={`${overlayLift(phase).scale} enter:1`}>
         <View
           {...knobProps.controlIcon}
           alignItems="center"
@@ -291,7 +292,7 @@ const DragOverlay = <T,>({ dragUi, settle, look }: DragOverlayProps<T>) => {
         <Text
           {...knobProps.body}
           {...knobProps.label}
-          color="$color"
+          color="color"
           numberOfLines={1}
           flexShrink={1}>
           {node.label}

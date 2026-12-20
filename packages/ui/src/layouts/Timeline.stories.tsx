@@ -268,21 +268,21 @@ export const CustomEntryRenderer = () => (
     renderEntry={(entry: TimelineEntry, defaultContent) => (
       <YStack
         key={entry.id}
-        paddingBottom="$2">
+        paddingBottom="2">
         <YStack
-          padding="$3"
-          gap="$1"
-          backgroundColor={entry.type === 'comment' ? '$blue2' : '$gray2'}
-          borderRadius="$3">
+          padding="3"
+          gap="1"
+          backgroundColor={entry.type === 'comment' ? 'blue2' : 'gray2'}
+          borderRadius="3">
           <XStack justifyContent="space-between">
             <Text
-              fontSize="$2"
+              fontSize="2"
               fontWeight="600">
               {entry.author}
             </Text>
             <Text
-              fontSize="$1"
-              color="$gray10">
+              fontSize="1"
+              color="gray10">
               {entry.type}
             </Text>
           </XStack>
@@ -301,13 +301,13 @@ CustomEntryRenderer.parameters = {
 };
 
 export const AllStates = () => (
-  <YStack gap="$6">
-    <YStack gap="$2">
+  <YStack gap="6">
+    <YStack gap="2">
       <Text fontWeight="600">With Activity</Text>
       <Timeline entries={sampleEntries} />
     </YStack>
 
-    <YStack gap="$2">
+    <YStack gap="2">
       <Text fontWeight="600">Empty</Text>
       <Timeline
         entries={[]}
@@ -317,7 +317,7 @@ export const AllStates = () => (
       />
     </YStack>
 
-    <YStack gap="$2">
+    <YStack gap="2">
       <Text fontWeight="600">Compact</Text>
       <Timeline
         entries={sampleEntries.slice(0, 2)}

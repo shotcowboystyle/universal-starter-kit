@@ -40,15 +40,15 @@ export const Default: Story = {
 
 export const ColorModes: Story = {
   render: () => (
-    <YStack gap="$3">
+    <YStack gap="3">
       <XStack
-        gap="$4"
+        gap="4"
         alignItems="center">
         <Paragraph width={160}>default (theme color)</Paragraph>
         <CheckRegular size={24} />
       </XStack>
       <XStack
-        gap="$4"
+        gap="4"
         alignItems="center">
         <Paragraph width={160}>theme key color10</Paragraph>
         <CheckRegular
@@ -57,7 +57,7 @@ export const ColorModes: Story = {
         />
       </XStack>
       <XStack
-        gap="$4"
+        gap="4"
         alignItems="center">
         <Paragraph width={160}>theme key color11</Paragraph>
         <CheckRegular
@@ -66,7 +66,7 @@ export const ColorModes: Story = {
         />
       </XStack>
       <XStack
-        gap="$4"
+        gap="4"
         alignItems="center">
         <Paragraph width={160}>green Theme wrapper</Paragraph>
         <Theme name="green">
@@ -80,14 +80,14 @@ export const ColorModes: Story = {
 export const Sizes: Story = {
   render: () => (
     <XStack
-      gap="$4"
+      gap="4"
       alignItems="center">
       <CheckRegular size={0} />
       <CheckRegular size={12} />
       <CheckRegular size={16} />
       <CheckRegular size={24} />
       <CheckRegular size={48} />
-      <CheckRegular size="$4" />
+      <CheckRegular size="4" />
     </XStack>
   ),
 };

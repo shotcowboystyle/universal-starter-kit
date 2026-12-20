@@ -1,10 +1,10 @@
 import { useResolvedKnobs } from '@repo/theme';
-import { Code, ErrorBoundary, HighlightedCode, Pre, useClipboard, useShikiTokens, ScrollView } from '@repo/ui';
+import { Button, Code, ErrorBoundary, HighlightedCode, Pre, useClipboard, useShikiTokens, ScrollView } from '@repo/ui';
 import type { CodeProps } from '@repo/ui';
 import rangeParser from 'parse-numeric-range';
 import type { ReactNode } from 'react';
 import { isValidElement, useContext, useMemo, useState } from 'react';
-import { Button, TooltipSimple, XStack, YStack } from 'tamagui';
+import { TooltipSimple, XStack, YStack } from 'tamagui';
 
 import { CheckCircleIcon, ClipboardIcon } from '../icons';
 import { useCutoffGradientColors } from '../shared/cutoff-gradient';
@@ -65,20 +65,18 @@ const CodeActions = ({ codeText, disableCopy, isCollapsed, isCollapsible, onTogg
   return (
     <XStack
       position="absolute"
-      top="$3"
-      insetInlineEnd="$3"
+      top="3"
+      insetInlineEnd="3"
       {...knobProps.gap}>
       {showCopy && (
         <TooltipSimple label={hasCopied ? 'Copied' : 'Copy to clipboard'}>
           <Button
             aria-label="Copy code to clipboard"
-            size="$2"
+            size="2"
+            display="max-xs:none"
             icon={hasCopied ? <CheckCircleIcon size={iconPx} /> : <ClipboardIcon size={iconPx} />}
             onPress={() => {
               void onCopy();
-            }}
-            $max-xs={{
-              display: 'none',
             }}
           />
         </TooltipSimple>
@@ -86,7 +84,7 @@ const CodeActions = ({ codeText, disableCopy, isCollapsed, isCollapsible, onTogg
       {isCollapsible && (
         <Button
           aria-label="Show or hide code"
-          size="$2"
+          size="2"
           onPress={onToggleCollapsed}>
           {isCollapsed ? 'Show code' : 'Hide code'}
         </Button>
@@ -126,7 +124,6 @@ const CodeBody = ({ codeText, highlightLines, id, showLineNumbers, size, tokens,
           // knob — components-CodeBlock parity. Explicit props eject.
           {...knobProps.panelPadding}
           // SAFETY: sizeToken is a `$n` size stop, a valid Code size variant
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
           size={size ?? (knobProps.sizeToken as CodeProps['size'])}
           {...codeProps}>
           <HighlightedCode
@@ -188,7 +185,7 @@ export const MDXCodeBlock = (props: MDXCodeBlockProps) => {
   return (
     <YStack
       position="relative"
-      marginBottom="$4">
+      marginBottom="4">
       <ErrorBoundary>
         <YStack
           position="relative"

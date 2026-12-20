@@ -46,22 +46,22 @@ export const MDXAside = ({ children, ...props }: MDXAsideProps & Omit<GetProps<t
       {...knobProps.gap}
       {...knobProps.containerRadius}
       {...knobProps.panelPadding}
-      marginHorizontal="$-2"
-      marginTop="$2"
+      marginHorizontal="-2"
+      marginTop="2"
       position="relative"
       {...(cutoff && {
-        marginVertical: '$4',
+        marginVertical: '4',
         paddingHorizontal: knobProps.panelPadding.padding,
         borderWidth: knobProps.borderRadius.borderWidth,
-        paddingBottom: '$10',
-        backgroundColor: '$color1',
-        borderColor: '$borderColor',
+        paddingBottom: '10',
+        backgroundColor: 'color1',
+        borderColor: 'borderColor',
         maxHeight: cutoffMaxHeight,
         overflow: 'hidden',
       })}
       {...props}>
       {areChildrenString ? (
-        <Paragraph color="$color10">{flattened ? textChildren.join('') : children}</Paragraph>
+        <Paragraph color="color10">{flattened ? textChildren.join('') : children}</Paragraph>
       ) : (
         <YStack
           onLayout={(event) => {
@@ -72,7 +72,7 @@ export const MDXAside = ({ children, ...props }: MDXAsideProps & Omit<GetProps<t
           {wrapBareTextChildren(children, (label, key) => (
             <Paragraph
               key={key}
-              color="$color10">
+              color="color10">
               {label}
             </Paragraph>
           ))}
@@ -102,8 +102,8 @@ export const MDXNote = ({ children, ...props }: MDXNoteProps & Omit<AlertProps, 
     render="aside"
     intent="info"
     icon={null}
-    marginTop="$5"
-    marginBottom="$5"
+    marginTop="5"
+    marginBottom="5"
     {...props}>
     {children}
   </Alert>

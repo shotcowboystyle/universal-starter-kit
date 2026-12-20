@@ -21,12 +21,12 @@ export const getInitials = (name: string): string => {
  * always lands on the same ramp pair so two "AB" avatars match.
  */
 export const FALLBACK_TONES = [
-  { bg: '$blue4', fg: '$blue12' },
-  { bg: '$green4', fg: '$green12' },
-  { bg: '$orange4', fg: '$orange12' },
-  { bg: '$purple4', fg: '$purple12' },
-  { bg: '$yellow4', fg: '$yellow12' },
-  { bg: '$red4', fg: '$red12' },
+  { bg: 'blue4', fg: 'blue12' },
+  { bg: 'green4', fg: 'green12' },
+  { bg: 'orange4', fg: 'orange12' },
+  { bg: 'purple4', fg: 'purple12' },
+  { bg: 'yellow4', fg: 'yellow12' },
+  { bg: 'red4', fg: 'red12' },
 ] as const;
 
 export type FallbackTone = (typeof FALLBACK_TONES)[number];

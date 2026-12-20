@@ -567,7 +567,7 @@ describe(PhoneInput, () => {
         renderWithProviders(
           <PhoneInput
             label="Phone"
-            size="$5"
+            size="5"
           />,
         ),
       ).not.toThrow();
@@ -576,7 +576,7 @@ describe(PhoneInput, () => {
           <PhoneInput
             label="Phone"
             compact
-            size="$5"
+            size="5"
           />,
         ),
       ).not.toThrow();
@@ -587,7 +587,7 @@ describe(PhoneInput, () => {
         <PhoneInput
           label="Phone"
           skeleton
-          size="$4"
+          size="4"
         />,
       );
       expect(result.container.querySelector('input')).toBeNull();

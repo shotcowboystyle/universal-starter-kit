@@ -50,12 +50,12 @@ export const InvalidSource: Story = {
 export const NativeFallbackNote: Story = {
   render: () => (
     <YStack
-      gap="$3"
+      gap="3"
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$2"
-        color="$color10">
+        fontSize="2"
+        color="color10">
         Native has no DOM mermaid engine, so MermaidBlock.native.tsx renders the source as a mermaid CodeBlock. This web
         story is the live SVG path.
       </Text>

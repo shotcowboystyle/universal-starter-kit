@@ -31,7 +31,7 @@ const FormExample = () => {
 
   return (
     <Form form={form}>
-      <YStack gap="$4">
+      <YStack gap="4">
         <Input
           label="First name"
           name="firstName"
@@ -101,7 +101,7 @@ const meta: Meta<typeof Input> = {
     chromeless: { control: 'boolean' },
     labelHidden: { control: 'boolean' },
     copy: { control: 'boolean' },
-    size: { control: 'select', options: ['$3', '$4', '$5'] },
+    size: { control: 'select', options: ['3', '4', '5'] },
     value: { control: 'text' },
     defaultValue: { control: 'text' },
   },
@@ -155,7 +155,7 @@ export const WithError: Story = {
 export const Density: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Input
         label="Comfortable"
@@ -173,14 +173,14 @@ export const Density: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Input
         label="Default size"
         placeholder="sizeToken from knobs ($4 / 44px)"
       />
       <Input
-        size="$5"
+        size="5"
         label="Size eject large"
         placeholder="Explicit size, comfortable density"
       />

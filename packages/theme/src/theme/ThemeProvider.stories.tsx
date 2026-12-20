@@ -37,8 +37,8 @@ const Probe = () => {
   return (
     <YStack
       testID="theme-provider-probe"
-      gap="$2"
-      padding="$4"
+      gap="2"
+      padding="4"
       data-theme-class={themeClass}
       data-font-styles={fontStyles}>
       <SizableText>html class: {themeClass}</SizableText>

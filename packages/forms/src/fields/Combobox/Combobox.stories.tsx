@@ -15,7 +15,7 @@ import type { ComboboxOption } from './index';
 
 const SEARCH_PLACEHOLDER = 'Type to search...';
 const SELECT_AUTHOR_PLACEHOLDER = 'Select an author...';
-const SELECTED_TEXT_COLOR = '$colorHover';
+const SELECTED_TEXT_COLOR = 'colorHover';
 
 type TriggerSelection = Parameters<NonNullable<ComponentProps<typeof Combobox>['trigger']>>[0];
 
@@ -26,17 +26,15 @@ const triggerLabel = (selected: TriggerSelection): string => {
 
 const renderAuthorTrigger = (selected: TriggerSelection) => (
   <XStack
-    gap="$2"
+    gap="2"
     alignItems="center"
-    paddingHorizontal="$3"
-    paddingVertical="$2"
-    backgroundColor="$backgroundHover"
-    borderRadius="$3"
-    hoverStyle={{ backgroundColor: '$backgroundPress' }}
-    pressStyle={{ backgroundColor: '$backgroundFocus' }}
+    paddingHorizontal="3"
+    paddingVertical="2"
+    backgroundColor="background-hover hover:background-press press:background-focus"
+    borderRadius="3"
     cursor="pointer">
-    <Text fontSize="$5">📚</Text>
-    <Text color="$colorHover">{triggerLabel(selected)}</Text>
+    <Text fontSize="5">📚</Text>
+    <Text color="color-hover">{triggerLabel(selected)}</Text>
   </XStack>
 );
 
@@ -54,7 +52,7 @@ const FormExample = () => {
   return (
     <Form form={form}>
       <YStack
-        gap="$4"
+        gap="4"
         maxWidth={300}>
         <Combobox
           label="Author"
@@ -83,7 +81,7 @@ const InteractiveExample = () => {
   const [value, setValue] = useState<string | undefined>();
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Combobox
         label="Pick an author"
@@ -103,15 +101,15 @@ const CustomTriggerExample = () => {
   const [value, setValue] = useState<string | undefined>();
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={300}>
       <Text
         fontWeight="bold"
-        color="$colorHover">
+        color="color-hover">
         Author picker with custom trigger:
       </Text>
       <XStack
-        gap="$2"
+        gap="2"
         alignItems="center">
         <Combobox
           options={authorOptions}
@@ -133,7 +131,7 @@ const BasicExample = (args: ComponentProps<typeof Combobox>) => {
   const [value, setValue] = useState<string | undefined>();
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={300}>
       <Combobox
         {...args}
@@ -152,7 +150,7 @@ const WithLabelExample = () => {
   const [value, setValue] = useState<string | undefined>();
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={300}>
       <Combobox
         label="Author"
@@ -179,7 +177,7 @@ const ManyOptionsExample = () => {
   const [value, setValue] = useState<string | undefined>();
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={300}>
       <Combobox
         label="Pick an item"
@@ -234,7 +232,7 @@ const meta: Meta<typeof Combobox> = {
     },
     size: {
       control: 'select',
-      options: ['$2', '$3', '$4'],
+      options: ['2', '3', '4'],
       description: 'Size of the combobox',
     },
     searchPlaceholder: {
@@ -356,23 +354,23 @@ export const WithError: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Combobox
         label="Small"
-        size="$2"
+        size="2"
         options={authorOptions}
         placeholder="Select..."
       />
       <Combobox
         label="Medium (default)"
-        size="$3"
+        size="3"
         options={authorOptions}
         placeholder="Select..."
       />
       <Combobox
         label="Large"
-        size="$4"
+        size="4"
         options={authorOptions}
         placeholder="Select..."
       />

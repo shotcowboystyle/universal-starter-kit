@@ -27,16 +27,16 @@ export const METER_RADIUS_CLASS = 'DEFAULT' as const;
  * and it pinned the readout dim at `textAccent: high`.
  */
 export const METER_ZONE_PAINT = {
-  ok: { fill: '$color11' },
-  warn: { fill: '$orange9', value: '$orange11' },
-  critical: { fill: '$red9', value: '$red11' },
+  ok: { fill: 'color11' },
+  warn: { fill: 'orange9', value: 'orange11' },
+  critical: { fill: 'red9', value: 'red11' },
 } as const;
 
-export const METER_TRACK = '$color4';
-export const METER_TICK = '$color8';
+export const METER_TRACK = 'color4';
+export const METER_TICK = 'color8';
 export const UNKNOWN_VALUE = '\u2014';
 
-const SIZE_TOKEN = { small: '$3', medium: '$4', large: '$5' } as const;
+const SIZE_TOKEN = { small: '3', medium: '4', large: '5' } as const;
 
 export const resolveMeterRailRadius = (stop: BorderRadius): number => resolveRadiusClass(METER_RADIUS_CLASS, stop);
 

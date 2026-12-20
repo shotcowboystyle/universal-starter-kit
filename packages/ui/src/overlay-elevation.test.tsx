@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { Preset } from '@repo/theme';
 import { cleanup } from '@testing-library/react';
@@ -33,9 +34,9 @@ const dialogStopPaint = '0 12px 24px rgba(0,0,0,0.12)';
 const dialogStopPaintDark = '0 12px 24px rgba(255,255,255,0.12)';
 /** Reference popper shadow: the overlay ladder's `$3` stop. */
 const popperStopPaint = '0 4px 8px rgba(0,0,0,0.10), 0 12px 32px rgba(0,0,0,0.08)';
-/** `webShadowLight.$2` — the overlay ladder's default `small` stop. */
+/** `webShadowLight['2']` — the overlay ladder's default `small` stop. */
 const overlaySmallPaint = '0 3px 6px rgba(0,0,0,0.15), 0 2px 4px rgba(0,0,0,0.10)';
-/** `webShadowLight.$4` — the control stop at elevation large. */
+/** `webShadowLight['4']` — the control stop at elevation large. */
 const controlLargePaint = '0 10px 20px rgba(0,0,0,0.15), 0 3px 6px rgba(0,0,0,0.10)';
 
 const frame = (id: string): HTMLElement => {
@@ -49,16 +50,8 @@ const frame = (id: string): HTMLElement => {
 /** The value a browser paints: the inline style wins over every base atom. */
 const paintedShadow = (id: string): string => frame(id).style.boxShadow;
 
-const shadowAtoms = (id: string): string[] =>
-  frame(id)
-    .className.split(/\s+/u)
-    .filter((c) => c.startsWith('_bxsh-'))
-    .toSorted();
-
-const bgAtoms = (id: string): string[] =>
-  frame(id)
-    .className.split(/\s+/u)
-    .filter((c) => c.startsWith('_bg-'));
+/** The box-shadow the frame's own atomic rules declare, if any. */
+const shadowAtom = (id: string): string | undefined => paintedDecl(frame(id), 'box-shadow');
 
 const renderDialogsBesideAButton = (elevation?: 'small' | 'medium' | 'large') => {
   renderWithProviders(
@@ -106,10 +99,11 @@ describe('overlay elevation is a different distance off the surface', () => {
     renderDialogsBesideAButton('large');
     // The atom half alone does not discriminate (a class can name one shadow
     // while the inline style paints another), so pair it with the painted value.
-    expect(shadowAtoms('dialog')).toHaveLength(1);
-    expect(shadowAtoms('dialog')[0]).toMatch(/^_bxsh-0px12px24px/u);
+    // v3 lands the shadow inline only; any atom left behind must name the same paint.
+    const atom = shadowAtom('dialog');
+    expect(atom === undefined || atom.includes('12px 24px')).toBe(true);
     expect(paintedShadow('dialog')).toContain('12px 24px');
-    expect(shadowAtoms('dialog')).not.toStrictEqual(shadowAtoms('control'));
+    expect(paintedShadow('dialog')).not.toBe(paintedShadow('control'));
   });
 
   it('AlertDialogContent wears the same ladder stop as DialogContent — one dialog row, one distance', () => {
@@ -140,6 +134,6 @@ describe('overlay elevation is a different distance off the surface', () => {
     expect(paintedShadow('dialog')).not.toMatch(/rgba\(0,\s*0,\s*0/u);
     // resolveKnobs owns the dark ground: `overlayFill` steps the filled rest
     // fill up the ramp under dark + elevation.
-    expect(bgAtoms('dialog')).toStrictEqual(['_bg-color4']);
+    expect(paintedDecl(frame('dialog'), 'background-color')).toBe('var(--color4)');
   });
 });

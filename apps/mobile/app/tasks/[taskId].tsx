@@ -100,8 +100,8 @@ const TaskDetailScreen = () => {
         flex={1}
         alignItems="center"
         justifyContent="center"
-        backgroundColor="$background">
-        <Text color="$color">Task not found</Text>
+        backgroundColor="background">
+        <Text color="color">Task not found</Text>
       </View>
     );
   }
@@ -122,7 +122,7 @@ const TaskDetailScreen = () => {
           }}>
           <Text
             fontWeight="600"
-            color="$destructive">
+            color="destructive">
             {translateOr(t, 'kanban.task.delete', 'Delete Task')}
           </Text>
         </Pressable>

@@ -34,7 +34,7 @@ export const CardTable = ({
   ...props
 }: Partial<DataTableRootProps<Person>> & { maxWidth?: number }) => (
   <YStack
-    padding="$4"
+    padding="4"
     width="100%"
     maxWidth={maxWidth}>
     <DataTable

@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Form } from '../../Form';
+import { paintedDecl } from '../../shared/painted-css.test-helper';
 import { TableCellContext } from '../../shared/table-cell-context';
 
 import { ImageField } from './index';
@@ -14,8 +15,11 @@ const tableCellValue = { inTableCell: true, isHeader: false, editable: true };
 
 const mediaTile = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-media-tile]');
 
-const radiusClasses = (el: HTMLElement | null) =>
-  (el?.className ?? '').split(' ').filter((c) => c.startsWith('_btlr-'));
+/** Painted top-left radius (v3 hashes atomic class names). */
+const radiusClasses = (el: HTMLElement | null): string[] => {
+  const radius = el === null ? undefined : paintedDecl(el, ['border-radius', 'border-top-left-radius']);
+  return radius === undefined ? [] : [radius];
+};
 
 describe(ImageField, () => {
   afterEach(cleanup);
@@ -272,7 +276,7 @@ describe(ImageField, () => {
           />
         </Preset>,
       );
-      expect(radiusClasses(mediaTile(none.container))).toStrictEqual(['_btlr-t-radius-0']);
+      expect(radiusClasses(mediaTile(none.container))).toStrictEqual(['var(--c-radius-0)']);
       cleanup();
 
       const full = renderWithProviders(
@@ -283,7 +287,7 @@ describe(ImageField, () => {
           />
         </Preset>,
       );
-      expect(radiusClasses(mediaTile(full.container))).toStrictEqual(['_btlr-t-radius-12']);
+      expect(radiusClasses(mediaTile(full.container))).toStrictEqual(['var(--c-radius-12)']);
     });
 
     it('does not grow a table cell with a Remove sibling', () => {

@@ -42,7 +42,7 @@ const meta: Meta<typeof Slider> = {
     },
     size: {
       control: 'select',
-      options: ['$2', '$3', '$4'],
+      options: ['2', '3', '4'],
       description: 'Size of the slider',
     },
     min: {
@@ -83,7 +83,7 @@ const FormExample = () => {
     <Form
       form={form}
       maxWidth={400}>
-      <YStack gap="$4">
+      <YStack gap="4">
         <Slider
           label="Brightness"
           name="brightness"
@@ -183,25 +183,25 @@ export const WithError: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Slider
         label="Small"
-        size="$2"
+        size="2"
         value={[30]}
         min={0}
         max={100}
       />
       <Slider
         label="Medium (default)"
-        size="$3"
+        size="3"
         value={[50]}
         min={0}
         max={100}
       />
       <Slider
         label="Large"
-        size="$4"
+        size="4"
         value={[70]}
         min={0}
         max={100}
@@ -214,7 +214,7 @@ const InteractiveExample = () => {
   const [value, setValue] = useState([50]);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Slider
         label="Adjust Value"
@@ -243,15 +243,15 @@ const ComparisonExample = () => {
   const [tamaguiVal, setTamaguiVal] = useState([50]);
   return (
     <XStack
-      gap="$6"
+      gap="6"
       alignItems="flex-start"
-      padding="$4">
+      padding="4">
       <YStack
-        gap="$3"
+        gap="3"
         width={300}>
         <Paragraph
-          size="$2"
-          color="$placeholderColor">
+          size="2"
+          color="placeholder-color">
           Custom Slider
         </Paragraph>
         <Slider
@@ -266,11 +266,11 @@ const ComparisonExample = () => {
       </YStack>
 
       <YStack
-        gap="$3"
+        gap="3"
         width={300}>
         <Paragraph
-          size="$2"
-          color="$placeholderColor">
+          size="2"
+          color="placeholder-color">
           Tamagui Slider
         </Paragraph>
         <TamaguiSlider

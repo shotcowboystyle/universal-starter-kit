@@ -3,11 +3,11 @@ import { Paragraph, XStack, YStack } from 'tamagui';
 
 const ComparisonColumn = ({ title, width, children }: { title: string; width: number; children: ReactNode }) => (
   <YStack
-    gap="$3"
+    gap="3"
     width={width}>
     <Paragraph
-      size="$2"
-      color="$placeholderColor">
+      size="2"
+      color="placeholder-color">
       {title}
     </Paragraph>
     {children}
@@ -29,9 +29,9 @@ export const ComparisonLayout = ({
   columnWidth?: number;
 }) => (
   <XStack
-    gap="$6"
+    gap="6"
     alignItems="flex-start"
-    padding="$4">
+    padding="4">
     <ComparisonColumn
       title={customTitle}
       width={columnWidth}>

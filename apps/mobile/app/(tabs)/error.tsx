@@ -13,17 +13,17 @@ const ErrorBoundary = ({ error, retry }: ErrorBoundaryProps) => {
       alignItems="center"
       justifyContent="center"
       gap={16}
-      backgroundColor="$background"
+      backgroundColor="background"
       padding={24}>
       <Text
         fontSize={20}
         fontWeight="700"
-        color="$color">
+        color="color">
         {t('error.title')}
       </Text>
       <Text
         textAlign="center"
-        color="$mutedForeground">
+        color="mutedForeground">
         {error.message || t('error.workspaceError')}
       </Text>
       <Pressable
@@ -38,7 +38,7 @@ const ErrorBoundary = ({ error, retry }: ErrorBoundaryProps) => {
         }}>
         <Text
           fontWeight="600"
-          color="$primaryForeground">
+          color="primaryForeground">
           {t('error.tryAgain')}
         </Text>
       </Pressable>

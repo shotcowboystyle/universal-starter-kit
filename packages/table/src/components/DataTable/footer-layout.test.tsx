@@ -3,6 +3,7 @@ import { Preset } from '@repo/theme';
 import { fireEvent, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { atomicClassName } from '../../shared/atomic-classes';
 import type { DataTableColumn } from '../../types';
 
 import type { DataTableRootProps } from './DataTableRoot';
@@ -70,7 +71,7 @@ const cells = (row: Element): HTMLElement[] =>
 const width = (cell: HTMLElement): number =>
   // oxlint-disable-next-line unicorn/prefer-number-coercion -- style.width is "320px"; Number() would yield NaN where parseFloat reads the leading number
   Number.parseFloat(
-    cell.style.width || (/(?:^| )_w-(?<px>[\d.]+)px(?: |$)/u.exec(cell.className)?.groups?.px ?? 'NaN'),
+    cell.style.width || (/(?:^| )_w-(?<px>[\d.]+)px(?: |$)/u.exec(atomicClassName(cell))?.groups?.px ?? 'NaN'),
   );
 
 const rows = (container: HTMLElement) => {
@@ -85,7 +86,7 @@ const rows = (container: HTMLElement) => {
 
 const expectPinned = (cell: HTMLElement, side: 'start' | 'end', offset: number) => {
   expect(cell.style.position).toBe('sticky');
-  expect(cell.style[side === 'start' ? 'insetInlineStart' : 'insetInlineEnd']).toBe(`${offset}px`);
+  expect(cell.style[side === 'start' ? 'insetInlineStart' : 'insetInlineEnd']).toBe(offset === 0 ? '0' : `${offset}px`);
   expect(cell.style.zIndex).toBe('2');
   expect(cell.style.backgroundColor).toBe('var(--color2)');
 };

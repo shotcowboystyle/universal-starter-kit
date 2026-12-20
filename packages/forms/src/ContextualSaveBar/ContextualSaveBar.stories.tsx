@@ -14,10 +14,10 @@ import { ContextualSaveBar } from './index';
 
 const fields = (
   <YStack
-    gap="$4"
+    gap="4"
     width="100%"
     maxWidth={640}
-    padding="$4"
+    padding="4"
     minHeight={360}>
     <Input
       name="name"
@@ -115,10 +115,10 @@ const SubmissionPathsFixture = () => {
   const [calls, setCalls] = useState(0);
   return (
     <YStack
-      gap="$3"
+      gap="3"
       width={360}
       maxWidth="100%"
-      padding="$4">
+      padding="4">
       <SizableText data-testid="submit-calls">onSubmit calls: {calls}</SizableText>
       <Form
         saveBar={{ forceVisible: true, onSaved: action('onSaved') }}

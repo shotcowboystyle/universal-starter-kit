@@ -39,7 +39,7 @@ const DialogHarness = ({ startOpen = true }: { startOpen?: boolean }) => {
   return (
     <YStack
       minHeight={400}
-      padding="$4"
+      padding="4"
       alignItems="flex-start">
       <KnobDialog
         open={open}

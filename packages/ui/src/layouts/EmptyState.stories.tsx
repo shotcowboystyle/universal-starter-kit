@@ -12,7 +12,7 @@ const PageCanvas = ({ children }: { children: ReactNode }) => (
   <YStack
     minHeight={520}
     width="100%"
-    backgroundColor="$background">
+    backgroundColor="background">
     {children}
   </YStack>
 );
@@ -105,7 +105,7 @@ export const LongCopyNarrow: Story = {
     <YStack
       width={300}
       borderWidth={1}
-      borderColor="$color6"
+      borderColor="color6"
       borderStyle="dashed">
       <EmptyState
         {...args}
@@ -130,7 +130,7 @@ export const Compact: Story = {
     <YStack
       width={360}
       borderWidth={1}
-      borderColor="$color6"
+      borderColor="color6"
       borderStyle="dashed">
       <EmptyState
         compact

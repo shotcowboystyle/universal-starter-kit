@@ -55,7 +55,7 @@ const renderTable = (extraProps: Partial<DataTableRootProps<Person>> = {}) => {
   );
   const header = () => result.container.querySelector('#firstName-header')!;
   const rowOrder = () =>
-    [...result.container.querySelectorAll('.is_TableBody .is_TableRow')]
+    [...result.container.querySelectorAll('tbody tr')]
       .map((row) => ['Alice', 'Bob', 'Charlie'].find((name) => row.textContent?.includes(name)) ?? null)
       .filter((name): name is string => name !== null);
   return { ...result, states, header, rowOrder };

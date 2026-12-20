@@ -2,7 +2,7 @@ import { useTouchSurface, ensureKeyboardModalityTracking } from '@repo/theme';
 import type { DeepKeys, DeepValue } from '@tanstack/form-core';
 import { useCallback } from 'react';
 import type { DragEvent, ReactNode } from 'react';
-import { useProps, isWeb } from 'tamagui';
+import { isWeb } from 'tamagui';
 import type { SizeTokens } from 'tamagui';
 
 import { Field, FieldLayout } from '../../FieldLayout';
@@ -91,7 +91,7 @@ const buildUploadLook = (
     look: {
       knobProps,
       // Intentional: extract raw radius token to pass to clampRadiusForLargeComponent utility function.
-      // The utility needs the token string (e.g. "$4") to clamp it, not a fragment.
+      // The utility needs the token string (e.g. "4") to clamp it, not a fragment.
       cappedRadius: clampRadiusForLargeComponent(knobProps.borderRadius.borderRadius),
       // Intentional: extract the nested-chrome step (32 at medium) for the row
       // thumb/glyph boxes — in-zone previews are nested chrome, not press
@@ -153,7 +153,7 @@ export const FileUpload = <
     actions,
     id: idProp,
     ...fieldProps
-  } = useProps(props);
+  } = props;
 
   const { resolvedForm, knobProps, disabledState, id } = useFormField({
     form,

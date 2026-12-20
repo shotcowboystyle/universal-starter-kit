@@ -41,7 +41,7 @@ const meta: Meta<typeof FieldLayout> = {
     error: { control: 'text' },
     required: { control: 'boolean' },
     compactSpacing: { control: 'boolean' },
-    size: { control: 'select', options: ['$2', '$3', '$4', '$6'] },
+    size: { control: 'select', options: ['2', '3', '4', '6'] },
     id: { control: 'text' },
   },
   args: {
@@ -72,7 +72,7 @@ const MessageOrderExample = () => {
   const [showErrors, setShowErrors] = useState(false);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       width="100%"
       maxWidth={480}>
       <Input
@@ -112,7 +112,7 @@ export const MessageOrder: Story = {
 export const ErrorStates: Story = {
   render: () => (
     <YStack
-      gap="$6"
+      gap="6"
       maxWidth={360}>
       <FieldLayout
         id="fl-err-string"
@@ -143,7 +143,7 @@ export const ErrorStates: Story = {
 export const AnatomyEdgeCases: Story = {
   render: () => (
     <YStack
-      gap="$6"
+      gap="6"
       maxWidth={360}>
       <FieldLayout
         id="fl-required"
@@ -167,10 +167,10 @@ export const AnatomyEdgeCases: Story = {
         id="fl-node-label"
         label={
           <XStack
-            gap="$2"
+            gap="2"
             alignItems="center">
             <Paragraph fontWeight="700">ReactNode</Paragraph>
-            <Paragraph size="$1">(custom node label)</Paragraph>
+            <Paragraph size="1">(custom node label)</Paragraph>
           </XStack>
         }>
         <Control id="fl-node-label" />
@@ -195,7 +195,7 @@ const FieldWrapperExample = () => {
   return (
     <Form form={form}>
       <YStack
-        gap="$4"
+        gap="4"
         maxWidth={360}>
         <Field
           form={form}
@@ -217,7 +217,7 @@ const FieldWrapperExample = () => {
             </FieldLayout>
           )}
         </Field>
-        <XStack gap="$2">
+        <XStack gap="2">
           <Button action="submit">Submit</Button>
           <Button
             onPress={() => {
@@ -245,7 +245,7 @@ const FieldRequiredValidatorExample = () => {
   return (
     <Form form={form}>
       <YStack
-        gap="$4"
+        gap="4"
         maxWidth={360}>
         <Field<object, 'nickname', string>
           form={form}

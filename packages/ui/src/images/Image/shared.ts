@@ -48,7 +48,10 @@ const isSvgSource = (uri: string): boolean => SVG_EXTENSION.test(uri) || uri.sta
 export const isSvgUri = (uri: string | undefined, svgFlag = false): boolean =>
   svgFlag || (uri !== undefined && isSvgSource(uri));
 
-type ImageSourceValue = ImageURISource | ImageURISource[];
+type ImageSourceValue = ImageURISource | readonly ImageURISource[];
+
+/** `Array.isArray` does not narrow readonly arrays out of a union. */
+export const isSourceList = (value: ImageSourceValue): value is readonly ImageURISource[] => Array.isArray(value);
 
 /** Anything the `source` / `src` props accept, including ESM-wrapped assets (`{ default }`). */
 export type ImageSourceInput = ImageSourceValue | string | number | { default: ImageSourceValue } | null | undefined;
@@ -59,6 +62,7 @@ const resolveModuleSource = (source: Exclude<ImageSourceInput, string | number>)
     return undefined;
   }
   if (Array.isArray(source)) {
+    // oxlint-disable-next-line typescript/no-unsafe-return -- Array.isArray widens to any[]; the value is the ImageSourceValue array member
     return source;
   }
   if ('default' in source) {
@@ -86,7 +90,7 @@ export const useResolvedImageSource = (sourceProp: ImageSourceInput, src: ImageS
     if (isString(source)) {
       return source;
     }
-    return imageUriSource == null || Array.isArray(imageUriSource) ? undefined : imageUriSource.uri;
+    return imageUriSource == null || isSourceList(imageUriSource) ? undefined : imageUriSource.uri;
   }, [source, imageUriSource]);
 
   return { source, imageUriSource, resolvedSrc };

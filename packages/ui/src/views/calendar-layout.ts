@@ -10,8 +10,8 @@ import { ACCENT_BACKGROUND, MONTH_CHIP_MIN_PX } from './calendar-style';
 
 /** Geometry per size-knob step: `$3` compact, `$5` roomy, anything else default. */
 const SIZE_STEPS = {
-  $3: { hourHeight: 48, monthCellMinHeight: 64 },
-  $5: { hourHeight: 80, monthCellMinHeight: 96 },
+  '3': { hourHeight: 48, monthCellMinHeight: 64 },
+  '5': { hourHeight: 80, monthCellMinHeight: 96 },
   default: { hourHeight: 64, monthCellMinHeight: 76 },
 } as const;
 
@@ -24,8 +24,7 @@ const SPACE_STEPS = {
 
 /** Size- and space-knob geometry: time-grid hour height, month row floors, cell inset and chip gap. */
 const calendarGeometry = ({ sizeToken, space }: KnobProps, nestedPx: number) => {
-  const { hourHeight, monthCellMinHeight } =
-    SIZE_STEPS[sizeToken === '$3' || sizeToken === '$5' ? sizeToken : 'default'];
+  const { hourHeight, monthCellMinHeight } = SIZE_STEPS[sizeToken === '3' || sizeToken === '5' ? sizeToken : 'default'];
   // Grid-cell inset and chip gap follow the space knob (SP-PAD:
   // the 2px hardcoded inset read as chips bleeding into hairlines).
   const { cellPad, chipGap } = SPACE_STEPS[space === 'small' || space === 'large' ? space : 'default'];

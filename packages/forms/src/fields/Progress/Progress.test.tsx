@@ -1,6 +1,6 @@
 import { renderWithProviders } from '@repo/test-utils';
 import { Preset, createThemesBuilder, defaultAccentTheme, defaultBaseTheme, defaultBuilderOptions } from '@repo/theme';
-import { configWithoutAnimations } from '@tamagui/config';
+import { defaultConfig as configWithoutAnimations } from '@tamagui/config/v5';
 import { animationsCSS } from '@tamagui/config/v5-css';
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
@@ -8,6 +8,7 @@ import { TamaguiProvider, createTamagui } from 'tamagui';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Form } from '../../Form';
+import { paintedDecl } from '../../shared/painted-css.test-helper';
 import { TableCellContext } from '../../shared/table-cell-context';
 
 import { Progress } from './index';
@@ -37,7 +38,9 @@ const renderWithHouseThemes = (ui: ReactElement) =>
   );
 
 const getIndicator = (container: Element): Element | null =>
-  container.querySelector("[role='progressbar'] .is_ProgressIndicator");
+  // v3 emits no is_<Name> component classes; the indicator is the bar's first div
+  // (intent wraps it in theme spans).
+  container.querySelector("[role='progressbar'] div");
 
 /**
  * First three numeric groups (h, s, l) of an hsla() string — the digit
@@ -52,8 +55,6 @@ const must = <T,>(value: T | null | undefined): T => {
   }
   return value;
 };
-
-const hslDigits = (hsla: string): string => (hsla.match(/\d+/gu) ?? []).slice(0, 3).join('');
 
 describe(Progress, () => {
   describe('without form context', () => {
@@ -154,9 +155,9 @@ describe(Progress, () => {
       }
       // Fill stays on the ProgressIndicator component theme's gray form ramp
       // (the pre-intent default) — not an intent token.
-      expect(indicator.className).toContain('_bg-background');
-      expect(indicator.className).not.toContain('_bg-color9');
-      expect(indicator.className).not.toContain('_bg-accentBackg');
+      expect(paintedDecl(indicator, 'background-color')).toBe('var(--background)');
+      expect(paintedDecl(indicator, 'background-color')).not.toBe('var(--color9)');
+      expect(paintedDecl(indicator, 'background-color')).not.toBe('var(--accentBackground)');
     });
 
     it("accent fills from the base theme's $accentBackground without a sub-theme scope", () => {
@@ -173,8 +174,8 @@ describe(Progress, () => {
       // Accent rides the base theme (the "accent" sub-theme is the SOLID
       // ramp — wrong for a fill), so no t_accent scope is emitted.
       expect(bar.querySelector('.t_accent')).toBeNull();
-      expect(indicator.className).toContain('_bg-accentBackg');
-      expect(indicator.className).not.toContain('_bg-color9');
+      expect(paintedDecl(indicator, 'background-color')).toBe('var(--accentBackground)');
+      expect(paintedDecl(indicator, 'background-color')).not.toBe('var(--color9)');
     });
 
     it.each(['error', 'warning', 'success'] as ProgressIntent[])(
@@ -198,11 +199,11 @@ describe(Progress, () => {
         // pale wash, not the solid) cannot re-resolve it.
         const hueSolid = houseThemes[`light_${intent}`].color9;
         expect(hueSolid).toBeTruthy();
-        expect(indicator.className).toContain(`_bg-hsla${hslDigits(hueSolid)}`);
+        expect(paintedDecl(indicator, 'background-color')).toBe(hueSolid);
         expect(hueSolid).not.toBe(houseThemes[`light_${intent}_ProgressIndicator`]?.color9);
         // Tint-independence: the hue solid is identical in both schemes.
         expect(houseThemes[`dark_${intent}`].color9).toBe(hueSolid);
-        expect(indicator.className).not.toContain('_bg-accentBackg');
+        expect(paintedDecl(indicator, 'background-color')).not.toBe('var(--accentBackground)');
       },
     );
 
@@ -222,7 +223,7 @@ describe(Progress, () => {
       for (const scope of ['.t_accent', '.t_error', '.t_warning', '.t_success']) {
         expect(bar.querySelector(scope)).toBeNull();
       }
-      expect(indicator.className).not.toContain('_bg-color9');
+      expect(paintedDecl(indicator, 'background-color')).not.toBe('var(--color9)');
     });
   });
 
@@ -416,11 +417,8 @@ describe(Progress, () => {
       if (bar === null) {
         throw new Error('progressbar not rendered');
       }
-      // jsdom cannot cascade Tamagui class CSS — read the atomic radius class
-      // (Button / FieldDisplay precedent): t-radius-0 is the none token.
-      const radiusAtoms = bar.className.split(' ').filter((c) => c.startsWith('_btlr-'));
-      expect(radiusAtoms).toContain('_btlr-t-radius-0');
-      expect(radiusAtoms).not.toContain('_btlr-100000px');
+      // Read the painted radius declaration: c-radius-0 is the none token.
+      expect(paintedDecl(bar, ['border-radius', 'border-top-left-radius'])).toBe('var(--c-radius-0)');
     });
 
     it('skeleton track height matches the live 0.25× size formula, not a 6px leftover', () => {
@@ -461,7 +459,8 @@ describe(Progress, () => {
       );
       const indicator = getIndicator(container) as HTMLElement;
       expect(indicator).toBeTruthy();
-      expect([...indicator.classList]).toContain('_transition-none');
+      // v3's Indicator paints its slide transition inline; a stopped one paints none.
+      expect(indicator.style.transition).toBe('');
     });
   });
 });

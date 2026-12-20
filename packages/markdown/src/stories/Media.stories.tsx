@@ -34,7 +34,7 @@ export const ImageStory: Story = {
   render: (args: any) => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MarkdownImage
         src={args.src}
         alt={args.alt}
@@ -47,7 +47,7 @@ export const ImageEdge: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Paragraph>Broken src:</Paragraph>
       <MarkdownImage
         src="https://invalid.invalid/broken.png"
@@ -82,7 +82,7 @@ export const VideoStory: Story = {
   render: (args: any) => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Video
         src={args.src}
         muted={args.muted}
@@ -99,7 +99,7 @@ export const VideoEdge: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Paragraph>Invalid source, no caption:</Paragraph>
       <Video src="https://invalid.invalid/broken.mp4" />
       <Paragraph>Empty source with caption:</Paragraph>
@@ -113,7 +113,7 @@ export const TabsStory: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MDXTabs
         items={['npm', 'pnpm', 'yarn']}
         defaultValue="pnpm">
@@ -135,7 +135,7 @@ export const TabsEdge: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Paragraph>Single tab:</Paragraph>
       <MDXTabs items={['only']}>
         {[

@@ -33,8 +33,8 @@ const MainExample = () => {
   const [selected, setSelected] = useState<string | null>(BRAND[3]);
   return (
     <YStack
-      gap="$3"
-      padding="$4"
+      gap="3"
+      padding="4"
       width={280}>
       <PresetSwatches
         presetColors={BRAND}
@@ -45,8 +45,8 @@ const MainExample = () => {
         }}
       />
       <Text
-        fontSize="$2"
-        color="$color10">
+        fontSize="2"
+        color="color10">
         {selected ?? 'none'}
       </Text>
     </YStack>
@@ -61,7 +61,7 @@ export const Main: Story = {
 export const Selected: Story = {
   render: () => (
     <YStack
-      padding="$4"
+      padding="4"
       width={280}>
       <PresetSwatches
         presetColors={BRAND}
@@ -76,8 +76,8 @@ const NoColorExample = () => {
   const [selected, setSelected] = useState<string | null>(null);
   return (
     <YStack
-      gap="$3"
-      padding="$4"
+      gap="3"
+      padding="4"
       width={280}>
       <PresetSwatches
         presetColors={[{ name: 'None', value: null }, ...BRAND]}
@@ -96,10 +96,10 @@ export const NoColor: Story = {
 /** Empty list paints nothing; the host owns the empty marker. */
 export const Empty: Story = {
   render: () => (
-    <YStack padding="$4">
+    <YStack padding="4">
       <Text
-        fontSize="$2"
-        color="$color10">
+        fontSize="2"
+        color="color10">
         empty presetColors — row is null
       </Text>
       <PresetSwatches

@@ -16,15 +16,15 @@ const AnnounceCtx = createContext(true);
 // and the circle bone is the medallion one height step above the control
 // ramp. $3/$4 are lossless vs the old handwritten map; $5 moves with the
 // recipe's larger lg type (body 14→16, display 28→32).
-const SKELETON_SIZE_TOKENS = ['$3', '$4', '$5'] as const;
+const SKELETON_SIZE_TOKENS = ['3', '4', '5'] as const;
 const skeletonCircleTokenUp = new Map([
-  ['$3', '$4'],
-  ['$4', '$5'],
-  ['$5', '$6'],
+  ['3', '4'],
+  ['4', '5'],
+  ['5', '6'],
 ]);
 
 const skeletonCircleSize = (sizeToken: string): number =>
-  sizeRecipeForToken(skeletonCircleTokenUp.get(sizeToken) ?? '$5').height;
+  sizeRecipeForToken(skeletonCircleTokenUp.get(sizeToken) ?? '5').height;
 
 const SHIMMER_STYLE_ID = '__mp-skeleton-shimmer';
 const ensureShimmerStyles = () => {
@@ -47,12 +47,11 @@ const ensureShimmerStyles = () => {
 };
 
 const SkeletonFrame = styled(View, {
-  name: 'Skeleton',
-  backgroundColor: '$color5',
+  displayName: 'Skeleton',
+  backgroundColor: 'color5',
   overflow: 'hidden',
   pointerEvents: 'none',
   flexShrink: 0,
-
   variants: {
     variant: {
       text: {},
@@ -63,7 +62,6 @@ const SkeletonFrame = styled(View, {
       rounded: {},
     },
   } as const,
-
   defaultVariants: {
     variant: 'text',
   },
@@ -82,7 +80,7 @@ export interface SkeletonProps extends Omit<GetProps<typeof SkeletonFrame>, 'var
 }
 
 const resolveTextHeight = (sizeToken: string, textSize: SkeletonTextSize) => {
-  const known = SKELETON_SIZE_TOKENS.some((token) => token === sizeToken) ? sizeToken : '$4';
+  const known = SKELETON_SIZE_TOKENS.some((token) => token === sizeToken) ? sizeToken : '4';
   const body = sizeRecipeForToken(known).fontSize - 2;
   return textSize === 'display' ? body * 2 : body;
 };

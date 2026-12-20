@@ -112,7 +112,7 @@ const GanttBarLabel = ({ title, fill }: { title: string; fill: string }) => {
   const ink = useReadableTextOn(fill);
   return (
     <Text
-      color={ink ?? '$color1'}
+      color={ink ?? 'color1'}
       {...knobProps.label}
       numberOfLines={1}
       paddingHorizontal={knobProps.control.paddingHorizontal}
@@ -143,7 +143,7 @@ const GanttOpenEdgeMark = ({
       position="absolute"
       {...side}
       {...knobProps.label}
-      color={ink ?? '$color12'}
+      color={ink ?? 'color12'}
       opacity={0.75}
       pointerEvents="none"
       aria-hidden
@@ -211,7 +211,7 @@ const barState = ({ task, spanRef, ctx }: BarProps) => {
     color,
     intent,
     title: span.title ?? task.title,
-    fill: color ?? (intent && intent !== 'accent' ? '$color9' : '$accentBackground'),
+    fill: color ?? (intent && intent !== 'accent' ? 'color9' : 'accentBackground'),
     // Progress is a fraction of a DURATION; an open span has none, so a bar
     // that claimed 40% of forever would be inventing the denominator.
     progress: bounded ? clampProgress(span.progress ?? task.progress) : null,
@@ -236,11 +236,11 @@ const DropPreview = ({ barKey, state, ctx }: { barKey: string; state: BarState; 
       height={barHeight}
       {...knobProps.borderRadius}
       borderWidth={knobProps.inputSurface.borderWidth}
-      borderColor="$accentColor"
-      backgroundColor="$accentBackground"
+      borderColor="accent-color"
+      backgroundColor="accent-background"
       opacity={0.25}
       pointerEvents="none"
-      {...{ 'data-gantt-drop-preview': barKey }}
+      data-gantt-drop-preview={barKey}
     />
   );
 };
@@ -281,17 +281,17 @@ const DragLabel = ({ span, ctx }: { span: GanttSpan; ctx: GanttViewContext }) =>
       position="absolute"
       top={-(axisHeight - 6)}
       {...(rtl ? { right: 0 } : { left: 0 })}
-      backgroundColor="$background"
+      backgroundColor="background"
       {...knobProps.borderRadius}
       borderWidth={knobProps.inputSurface.borderWidth}
-      borderColor="$borderColor"
+      borderColor="border-color"
       paddingHorizontal={knobProps.control.paddingHorizontal}
       pointerEvents="none"
       zIndex={4}
-      {...{ 'data-gantt-drag-label': 'true' }}>
+      data-gantt-drag-label="true">
       <Text
         {...knobProps.label}
-        color="$color"
+        color="color"
         numberOfLines={1}>
         {formatSpanLabel(span)}
       </Text>
@@ -316,14 +316,14 @@ const ResizeHandle = ({
     bottom={0}
     width={width}
     cursor="ew-resize"
-    backgroundColor={visible ? '$color12' : 'transparent'}
+    backgroundColor={visible ? 'color12' : 'transparent'}
     opacity={visible ? 0.28 : 0}
     {...webOnlyProps({
       onPointerDown: (e) => {
         ctx.handleResizePointerDown(task, spanRef, edge, e);
       },
     })}
-    {...{ 'data-gantt-resize-handle': edge }}
+    data-gantt-resize-handle={edge}
   />
 );
 
@@ -388,10 +388,10 @@ const BarProgress = ({ progress, rtl }: { progress: number | null; rtl: boolean 
       bottom={0}
       {...(rtl ? { right: 0 } : { left: 0 })}
       width={`${progress}%`}
-      backgroundColor="$color12"
+      backgroundColor="color12"
       opacity={0.22}
       pointerEvents="none"
-      {...{ 'data-gantt-progress': String(progress) }}
+      data-gantt-progress={String(progress)}
     />
   );
 };
@@ -485,28 +485,21 @@ export const GanttBar = (props: BarProps) => {
         {...knobProps.borderRadius}
         {...squaredCorners(rtl, geom.openStart, geom.openEnd)}
         backgroundColor={fill}
-        // A rail reads as chrome, not as a duration somebody set.
-        opacity={barOpacity(sessionLive, geom.eternal, 0.55, 1)}
-        hoverStyle={{ opacity: barOpacity(sessionLive, geom.eternal, 0.7, 0.9) }}
-        pressStyle={{ opacity: 0.8 }}
+        opacity={`${barOpacity(sessionLive, geom.eternal, 0.55, 1)} hover:${barOpacity(sessionLive, geom.eternal, 0.7, 0.9)} press:0.8`}
         cursor={barCursor(bounded !== null && ctx.webDragEnabled, ctx.onItemPress !== undefined)}
         justifyContent="center"
-        // Committed/reverted geometry jumps tween on web; the live
-        // drag/resize tracking stays 1:1 (no transition while the session
-        // is live).
         transition={sessionLive ? undefined : webLayoutTransition}
+        {...(isBarFocused && ctx.barKeyboardRing ? keyboardFocusRingProps : { outlineWidth: 0 })}
+        {...barFocusProps(props)}
+        data-gantt-bar={barKey}
+        {...(geom.eternal ? { 'data-gantt-rail': 'true' } : null)}
+        {...(geom.openStart || geom.openEnd ? { 'data-gantt-span-open': openSide(geom) } : null)}
+        {...(ctx.nativeDragEnabled ? null : dragSpread(ctx.getBarDragProps(task, spanRef)))}
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui YStack is the cross-platform primitive (no native <button> on RN); role supplies the accessibility semantics
         role="button"
         tabIndex={0}
         aria-label={spanAccessibleName(ctx.t, state.title, state.span)}
-        // One ring on the bar (the perceived control), keyboard-only.
-        {...(isBarFocused && ctx.barKeyboardRing ? keyboardFocusRingProps : { outlineWidth: 0 })}
-        {...barFocusProps(props)}
         onKeyDown={barKeyDown(props, bounded)}
-        {...{ 'data-gantt-bar': barKey }}
-        {...(geom.eternal ? { 'data-gantt-rail': 'true' } : null)}
-        {...(geom.openStart || geom.openEnd ? { 'data-gantt-span-open': openSide(geom) } : null)}
-        {...(ctx.nativeDragEnabled ? null : dragSpread(ctx.getBarDragProps(task, spanRef)))}
         onPress={barPressHandler(props, bounded)}>
         <BarProgress
           progress={progress}

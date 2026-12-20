@@ -28,7 +28,7 @@ const CompoundExample = ({ card = true }: { card?: boolean }) => {
   ];
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Checkboxes
         values={values}
@@ -54,7 +54,7 @@ const CompoundExample = ({ card = true }: { card?: boolean }) => {
                     </Checkboxes.Card>
                   ) : (
                     <XStack
-                      gap="$2"
+                      gap="2"
                       alignItems="center">
                       <Checkboxes.Checkbox>
                         <Checkboxes.Checkbox.Indicator />
@@ -68,7 +68,7 @@ const CompoundExample = ({ card = true }: { card?: boolean }) => {
           </Checkboxes.Group>
         </Checkboxes.FocusGroup>
       </Checkboxes>
-      <Paragraph size="$2">
+      <Paragraph size="2">
         Selected:{' '}
         {Object.entries(values)
           .filter(([, v]) => v)
@@ -100,15 +100,15 @@ const ComparisonWithCheckboxGroupExample = () => {
   });
   return (
     <XStack
-      gap="$8"
+      gap="8"
       alignItems="flex-start"
       flexWrap="wrap">
       <YStack
-        gap="$3"
+        gap="3"
         width={280}>
         <Paragraph
-          size="$2"
-          color="$placeholderColor">
+          size="2"
+          color="placeholder-color">
           Checkboxes (compound)
         </Paragraph>
         <Checkboxes
@@ -122,7 +122,7 @@ const ComparisonWithCheckboxGroupExample = () => {
                 <Checkboxes.Group.Item key={value}>
                   <Checkboxes.FocusGroup.Item value={value}>
                     <XStack
-                      gap="$2"
+                      gap="2"
                       alignItems="center">
                       <Checkboxes.Checkbox>
                         <Checkboxes.Checkbox.Indicator />
@@ -137,11 +137,11 @@ const ComparisonWithCheckboxGroupExample = () => {
         </Checkboxes>
       </YStack>
       <YStack
-        gap="$3"
+        gap="3"
         width={280}>
         <Paragraph
-          size="$2"
-          color="$placeholderColor">
+          size="2"
+          color="placeholder-color">
           CheckboxGroup (options)
         </Paragraph>
         <CheckboxGroup

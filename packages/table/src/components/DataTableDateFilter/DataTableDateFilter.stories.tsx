@@ -16,7 +16,7 @@ const describeFilterValue = (filterValue?: DateFilterValue) => {
 
 const JAN_15_10AM = '2024-01-15T10:00:00.000Z';
 
-const STATUS_COLOR = { done: '$green11', 'in-progress': '$blue11', todo: '$gray11' } as const;
+const STATUS_COLOR = { done: 'green11', 'in-progress': 'blue11', todo: 'gray11' } as const;
 
 // Define the data type
 interface Task {
@@ -82,10 +82,10 @@ export const Default = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         Date Filter Demo
       </Text>
@@ -97,17 +97,17 @@ export const Default = () => {
       />
 
       <Card
-        padding="$4"
-        borderRadius="$4">
-        <YStack gap="$2">
+        padding="4"
+        borderRadius="4">
+        <YStack gap="2">
           <Text
-            fontSize="$3"
+            fontSize="3"
             fontWeight="500">
             Current Filter:
           </Text>
           <Text
-            fontSize="$2"
-            color="$gray11">
+            fontSize="2"
+            color="gray11">
             {describeFilterValue(filterValue)}
           </Text>
         </YStack>
@@ -122,10 +122,10 @@ export const WithPresetsOnly = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         Quick Presets Only
       </Text>
@@ -138,8 +138,8 @@ export const WithPresetsOnly = () => {
       />
 
       <Text
-        fontSize="$3"
-        color="$gray11">
+        fontSize="3"
+        color="gray11">
         Current: {filterValue?.operator ?? 'None'}
       </Text>
     </YStack>
@@ -176,10 +176,10 @@ export const CustomPresets = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         Custom Presets
       </Text>
@@ -192,8 +192,8 @@ export const CustomPresets = () => {
       />
 
       <Text
-        fontSize="$3"
-        color="$gray11">
+        fontSize="3"
+        color="gray11">
         Current: {filterValue?.operator ?? 'None'}
       </Text>
     </YStack>
@@ -202,10 +202,10 @@ export const CustomPresets = () => {
 
 export const Disabled = () => (
   <YStack
-    gap="$4"
-    padding="$4">
+    gap="4"
+    padding="4">
     <Text
-      fontSize="$4"
+      fontSize="4"
       fontWeight="600">
       Disabled State
     </Text>
@@ -216,8 +216,8 @@ export const Disabled = () => (
     />
 
     <Text
-      fontSize="$3"
-      color="$gray11">
+      fontSize="3"
+      color="gray11">
       This filter is disabled and cannot be interacted with.
     </Text>
   </YStack>
@@ -233,10 +233,10 @@ export const WithDateConstraints = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         Date Constraints
       </Text>
@@ -249,15 +249,15 @@ export const WithDateConstraints = () => {
         placeholder="Select date (2024 only)..."
       />
 
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text
-          fontSize="$3"
-          color="$gray11">
+          fontSize="3"
+          color="gray11">
           Min Date: {formatAbsoluteDate(minDate, { year: 'always' })}
         </Text>
         <Text
-          fontSize="$3"
-          color="$gray11">
+          fontSize="3"
+          color="gray11">
           Max Date: {formatAbsoluteDate(maxDate, { year: 'always' })}
         </Text>
       </YStack>
@@ -294,22 +294,22 @@ export const DifferentDisplayFormats = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         Different Display Formats
       </Text>
 
-      <YStack gap="$3">
+      <YStack gap="3">
         {filters.map((filter) => (
           <XStack
             key={filter.label}
             alignItems="center"
-            gap="$3">
+            gap="3">
             <Text
-              fontSize="$3"
+              fontSize="3"
               fontWeight="500"
               minWidth={120}>
               {filter.label}:
@@ -334,10 +334,10 @@ export const WithDataIntegration = () => {
 
   return (
     <YStack
-      gap="$6"
-      padding="$4">
+      gap="6"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         Data Integration Example
       </Text>
@@ -349,37 +349,37 @@ export const WithDataIntegration = () => {
       />
 
       <Card
-        padding="$4"
-        borderRadius="$4">
-        <YStack gap="$3">
+        padding="4"
+        borderRadius="4">
+        <YStack gap="3">
           <Text
-            fontSize="$3"
+            fontSize="3"
             fontWeight="500">
             Filtered Results ({filteredTasks.length} tasks):
           </Text>
 
-          <YStack gap="$2">
+          <YStack gap="2">
             {filteredTasks.map((task) => (
               <XStack
                 key={task.id}
-                gap="$3"
-                padding="$2"
-                backgroundColor="$gray2"
-                borderRadius="$2">
+                gap="3"
+                padding="2"
+                backgroundColor="gray2"
+                borderRadius="2">
                 <YStack flex={1}>
                   <Text
-                    fontSize="$3"
+                    fontSize="3"
                     fontWeight="500">
                     {task.title}
                   </Text>
                   <Text
-                    fontSize="$2"
-                    color="$gray11">
+                    fontSize="2"
+                    color="gray11">
                     Created: {formatAbsoluteDate(task.createdAt)}
                   </Text>
                 </YStack>
                 <Text
-                  fontSize="$2"
+                  fontSize="2"
                   color={STATUS_COLOR[task.status]}>
                   {task.status}
                 </Text>

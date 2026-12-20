@@ -59,7 +59,7 @@ describe('picker sheet rows consume resolved control height', () => {
       name === 'Select'
         ? result.getByText('Second choice').parentElement!
         : result.getByRole('option', { name: 'Second choice' });
-    expect(row.className).toContain(`_h-${height}px`);
+    expect(getComputedStyle(row).height).toBe(`${height}px`);
     fireEvent.click(row);
     expect(onChange).toHaveBeenCalledExactlyOnceWith('two');
   });

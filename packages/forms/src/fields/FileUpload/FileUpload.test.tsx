@@ -1,11 +1,13 @@
 import { renderWithProviders } from '@repo/test-utils';
 import { createThemesBuilder, defaultAccentTheme, defaultBaseTheme, defaultBuilderOptions } from '@repo/theme';
-import { configWithoutAnimations } from '@tamagui/config';
+import { defaultConfig as configWithoutAnimations } from '@tamagui/config/v5';
 import { animationsCSS } from '@tamagui/config/v5-css';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import type { ChangeEvent, ReactElement } from 'react';
 import { TamaguiProvider, createTamagui } from 'tamagui';
 import { describe, expect, it, vi } from 'vitest';
+
+import { paintedDecl } from '../../shared/painted-css.test-helper';
 
 import { FileUpload } from './index';
 import type { FileUploadHandler } from './index';
@@ -54,15 +56,21 @@ const ensureObjectUrlStubs = () => {
   }
 };
 
-const borderWidthAtomPx = (el: HTMLElement, prefix: string): number => {
-  const atom = el.className.split(/\s+/u).find((cls) => cls.startsWith(prefix));
-  // No atom means the side declares no width and falls through to the UA
-  // initial, which is exactly the defect — report it as such, not as 0.
-  if (atom === undefined) {
+type Side = 'top' | 'bottom' | 'left' | 'right';
+
+const borderWidthPx = (el: HTMLElement, side: Side): number => {
+  const width = paintedDecl(el, [`border-${side}-width`]);
+  // No declaration means the side falls through to the UA initial, which is
+  // exactly the defect — report it as such, not as 0.
+  if (width === undefined) {
     return Number.NaN;
   }
-  return Number(atom.slice(prefix.length).replace(/px$/u, ''));
+  return Number(width.replace(/px$/u, ''));
 };
+
+const BORDER_TOP_COLOR = ['border-color', 'border-top-color'];
+const BORDER_TOP_STYLE = ['border-style', 'border-top-style'];
+const BORDER_TOP_WIDTH = ['border-width', 'border-top-width'];
 
 const pickFile = async (container: Element, file: File) => {
   const input = getEl(container, "input[type='file']");
@@ -173,16 +181,14 @@ describe(FileUpload, () => {
     expect(zone.dataset.kbRing).toBe('true');
 
     // Base-state ring (2px solid $outlineColor at offset 0).
-    expect(zone.className).toMatch(/_outlineWidth-2px/u);
-    expect(zone.className).toMatch(/_outlineStyle-solid/u);
-    expect(zone.className).toMatch(/_outlineOffset-0px/u);
+    expect(paintedDecl(zone, 'outline-width')).toBe('2px');
+    expect(paintedDecl(zone, 'outline-style')).toBe('solid');
+    expect(paintedDecl(zone, 'outline-offset')).toBe('0px');
 
     // …restated in the focus-visible layer, so the kill cannot outrank it.
-    expect(zone.className).toMatch(/_outlineWidth-0focus-visible-2px/u);
-    expect(zone.className).toMatch(/_outlineStyle-0focus-visible-solid/u);
-    // …and the zeroing atoms are gone from that layer while the ring is up.
-    expect(zone.className).not.toMatch(/_outlineWidth-0focus-visible-0px/u);
-    expect(zone.className).not.toMatch(/_outlineStyle-0focus-visible-none/u);
+    // …and the zeroing values are gone from that layer while the ring is up.
+    expect(paintedDecl(zone, 'outline-width', 'focus-visible')).toBe('2px');
+    expect(paintedDecl(zone, 'outline-style', 'focus-visible')).toBe('solid');
   });
 
   it('keeps Choose File out of the tab order so the dropzone is the one stop', () => {
@@ -257,11 +263,10 @@ describe('FileUpload bento-derived dropzone', () => {
       const zone = getZone(container);
       // The dash rides the legible $color9 step, not the near-invisible
       // $borderColor hairline the pre-Bento zone drew.
-      expect(zone.className).toMatch(/_btc-color9/u);
-      expect(zone.className).not.toMatch(/_btc-borderColor/u);
+      expect(paintedDecl(zone, BORDER_TOP_COLOR)).toBe('var(--color9)');
       // 1px DASHED (media-01 dz-rest: borderTopWidth 1px, borderTopStyle dashed)
-      expect(zone.className).toMatch(/-dashed/u);
-      expect(zone.className).toMatch(/_btw-1px/u);
+      expect(paintedDecl(zone, BORDER_TOP_STYLE)).toBe('dashed');
+      expect(paintedDecl(zone, BORDER_TOP_WIDTH)).toBe('1px');
       // The token resolves to a real per-scheme value on the house table, and
       // it is NOT the $borderColor tier the old dash used.
       const theme = houseThemes[scheme];
@@ -284,8 +289,7 @@ describe('FileUpload bento-derived dropzone', () => {
       // Transparent ground: no rest-state background atom other than
       // `transparent` (hover/press state atoms are allowed — the held mpo
       // $color4 hover flood is a state, not a ground).
-      expect(restZone.className).toMatch(/_bg-transparent/u);
-      expect(restZone.className).not.toMatch(/_bg-(?!transparent|0hover|0active|0focus)/u);
+      expect(paintedDecl(restZone, 'background-color')).toBe('transparent');
 
       const disabled = renderWithHouseThemes(
         <FileUpload
@@ -297,8 +301,8 @@ describe('FileUpload bento-derived dropzone', () => {
       );
       const disabledZone = getZone(disabled.container);
       // keepLabel surface wash: $color3 fill on a $color6 edge.
-      expect(disabledZone.className).toMatch(/_bg-color3/u);
-      expect(disabledZone.className).toMatch(/_btc-color6/u);
+      expect(paintedDecl(disabledZone, 'background-color')).toBe('var(--color3)');
+      expect(paintedDecl(disabledZone, BORDER_TOP_COLOR)).toBe('var(--color6)');
     },
   );
 
@@ -338,9 +342,8 @@ describe('FileUpload bento-derived dropzone', () => {
     // not the pre-Bento solid $color8 divider.
     const flist = getEl(zone, '[data-file-upload="files"]');
     expect(flist).toBeTruthy();
-    expect(flist.className).toMatch(/_btc-color9/u);
-    expect(flist.className).toMatch(/-dashed/u);
-    expect(flist.className).not.toMatch(/_btc-color8/u);
+    expect(paintedDecl(flist, BORDER_TOP_COLOR)).toBe('var(--color9)');
+    expect(paintedDecl(flist, BORDER_TOP_STYLE)).toBe('dashed');
 
     // Name renders at body; the size is a SECOND LINE, BOLD.
     expect(flist.textContent).toContain('hello.txt');
@@ -348,7 +351,7 @@ describe('FileUpload bento-derived dropzone', () => {
       /^5 Bytes$/u.test(el.textContent ?? ''),
     );
     expect(sizeLine).toBeDefined();
-    expect(sizeLine?.className).toMatch(/_fow-700/u);
+    expect(sizeLine === undefined ? undefined : getComputedStyle(sizeLine).fontWeight).toBe('700');
 
     // Remove: a circular filled $color12 disc painted at nestedControl (32)
     // with hitSlop restoring the 44 floor (data-mp-press-slop 6 → 32+12=44).
@@ -356,7 +359,7 @@ describe('FileUpload bento-derived dropzone', () => {
     expect(remove).toBeTruthy();
     expect(remove.dataset.nestedPx).toBe('32');
     expect(remove.dataset.mpPressSlop).toBe('6');
-    expect(remove.className).toMatch(/_bg-color12/u);
+    expect(paintedDecl(remove, 'background-color')).toBe('var(--color12)');
     // The inverse ✕ rides inside the disc.
     expect(remove.querySelector('svg')).toBeTruthy();
     // The caption is dropped once files exist; the CTA stays.
@@ -382,9 +385,9 @@ describe('FileUpload bento-derived dropzone', () => {
     // initial `medium` (3px) in `currentColor` ($color12), which is a heavy
     // dashed BOX around the picked files instead of the one hairline the
     // divider contract asks for.
-    expect(borderWidthAtomPx(flist, '_btw-')).toBe(1);
-    for (const prefix of ['_bbw-', '_blw-', '_brw-'] as const) {
-      expect(borderWidthAtomPx(flist, prefix)).toBe(0);
+    expect(borderWidthPx(flist, 'top')).toBe(1);
+    for (const side of ['bottom', 'left', 'right'] as const) {
+      expect(borderWidthPx(flist, side)).toBe(0);
     }
   });
 
@@ -441,7 +444,7 @@ describe('FileUpload bento-derived dropzone', () => {
     const corner = getEl(tile, '[data-file-upload="tile-remove"]');
     expect(corner).toBeTruthy();
     expect(corner.contains(remove)).toBe(true);
-    expect(corner.className).toMatch(/_pos-absolute/u);
+    expect(getComputedStyle(corner).position).toBe('absolute');
     // No size line inside a tile: Bento's populated Image Picker is thumbs only.
     expect(tile.textContent ?? '').not.toMatch(/Bytes|KB|MB/u);
   });

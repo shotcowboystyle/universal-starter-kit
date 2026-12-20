@@ -81,8 +81,8 @@ describe('threshold intents map to theme intents, never raw brand', () => {
     expect(resolveMeterZone({ value: 80, ...BATTERY })).toBe('ok');
   });
 
-  it('paints each zone with theme intent tokens, never hex or $accent', () => {
-    const token = /^\$(?:color|orange|red)\d+$/u;
+  it('paints each zone with theme intent tokens, never hex or accent', () => {
+    const token = /^(?:color|orange|red)\d+$/u;
     for (const zone of Object.keys(METER_ZONE_PAINT) as MeterZone[]) {
       const paint = METER_ZONE_PAINT[zone];
       const inks: [string, string][] = [['fill', paint.fill]];
@@ -97,11 +97,11 @@ describe('threshold intents map to theme intents, never raw brand', () => {
     }
     // ok declares no value ink — the resolver owns it.
     expect('value' in METER_ZONE_PAINT.ok).toBe(false);
-    expect(METER_ZONE_PAINT.ok.fill).toBe('$color11');
-    expect(METER_ZONE_PAINT.warn.fill).toBe('$orange9');
-    expect(METER_ZONE_PAINT.warn.value).toBe('$orange11');
-    expect(METER_ZONE_PAINT.critical.fill).toBe('$red9');
-    expect(METER_ZONE_PAINT.critical.value).toBe('$red11');
+    expect(METER_ZONE_PAINT.ok.fill).toBe('color11');
+    expect(METER_ZONE_PAINT.warn.fill).toBe('orange9');
+    expect(METER_ZONE_PAINT.warn.value).toBe('orange11');
+    expect(METER_ZONE_PAINT.critical.fill).toBe('red9');
+    expect(METER_ZONE_PAINT.critical.value).toBe('red11');
   });
 });
 
@@ -189,7 +189,7 @@ describe('render spec at each intent in both schemes', () => {
     const valueNode = container.querySelector<HTMLElement>('[data-meter-value]');
     // ok declares no value ink, so the readout rides textAccent — "high"
     // in the default preset these cases render under.
-    expect(valueNode?.dataset.meterValueColor).toBe('value' in paint ? paint.value : '$color');
+    expect(valueNode?.dataset.meterValueColor).toBe('value' in paint ? paint.value : 'color');
     expect(node.dataset.meterFill).not.toMatch(/^#/u);
   });
 });

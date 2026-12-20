@@ -21,6 +21,7 @@ import type React from 'react';
 import { Theme } from 'tamagui';
 import { describe, expect, it, vi } from 'vitest';
 
+import { atomicClasses } from '../../shared/atomic-classes';
 import type { DataTableColumn, DataTableProps, DataTableState, TableFilter } from '../../types';
 
 import { DataTableMobileCards } from './DataTableMobileCards';
@@ -73,15 +74,15 @@ const cardFills = (scheme: 'light' | 'dark') => {
     </Preset>
   );
   const { container } = renderWithProviders(scheme === 'dark' ? <Theme name="dark">{ui}</Theme> : ui);
-  return cards(container).map((card) => [...card.classList].filter((name) => name.startsWith('_bg-')));
+  return cards(container).map((card) => atomicClasses(card).filter((name) => name.startsWith('_bg-')));
 };
 
 type Scheme = 'light' | 'dark';
 type Elevation = 'none' | 'small' | 'medium' | 'large';
 
-/** `rest>press` for one card, read off its atomic classes. */
+/** `rest>press` for one card, read off its atomic styles. */
 const paint = (card: Element): string => {
-  const classes = [...card.classList];
+  const classes = atomicClasses(card);
   const rest = classes.find((name) => /^_bg-(?!0)/u.test(name))?.slice('_bg-'.length);
   const press = classes.find((name) => name.startsWith('_bg-0active-'))?.slice('_bg-0active-'.length);
   return `${rest}>${press}`;
@@ -112,7 +113,6 @@ const nativeRootPressProps = () => ({
   onPress: vi.fn<() => void>(),
   role: 'button',
   'aria-label': 'Row',
-  pressStyle: { backgroundColor: '$color4' },
 });
 
 describe(DataTableMobileCards, () => {

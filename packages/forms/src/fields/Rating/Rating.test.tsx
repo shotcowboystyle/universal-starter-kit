@@ -1,6 +1,6 @@
 import { renderWithProviders } from '@repo/test-utils';
 import { createThemesBuilder, defaultAccentTheme, defaultBaseTheme, defaultBuilderOptions } from '@repo/theme';
-import { configWithoutAnimations } from '@tamagui/config';
+import { defaultConfig as configWithoutAnimations } from '@tamagui/config/v5';
 import { animationsCSS } from '@tamagui/config/v5-css';
 import { fireEvent, render } from '@testing-library/react';
 import { TamaguiProvider, createTamagui } from 'tamagui';
@@ -264,7 +264,7 @@ describe(Rating, () => {
         <Rating
           label="Small"
           value={0.6}
-          size="$2"
+          size="2"
           starIcon={MockStarIcon}
         />,
       );
@@ -272,7 +272,7 @@ describe(Rating, () => {
         <Rating
           label="Large"
           value={0.6}
-          size="$5"
+          size="5"
           starIcon={MockStarIcon}
         />,
       );

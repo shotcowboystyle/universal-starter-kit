@@ -12,15 +12,21 @@
  * the runtime genuinely ignores it, so the refusal is honest rather than
  * cosmetic.
  *
- * jsdom cannot cascade Tamagui CSS — assertions read the atomic border-color
- * classes the FRAME emits, the same idiom as Button.filledBorder.test.tsx.
+ * Assertions read the border-color the FRAME's own rules declare, the same
+ * idiom as Button.filledBorder.test.tsx.
  */
 
 import { renderWithProviders } from '@repo/test-utils';
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { paintedDecl } from '../shared/painted-css.test-helper';
+
 import { Button } from './index';
+
+/** The painted declaration, `''` when none of `props` is set. */
+const declared = (el: Element, props: string | readonly string[], state?: string): string =>
+  paintedDecl(el, props, state) ?? '';
 
 const frame = (): HTMLElement => screen.getByRole('button');
 
@@ -29,7 +35,7 @@ describe('Button outlined channel', () => {
 
   it('the outlined boolean is the channel, and it paints $borderColor', () => {
     renderWithProviders(<Button outlined>Outlined</Button>);
-    expect(frame().className).toMatch(/_btc-borderColor\b/u);
+    expect(declared(frame(), ['border-top-color', 'border-color'])).toBe('var(--borderColor)');
   });
 
   it('the type refuses variant, so a dead pass cannot come back silently', () => {
@@ -39,7 +45,6 @@ describe('Button outlined channel', () => {
     // @ts-expect-error `variant` is Omitted from ButtonProps on purpose.
     renderWithProviders(<Button variant="outlined">Refused</Button>);
     // ...and the refusal is honest: it really does render filled.
-    expect(frame().className).toMatch(/_btc-transparent\b/u);
-    expect(frame().className).not.toMatch(/_btc-borderColor\b/u);
+    expect(declared(frame(), ['border-top-color', 'border-color'])).toBe('transparent');
   });
 });

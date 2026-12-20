@@ -1,4 +1,7 @@
-import { isChrome, isClient, isServer, isTouchable, isWeb, isWebTouchable, isWindowDefined } from '@tamagui/constants';
+import { isChrome, isClient, isServer, isTouchable, isWeb, isWebTouchable } from '@tamagui/constants';
+
+// @tamagui/constants dropped isWindowDefined in v3; same definition as its v2 flag.
+export const isWindowDefined = typeof window !== 'undefined';
 
 declare global {
   interface Window {
@@ -67,7 +70,7 @@ export const platformBase = {
   isNative: false,
   isNext: false,
   isServer,
-  // oxlint-disable-next-line typescript/no-deprecated, anti-slop/no-runtime-typeof -- @tamagui/constants' isWindowDefined is the established flag (also re-exported below); typeof tells the preview global apart
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- typeof tells the preview global apart
   isStorybook: isWindowDefined && typeof window.__STORYBOOK_ADDONS_PREVIEW === 'object',
   isTauri: false,
   isTouchable,

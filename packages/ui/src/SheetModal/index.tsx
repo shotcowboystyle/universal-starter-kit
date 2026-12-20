@@ -51,11 +51,9 @@ const nonShrinking = { flexShrink: 0 } as const;
 
 /** The sheet frame is not a control. Auto-focus must not paint a ring. */
 const frameRingReset = {
-  outlineWidth: 0,
-  outlineStyle: 'none' as const,
-  focusStyle: { outlineWidth: 0, outlineStyle: 'none' as const },
-  focusVisibleStyle: { outlineWidth: 0, outlineStyle: 'none' as const },
-};
+  outlineWidth: '0px focus:0px focus-visible:0px',
+  outlineStyle: 'none focus:none focus-visible:none',
+} as const;
 
 /** `focusVisible` is not yet in lib.dom's FocusOptions. */
 const focusOptions = (focusVisible: boolean): FocusOptions & { focusVisible: boolean } => ({
@@ -186,14 +184,13 @@ export const SheetModal = ({
       transition={transition}
       zIndex={zIndex.sheet}>
       <Sheet.Overlay
-        backgroundColor="$shadow6"
+        backgroundColor="shadow6"
         transition={transition}
-        enterStyle={{ opacity: 0 }}
-        exitStyle={{ opacity: 0 }}
+        opacity="enter:0 exit:0"
       />
       {/* Apple grabber: 36×5 capsule, muted fill, VoiceOver resize affordance. */}
       <Sheet.Handle
-        backgroundColor="$color8"
+        backgroundColor="color8"
         opacity={0.45}
         height={5}
         width={36}

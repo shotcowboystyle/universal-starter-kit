@@ -7,19 +7,13 @@ import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { CardFooter } from './CardFooter';
+import { paintedAtoms } from './painted-atoms.test-helper';
 import { Card } from './surfaces';
 
 const readSibling = (name: string) => readFileSync(path.join(import.meta.dirname, name), 'utf-8');
 
-const atoms = (el: Element | null, prefixes: string[]): string[] => {
-  if (!el) {
-    return [];
-  }
-  return (el as HTMLElement).className
-    .split(' ')
-    .filter((c) => prefixes.some((p) => c.startsWith(p)))
-    .toSorted();
-};
+/** Painted atoms on the node (v2 spelling, `_fow-400`). */
+const atoms = (el: Element | null, prefixes: string[]): string[] => (el ? paintedAtoms(el, prefixes) : []);
 
 const captionText = (container: HTMLElement, label: string): HTMLElement =>
   container.querySelector('[data-body-font]') ?? screen.getByText(label);
@@ -125,7 +119,7 @@ describe('CardFooter design-law — T-BODY text node', () => {
       </Preset>,
     );
     expect(sansFamily).toBeTruthy();
-    expect(captionText(mono.container, 'Ready to submit').dataset.bodyFont).toBe('$mono');
+    expect(captionText(mono.container, 'Ready to submit').dataset.bodyFont).toBe('mono');
     expect(captionText(mono.container, 'Ready to submit').dataset.bodyFont).not.toBe(sansFamily);
   });
 

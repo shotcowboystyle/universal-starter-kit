@@ -55,7 +55,7 @@ export const Intents: Story = {
     };
     return (
       <YStack
-        gap="$3"
+        gap="3"
         maxWidth={640}>
         {intents.map((intent) => (
           <Alert
@@ -73,7 +73,7 @@ export const Intents: Story = {
 export const WithAction: Story = {
   render: () => (
     <YStack
-      gap="$3"
+      gap="3"
       maxWidth={640}>
       <Alert
         intent="error"
@@ -106,7 +106,7 @@ export const WithAction: Story = {
 export const Compact: Story = {
   render: () => (
     <YStack
-      gap="$2"
+      gap="2"
       maxWidth={640}>
       <Alert
         compact
@@ -135,7 +135,7 @@ export const Compact: Story = {
 export const TitleOnlyAndDescriptionOnly: Story = {
   render: () => (
     <YStack
-      gap="$3"
+      gap="3"
       maxWidth={640}>
       <Alert
         intent="warning"
@@ -156,7 +156,7 @@ const DismissibleDemo = () => {
   const [visible, setVisible] = useState(true);
   return (
     <YStack
-      gap="$3"
+      gap="3"
       maxWidth={640}>
       <Alert
         intent="info"
@@ -211,19 +211,19 @@ const ValidationSummaryDemo = () => {
 
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={480}>
       {errors.length > 0 && (
         <Alert
           intent="error"
           title={`Fix ${errors.length} problem${errors.length > 1 ? 's' : ''} before saving`}>
-          <YStack gap="$1">
+          <YStack gap="1">
             {errors.map((e) => (
               <SizableText
                 key={e}
-                color="$color12"
-                fontSize="$3"
-                lineHeight={20}>
+                color="color12"
+                fontSize="3"
+                lineHeight="20px">
                 • {e}
               </SizableText>
             ))}
@@ -240,7 +240,7 @@ const ValidationSummaryDemo = () => {
           }}
         />
       )}
-      <YStack gap="$3">
+      <YStack gap="3">
         <Input
           label="Full name"
           placeholder="Ada Lovelace"

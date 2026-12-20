@@ -22,7 +22,7 @@ export const main = {
     <Svg
       width={304}
       height={290}
-      color="$color">
+      color="color">
       <Path
         d="M2,111 h300 l-242.7,176.3 92.7,-285.3 92.7,285.3 z"
         fill="currentColor"

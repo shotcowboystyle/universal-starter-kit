@@ -6,7 +6,7 @@
  * borderRadius, elevation, and sizing across the table package.
  */
 
-import { useResolvedKnobs } from '@repo/theme';
+import { elevationShadow, useResolvedKnobs } from '@repo/theme';
 import { Dialog, DialogShowFocus } from '@repo/ui';
 import type React from 'react';
 
@@ -39,28 +39,24 @@ export const KnobDialogContent = ({ children, minWidth }: KnobDialogContentProps
       <Dialog.Overlay
         key="overlay"
         transition="quick"
-        opacity={0.5}
-        enterStyle={{ opacity: 0 }}
-        exitStyle={{ opacity: 0 }}
+        opacity="0.5 enter:0 exit:0"
       />
 
       <Dialog.Content
         {...knobProps.elevatedSurface}
-        key="content"
-        animateOnly={['transform', 'opacity']}
-        transition={[
-          'quick',
-          {
-            opacity: {
-              overshootClamping: true,
-            },
-          },
-        ]}
-        enterStyle={{ x: 0, y: -20, opacity: 0, scale: 0.9 }}
-        exitStyle={{ x: 0, y: 10, opacity: 0, scale: 0.95 }}
+        transition={{
+          preset: 'quick',
+          opacity: { preset: 'quick', spring: { overshootClamping: true } },
+          properties: 'transform, opacity',
+        }}
+        x="enter:0 exit:0"
+        y="enter:-20px exit:10px"
+        opacity="enter:0 exit:0"
+        scale="enter:0.9 exit:0.95"
         {...knobProps.gapLg}
-        elevation={knobProps.elevation}
-        {...(minWidth !== undefined && minWidth !== 0 ? { minWidth } : {})}>
+        {...elevationShadow(knobProps.elevation)}
+        {...(minWidth !== undefined && minWidth !== 0 ? { minWidth } : {})}
+        key="content">
         {children}
         <DialogShowFocus />
       </Dialog.Content>

@@ -6,7 +6,7 @@ import { Paragraph, YStack, styled } from 'tamagui';
 import { useMarkdownTableKnobs } from '../shared/use-markdown-table-knobs';
 
 const MDXTableFrame = styled(YStack, {
-  marginVertical: '$4',
+  marginVertical: '4',
   overflow: 'hidden',
 });
 

@@ -7,10 +7,10 @@ import { Input } from './index';
 describe('Input.Button', () => {
   it('decorative end-cap does not take the chip-dismiss glyph ring', () => {
     const result = renderWithProviders(
-      <Input size="$4">
-        <Input.Box size="$4">
+      <Input size="4">
+        <Input.Box size="4">
           <Input.Button
-            size="$4"
+            size="4"
             aria-label="Cap">
             x
           </Input.Button>
@@ -25,11 +25,11 @@ describe('Input.Button', () => {
 
   it('glyphRing is a real tab stop that rings the glyph, not the end-cap box', () => {
     const result = renderWithProviders(
-      <Input size="$4">
-        <Input.Box size="$4">
+      <Input size="4">
+        <Input.Box size="4">
           <Input.Button
             glyphRing
-            size="$4"
+            size="4"
             aria-label="Show password">
             x
           </Input.Button>
@@ -48,10 +48,10 @@ describe('Input.Button', () => {
 
   it('a bare string child is a LABEL, not an icon type to createElement', () => {
     const result = renderWithProviders(
-      <Input size="$4">
-        <Input.Box size="$4">
+      <Input size="4">
+        <Input.Box size="4">
           <Input.Button
-            size="$4"
+            size="4"
             aria-label="Cap">
             Scan
           </Input.Button>
@@ -66,7 +66,7 @@ describe('Input.Button', () => {
 
   it('end-cap square is generated from the size recipe at every token', () => {
     for (const token of SIZE_RECIPE_TOKENS) {
-      if (token === '$true') {
+      if (token === 'true') {
         continue;
       }
       const { height } = sizeRecipeForToken(token);

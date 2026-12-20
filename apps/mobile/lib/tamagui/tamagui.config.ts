@@ -1,6 +1,8 @@
 import { createAnimations } from '@tamagui/animations-react-native';
-import { defaultConfig } from '@tamagui/config/v4';
+import { defaultConfig } from '@tamagui/config/v5';
 import { createTamagui, createTokens } from '@tamagui/core';
+
+import { v4Fonts, v4Media, v4Settings } from './v4-legacy';
 
 const PRIMARY = 'hsl(180, 75%, 35%)';
 const PRIMARY_FOREGROUND = 'hsl(180, 10%, 98%)';
@@ -123,10 +125,20 @@ const darkTheme = {
   destructiveAlpha10: tokens.color.destructiveAlpha10Dark,
 };
 
+// Tamagui v3 asks for kebab theme names (`border-color`); unknown names paint
+// verbatim. Alias every camelCase key (same helper as @repo/theme's
+// withKebabThemeKeys; this app does not depend on @repo/theme directly).
+const withKebabKeys = <T extends Record<string, unknown>>(theme: T): T => ({
+  ...Object.fromEntries(Object.entries(theme).map(([key, value]) => [key.replace(/(?<=[a-z0-9])(?=[A-Z])|(?<=[a-zA-Z])(?=\d)/gu, '-').toLowerCase(), value])),
+  ...theme,
+});
+
 export const tamaguiConfig = createTamagui({
   ...defaultConfig,
+  fonts: v4Fonts,
+  media: v4Media,
   tokens,
-  themes: { light: lightTheme, dark: darkTheme },
+  themes: { light: withKebabKeys(lightTheme), dark: withKebabKeys(darkTheme) },
   animations: createAnimations({
     fast: { type: 'spring', damping: 20, mass: 1.2, stiffness: 250 },
     medium: { type: 'spring', damping: 15, mass: 0.9, stiffness: 150 },
@@ -134,6 +146,7 @@ export const tamaguiConfig = createTamagui({
   }),
   settings: {
     ...defaultConfig.settings,
+    ...v4Settings,
     onlyAllowShorthands: false,
     allowedStyleValues: false,
   },

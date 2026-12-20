@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Button } from '../../Button';
 import { Form } from '../../Form';
+import { paintedDecl } from '../../shared/painted-css.test-helper';
 
 import {
   INSTANT_X_TRANSITION,
@@ -96,7 +97,7 @@ const jumpOptions = (overrides: Partial<SliderJumpMotionOptions> = {}): SliderJu
 
 const RADIUS_STOPS = ['none', 'small', 'medium', 'large', 'full'] as const satisfies readonly BorderRadius[];
 const RAIL_HEIGHT = 6;
-const THUMB_HEIGHT = getSliderThumbRenderSize('$1.5');
+const THUMB_HEIGHT = getSliderThumbRenderSize('1-5');
 
 // oxlint-disable-next-line unicorn/prefer-number-coercion -- computed and inline lengths carry a "px" suffix, which Number() would turn into NaN
 const cssPx = (length: string): number => Number.parseFloat(length);
@@ -675,10 +676,10 @@ describe(Slider, () => {
         // the recipe table was pinned to the Tamagui $size ramp), not
         // getSize(token, { shift: -1 }) and not the unshifted size ramp.
         // Circular vs square does not change diameter (radius is the knob).
-        expect(getSliderThumbRenderSize('$1.5', true)).toBe(24);
-        expect(getSliderThumbRenderSize('$1.5', false)).toBe(24);
-        expect(getSliderThumbRenderSize('$4', true)).toBe(44);
-        expect(getSliderThumbRenderSize('$true', false)).toBe(44);
+        expect(getSliderThumbRenderSize('1-5', true)).toBe(24);
+        expect(getSliderThumbRenderSize('1-5', false)).toBe(24);
+        expect(getSliderThumbRenderSize('4', true)).toBe(44);
+        expect(getSliderThumbRenderSize('true', false)).toBe(44);
       });
 
       it("adjusts values with tamagui's snap/sort/min-steps semantics (a11y actions)", () => {
@@ -1039,11 +1040,15 @@ describe(Slider, () => {
         );
         const thumb = getThumb(result.container)!;
         expect(thumb.style.transition).toBe('');
-        expect([...thumb.classList]).toContain('_transition-none');
+        expect(paintedDecl(thumb, 'transition')).toBe('none');
       });
 
       it('track click arms the left/transform tween then disarms after the jump window', async () => {
         const result = renderWithProviders(<JumpExample />);
+        // v3's responder registers `hostRef.current` read during render, so
+        // the first render registers null. A browser re-renders on layout
+        // measure; happy-dom never lays out, so re-render once by hand.
+        result.rerender(<JumpExample />);
         const thumb = getThumb(result.container)!;
         const track = getHorizontalTrack(result.container, thumb);
         expect(track).toBeDefined();
@@ -1053,7 +1058,8 @@ describe(Slider, () => {
         });
         // jump happened and the session armed a real transition covering left
         expect(thumb.getAttribute('aria-valuenow')).toBe('10');
-        expect(thumb.style.transition).toContain('left');
+        // v2's css driver listed the tweened props; v3 arms `all`, which covers left.
+        expect(thumb.style.transition).toMatch(/^(?:all|left)\b|, left\b/u);
         expect(thumb.style.transition).not.toContain('none');
 
         // session disarms after the jump window so later layout cannot re-tween

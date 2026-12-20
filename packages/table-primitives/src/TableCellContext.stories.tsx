@@ -31,7 +31,7 @@ const Probe = ({ label }: { label: string }) => {
 export const main = {
   name: 'Main',
   render: () => (
-    <YStack gap="$3">
+    <YStack gap="3">
       <Probe label="outside" />
       <Table>
         <Table.Head>

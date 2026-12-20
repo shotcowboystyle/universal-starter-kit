@@ -69,7 +69,7 @@ const FRACTION_STEP_LARGE = 0.1;
 const DEFAULT_MIN_FRACTION = 0.2;
 const DEFAULT_MAX_FRACTION = 0.8;
 const DEFAULT_PANE_FLEX: [number, number] = [1, 1];
-const SEAM_COLOR = '$borderColor';
+const SEAM_COLOR = 'borderColor';
 const DRAG_THRESHOLD = 2;
 
 // ── PaneScaffold ──────────────────────────────────────────────────────────
@@ -239,7 +239,7 @@ type SashHandlers = Pick<
 
 const SashLine = ({ vertical, lineHot }: { vertical: boolean; lineHot: boolean }) => {
   const thickness = lineHot ? 2 : hairlineWidth;
-  const backgroundColor = lineHot ? '$accentBackground' : SEAM_COLOR;
+  const backgroundColor = lineHot ? 'accentBackground' : SEAM_COLOR;
   if (vertical) {
     return (
       <YStack

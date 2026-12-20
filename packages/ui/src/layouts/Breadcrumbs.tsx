@@ -12,6 +12,7 @@
  * Crumb `minHeight` is a Vocabulary `pin` at 44, not a size `floor`.
  */
 
+import { flattenStateStyles } from '@repo/forms/shared/flat-states';
 import {
   MIN_PRESS_TARGET,
   ensureFocusVisibleRing,
@@ -58,24 +59,24 @@ type CrumbSlot =
   | { kind: 'overflow'; hidden: { item: BreadcrumbItem; index: number }[] };
 
 const crumbTextSize = (sizeToken: string) => {
-  if (sizeToken === '$3') {
-    return '$2' as const;
+  if (sizeToken === '3') {
+    return '2' as const;
   }
-  return sizeToken === '$5' ? ('$4' as const) : ('$3' as const);
+  return sizeToken === '5' ? ('4' as const) : ('3' as const);
 };
 
 const crumbSeparatorSize = (sizeToken: string) => {
-  if (sizeToken === '$3') {
-    return '$1' as const;
+  if (sizeToken === '3') {
+    return '1' as const;
   }
-  return sizeToken === '$5' ? ('$3' as const) : ('$2' as const);
+  return sizeToken === '5' ? ('3' as const) : ('2' as const);
 };
 
 const crumbTrailGap = (spaceGap: string | number | undefined) => {
-  if (spaceGap === '$2') {
-    return '$1' as const;
+  if (spaceGap === '2') {
+    return '1' as const;
   }
-  return spaceGap === '$5' ? ('$2' as const) : ('$1.5' as const);
+  return spaceGap === '5' ? ('2' as const) : ('1-5' as const);
 };
 
 const collapseSlots = (items: BreadcrumbItem[], maxVisible: number | undefined, expanded: boolean): CrumbSlot[] => {
@@ -157,7 +158,7 @@ export const Breadcrumbs = ({ items, onNavigate, label, maxVisible }: Breadcrumb
   const crumbPadY = Math.max(0, Math.ceil((MIN_PRESS_TARGET - CRUMB_LINE_PX) / 2));
   const crumbRadius = knobProps.borderRadius.borderRadius;
 
-  const interactiveCrumb = {
+  const interactiveCrumb = flattenStateStyles({
     ...knobProps.body,
     fontWeight: '400' as const,
     color: linkColor,
@@ -180,7 +181,7 @@ export const Breadcrumbs = ({ items, onNavigate, label, maxVisible }: Breadcrumb
     outlineWidth: 0,
     focusStyle: { outlineWidth: 0 },
     focusVisibleStyle: RING,
-  };
+  });
 
   const navigate = (href: string | undefined, event?: { preventDefault?: () => void }) => {
     event?.preventDefault?.();
@@ -204,7 +205,7 @@ export const Breadcrumbs = ({ items, onNavigate, label, maxVisible }: Breadcrumb
           // web this XStack is a div, so the hover text-decoration reaches
           // the inner "…" Text via inheritance. The RN-flavored Stack type
           // rejects the text hoverStyle, so route it through a cast.
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: Tamagui forwards these text-style keys on a stack at runtime; only the RN-flavored prop type omits them (the text-only hoverStyle is rejected by the stack prop type but applied at runtime)
+          // SAFETY: Tamagui forwards these text-style keys on a stack at runtime; only the RN-flavored prop type omits them (the text-only hoverStyle is rejected by the stack prop type but applied at runtime)
           {...(interactiveCrumb as XStackProps)}
           backgroundColor="transparent"
           borderWidth={0}

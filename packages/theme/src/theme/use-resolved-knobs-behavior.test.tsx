@@ -74,19 +74,19 @@ describe(useResolvedKnobs, () => {
 
   describe('size token mapping', () => {
     it.each([
-      ['$1', 'small'],
-      ['$3', 'small'],
-      ['$4', 'medium'],
-      ['$5', 'large'],
-      ['$6', 'large'],
-      ['$true', 'medium'],
+      ['1', 'small'],
+      ['3', 'small'],
+      ['4', 'medium'],
+      ['5', 'large'],
+      ['6', 'large'],
+      ['true', 'medium'],
     ] as const)('maps Tamagui size %s to knob size %s', (token, expected) => {
       const { result } = renderHook(() => useResolvedKnobs({ size: token as never }));
       expect(result.current.knobProps.size).toBe(expected);
     });
 
     it('keeps the knob size for unmapped tokens', () => {
-      const { result } = renderHook(() => useResolvedKnobs({ size: '$11' as never }));
+      const { result } = renderHook(() => useResolvedKnobs({ size: '11' as never }));
       expect(result.current.knobProps.size).toBe(defaultKnobs.size);
     });
   });
@@ -119,7 +119,7 @@ describe(useResolvedKnobs, () => {
     it('binds filled error Buttons to $color (the on-fill foreground)', () => {
       // defaultIntents.error sets Button.fillStyle = "filled".
       const { result } = renderHook(() => useResolvedKnobs({ intent: 'error', component: 'Button' }));
-      expect(result.current.knobProps.body.color).toBe('$color');
+      expect(result.current.knobProps.body.color).toBe('color');
     });
 
     it('pins outlined error Buttons to $color11 (readable on page surfaces)', () => {
@@ -129,7 +129,7 @@ describe(useResolvedKnobs, () => {
       const { result } = renderHook(() => useResolvedKnobs({ intent: 'error', component: 'Button' }), {
         wrapper: presetWrapper(preset),
       });
-      expect(result.current.knobProps.body.color).toBe('$color11');
+      expect(result.current.knobProps.body.color).toBe('color11');
     });
 
     it('leaves non-semantic intents without the label override', () => {
@@ -173,8 +173,8 @@ describe(useResolvedKnobs, () => {
       expect(compact.result.current.knobProps.sizeToken).toBe(comfortable.result.current.knobProps.sizeToken);
       expect(compact.result.current.knobProps.control.height).toBe(comfortable.result.current.knobProps.control.height);
       expect(compact.result.current.knobProps.density).toBe('compact');
-      expect(comfortable.result.current.knobProps.gap).toStrictEqual({ gap: '$4' });
-      expect(compact.result.current.knobProps.gap).toStrictEqual({ gap: '$2' });
+      expect(comfortable.result.current.knobProps.gap).toStrictEqual({ gap: '4' });
+      expect(compact.result.current.knobProps.gap).toStrictEqual({ gap: '2' });
     });
   });
 });

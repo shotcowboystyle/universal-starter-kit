@@ -4,7 +4,7 @@
  */
 
 import { CheckIcon, CopyIcon, TrashIcon } from '@phosphor-icons/react';
-import { useResolvedKnobs } from '@repo/theme';
+import { elevationShadow, useResolvedKnobs } from '@repo/theme';
 import { PopoverContent } from '@repo/ui';
 import type { Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
@@ -84,7 +84,7 @@ const useCopyCode = (editor: Editor | null) => {
 
   useEffect(
     () => () => {
-      if (copiedTimer.current) {
+      if (copiedTimer.current !== null) {
         clearTimeout(copiedTimer.current);
       }
     },
@@ -98,7 +98,7 @@ const useCopyCode = (editor: Editor | null) => {
     try {
       await navigator.clipboard.writeText(getActiveCodeBlockText(editor));
       setCopied(true);
-      if (copiedTimer.current) {
+      if (copiedTimer.current !== null) {
         clearTimeout(copiedTimer.current);
       }
       copiedTimer.current = setTimeout(() => {
@@ -138,7 +138,7 @@ const LanguageMenu = ({ currentLang, open, onOpenChange, onSelect }: LanguageMen
       padding={0}
       overflow="hidden">
       <YStack
-        gap="$0.5"
+        gap="0-5"
         minWidth={160}
         maxHeight={280}
         overflow="scroll">
@@ -199,14 +199,14 @@ export const CodeBlockBubble = ({ editor }: CodeBlockBubbleProps) => {
       getReferencedVirtualElement={() => getBlockVirtualElement(editor, CODE_BLOCK_NODE)}
       options={{ placement: 'top-start', offset: 6 }}>
       <XStack
-        backgroundColor="$background"
+        backgroundColor="background"
         borderWidth={1}
-        borderColor="$borderColor"
+        borderColor="border-color"
         borderRadius={knobProps.borderRadius.borderRadius}
-        padding="$1"
-        gap="$1"
+        padding="1"
+        gap="1"
         alignItems="center"
-        elevation={knobProps.elevation}>
+        {...elevationShadow(knobProps.elevation)}>
         <LanguageMenu
           currentLang={language ?? null}
           open={langOpen}

@@ -6,9 +6,10 @@
  * the resolver's, and the box moves with it. This pins the declared edge at
  * every stop so the doc row cannot drift from the component again.
  *
- * Assertions read the atomic border-width class the FRAME emits.
+ * Assertions read the border-width the FRAME's own classes paint.
  */
 
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { Preset } from '@repo/theme';
 import { cleanup } from '@testing-library/react';
@@ -29,10 +30,7 @@ const renderAt = (stop: (typeof STOPS)[number], outlined = false): string[] => {
     </Preset>,
   );
   const frame = result.container.querySelector<HTMLElement>('[data-chip]')!;
-  const atoms = frame.className
-    .split(/\s+/u)
-    .filter((c) => c.startsWith('_btw-'))
-    .toSorted();
+  const atoms = [paintedDecl(frame, ['border-width', 'border-top-width'])].filter((v): v is string => v !== undefined);
   cleanup();
   return atoms;
 };
@@ -41,10 +39,10 @@ describe('Chip borderWidth ladder', () => {
   afterEach(cleanup);
 
   it("the frame honors the resolver's edge: 0 / 0.5 / 1 / 2", () => {
-    expect(renderAt('none')).toStrictEqual(['_btw-0px']);
-    expect(renderAt('small')).toStrictEqual(['_btw-0--5px']);
-    expect(renderAt('medium')).toStrictEqual(['_btw-1px']);
-    expect(renderAt('large')).toStrictEqual(['_btw-2px']);
+    expect(renderAt('none')).toStrictEqual(['0px']);
+    expect(renderAt('small')).toStrictEqual(['0.5px']);
+    expect(renderAt('medium')).toStrictEqual(['1px']);
+    expect(renderAt('large')).toStrictEqual(['2px']);
   });
 
   it('medium and large differ, so the chip box moves with the stop', () => {
@@ -52,6 +50,6 @@ describe('Chip borderWidth ladder', () => {
   });
 
   it("none under fillStyle:outlined is the resolver's hairline, not a local floor", () => {
-    expect(renderAt('none', true)).toStrictEqual(['_btw-0--5px']);
+    expect(renderAt('none', true)).toStrictEqual(['0.5px']);
   });
 });

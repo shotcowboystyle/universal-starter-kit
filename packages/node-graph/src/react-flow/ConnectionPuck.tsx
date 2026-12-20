@@ -148,14 +148,11 @@ export const ConnectionPuck = <N extends NodeKindDefs, E extends EdgeKindDefs>({
       // is against the CANVAS and the puck stays put while the graph moves
       // underneath it.
       position="absolute"
-      top="$3"
+      top="3"
       left="50%"
       transform="translateX(-50%)"
       zIndex={5}
       pointerEvents="none"
-      data-graph-connection-puck=""
-      data-graph-puck-target={label.target}
-      data-graph-puck-legal={String(label.legal)}
       {...knobProps.elevatedSurface}
       {...knobProps.containerRadius}
       {...knobProps.panelPadding}
@@ -166,7 +163,10 @@ export const ConnectionPuck = <N extends NodeKindDefs, E extends EdgeKindDefs>({
       // saying something true, what you are dragging, just not the thing the
       // user is looking for.
       opacity={label.legal ? 1 : 0.7}
-      transition={knobProps.transition}>
+      transition={knobProps.transition}
+      data-graph-connection-puck=""
+      data-graph-puck-target={label.target}
+      data-graph-puck-legal={String(label.legal)}>
       <SizableText
         {...knobProps.label}
         numberOfLines={1}>

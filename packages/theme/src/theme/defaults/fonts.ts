@@ -108,8 +108,24 @@ const plain = <T extends number | string>(raw: RawFontTable<T> | undefined) =>
     }),
   );
 
-/** A tamagui font table's numbers, with Variables and `$` prefixes unwrapped. */
-const numbers = (raw: RawFontTable<number> | undefined) => plain<number>(raw);
+/**
+ * A tamagui font table's lengths as px numbers, with Variables and `$`
+ * prefixes unwrapped. The v3 era ships them as px strings ("15px"); the
+ * tracking and leading math here needs the number.
+ */
+const numbers = (raw: RawFontTable<number | string> | undefined): Record<string, number> =>
+  Object.fromEntries(
+    // oxlint-disable-next-line unicorn/prefer-number-coercion -- parseFloat on purpose: Number("23px") is NaN
+    Object.entries(plain<number | string>(raw)).map(([key, value]) => [key, Number.parseFloat(String(value))]),
+  );
+
+/**
+ * px numbers back to px strings for a font's `lineHeight`. Tamagui v3 reads a
+ * bare number there as a RATIO of the font size (native), so leading must be
+ * written as a length to stay the length it is.
+ */
+export const pxLengths = (table: Record<string, number>): Record<string, `${number}px`> =>
+  Object.fromEntries(Object.entries(table).map(([key, px]) => [key, `${px}px` as const]));
 
 /** Inter dynamic tracking for every key of a size table. */
 const trackingFor = (sizes: Record<string, number>): Record<string, number> =>
@@ -175,16 +191,15 @@ export const categoryLineHeights = (category: FontCategory): Record<string, numb
 };
 
 /**
- * Category font on the `$body` ladder: same sizes (including `true`), same
- * weights, leading floored per category, tracking neutral. A missing `true` key
- * is what collapsed `$serif`/`$mono`/`$rounded` to the system face at
- * `line-height: normal`.
+ * Category font on the `body` ladder: same sizes, same weights, leading
+ * floored per category (as px lengths), tracking neutral. `size={true}` reads
+ * the `4` step, so the default label lands on `body`'s 15/23.
  */
 export const createCategoryFont = (category: FontCategory, family: string): GenericFont =>
   createFont({
     family,
     size: bodySizes,
-    lineHeight: categoryLineHeights(category),
+    lineHeight: pxLengths(categoryLineHeights(category)),
     weight: bodyWeights,
     letterSpacing: neutralTracking(bodySizes),
   });
@@ -193,7 +208,7 @@ export const defaultHeadingFont = createInterFont(
   {
     face: interFaces,
     size: headingSizes,
-    lineHeight: numbers(v5Heading.lineHeight),
+    lineHeight: pxLengths(numbers(v5Heading.lineHeight)),
     weight: plain<string>(v5Heading.weight),
     letterSpacing: trackingFor(headingSizes),
   },
@@ -204,7 +219,7 @@ export const defaultBodyFont = createInterFont(
   {
     face: interFaces,
     size: bodySizes,
-    lineHeight: bodyLineHeights,
+    lineHeight: pxLengths(bodyLineHeights),
     weight: bodyWeights,
     letterSpacing: trackingFor(bodySizes),
   },

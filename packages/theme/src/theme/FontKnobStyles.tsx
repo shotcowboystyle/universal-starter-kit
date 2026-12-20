@@ -18,7 +18,7 @@
  * override (same var the text classes already consume), and "neutral"
  * tracking categories zero out Inter's tracking-by-size letterSpacing.
  *
- * Components that explicitly set another font token (e.g. `fontFamily="$mono"`
+ * Components that explicitly set another font token (e.g. `fontFamily="mono"`
  * code blocks, or `knobProps.heading` consumers) carry a different font class
  * and are untouched.
  *
@@ -45,7 +45,7 @@ const STYLE_TAG_ID = 'mp-font-knob-styles';
 export { fontCategoryMetrics } from './font-category-metrics';
 
 // Default leading for font-scoped text that carries no explicit lineHeight
-// (e.g. `Text fontFamily="$body" fontSize=…` renders `line-height: normal`
+// (e.g. `Text fontFamily="body" fontSize=…` renders `line-height: normal`
 // ≈1.2 — under every category's body floor). Emitted at ZERO specificity
 // (`:where()`) so any sized text keeps its per-size table value, while
 // unsized text meets the category floor. The minimums keep the
@@ -90,7 +90,7 @@ const lookupFont = (config: ReturnType<typeof getConfig>, key: string): RawFont 
   const { fontsParsed } = config as { fontsParsed?: ReturnType<typeof getConfig>['fonts'] };
   // SAFETY: Tamagui font objects carry the `family` / size tables read through RawFont.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Tamagui's font type is wider than the tables this module reads
-  return (fontsParsed?.[`$${key}`] ?? config.fonts?.[key]) as RawFont | undefined;
+  return (fontsParsed?.[key] ?? fontsParsed?.[`$${key}`] ?? config.fonts?.[key]) as RawFont | undefined;
 };
 
 /**

@@ -12,15 +12,20 @@
  * because a published component's probe hooks are part of what consumers rely on.
  */
 
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { createThemesBuilder, defaultAccentTheme, defaultBaseTheme, defaultBuilderOptions } from '@repo/theme';
-import { configWithoutAnimations } from '@tamagui/config';
+import { defaultConfig as configWithoutAnimations } from '@tamagui/config/v5';
 import { animationsCSS } from '@tamagui/config/v5-css';
 import { fireEvent, render } from '@testing-library/react';
 import { TamaguiProvider, createTamagui } from 'tamagui';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Pagination, getPaginationItems } from './Pagination';
+
+/** The resting background paints the accent mark (`accentBackground`, either spelling). */
+const ACCENT_FILL = /^var\(--accent-?(?:background|Background)\)$/u;
+const restingFill = (el: Element): string => paintedDecl(el, 'background-color') ?? '';
 
 // House builder themes for the selected-mark assertions — created at MODULE
 // scope: tamagui registers a config's theme variables globally at
@@ -387,7 +392,7 @@ describe('Pagination public API — layout passthrough', () => {
         total={3}
         activeIndex={0}
         testID="pager"
-        paddingVertical="$1"
+        paddingVertical="1"
       />,
     );
     expect(container.querySelector('[data-testid="pager"]')).toBeTruthy();
@@ -433,8 +438,8 @@ describe('Pagination selected mark', () => {
     const idle = container.querySelector<HTMLElement>('[data-pagination-dot="idle"]')!;
     expect(active).toBeTruthy();
     expect(idle).toBeTruthy();
-    expect(active.className).toContain('_bg-accentBackg');
-    expect(idle.className).not.toContain('_bg-accentBackg');
+    expect(restingFill(active)).toMatch(ACCENT_FILL);
+    expect(restingFill(idle)).not.toMatch(ACCENT_FILL);
   });
 
   it('numbered body: the current page button rides the accent sub-theme, others stay chromeless', () => {

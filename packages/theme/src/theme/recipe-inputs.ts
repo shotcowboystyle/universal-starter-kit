@@ -20,7 +20,7 @@
 import { cloneTileSizeInputs, generateTileSizeLadder, resolveTileSizeInputs } from './tile-sizes';
 import type { TileSizeInputs, TileSizeLadder } from './tile-sizes';
 
-export const SIZE_RECIPE_TOKENS = ['$1', '$1.5', '$2', '$2.5', '$3', '$3.5', '$4', '$true', '$5', '$6'] as const;
+export const SIZE_RECIPE_TOKENS = ['1', '1-5', '2', '2-5', '3', '3-5', '4', 'true', '5', '6'] as const;
 
 export type SizeRecipeToken = (typeof SIZE_RECIPE_TOKENS)[number];
 
@@ -158,48 +158,48 @@ export interface GeneratedSizeRecipes {
 }
 
 export const SIZE_TOKEN_EXPONENTS: Record<SizeRecipeToken, number> = {
-  $1: -3,
-  '$1.5': -2.5,
-  $2: -2,
-  '$2.5': -1.5,
-  $3: -1,
-  '$3.5': -0.5,
-  $4: 0,
-  $true: 0,
-  $5: 1,
-  $6: 2,
+  '1': -3,
+  '1-5': -2.5,
+  '2': -2,
+  '2-5': -1.5,
+  '3': -1,
+  '3-5': -0.5,
+  '4': 0,
+  true: 0,
+  '5': 1,
+  '6': 2,
 };
 
 // Stock Tamagui `$size` px as measured from the live tamagui.dev CSS vars:
-// $1:20 $1.5:24 $2:28 $2.5:32 $3:36 $3.5:40
-// $4/$true:44 $5:52 $6:64. The recipe key "$4" and the raw Tamagui token
+// '1':20 $1.5:24 '2':28 $2.5:32 '3':36 $3.5:40
+// $4/$true:44 '5':52 '6':64. The recipe key "4" and the raw Tamagui token
 // `$size.4` resolve to the SAME height — the C1 split (recipe 32 vs token
 // 44) is gone.
 const DEFAULT_TOKEN_HEIGHTS = {
-  $1: 20,
-  '$1.5': 24,
-  $2: 28,
-  '$2.5': 32,
-  $3: 36,
-  '$3.5': 40,
-  $4: 44,
-  $true: 44,
-  $5: 52,
-  $6: 64,
+  '1': 20,
+  '1-5': 24,
+  '2': 28,
+  '2-5': 32,
+  '3': 36,
+  '3-5': 40,
+  '4': 44,
+  true: 44,
+  '5': 52,
+  '6': 64,
 } satisfies Record<string, number>;
 
 /** Lossless relative table: the stock Tamagui 20/24/28/32/36/40/44/52/64 ramp at baseHeight 44. */
 export const defaultSizeFactors: Record<SizeRecipeToken, number> = {
-  $1: 20 / 44,
-  '$1.5': 24 / 44,
-  $2: 28 / 44,
-  '$2.5': 32 / 44,
-  $3: 36 / 44,
-  '$3.5': 40 / 44,
-  $4: 1,
-  $true: 1,
-  $5: 52 / 44,
-  $6: 64 / 44,
+  '1': 20 / 44,
+  '1-5': 24 / 44,
+  '2': 28 / 44,
+  '2-5': 32 / 44,
+  '3': 36 / 44,
+  '3-5': 40 / 44,
+  '4': 1,
+  true: 1,
+  '5': 52 / 44,
+  '6': 64 / 44,
 };
 
 /**
@@ -216,16 +216,16 @@ export const defaultSizeFactors: Record<SizeRecipeToken, number> = {
  * 12/13/14/18, 5/7/9/16).
  */
 export const TAMAGUI_CONTROL_SIZE_TABLE: Record<SizeRecipeToken, SizeRecipeTokenChannels> = {
-  $1: { paddingHorizontal: 2, fontSize: 11, iconSize: 10, radius: 3 },
-  '$1.5': { paddingHorizontal: 4, fontSize: 12, iconSize: 11, radius: 4 },
-  $2: { paddingHorizontal: 7, fontSize: 12, iconSize: 12, radius: 5 },
-  '$2.5': { paddingHorizontal: 10, fontSize: 13, iconSize: 14, radius: 6 },
-  $3: { paddingHorizontal: 13, fontSize: 13, iconSize: 14, radius: 7 },
-  '$3.5': { paddingHorizontal: 16, fontSize: 14, iconSize: 15, radius: 8 },
-  $4: { paddingHorizontal: 18, fontSize: 14, iconSize: 16, radius: 9 },
-  $true: { paddingHorizontal: 18, fontSize: 14, iconSize: 16, radius: 9 },
-  $5: { paddingHorizontal: 24, fontSize: 16, iconSize: 18, radius: 10 },
-  $6: { paddingHorizontal: 32, fontSize: 18, iconSize: 20, radius: 16 },
+  '1': { paddingHorizontal: 2, fontSize: 11, iconSize: 10, radius: 3 },
+  '1-5': { paddingHorizontal: 4, fontSize: 12, iconSize: 11, radius: 4 },
+  '2': { paddingHorizontal: 7, fontSize: 12, iconSize: 12, radius: 5 },
+  '2-5': { paddingHorizontal: 10, fontSize: 13, iconSize: 14, radius: 6 },
+  '3': { paddingHorizontal: 13, fontSize: 13, iconSize: 14, radius: 7 },
+  '3-5': { paddingHorizontal: 16, fontSize: 14, iconSize: 15, radius: 8 },
+  '4': { paddingHorizontal: 18, fontSize: 14, iconSize: 16, radius: 9 },
+  true: { paddingHorizontal: 18, fontSize: 14, iconSize: 16, radius: 9 },
+  '5': { paddingHorizontal: 24, fontSize: 16, iconSize: 18, radius: 10 },
+  '6': { paddingHorizontal: 32, fontSize: 18, iconSize: 20, radius: 16 },
 };
 
 /**
@@ -234,16 +234,16 @@ export const TAMAGUI_CONTROL_SIZE_TABLE: Record<SizeRecipeToken, SizeRecipeToken
  * $4 is 16 against the button's 18.
  */
 export const TAMAGUI_INPUT_PADX: Record<SizeRecipeToken, number> = {
-  $1: 1,
-  '$1.5': 2,
-  $2: 4,
-  '$2.5': 7,
-  $3: 10,
-  '$3.5': 13,
-  $4: 16,
-  $true: 16,
-  $5: 21,
-  $6: 24,
+  '1': 1,
+  '1-5': 2,
+  '2': 4,
+  '2-5': 7,
+  '3': 10,
+  '3-5': 13,
+  '4': 16,
+  true: 16,
+  '5': 21,
+  '6': 24,
 };
 
 /**
@@ -252,16 +252,16 @@ export const TAMAGUI_INPUT_PADX: Record<SizeRecipeToken, number> = {
  * one type step below the control table.
  */
 export const TAMAGUI_COMPACT_SIZE_TABLE: Record<SizeRecipeToken, SizeRecipeTokenChannels> = {
-  $1: { paddingHorizontal: 1, fontSize: 10, iconSize: 9, radius: 3 },
-  '$1.5': { paddingHorizontal: 2, fontSize: 11, iconSize: 10, radius: 4 },
-  $2: { paddingHorizontal: 4, fontSize: 11, iconSize: 11, radius: 5 },
-  '$2.5': { paddingHorizontal: 7, fontSize: 12, iconSize: 12, radius: 6 },
-  $3: { paddingHorizontal: 10, fontSize: 12, iconSize: 13, radius: 7 },
-  '$3.5': { paddingHorizontal: 13, fontSize: 13, iconSize: 14, radius: 8 },
-  $4: { paddingHorizontal: 16, fontSize: 13, iconSize: 14, radius: 9 },
-  $true: { paddingHorizontal: 16, fontSize: 13, iconSize: 14, radius: 9 },
-  $5: { paddingHorizontal: 21, fontSize: 14, iconSize: 16, radius: 10 },
-  $6: { paddingHorizontal: 24, fontSize: 16, iconSize: 18, radius: 16 },
+  '1': { paddingHorizontal: 1, fontSize: 10, iconSize: 9, radius: 3 },
+  '1-5': { paddingHorizontal: 2, fontSize: 11, iconSize: 10, radius: 4 },
+  '2': { paddingHorizontal: 4, fontSize: 11, iconSize: 11, radius: 5 },
+  '2-5': { paddingHorizontal: 7, fontSize: 12, iconSize: 12, radius: 6 },
+  '3': { paddingHorizontal: 10, fontSize: 12, iconSize: 13, radius: 7 },
+  '3-5': { paddingHorizontal: 13, fontSize: 13, iconSize: 14, radius: 8 },
+  '4': { paddingHorizontal: 16, fontSize: 13, iconSize: 14, radius: 9 },
+  true: { paddingHorizontal: 16, fontSize: 13, iconSize: 14, radius: 9 },
+  '5': { paddingHorizontal: 21, fontSize: 14, iconSize: 16, radius: 10 },
+  '6': { paddingHorizontal: 24, fontSize: 16, iconSize: 18, radius: 16 },
 };
 
 // Geometric fallback only — used when `{ baseHeight }` drops tokenTable.
@@ -457,11 +457,11 @@ export const applyRadiusStop = <T extends { gap: number }>(recipe: T, stop: Size
 
 /** Knob fragment token → stop name. Default medium is `$4`. */
 export const SIZE_RECIPE_RADIUS_TOKEN_TO_STOP = {
-  $0: 'none',
-  $2: 'small',
-  $4: 'medium',
-  $6: 'large',
-  $12: 'full',
+  '0': 'none',
+  '2': 'small',
+  '4': 'medium',
+  '6': 'large',
+  '12': 'full',
 } as const;
 
 /**
@@ -481,17 +481,17 @@ export const resolveControlRadius = (recipe: SizeRecipe, stop: SizeRecipeRadiusS
 
 const generateTouchHeights = (heights: Record<string, number>, inputs: SizeRecipeInputs, tokens: readonly string[]) => {
   const { touchFloor, tokenSteps } = inputs;
-  const mdDesktop = heights.$4 ?? inputs.baseHeight;
+  const mdDesktop = heights['4'] ?? inputs.baseHeight;
   const floored: Record<string, number> = {};
   for (const token of tokens) {
     floored[token] = Math.max(heights[token], touchFloor);
   }
 
-  let mdTouch = Math.max(floored.$4 ?? touchFloor, MD_TOUCH_MIN);
+  let mdTouch = Math.max(floored['4'] ?? touchFloor, MD_TOUCH_MIN);
   const below = tokens.filter((token) => (tokenSteps[token] ?? 0) < 0);
   const maxBelow = below.length > 0 ? Math.max(...below.map((token) => floored[token])) : touchFloor;
   if (mdTouch <= maxBelow) {
-    const nextSmaller = heights.$3 ?? mdDesktop;
+    const nextSmaller = heights['3'] ?? mdDesktop;
     mdTouch = maxBelow + Math.max(mdDesktop - nextSmaller, 1);
   }
 
@@ -517,7 +517,7 @@ const channelsForToken = (
     return undefined;
   }
   const rows: Partial<Record<string, SizeRecipeTokenChannels>> = table;
-  return rows[token] ?? (token === '$true' ? table.$4 : undefined);
+  return rows[token] ?? (token === 'true' ? table['4'] : undefined);
 };
 
 export const generateSizeRecipeTables = (
@@ -530,8 +530,8 @@ export const generateSizeRecipeTables = (
   for (const token of tokens) {
     heights[token] = heightForToken(token, inputs);
   }
-  if (inputs.tokenHeights?.$true == null) {
-    heights.$true = heights.$4;
+  if (inputs.tokenHeights?.true == null) {
+    heights.true = heights['4'];
   }
 
   const touchHeights = generateTouchHeights(heights, inputs, tokens);

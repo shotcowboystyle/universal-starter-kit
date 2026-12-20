@@ -4,7 +4,7 @@
  */
 
 import { PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react';
-import { useResolvedKnobs } from '@repo/theme';
+import { elevationShadow, useResolvedKnobs } from '@repo/theme';
 import type { Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import { useCallback, useState } from 'react';
@@ -63,14 +63,14 @@ export const ImageBubble = ({ editor }: ImageBubbleProps) => {
       className="rt-bubble-menu"
       shouldShow={({ editor: e }) => e.isActive('image')}>
       <XStack
-        backgroundColor="$background"
+        backgroundColor="background"
         borderWidth={1}
-        borderColor="$borderColor"
+        borderColor="border-color"
         borderRadius={knobProps.borderRadius.borderRadius}
-        padding="$1.5"
-        gap="$1.5"
+        padding="1-5"
+        gap="1-5"
         alignItems="center"
-        elevation={knobProps.elevation}>
+        {...elevationShadow(knobProps.elevation)}>
         {editing ? (
           <BubbleEditForm
             heading={
@@ -91,7 +91,7 @@ export const ImageBubble = ({ editor }: ImageBubbleProps) => {
           <>
             <Text
               fontSize={12}
-              color="$color10"
+              color="color10"
               maxWidth={200}
               numberOfLines={1}>
               {editor.getAttributes('image').alt ?? t('No alt text')}

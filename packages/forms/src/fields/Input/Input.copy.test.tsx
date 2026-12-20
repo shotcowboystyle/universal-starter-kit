@@ -93,7 +93,7 @@ describe('Input copy (CopyField slot)', () => {
 
   it('copy cap tracks the size recipe at every step', () => {
     for (const token of SIZE_RECIPE_TOKENS) {
-      if (token === '$true') {
+      if (token === 'true') {
         continue;
       }
       const { height } = sizeRecipeForToken(token);

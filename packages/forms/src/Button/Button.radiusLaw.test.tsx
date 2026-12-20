@@ -15,12 +15,14 @@ import { cleanup, screen } from '@testing-library/react';
 import { Theme } from 'tamagui';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { paintedDecl } from '../shared/painted-css.test-helper';
+
 import { Button } from './index';
 
 const STOP_PX = { none: 0, small: 5, medium: 9, large: 16, full: 50 } as const;
-const RECIPE_RADIUS = { $2: 5, $3: 7, $4: 9, $6: 16 } as const;
+const RECIPE_RADIUS = { '2': 5, '3': 7, '4': 9, '6': 16 } as const;
 const SCHEMES = ['light', 'dark'] as const;
-const TOKENS = ['$2', '$3', '$4', '$6'] as const;
+const TOKENS = ['2', '3', '4', '6'] as const;
 
 type Stop = keyof typeof STOP_PX;
 type Token = keyof typeof RECIPE_RADIUS;
@@ -106,19 +108,17 @@ const RADIUS_TOKEN_PX = new Map<string, number>([
   ['12', 50],
 ]);
 
+const RADIUS_TOKEN_VAR = /^var\(--[\w-]*radius-(?<tok>\d+)\)$/u;
+
+/** Concrete px, or a `$radius.N` token var mapped through the house radius scale. */
 const radiusPx = (el: HTMLElement): number | null => {
-  let found: number | null = null;
-  for (const c of el.className.split(/\s+/u)) {
-    const px = /^_btlr-(?<px>\d+)px$/u.exec(c)?.groups?.px;
-    if (px !== undefined) {
-      found = Number(px);
-    }
-    const tok = /^_btlr-t-radius-(?<tok>\d+)$/u.exec(c)?.groups?.tok;
-    if (tok !== undefined) {
-      found = RADIUS_TOKEN_PX.get(tok) ?? found;
-    }
+  const value = paintedDecl(el, ['border-top-left-radius', 'border-radius']);
+  if (value === undefined) {
+    return null;
   }
-  return found;
+  const tok = RADIUS_TOKEN_VAR.exec(value)?.groups?.tok;
+  // oxlint-disable-next-line unicorn/prefer-number-coercion -- painted CSS lengths carry a unit suffix ("44px"); Number() would return NaN
+  return tok === undefined ? Number.parseFloat(value) : (RADIUS_TOKEN_PX.get(tok) ?? null);
 };
 
 const paint = (combo: Combo, scheme: (typeof SCHEMES)[number], token: Token): number | null => {

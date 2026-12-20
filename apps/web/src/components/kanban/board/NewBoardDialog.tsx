@@ -53,7 +53,7 @@ const NewBoardDialog = ({ children }: NewBoardDialogProps) => {
           width="90%"
           testID="new-board-dialog">
           <Dialog.Title
-            size="$7"
+            size="7"
             testID="new-board-dialog-title">
             {t('newBoardTitle')}
           </Dialog.Title>
@@ -61,7 +61,7 @@ const NewBoardDialog = ({ children }: NewBoardDialogProps) => {
           <BoardForm onSubmit={handleSubmit}>
             <XStack
               justifyContent="flex-end"
-              gap="$2">
+              gap="2">
               <Dialog.Close asChild>
                 <Button
                   chromeless

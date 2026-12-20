@@ -1,7 +1,10 @@
 import { renderWithProviders } from '@repo/test-utils';
+import { useAccentOnSurface } from '@repo/theme';
 import { createEvent, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useTheme } from 'tamagui';
 import { describe, expect, it, vi } from 'vitest';
+
+import { atomicClassName } from '../../shared/atomic-classes';
 
 import { ColumnHeaderFilter } from './index';
 import type { ColumnFilterValue } from './index';
@@ -93,8 +96,8 @@ describe('ColumnHeaderFilter trigger', () => {
 // LC-54 amendment (2026-08-13) VERIFY arm: in hover/press the element
 // carrying the press-target outset keeps `background-color: transparent` —
 // painted feedback lives on the glyph-scale ring inside it. jsdom never
-// applies :hover, but tamagui compiles state backgrounds into value-carrying
-// atomic classes (`_bg-0hover-color4`), so the paint channel is asserted
+// applies :hover, but tamagui compiles state backgrounds into atomic rules
+// (named `_bg-0hover-color4` by atomicClasses), so the paint channel is asserted
 // through the atoms each node carries — red on the old anatomy (the floor
 // carried the hover AND press fills), green only when the floor is
 // paint-free in every state.
@@ -104,7 +107,7 @@ describe('ColumnHeaderFilter press-floor paint (LC-54 amendment)', () => {
   it('floor node carries no hover/press background paint', () => {
     const { container } = renderTrigger();
     const floor = trigger(container);
-    expect(floor.className).not.toMatch(paintedStateAtom);
+    expect(atomicClassName(floor)).not.toMatch(paintedStateAtom);
     expect(floor.className).toContain('mp-chip-dismiss');
     expect(floor.firstElementChild?.className).toContain('mp-chip-dismiss-ring');
   });
@@ -117,7 +120,7 @@ describe('ColumnHeaderFilter press-floor paint (LC-54 amendment)', () => {
     // Proves the atom detector can see hover paint in this harness (the
     // no-paint assert above is meaningless without this arm), and pins the
     // fill to the ring: icon + one space token, never the 44px floor.
-    expect(ring.className).toMatch(/_bg-0hover-color4/u);
+    expect(atomicClassName(ring)).toMatch(/_bg-0hover-color4/u);
     expect(ring.querySelector('svg')).not.toBeNull();
   });
 
@@ -125,9 +128,11 @@ describe('ColumnHeaderFilter press-floor paint (LC-54 amendment)', () => {
     let expectedInk = '';
     const Sample = () => {
       const theme = useTheme();
-      // This provider has no accent ramp; the active hook uses readable ink.
+      const accentInk = useAccentOnSurface();
+      // Filtered takes the accent-on-surface ink (the v5 test config carries an
+      // accent ramp, so this is an accent step, not color12); idle takes color11.
       // oxlint-disable-next-line react/globals -- the test captures the rendered theme ink to compare against the painted glyph
-      expectedInk = String(isFiltered ? theme.color12?.val : theme.color11?.val);
+      expectedInk = String(isFiltered ? accentInk : theme.color11?.val);
       return (
         <ColumnHeaderFilter
           columnId="status"

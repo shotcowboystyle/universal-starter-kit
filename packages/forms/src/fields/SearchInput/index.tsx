@@ -29,6 +29,7 @@ import { View, isWeb } from 'tamagui';
 import { Field, FieldLayout } from '../../FieldLayout';
 import { Input as InputParts } from '../../InputParts';
 import { formCommonColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
 import { bidiIsolate, t } from '../../shared/t';
 import {
   getFieldError,
@@ -146,9 +147,7 @@ const ClearButton = ({ visualHeight, belowFloor, iconSize, onClear }: ClearButto
     alignItems="center"
     justifyContent="center"
     cursor="pointer"
-    outlineWidth={0}
-    focusStyle={{ outlineWidth: 0 }}
-    focusVisibleStyle={{ outlineWidth: 0 }}
+    outlineWidth="0px focus:0px focus-visible:0px"
     flexShrink={0}
     hitSlop={belowFloor ? pressTargetHitSlop(visualHeight) : undefined}
     onPress={onClear}
@@ -163,8 +162,7 @@ const ClearButton = ({ visualHeight, belowFloor, iconSize, onClear }: ClearButto
       className={isWeb ? 'mp-chip-dismiss-ring' : undefined}
       alignItems="center"
       justifyContent="center"
-      hoverStyle={{ backgroundColor: '$color4' }}
-      pressStyle={{ backgroundColor: '$color5' }}>
+      backgroundColor="hover:color4 press:color5">
       <InputParts.Icon
         aria-hidden
         color={formCommonColors.muted}>
@@ -237,23 +235,24 @@ const searchBoxContract = (
     ...(belowFloor ? { hitSlop: pressTargetHitSlop(visualHeight) } : undefined),
   }) as const;
 
-const chromelessSearchProps = (control: ResolvedKnobs['control']) => ({
-  borderWidth: 0,
-  backgroundColor: 'transparent' as const,
-  hoverStyle: {
-    borderColor: 'transparent' as const,
-    ...control.hoverKnobProps,
-  },
-  focusStyle: {
-    borderColor: 'transparent' as const,
-    ...control.focusKnobProps,
-  },
-});
+const chromelessSearchProps = (control: ResolvedKnobs['control']) =>
+  flattenStateStyles({
+    borderWidth: 0,
+    backgroundColor: 'transparent' as const,
+    hoverStyle: {
+      borderColor: 'transparent' as const,
+      ...control.hoverKnobProps,
+    },
+    focusStyle: {
+      borderColor: 'transparent' as const,
+      ...control.focusKnobProps,
+    },
+  });
 
 /** The leading glyph is decoration: web ignores focus and redirects the press; native hides it from AT. */
 const LEADING_GLYPH_WEB = { tabIndex: -1 as const, 'aria-hidden': true };
 const LEADING_GLYPH_NATIVE = {
-  focusable: false,
+  tabIndex: -1 as const,
   accessibilityElementsHidden: true,
   importantForAccessibility: 'no-hide-descendants' as const,
 };
@@ -338,14 +337,13 @@ const SearchBox = ({ shared, current, fieldChange, hasError }: SearchBoxProps) =
     // dimmed. InputParts.Area still defaults to textAccentColor — override
     // here so SearchInput does not wait on that shared default. Consumer
     // inputProps still eject last.
-    color: '$color',
+    color: 'color',
     ...T_VALUE_ATTRS,
     paddingInlineStart: 0,
     paddingInlineEnd: showClear ? 0 : undefined,
     className: isWeb ? 'mp-input-area mp-search-input' : undefined,
+    // Plain values carry no state clause, so focus keeps the same reset.
     ...NO_OUTLINE,
-    focusStyle: NO_OUTLINE,
-    focusVisibleStyle: NO_OUTLINE,
     onKeyDown: (e: ReactKeyboardEvent) => {
       handleSearchKey(e, current, {
         clear: () => {

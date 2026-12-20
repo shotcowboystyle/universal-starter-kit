@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * Five primitives the house barrel could not express.
+ * Four primitives the house barrel could not express.
  *
- * Collapsible / LinearGradient / VisuallyHidden / Unspaced are
+ * Collapsible / LinearGradient / VisuallyHidden are
  * knob-immune primitives. Collapsible adds safe form-button defaults. AlertDialogContent is a
  * house surface: `unstyled` drops Tamagui's baked elevate chrome so the
  * overlay elevation token is the only surface source.
@@ -23,7 +23,6 @@ describe('knob-immune primitives on the house barrel', () => {
 
   it('isolates the safe Collapsible adapter and preserves other primitives', () => {
     expect(pkg.Collapsible).not.toBe(tamagui.Collapsible);
-    expect(pkg.Unspaced).toBe(tamagui.Unspaced);
     expect(pkg.VisuallyHidden).toBe(tamagui.VisuallyHidden);
     expect(pkg.Collapsible.Trigger).not.toBe(tamagui.Collapsible.Trigger);
     expect(pkg.Collapsible.Content).toBe(tamagui.Collapsible.Content);
@@ -69,21 +68,12 @@ describe('knob-immune primitives on the house barrel', () => {
     expect(node.className).toMatch(/_o-/u);
   });
 
-  it('renders Unspaced as a transparent spacing marker', () => {
-    const { getByText } = renderWithProviders(
-      <pkg.Unspaced>
-        <pkg.Text>unspaced child</pkg.Text>
-      </pkg.Unspaced>,
-    );
-    expect(getByText('unspaced child')).toBeTruthy();
-  });
-
   it('renders LinearGradient with theme-token stops', () => {
     const { container } = renderWithProviders(
       <pkg.LinearGradient
         width={80}
         height={40}
-        colors={['$color4', '$background']}
+        colors={['color4', 'background']}
       />,
     );
     expect(container.firstChild).toBeTruthy();

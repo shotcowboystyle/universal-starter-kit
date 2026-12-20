@@ -190,8 +190,8 @@ export const refused = {
   name: 'Refused',
   render: () => (
     <YStack
-      gap="$3"
-      padding="$4">
+      gap="3"
+      padding="4">
       {refusals.map(({ title, source, target }) => {
         const verdict = validateConnection({
           document: refusalDoc,
@@ -202,7 +202,7 @@ export const refused = {
         return (
           <YStack
             key={title}
-            gap="$1">
+            gap="1">
             <SizableText fontWeight="600">{title}</SizableText>
             <SizableText>{verdict.ok ? 'allowed' : `${verdict.code} — ${verdict.message}`}</SizableText>
           </YStack>
@@ -266,8 +266,8 @@ export const connecting = {
     );
     return (
       <YStack
-        gap="$5"
-        padding="$4">
+        gap="5"
+        padding="4">
         <View
           width="100%"
           height={420}>
@@ -276,7 +276,7 @@ export const connecting = {
             defaultDocument={connectDoc}
           />
         </View>
-        <YStack gap="$2">
+        <YStack gap="2">
           <SizableText fontWeight="600">Dragging from a / rows — what the puck says over each port</SizableText>
           {everyTarget().map((target) => (
             <PuckRow

@@ -13,6 +13,7 @@ import type { GetProps, SizeTokens } from 'tamagui';
 
 import { FocusContext, getInputFrameTransitionProps, InputContext } from '../InputParts';
 import { formCommonColors, formControlColors, formInputColors } from '../shared/color-ramps';
+import { flattenStateStyles } from '../shared/flat-states';
 import { ControlGroupCtx } from '../shared/group-context';
 import { useIsInTableCell } from '../shared/table-cell-context';
 import { getElevationWrapperProps } from '../shared/utils';
@@ -31,17 +32,15 @@ const ControlGroupFrame = styled(View, {
   // call site (R-OUTER). Do not bake a 1px edge or a size-token radius
   // here — those fight the knobs and turn fused inners into pills.
 
-  ...(isWeb ? { tabIndex: -1 } : { focusable: false }),
+  tabIndex: -1,
 
   variants: {
     scaleIcon: {
       ':number': () => ({}),
     },
-    size: {
-      '...size': (val: SizeTokens) => ({
-        height: val,
-      }),
-    },
+    size: styled.dynamic<SizeTokens>((val: SizeTokens) => ({
+      height: val,
+    })),
   } as const,
 });
 
@@ -185,34 +184,35 @@ const renderGroupItems = (items: ReactElement[], isVertical: boolean) => {
   return nodes;
 };
 
-const groupFocusStyles = (control: Knobs['control'], outlined: boolean) => ({
-  ...(control.focusKnobProps
-    ? {
-        focusStyle: {
-          borderColor: formInputColors.border.focus,
-          backgroundColor: focusFill(outlined),
-          ...control.focusKnobProps,
-        },
-      }
-    : undefined),
-  ...(control.focusVisibleKnobProps
-    ? {
-        focusVisibleStyle: {
-          borderColor: formInputColors.border.focus,
-          backgroundColor: focusFill(outlined),
-          ...ensureFocusVisibleRing({
-            ...control.focusVisibleKnobProps,
-            outlineOffset: -2,
-          }),
-        },
-      }
-    : {
-        focusVisibleStyle: {
-          borderColor: formInputColors.border.focus,
-          ...ensureFocusVisibleRing({ outlineOffset: -2 }),
-        },
-      }),
-});
+const groupFocusStyles = (control: Knobs['control'], outlined: boolean) =>
+  flattenStateStyles({
+    ...(control.focusKnobProps
+      ? {
+          focusStyle: {
+            borderColor: formInputColors.border.focus,
+            backgroundColor: focusFill(outlined),
+            ...control.focusKnobProps,
+          },
+        }
+      : undefined),
+    ...(control.focusVisibleKnobProps
+      ? {
+          focusVisibleStyle: {
+            borderColor: formInputColors.border.focus,
+            backgroundColor: focusFill(outlined),
+            ...ensureFocusVisibleRing({
+              ...control.focusVisibleKnobProps,
+              outlineOffset: -2,
+            }),
+          },
+        }
+      : {
+          focusVisibleStyle: {
+            borderColor: formInputColors.border.focus,
+            ...ensureFocusVisibleRing({ outlineOffset: -2 }),
+          },
+        }),
+  });
 
 const groupClassName = (className: string | undefined) =>
   isWeb

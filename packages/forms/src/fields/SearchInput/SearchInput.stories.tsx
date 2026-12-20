@@ -16,7 +16,7 @@ const meta: Meta<typeof SearchInput> = {
     disabled: { control: 'boolean' },
     compact: { control: 'boolean' },
     chromeless: { control: 'boolean' },
-    size: { control: 'select', options: ['$2', '$3', '$4', '$5'] },
+    size: { control: 'select', options: ['2', '3', '4', '5'] },
     defaultValue: { control: 'text' },
     label: { control: 'text' },
   },
@@ -47,7 +47,7 @@ const DebouncedExample = () => {
   const [searched, setSearched] = useState('');
   return (
     <YStack
-      gap="$3"
+      gap="3"
       maxWidth={400}>
       <SearchInput
         debounceMs={500}
@@ -55,13 +55,13 @@ const DebouncedExample = () => {
         onSearch={setSearched}
       />
       <Paragraph
-        size="$2"
-        color="$color10">
+        size="2"
+        color="color10">
         typing: {live || '(empty)'}
       </Paragraph>
       <Paragraph
-        size="$2"
-        color="$color10">
+        size="2"
+        color="color10">
         searched (500ms debounce): {searched || '(empty)'}
       </Paragraph>
     </YStack>
@@ -76,7 +76,7 @@ const ControlledExample = () => {
   const [value, setValue] = useState('preset query');
   return (
     <YStack
-      gap="$3"
+      gap="3"
       maxWidth={400}>
       <SearchInput
         value={value}
@@ -84,8 +84,8 @@ const ControlledExample = () => {
         onSearch={(text) => action('onSearch')(text)}
       />
       <Paragraph
-        size="$2"
-        color="$color10">
+        size="2"
+        color="color10">
         value: {value || '(empty)'}
       </Paragraph>
     </YStack>
@@ -108,19 +108,19 @@ export const Filled: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <SearchInput
-        size="$2"
+        size="2"
         placeholder="Small"
       />
       <SearchInput
-        size="$3"
+        size="3"
         placeholder="Medium (default)"
         defaultValue="bulbasaur"
       />
       <SearchInput
-        size="$4"
+        size="4"
         placeholder="Large"
       />
     </YStack>
@@ -132,14 +132,14 @@ export const ToolbarCompact: Story = {
   render: () => (
     <YStack
       maxWidth={400}
-      backgroundColor="$color3"
+      backgroundColor="color3"
       borderWidth={1}
-      borderColor="$borderColor"
-      padding="$2">
+      borderColor="border-color"
+      padding="2">
       <SearchInput
         compact
         chromeless
-        size="$3"
+        size="3"
         onSearch={(text) => action('onSearch')(text)}
       />
     </YStack>

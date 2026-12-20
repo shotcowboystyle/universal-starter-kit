@@ -72,7 +72,7 @@ describe(matchColorLiteral, () => {
     expect(matchColorLiteral('#fff')).toBe('#fff');
     expect(matchColorLiteral('rgba(0,0,0,0.35)')).toBe('rgba(0,0,0,0.35)');
     expect(matchColorLiteral('hsl(0, 0%, 50%)')).toBe('hsl(0, 0%, 50%)');
-    expect(matchColorLiteral('$color10')).toBeUndefined();
+    expect(matchColorLiteral('color10')).toBeUndefined();
     expect(matchColorLiteral('#025')).toBe('#025');
   });
 });
@@ -253,7 +253,7 @@ describe('mpo-conventions/no-chrome-props', () => {
   it('errors on Card backgroundColor=$color5 and stays silent on Card flex={1}', () => {
     const chrome = driveHouseRule('no-chrome-props', filename, [
       importCard,
-      jsxOpen('Card', [{ prop: 'backgroundColor', value: token('$color5') }]),
+      jsxOpen('Card', [{ prop: 'backgroundColor', value: token('color5') }]),
     ]);
     expect(chrome.map((r) => r.data?.prop)).toStrictEqual(['backgroundColor']);
 
@@ -269,14 +269,14 @@ describe('mpo-conventions/no-chrome-props', () => {
       driveHouseRule(
         'no-chrome-props',
         filename,
-        [importCard, jsxOpen('Card', [{ prop: 'bg', value: token('$color2') }])],
+        [importCard, jsxOpen('Card', [{ prop: 'bg', value: token('color2') }])],
         { chromeAllow: ['Card'] },
       ),
     ).toStrictEqual([]);
     expect(
       driveHouseRule('no-chrome-props', filename, [
         houseImport('somewhere-else', ['Card']),
-        jsxOpen('Card', [{ prop: 'backgroundColor', value: token('$color5') }]),
+        jsxOpen('Card', [{ prop: 'backgroundColor', value: token('color5') }]),
       ]),
     ).toStrictEqual([]);
   });
@@ -430,9 +430,9 @@ describe('mpo-conventions/no-child-margin', () => {
   it('errors on a margin a child sets inside its parent, token or number, long or short', () => {
     const tree = element(
       'YStack',
-      [{ prop: 'gap', value: token('$3') }],
+      [{ prop: 'gap', value: token('3') }],
       [
-        element('Button', [{ prop: 'marginTop', value: token('$2') }]),
+        element('Button', [{ prop: 'marginTop', value: token('2') }]),
         element('Paragraph', [{ prop: 'mb', value: numeric(8) }]),
         element('Separator', [{ prop: 'marginHorizontal', value: token('$-4') }]),
         element('XStack', [{ prop: 'marginLeft', value: token('auto') }]),
@@ -447,20 +447,20 @@ describe('mpo-conventions/no-child-margin', () => {
   });
 
   it("errors on a margin under a fragment too: a fragment's children are still siblings", () => {
-    const tree = fragment([element('Card', [{ prop: 'margin', value: token('$4') }])]);
+    const tree = fragment([element('Card', [{ prop: 'margin', value: token('4') }])]);
     expect(lint(tree)).toStrictEqual(['Card.margin']);
   });
 
   it('leaves the outermost element alone and never flags a zero-reset', () => {
     const tree = element(
       'Screen',
-      [{ prop: 'marginTop', value: token('$4') }],
+      [{ prop: 'marginTop', value: token('4') }],
       [
         element('H2', [{ prop: 'margin', value: numeric(0) }]),
-        element('Paragraph', [{ prop: 'marginVertical', value: token('$0') }]),
+        element('Paragraph', [{ prop: 'marginVertical', value: token('0') }]),
         element('Paragraph', [{ prop: 'marginBottom', value: token('0') }]),
         element('XStack', [
-          { prop: 'gap', value: token('$2') },
+          { prop: 'gap', value: token('2') },
           { prop: 'flex', value: numeric(1) },
         ]),
       ],

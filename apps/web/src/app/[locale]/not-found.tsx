@@ -14,9 +14,9 @@ const NotFound = () => {
       minHeight="100vh"
       alignItems="center"
       justifyContent="center"
-      gap="$4">
-      <H2 size="$10">404</H2>
-      <Paragraph color="$color10">{t('notFound')}</Paragraph>
+      gap="4">
+      <H2 size="10">404</H2>
+      <Paragraph color="color10">{t('notFound')}</Paragraph>
       <Button
         accent
         onPress={() => {

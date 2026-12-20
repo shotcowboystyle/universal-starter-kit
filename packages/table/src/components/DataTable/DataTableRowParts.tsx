@@ -51,7 +51,7 @@ interface ExpandedSubRowProps {
 
 /** Full-width row under an expanded row, hosting its sub-component. */
 export const ExpandedSubRow = ({ colSpan, children }: ExpandedSubRowProps) => (
-  <Table.Row backgroundColor="$color2">
+  <Table.Row backgroundColor="color2">
     <Table.Cell {...{ colSpan }}>{children}</Table.Cell>
   </Table.Row>
 );

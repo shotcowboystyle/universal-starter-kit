@@ -46,7 +46,7 @@ export const ImageDialog = ({ editorRef, disabled }: ImageDialogProps) => {
         onChangeText={setImageUrl}
         onSubmit={handleInsert}>
         <Button
-          size="$2"
+          size="2"
           theme="active"
           onPress={handleInsert}
           disabled={!imageUrl.trim()}

@@ -11,9 +11,8 @@ export const Paragraph = ({ children }: ParagraphProps) => {
   const { knobProps } = useResolvedKnobs();
   return (
     <TamaguiParagraph
-      marginBottom="$2"
-      // SAFETY: knobs resolve sizeToken to a `$`-prefixed size key, which every font-size scale shares.
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
+      marginBottom="2"
+      // SAFETY: knobs resolve sizeToken to a bare size key, which every font-size scale shares.
       size={knobProps.sizeToken as FontSizeTokens}
       {...knobProps.body}>
       {children}

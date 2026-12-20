@@ -76,13 +76,13 @@ const intentIconMap: Record<AlertIntent, typeof InfoIcon> = {
 // ── Styled components ─────────────────────────────────────────
 
 const AlertFrame = styled(XStack, {
-  name: 'Alert',
+  displayName: 'Alert',
   width: '100%',
   alignItems: 'flex-start',
   // Hue tint from the active intent sub-theme: step-3 surface with a step-6
   // border keeps step-11/12 text AA-readable in both schemes.
-  backgroundColor: '$color3',
-  borderColor: '$color6',
+  backgroundColor: 'color3',
+  borderColor: 'color6',
 });
 
 // Press-floor: the dismiss glyph paints ~20×20 (16px icon +
@@ -106,7 +106,7 @@ const DISMISS_ADJACENT_OUTSET = 6;
 // reading as dismiss feedback. Floor-wide feedback here is subtree opacity
 // only (Chip dismiss anatomy).
 const DismissButton = styled(View, {
-  name: 'AlertDismiss',
+  displayName: 'AlertDismiss',
   role: 'button',
   tabIndex: 0,
   cursor: 'pointer',
@@ -115,20 +115,9 @@ const DismissButton = styled(View, {
   flexShrink: 0,
   borderWidth: 0,
   backgroundColor: 'transparent',
-  borderRadius: '$2',
-  opacity: 0.7,
-  outlineWidth: 0,
-  hoverStyle: {
-    opacity: 1,
-  },
-  pressStyle: {
-    opacity: 0.9,
-  },
-  focusStyle: { outlineWidth: 0 },
-  focusVisibleStyle: {
-    opacity: 1,
-    outlineWidth: 0,
-  },
+  borderRadius: '2',
+  opacity: '0.7 hover:1 press:0.9 focus-visible:1',
+  outlineWidth: '0px focus:0px focus-visible:0px',
 });
 
 // The glyph-scale ring: all painted dismiss chrome lives here, inside the
@@ -136,14 +125,12 @@ const DismissButton = styled(View, {
 // content — its painted box is the box the row already reserves (icon +
 // the $1 inset that used to pad the press target itself).
 const DismissRing = styled(View, {
-  name: 'AlertDismissRing',
+  displayName: 'AlertDismissRing',
   alignItems: 'center',
   justifyContent: 'center',
-  padding: '$1',
-  borderRadius: '$2',
-  hoverStyle: {
-    backgroundColor: '$color5',
-  },
+  padding: '1',
+  borderRadius: '2',
+  backgroundColor: 'hover:color5',
 });
 
 // Nested-scale ghost action (Carbon inline notification / Primer compact
@@ -151,7 +138,7 @@ const DismissRing = styled(View, {
 // floor. The ring rides the pill via the chip-dismiss CSS contract
 // (floor outline none, :focus-visible paints the inner ring).
 const AlertActionTarget = styled(View, {
-  name: 'AlertAction',
+  displayName: 'AlertAction',
   role: 'button',
   tabIndex: 0,
   cursor: 'pointer',
@@ -160,22 +147,17 @@ const AlertActionTarget = styled(View, {
   alignItems: 'center',
   justifyContent: 'center',
   flexShrink: 0,
-  opacity: 0.9,
-  outlineWidth: 0,
-  hoverStyle: { opacity: 1 },
-  pressStyle: { opacity: 0.95 },
-  focusStyle: { outlineWidth: 0 },
-  focusVisibleStyle: { opacity: 1, outlineWidth: 0 },
+  opacity: '0.9 hover:1 press:0.95 focus-visible:1',
+  outlineWidth: '0px focus:0px focus-visible:0px',
 });
 
 const AlertActionPill = styled(View, {
-  name: 'AlertActionPill',
-  paddingHorizontal: '$2',
-  paddingVertical: '$1',
+  displayName: 'AlertActionPill',
+  paddingHorizontal: '2',
+  paddingVertical: '1',
   alignItems: 'center',
   justifyContent: 'center',
-  hoverStyle: { backgroundColor: '$color5' },
-  pressStyle: { backgroundColor: '$color6' },
+  backgroundColor: 'hover:color5 press:color6',
 });
 
 const activateOnEnterSpace = (onPress?: () => void) => ({
@@ -229,7 +211,7 @@ const AlertAction = ({
           {...body}
           {...labelType}
           fontWeight="400"
-          color="$color12"
+          color="color12"
           userSelect="none">
           {label}
         </SizableText>
@@ -265,7 +247,7 @@ const buildStripe = (stripeColor?: string) =>
           borderInlineStartColor: stripeColor,
         },
       }
-    : { borderStartWidth: 3, borderStartColor: '$color9' as const };
+    : { borderStartWidth: 3, borderStartColor: 'color9' as const };
 
 // Mirrors JSX truthiness for ReactNode slots (null/undefined/false/''/0 render nothing).
 const hasContent = (node: ReactNode): boolean => node != null && node !== false && node !== '' && node !== 0;
@@ -304,8 +286,8 @@ const AlertDismiss = ({
     {...activateOnEnterSpace(onPress)}>
     <DismissRing
       className="mp-chip-dismiss-ring"
-      padding={compactDensity ? '$0.5' : '$1'}
-      borderRadius={pointy ? 0 : '$2'}>
+      padding={compactDensity ? '0-5' : '1'}
+      borderRadius={pointy ? 0 : '2'}>
       <XIcon
         size={iconSize}
         color={iconColor}
@@ -343,7 +325,7 @@ const AlertTitle = ({ id, knobProps, children }: { id: string; knobProps: KnobPr
     {...knobProps.body}
     {...knobProps.label}
     fontWeight="600"
-    color="$color12">
+    color="color12">
     {children}
   </SizableText>
 );
@@ -364,10 +346,7 @@ const AlertBody = ({
     <SizableText
       {...knobProps.body}
       {...knobProps.label}
-      // Step 12, not 11: $color11 on the step-3 tint measured 4.2:1
-      // in the light semantic ramps (below the 4.5 floor); weight and
-      // size keep the title/description hierarchy.
-      color="$color12"
+      color="color12"
       fontWeight="400">
       {textualChildren}
     </SizableText>
@@ -392,7 +371,7 @@ const AlertCopy = ({
   <YStack
     flexGrow={1}
     flexShrink={1}
-    gap="$1"
+    gap="1"
     justifyContent="center"
     minWidth={0}>
     {hasContent(title) ? (
@@ -629,14 +608,11 @@ const AlertInner = (allProps: AlertProps) => {
   return (
     <AlertFrame
       {...alertA11yProps(intent, title, titleId)}
-      // Polaris form-summary: parent may focus the banner on submit without
-      // adding a tab stop (the frame is not a control).
-      tabIndex={-1}
       {...knobProps.borderRadius}
       {...knobProps.gap}
       paddingHorizontal={knobProps.panelPadding.padding}
       paddingVertical={comfortableKnobs.panelPadding.padding}
-      borderColor="$color6"
+      borderColor="color6"
       borderWidth={hairline}
       {...buildStripe(stripeColor)}
       transition={knobProps.transition}
@@ -646,7 +622,8 @@ const AlertInner = (allProps: AlertProps) => {
         'data-layout': layout.stacked ? 'stacked' : 'inline',
         'data-nested-px': String(nestedPx),
         'data-accent-stripe': '3',
-      })}>
+      })}
+      tabIndex={-1}>
       <AlertLeadingIcon
         icon={icon}
         intent={intent}

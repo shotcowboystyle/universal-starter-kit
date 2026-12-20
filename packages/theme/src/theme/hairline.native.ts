@@ -18,7 +18,7 @@ export const hairline = {
     maxHeight: hairlineWidth,
     flexBasis: hairlineWidth,
     borderBottomWidth: 0,
-    backgroundColor: '$borderColor',
+    backgroundColor: 'borderColor',
   },
   /** Standalone vertical rule as a filled hairline-width line. */
   vline: {
@@ -26,7 +26,7 @@ export const hairline = {
     maxWidth: hairlineWidth,
     flexBasis: hairlineWidth,
     borderRightWidth: 0,
-    backgroundColor: '$borderColor',
+    backgroundColor: 'borderColor',
   },
   /** Already-filled 1px line elements (e.g. menu separator views). */
   height: { height: hairlineWidth },

@@ -6,8 +6,8 @@ import { componentColors } from '../component-colors';
 import { isSameDay } from './calendar-shared';
 import type { CalendarEvent } from './calendar-shared';
 
-export const ACCENT_COLOR = '$accentColor';
-export const ACCENT_BACKGROUND = '$accentBackground';
+export const ACCENT_COLOR = 'accentColor';
+export const ACCENT_BACKGROUND = 'accentBackground';
 
 export const hairlineEnd = isWeb
   ? {
@@ -39,7 +39,7 @@ export const gridCellEdges = (end: boolean, bottom: boolean) => {
  *
  * An event with no color paints `$accentBackground`, and its text is
  * `onAccent`: the fill's readable anchor, which the caller resolves with
- * `useReadableTextOn("$accentBackground")`. `$accentColor` is accent ink for
+ * `useReadableTextOn("accentBackground")`. `$accentColor` is accent ink for
  * the page, not for the fill; on it the fallback chip measured 1.76:1 in light
  * and 3.84:1 in dark. A token color keeps `$accentColor`.
  *
@@ -78,7 +78,7 @@ export const monthCellBackground = (isDropTarget: boolean, isCurrentMonth: boole
   if (isDropTarget) {
     return ACCENT_BACKGROUND;
   }
-  return isCurrentMonth ? '$background' : componentColors.surface.background;
+  return isCurrentMonth ? 'background' : componentColors.surface.background;
 };
 
 /** Keep a press from also reaching the parent cell. */

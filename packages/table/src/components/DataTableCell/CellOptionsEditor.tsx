@@ -62,13 +62,10 @@ export const CellOptionsEditor = ({
       flexDirection="row"
       alignItems="center"
       width="100%"
-      paddingHorizontal="$1"
-      paddingVertical="$1"
+      paddingHorizontal="1"
+      paddingVertical="1"
       opacity={disabled ? 0.5 : 1}
-      // LC-71: the parent CellWrapper paints the one ring; this face must
-      // not add a second outline on keyboard focus.
-      outlineWidth={0}
-      focusVisibleStyle={{ outlineWidth: 0 }}
+      outlineWidth="0px focus-visible:0px"
       {...(disabled
         ? undefined
         : {
@@ -77,7 +74,7 @@ export const CellOptionsEditor = ({
             'aria-label': label,
             'aria-expanded': open,
             cursor: 'pointer',
-            hoverStyle: { backgroundColor: '$backgroundHover' },
+            backgroundColor: 'hover:backgroundHover',
           })}>
       <FieldDisplay
         field={field}

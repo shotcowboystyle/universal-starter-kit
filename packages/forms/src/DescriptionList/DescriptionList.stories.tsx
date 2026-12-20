@@ -120,8 +120,8 @@ export const CollapseNarrow: Story = {
     <YStack
       width={280}
       borderWidth={1}
-      borderColor="$borderColor"
-      padding="$3">
+      borderColor="border-color"
+      padding="3">
       <DescriptionList
         placement="side"
         maxWidth="fluid"
@@ -224,15 +224,15 @@ export const RecordPage: Story = {
 export const FramedAndQuiet: Story = {
   render: () => (
     <YStack
-      gap="$5"
+      gap="5"
       maxWidth={560}>
-      <Paragraph size="$2">Framed — Card paints, so it earns the inset</Paragraph>
+      <Paragraph size="2">Framed — Card paints, so it earns the inset</Paragraph>
       <DescriptionList
         framed
         placement="side"
         items={HOST.slice(0, 4).map(({ onChange: _onChange, ...row }) => row)}
       />
-      <Paragraph size="$2">Quiet separators — 1px at opacity .5</Paragraph>
+      <Paragraph size="2">Quiet separators — 1px at opacity .5</Paragraph>
       <DescriptionList
         quiet
         placement="side"

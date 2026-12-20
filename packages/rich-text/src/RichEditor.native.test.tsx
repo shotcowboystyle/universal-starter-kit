@@ -18,8 +18,8 @@ import type { RichEditor as NativeRichEditor } from './RichEditor.native';
 
 let bodyFamily: string | null = 'Inter';
 let headingFamily: string | null = 'Inter';
-let bodyToken = '$body';
-let headingToken = '$heading';
+let bodyToken = 'body';
+let headingToken = 'heading';
 const Container = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
 const Pressable = ({
   children,
@@ -76,8 +76,8 @@ const modules = new Map<string, object>([
       YStack: Container,
       getConfig: () => ({
         fonts: {
-          [bodyToken.slice(1)]: { family: bodyFamily },
-          [headingToken.slice(1)]: { family: headingFamily },
+          [bodyToken]: { family: bodyFamily },
+          [headingToken]: { family: headingFamily },
         },
       }),
       withStaticProperties: Object.assign,
@@ -136,8 +136,8 @@ describe('native RichEditor', () => {
   beforeEach(() => {
     bodyFamily = 'Inter';
     headingFamily = 'Inter';
-    bodyToken = '$body';
-    headingToken = '$heading';
+    bodyToken = 'body';
+    headingToken = 'heading';
   });
   afterEach(cleanup);
 
@@ -162,8 +162,8 @@ describe('native RichEditor', () => {
     it('keeps configured families first and uses the selected category fallback', () => {
       bodyFamily = 'Custom Serif';
       headingFamily = 'Custom Mono';
-      bodyToken = '$serif';
-      headingToken = '$mono';
+      bodyToken = 'serif';
+      headingToken = 'mono';
       render(
         <RichEditor
           defaultFullscreen
@@ -187,7 +187,7 @@ describe('native RichEditor', () => {
     it('uses the canonical fallback when no configured font exists', () => {
       bodyFamily = null;
       headingFamily = null;
-      headingToken = '$mono';
+      headingToken = 'mono';
       render(<RichEditor defaultFullscreen />);
       const editor = screen.getByTestId('tentap');
       expect(editor.dataset.body).toBe(fontCategoryStacks['sans-serif']);

@@ -1,4 +1,5 @@
 import { UserIcon } from '@phosphor-icons/react';
+import { flattenStateStyles } from '@repo/forms/shared/flat-states';
 import {
   MIN_PRESS_TARGET,
   borderRadiusMap,
@@ -110,11 +111,11 @@ const pipRadiusProps = radiusClassProps('R-PILL', 'Avatar status');
  * a 16px legibility floor (the raw $0.5 token is 4px).
  */
 const AVATAR_MIN_PX = 16;
-const AVATAR_MEDIUM_TOKEN: SizeTokens = '$3';
+const AVATAR_MEDIUM_TOKEN: SizeTokens = '3';
 const AVATAR_KNOB_TOKEN = new Map<string, SizeTokens>([
-  ['small', '$2'],
+  ['small', '2'],
   ['medium', AVATAR_MEDIUM_TOKEN],
-  ['large', '$4'],
+  ['large', '4'],
 ]);
 
 const avatarTokenPx = (token: SizeTokens): number | undefined => {
@@ -123,10 +124,10 @@ const avatarTokenPx = (token: SizeTokens): number | undefined => {
 };
 
 const STATUS_COLOR: Record<AvatarStatus, string> = {
-  online: '$green10',
-  busy: '$red10',
-  away: '$yellow10',
-  offline: '$color8',
+  online: 'green10',
+  busy: 'red10',
+  away: 'yellow10',
+  offline: 'color8',
 };
 
 const CUTOUT_BORDER = 2;
@@ -182,12 +183,12 @@ const resolveVisualPx = (
 
 const opticalFont = (px: number): SizeTokens => {
   if (px <= 20) {
-    return '$1';
+    return '1';
   }
   if (px <= 32) {
-    return '$2';
+    return '2';
   }
-  return '$3';
+  return '3';
 };
 
 // The RN/Tamagui `onPress` type is `((event: GestureResponderEvent) => void)
@@ -219,7 +220,7 @@ const resolveFallbackInk = (
     return fallbackColor;
   }
   if (onAccent) {
-    return onAccentInitials ?? '$color';
+    return onAccentInitials ?? 'color';
   }
   return tone?.fg ?? componentColors.text.primary;
 };
@@ -235,8 +236,8 @@ const resolveFallbackColors = ({
 }) => {
   const hasOwnBackground = hasText(fallbackBackgroundColor) || (backgroundColor != null && backgroundColor !== '');
   const tone = hasOwnBackground ? undefined : fallbackTone(name);
-  const fallbackBg = backgroundColor ?? fallbackBackgroundColor ?? tone?.bg ?? '$color4';
-  const fallbackFg = resolveFallbackInk(fallbackColor, fallbackBg === '$accentBackground', onAccentInitials, tone);
+  const fallbackBg = backgroundColor ?? fallbackBackgroundColor ?? tone?.bg ?? 'color4';
+  const fallbackFg = resolveFallbackInk(fallbackColor, fallbackBg === 'accentBackground', onAccentInitials, tone);
   return { fallbackBg, fallbackFg };
 };
 
@@ -264,7 +265,7 @@ const edgeBorderProps = (
   borderColor: string | undefined,
 ) => {
   if (cutout) {
-    return { borderWidth: CUTOUT_BORDER, borderColor: '$background' };
+    return { borderWidth: CUTOUT_BORDER, borderColor: 'background' };
   }
   return squareFlush && position !== 'first' && position !== 'only' ? { borderStartWidth: 1, borderColor } : undefined;
 };
@@ -288,10 +289,6 @@ const resolveAccessibleName = (alt: string | undefined, name: string | undefined
   decorative: !hasText(alt) && !hasText(name) && !interactive,
   label: alt ?? name ?? (interactive ? 'Avatar' : undefined),
 });
-
-// SAFETY: ControlStateProps is the theme's superset of the style keys tamagui's focusVisibleStyle accepts; ensureFocusVisibleRing only reads outline* keys from it.
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- tamagui's focusVisibleStyle outlineOffset type is wider than the theme's ControlStateProps
-const asControlState = (style: AvatarProps['focusVisibleStyle']) => style as ControlStateProps;
 
 // ── Avatar ────────────────────────────────────────────────────
 
@@ -348,7 +345,7 @@ const AvatarFallbackContent = ({
         backgroundColor={fallbackBg}
         alignItems="center"
         justifyContent="center"
-        {...(hasSrc ? { delayMs: 600 } : {})}>
+        {...(hasSrc ? { delay: 600 } : {})}>
         {fallback ?? initialsNode}
       </TamaguiAvatar.Fallback>
     </>
@@ -380,16 +377,12 @@ const avatarInteractionProps = ({
   label,
   role,
   onPress,
-  focusStyle,
-  focusVisibleStyle,
 }: {
   interactive: boolean;
   decorative: boolean;
   label: string | undefined;
   role: AvatarProps['role'];
   onPress: AvatarProps['onPress'];
-  focusStyle: AvatarProps['focusStyle'];
-  focusVisibleStyle: AvatarProps['focusVisibleStyle'];
 }) => ({
   'aria-hidden': decorative || undefined,
   'aria-label': decorative ? undefined : label,
@@ -397,13 +390,12 @@ const avatarInteractionProps = ({
   tabIndex: interactive ? 0 : undefined,
   cursor: interactive ? ('pointer' as const) : undefined,
   ...activateOnEnterSpace(onPress),
-  focusStyle: { outlineWidth: 0, ...focusStyle },
-  focusVisibleStyle: interactive
-    ? ensureFocusVisibleRing({
-        outlineOffset: -2,
-        ...asControlState(focusVisibleStyle),
-      })
-    : focusVisibleStyle,
+  // v3 state clauses: no ring on pointer focus; the house ring on keyboard focus when interactive.
+  ...flattenStateStyles({
+    outlineWidth: 0,
+    focusStyle: { outlineWidth: 0 },
+    focusVisibleStyle: interactive ? ensureFocusVisibleRing<ControlStateProps>({ outlineOffset: -2 }) : undefined,
+  }),
 });
 
 const AvatarStatusPip = ({
@@ -433,7 +425,7 @@ const AvatarStatusPip = ({
         borderRadius={1000}
         backgroundColor={STATUS_COLOR[status]}
         borderWidth={2}
-        borderColor="$background"
+        borderColor="background"
         pointerEvents="none"
       />
     </View>
@@ -457,8 +449,6 @@ const AvatarRoot = (allProps: AvatarProps) => {
     children,
     backgroundColor,
     onPress,
-    focusStyle,
-    focusVisibleStyle,
     hitSlop: hitSlopProp,
     ...props
   } = allProps;
@@ -469,7 +459,7 @@ const AvatarRoot = (allProps: AvatarProps) => {
   const visualPx = resolveVisualPx(merged.size, nested, knobProps.size, knobProps.nestedControl.px);
   const interactive = onPress != null;
   const pressSlop = resolvePressSlop(interactive, visualPx);
-  const onAccentInitials = useReadableTextOn('$accentBackground');
+  const onAccentInitials = useReadableTextOn('accentBackground');
   const { fallbackBg, fallbackFg } = resolveFallbackColors({
     backgroundColor,
     fallbackBackgroundColor,
@@ -496,7 +486,6 @@ const AvatarRoot = (allProps: AvatarProps) => {
       backgroundColor={fallbackBg}
       overflow="hidden"
       flexShrink={0}
-      outlineWidth={0}
       onPress={onPress}
       {...avatarEdgeProps({
         circular,
@@ -512,8 +501,6 @@ const AvatarRoot = (allProps: AvatarProps) => {
         label,
         role: props.role,
         onPress,
-        focusStyle,
-        focusVisibleStyle,
       })}
       data-avatar-px={visualPx}
       data-avatar-nested={trueAttr(nested)}
@@ -549,7 +536,7 @@ const AvatarRoot = (allProps: AvatarProps) => {
 };
 
 const AvatarGroupItem = styled(View, {
-  name: 'AvatarGroupItem',
+  displayName: 'AvatarGroupItem',
   flexShrink: 0,
 });
 
@@ -641,8 +628,8 @@ const AvatarGroup = ({
           marginStart={-overlapPx}>
           <AvatarRoot
             initials={overflowLabel}
-            fallbackBackgroundColor="$color4"
-            fallbackColor="$color12"
+            fallbackBackgroundColor="color4"
+            fallbackColor="color12"
             circular={circular}
             nested={nested}
             compact={compact}

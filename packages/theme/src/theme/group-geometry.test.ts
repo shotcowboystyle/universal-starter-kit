@@ -21,7 +21,7 @@ describe(getGroupPosition, () => {
 });
 
 describe('stackRadiusProps (vertical)', () => {
-  const r = '$4';
+  const r = '4';
 
   it('first rounds only the top corners', () => {
     expect(stackRadiusProps('first', r)).toStrictEqual({
@@ -61,7 +61,7 @@ describe('stackRadiusProps (vertical)', () => {
 });
 
 describe('stackRadiusProps (horizontal)', () => {
-  const r = '$4';
+  const r = '4';
 
   it('first rounds only the inline-start corners', () => {
     expect(stackRadiusProps('first', r, 'horizontal')).toStrictEqual({
@@ -84,15 +84,15 @@ describe('stackRadiusProps (horizontal)', () => {
 
 describe(stackEdgeRadius, () => {
   it('supports conditional edges (open accordion trigger: last item, bottom square)', () => {
-    expect(stackEdgeRadius('$4', { start: false, end: false })).toStrictEqual({
+    expect(stackEdgeRadius('4', { start: false, end: false })).toStrictEqual({
       borderStartStartRadius: 0,
       borderStartEndRadius: 0,
       borderEndStartRadius: 0,
       borderEndEndRadius: 0,
     });
-    expect(stackEdgeRadius('$4', { start: true })).toStrictEqual({
-      borderStartStartRadius: '$4',
-      borderStartEndRadius: '$4',
+    expect(stackEdgeRadius('4', { start: true })).toStrictEqual({
+      borderStartStartRadius: '4',
+      borderStartEndRadius: '4',
       borderEndStartRadius: 0,
       borderEndEndRadius: 0,
     });

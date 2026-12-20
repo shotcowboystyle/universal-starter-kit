@@ -78,7 +78,7 @@ export const ManyActionsNarrow: Story = {
     <YStack
       maxWidth={320}
       borderWidth={1}
-      borderColor="$color6"
+      borderColor="color6"
       borderStyle="dashed">
       <ScreenToolbar
         leading={<Button compact>Back to the previous screen</Button>}

@@ -152,7 +152,7 @@ export const WithFormContent: Story = {
       <Accordion.Item value="notes">
         <Accordion.Trigger description="A second collapsed section">Notes</Accordion.Trigger>
         <Accordion.Content>
-          <YStack gap="$3">
+          <YStack gap="3">
             <TextArea
               name="notes"
               label="Internal Notes"
@@ -220,35 +220,35 @@ const ControlledDemo = () => {
   const [open, setOpen] = useState<string>('billing');
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={520}>
       <XStack
-        gap="$2"
+        gap="2"
         alignItems="center">
         <Button
-          size="$2"
+          size="2"
           onPress={() => {
             setOpen('shipping');
           }}>
           Open shipping
         </Button>
         <Button
-          size="$2"
+          size="2"
           onPress={() => {
             setOpen('billing');
           }}>
           Open billing
         </Button>
         <Button
-          size="$2"
+          size="2"
           onPress={() => {
             setOpen('');
           }}>
           Close all
         </Button>
         <Text
-          fontSize="$2"
-          color="$color11"
+          fontSize="2"
+          color="color11"
           data-testid="controlled-value">
           value: {open || '(none)'}
         </Text>

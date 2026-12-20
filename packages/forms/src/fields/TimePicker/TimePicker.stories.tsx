@@ -26,7 +26,7 @@ const meta: Meta<typeof TimePicker> = {
     error: { control: 'text' },
     required: { control: 'boolean' },
     disabled: { control: 'boolean' },
-    size: { control: 'select', options: ['$2', '$3', '$4'] },
+    size: { control: 'select', options: ['2', '3', '4'] },
     value: { control: 'text' },
     timeFormat: {
       control: 'select',
@@ -63,7 +63,7 @@ const FormExample = () => {
     <Form
       form={form}
       maxWidth={400}>
-      <YStack gap="$4">
+      <YStack gap="4">
         <TimePicker
           label="Start Time"
           name="startTime"
@@ -126,27 +126,27 @@ export const WithError: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={300}>
       <Text fontWeight="bold">Size $2</Text>
       <TimePicker
         label="Small"
         value="09:30"
-        size="$2"
+        size="2"
         onChange={action('onChange')}
       />
       <Text fontWeight="bold">Size $3</Text>
       <TimePicker
         label="Medium"
         value="09:30"
-        size="$3"
+        size="3"
         onChange={action('onChange')}
       />
       <Text fontWeight="bold">Size $4</Text>
       <TimePicker
         label="Large"
         value="09:30"
-        size="$4"
+        size="4"
         onChange={action('onChange')}
       />
     </YStack>
@@ -196,7 +196,7 @@ const InteractiveExample = () => {
   const [value, setValue] = useState('09:30');
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={300}>
       <TimePicker
         label="Start Time"

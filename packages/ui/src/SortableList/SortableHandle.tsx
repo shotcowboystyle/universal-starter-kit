@@ -71,8 +71,7 @@ export const SortableHandle = ({ label, itemId, dragging, compact, onPointerDown
       minHeight={well}
       alignItems="center"
       justifyContent="center"
-      opacity={isDragging ? 1 : 0.6}
-      hoverStyle={{ opacity: 1 }}
+      opacity={`${isDragging ? 1 : 0.6} hover:1`}
       {...hostProps}>
       <DotsSixVerticalIcon
         size={GRIP_PX}

@@ -35,7 +35,7 @@ const FormExample = () => {
 
   return (
     <Form form={form}>
-      <YStack gap="$4">
+      <YStack gap="4">
         <ImageField
           {...({
             label: 'Profile Avatar',
@@ -64,7 +64,7 @@ const FormExample = () => {
 const InteractiveExample = () => {
   const [image, setImage] = useState<ImageValue>(null);
   return (
-    <YStack gap="$4">
+    <YStack gap="4">
       <ImageField
         label="Upload Image"
         value={image}
@@ -98,7 +98,7 @@ const meta: Meta<typeof ImageField> = {
     required: { control: 'boolean', description: 'Mark field as required' },
     disabled: { control: 'boolean', description: 'Disable image upload' },
     readOnly: { control: 'boolean', description: 'Read-only mode' },
-    size: { control: 'select', options: ['$2', '$3', '$4'], description: 'Field size' },
+    size: { control: 'select', options: ['2', '3', '4'], description: 'Field size' },
     imageWidth: { control: 'number', description: 'Width of the image area' },
     imageHeight: { control: 'number', description: 'Height of the image area' },
     showRemove: { control: 'boolean', description: 'Show remove action when an image is set' },
@@ -180,9 +180,9 @@ export const WithError: Story = {
 
 export const Sizes: Story = {
   render: () => (
-    <YStack gap="$4">
+    <YStack gap="4">
       <XStack
-        gap="$4"
+        gap="4"
         alignItems="flex-end">
         <ImageField
           label="Small (32x32)"
@@ -211,7 +211,7 @@ export const Sizes: Story = {
 
 export const RectangularSizes: Story = {
   render: () => (
-    <YStack gap="$4">
+    <YStack gap="4">
       <ImageField
         label="Banner (200x80)"
         imageWidth={200}

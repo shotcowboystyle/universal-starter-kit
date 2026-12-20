@@ -38,31 +38,31 @@ const icons = [
 ] as const;
 
 export const Main: Story = {
-  args: { size: 24, color: '$color12' },
+  args: { size: 24, color: 'color12' },
   argTypes: {
     size: { control: { type: 'range', min: 8, max: 64, step: 2 } },
     color: {
       control: 'select',
-      options: ['$color12', '$color10', '$blue10', '$green10', '$red10', '#ff8800'],
+      options: ['color12', 'color10', 'blue10', 'green10', 'red10', '#ff8800'],
     },
   },
   render: (args: any) => (
     <XStack
-      gap="$6"
-      padding="$4"
+      gap="6"
+      padding="4"
       alignItems="flex-start">
       {icons.map(({ name, Icon }) => (
         <YStack
           key={name}
-          gap="$2"
+          gap="2"
           alignItems="center">
           <Icon
             size={args.size}
             color={args.color}
           />
           <Paragraph
-            size="$1"
-            color="$color10">
+            size="1"
+            color="color10">
             {name}
           </Paragraph>
         </YStack>
@@ -75,15 +75,15 @@ export const Main: Story = {
 export const SizeLadder: Story = {
   render: () => (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       {icons.map(({ name, Icon }) => (
         <XStack
           key={name}
-          gap="$4"
+          gap="4"
           alignItems="center">
           <Paragraph
-            size="$2"
+            size="2"
             width={140}>
             {name}
           </Paragraph>
@@ -107,17 +107,17 @@ export const SizeLadder: Story = {
 export const ThemeTokens: Story = {
   render: () => (
     <YStack
-      gap="$4"
-      padding="$4">
-      {['$color12', '$color10', '$blue10', '$green10', '$red10'].map((token) => (
+      gap="4"
+      padding="4">
+      {['color12', 'color10', 'blue10', 'green10', 'red10'].map((token) => (
         <XStack
           key={token}
-          gap="$4"
+          gap="4"
           alignItems="center">
           <Paragraph
-            size="$2"
+            size="2"
             width={100}
-            color="$color10">
+            color="color10">
             {token}
           </Paragraph>
           {icons.map(({ name, Icon }) => (
@@ -140,47 +140,47 @@ export const ThemeTokens: Story = {
 export const InSitu: Story = {
   render: () => (
     <YStack
-      gap="$4"
-      padding="$4"
+      gap="4"
+      padding="4"
       maxWidth={520}>
       <XStack
-        gap="$3"
+        gap="3"
         alignItems="center">
         <ClipboardIcon
           size={16}
-          color="$color11"
+          color="color11"
         />
-        <Paragraph size="$3">Copy — idle</Paragraph>
+        <Paragraph size="3">Copy — idle</Paragraph>
       </XStack>
       <XStack
-        gap="$3"
+        gap="3"
         alignItems="center">
         <CheckIcon
           size={16}
-          color="$green10"
+          color="green10"
         />
-        <Paragraph size="$3">Copy — copied</Paragraph>
+        <Paragraph size="3">Copy — copied</Paragraph>
       </XStack>
       <XStack
-        gap="$3"
+        gap="3"
         alignItems="center">
         <CheckCircleIcon
           size={16}
-          color="$green10"
+          color="green10"
         />
-        <Paragraph size="$3">A completed item</Paragraph>
+        <Paragraph size="3">A completed item</Paragraph>
       </XStack>
       <XStack
-        gap="$2"
+        gap="2"
         alignItems="center">
         <Paragraph
-          size="$6"
+          size="6"
           fontWeight="700">
           A heading
         </Paragraph>
         <LinkIcon
           size={12}
-          color="$color10"
+          color="color10"
         />
       </XStack>
     </YStack>
@@ -191,21 +191,21 @@ export const InSitu: Story = {
 export const CheckStrokeWidth: Story = {
   render: () => (
     <XStack
-      gap="$5"
-      padding="$4"
+      gap="5"
+      padding="4"
       alignItems="center">
       {[1, 1.5, 2.5, 4].map((strokeWidth) => (
         <YStack
           key={strokeWidth}
-          gap="$2"
+          gap="2"
           alignItems="center">
           <CheckIcon
             size={32}
             strokeWidth={strokeWidth}
           />
           <Paragraph
-            size="$1"
-            color="$color10">
+            size="1"
+            color="color10">
             {String(strokeWidth)}
           </Paragraph>
         </YStack>

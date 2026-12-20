@@ -19,7 +19,7 @@ const columns: KanbanColumn<Task>[] = [
   {
     id: 'todo',
     title: 'To Do',
-    color: '$blue9',
+    color: 'blue9',
     items: [
       { id: '1', title: 'Research new API', priority: 'high' },
       { id: '2', title: 'Write docs', priority: 'medium' },
@@ -28,23 +28,23 @@ const columns: KanbanColumn<Task>[] = [
   {
     id: 'in-progress',
     title: 'In Progress',
-    color: '$orange9',
+    color: 'orange9',
     items: [{ id: '3', title: 'Implement auth', priority: 'high' }],
   },
   {
     id: 'done',
     title: 'Done',
-    color: '$green9',
+    color: 'green9',
     items: [{ id: '4', title: 'Setup CI/CD', priority: 'low' }],
   },
 ];
 
 const TaskCard = ({ item }: { item: Task }) => (
-  <YStack gap="$1">
-    <Text fontSize="$3">{item.title}</Text>
+  <YStack gap="1">
+    <Text fontSize="3">{item.title}</Text>
     <Text
-      fontSize="$2"
-      color="$color11"
+      fontSize="2"
+      color="color11"
       textTransform="capitalize">
       {item.priority}
     </Text>
@@ -66,7 +66,7 @@ const emptyColumns = columns.map((c) => ({ ...c, items: [] }));
 
 const columnAdd = (column: KanbanColumn<Task>) => (
   <Button
-    size="$2"
+    size="2"
     circular
     chromeless
     icon=<PlusIcon size={14} />
@@ -123,7 +123,7 @@ const InteractiveStory = () => {
     {
       id: 'todo',
       title: 'To Do',
-      color: '$blue9',
+      color: 'blue9',
       items: [
         { id: '1', title: 'Research new API', priority: 'high' },
         { id: '2', title: 'Write docs', priority: 'medium' },
@@ -134,7 +134,7 @@ const InteractiveStory = () => {
     {
       id: 'in-progress',
       title: 'In Progress',
-      color: '$orange9',
+      color: 'orange9',
       items: [
         { id: '3', title: 'Implement auth', priority: 'high' },
         { id: '7', title: 'Design review', priority: 'medium' },
@@ -143,13 +143,13 @@ const InteractiveStory = () => {
     {
       id: 'blocked',
       title: 'Blocked',
-      color: '$red9',
+      color: 'red9',
       items: [],
     },
     {
       id: 'done',
       title: 'Done',
-      color: '$green9',
+      color: 'green9',
       items: [{ id: '4', title: 'Setup CI/CD', priority: 'low' }],
     },
   ]);
@@ -200,15 +200,15 @@ const InteractiveStory = () => {
   }, []);
 
   return (
-    <YStack gap="$2">
-      <XStack gap="$2">
+    <YStack gap="2">
+      <XStack gap="2">
         <Button
-          size="$2"
+          size="2"
           onPress={addCard}>
           Add card
         </Button>
         <Button
-          size="$2"
+          size="2"
           onPress={removeCard}>
           Remove card
         </Button>

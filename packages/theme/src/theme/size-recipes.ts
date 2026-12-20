@@ -17,7 +17,7 @@
  *
  * Reference md ($4 / $true): height 44, padX 18, font 14, icon 16, radius 9,
  * gap 9 (the measured tamagui.dev $4 control).
- * `sizeToken` remains the recipe KEY (string "$4") so styled() variants
+ * `sizeToken` remains the recipe KEY (string "4") so styled() variants
  * can switch; it is not a height scalar.
  *
  * Families: `control` reads `inputs.tokenTable`. `controlCompact` reads
@@ -215,7 +215,7 @@ export const sizeRecipeForToken = (
   if (hasKey(table, token)) {
     return table[token];
   }
-  return table.$4;
+  return table['4'];
 };
 
 /**

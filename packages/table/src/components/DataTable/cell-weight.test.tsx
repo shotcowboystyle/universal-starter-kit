@@ -123,7 +123,7 @@ describe('DataTable custom cell values follow the text knobs (web, MPO-446)', ()
   });
 
   it('string values take the bodyFont family', () => {
-    const expected = explicit('_ff-', { fontFamily: '$mono' });
+    const expected = explicit('_ff-', { fontFamily: 'mono' });
     renderTable({ bodyFont: 'mono' });
     expect(classes(screen.getByText('Bulbasaur'), '_ff-')).toStrictEqual(expected);
   });
@@ -149,7 +149,7 @@ describe("CellContent keeps flexRender's component identity per renderer", () =>
       <CellContent
         cellDef={renderCounter}
         ctx={{ start: 1 }}
-        fontSize="$3"
+        fontSize="3"
       />,
     );
     act(() => {
@@ -160,7 +160,7 @@ describe("CellContent keeps flexRender's component identity per renderer", () =>
       <CellContent
         cellDef={renderCounter}
         ctx={{ start: 1 }}
-        fontSize="$3"
+        fontSize="3"
       />,
     );
     expect(screen.getByTestId('counter').textContent).toBe('2');
@@ -171,7 +171,7 @@ describe("CellContent keeps flexRender's component identity per renderer", () =>
       <CellContent
         cellDef={FirstRenderer}
         ctx={{}}
-        fontSize="$3"
+        fontSize="3"
       />,
     );
     expect(screen.getByText('first renderer')).toBeInTheDocument();
@@ -179,7 +179,7 @@ describe("CellContent keeps flexRender's component identity per renderer", () =>
       <CellContent
         cellDef={SecondRenderer}
         ctx={{}}
-        fontSize="$3"
+        fontSize="3"
       />,
     );
     expect(screen.getByText('second renderer')).toBeInTheDocument();

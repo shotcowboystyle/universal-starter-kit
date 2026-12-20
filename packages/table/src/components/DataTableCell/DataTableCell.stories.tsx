@@ -33,11 +33,11 @@ const customCellRender = (
   context?: DataTableCellRenderContext,
 ) =>
   isInert(context) ? (
-    <Text fontSize="$2">{String(value)}</Text>
+    <Text fontSize="2">{String(value)}</Text>
   ) : (
     <Text
-      fontSize="$2"
-      color="$blue10"
+      fontSize="2"
+      color="blue10"
       cursor="pointer"
       onPress={() => {
         onChange(`${value}!`);
@@ -122,12 +122,12 @@ const CellHarness = ({ field, initialValue, fieldProps, columnLabel }: CellSpec)
   const [value, setValue] = React.useState<unknown>(initialValue);
   return (
     <YStack
-      gap="$4"
-      padding="$4"
+      gap="4"
+      padding="4"
       maxWidth={640}>
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text
-          fontSize="$3"
+          fontSize="3"
           fontWeight="600">
           Edit mode
         </Text>
@@ -149,9 +149,9 @@ const CellHarness = ({ field, initialValue, fieldProps, columnLabel }: CellSpec)
           </Table.Body>
         </Table>
       </YStack>
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text
-          fontSize="$3"
+          fontSize="3"
           fontWeight="600">
           Read mode (same value)
         </Text>
@@ -176,9 +176,9 @@ const CellHarness = ({ field, initialValue, fieldProps, columnLabel }: CellSpec)
       </YStack>
       <Text
         testID="committed-value"
-        fontSize="$2"
-        color="$color10"
-        fontFamily="$mono">
+        fontSize="2"
+        color="color10"
+        fontFamily="mono">
         committed: {serialize(value)}
       </Text>
     </YStack>
@@ -215,20 +215,20 @@ const OverviewRow = ({ field, initialValue, fieldProps }: CellSpec) => {
   const [value, setValue] = React.useState<unknown>(initialValue);
   return (
     <XStack
-      gap="$3"
+      gap="3"
       alignItems="center"
       borderBottomWidth={1}
-      borderColor="$borderColor">
+      borderColor="border-color">
       <View width={130}>
         <Text
-          fontSize="$2"
-          fontFamily="$mono">
+          fontSize="2"
+          fontFamily="mono">
           {field}
         </Text>
       </View>
       <View
         width={260}
-        paddingVertical="$1.5">
+        paddingVertical="1-5">
         <DataTableCell
           field={field}
           value={value}
@@ -240,7 +240,7 @@ const OverviewRow = ({ field, initialValue, fieldProps }: CellSpec) => {
       </View>
       <View
         width={200}
-        paddingVertical="$1.5">
+        paddingVertical="1-5">
         <DataTableCell
           field={field}
           value={value}
@@ -308,28 +308,28 @@ export const Default: Story = {
   name: 'Main',
   render: () => (
     <YStack
-      padding="$4"
-      gap="$1">
+      padding="4"
+      gap="1">
       <XStack
-        gap="$3"
-        paddingBottom="$2">
+        gap="3"
+        paddingBottom="2">
         <View width={130}>
           <Text
-            fontSize="$2"
+            fontSize="2"
             fontWeight="600">
             field
           </Text>
         </View>
         <View width={260}>
           <Text
-            fontSize="$2"
+            fontSize="2"
             fontWeight="600">
             edit
           </Text>
         </View>
         <View width={200}>
           <Text
-            fontSize="$2"
+            fontSize="2"
             fontWeight="600">
             read
           </Text>
@@ -351,8 +351,8 @@ const PlaygroundHarness = (args: any) => {
   const [value, setValue] = React.useState<unknown>(args.value);
   return (
     <YStack
-      gap="$3"
-      padding="$4"
+      gap="3"
+      padding="4"
       maxWidth={520}>
       <Table aria-label="Playground cell">
         <Table.Body>
@@ -372,9 +372,9 @@ const PlaygroundHarness = (args: any) => {
       </Table>
       <Text
         testID="committed-value"
-        fontSize="$2"
-        color="$color10"
-        fontFamily="$mono">
+        fontSize="2"
+        color="color10"
+        fontFamily="mono">
         committed: {serialize(value)}
       </Text>
     </YStack>

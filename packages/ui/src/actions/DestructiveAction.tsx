@@ -127,10 +127,10 @@ const TypedConfirmBody = ({
   typedText: string;
   onTypedTextChange: (text: string) => void;
 }) => (
-  <YStack gap="$3">
-    {consequence != null && consequence !== '' ? <Paragraph size="$3">{consequence}</Paragraph> : null}
+  <YStack gap="3">
+    {consequence != null && consequence !== '' ? <Paragraph size="3">{consequence}</Paragraph> : null}
     <Paragraph
-      size="$3"
+      size="3"
       data-mp-confirm-prompt="">
       {typedPrompt}
     </Paragraph>
