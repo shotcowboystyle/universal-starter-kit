@@ -62,8 +62,8 @@ describe('phone helpers', () => {
   });
 
   it('scales the flag with the size token', () => {
-    expect(flagSizeForToken('$2')).toBeLessThan(flagSizeForToken('$4'));
-    expect(flagSizeForToken('$4')).toBeLessThan(flagSizeForToken('$6'));
+    expect(flagSizeForToken('2')).toBeLessThan(flagSizeForToken('4'));
+    expect(flagSizeForToken('4')).toBeLessThan(flagSizeForToken('6'));
   });
 
   it('builds searchable country options with names and dial codes', () => {

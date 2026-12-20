@@ -22,7 +22,7 @@ const meta: Meta<typeof CopyField> = {
     value: { control: 'text' },
     helperText: { control: 'text' },
     disabled: { control: 'boolean' },
-    size: { control: 'select', options: ['$3', '$4', '$5'] },
+    size: { control: 'select', options: ['3', '4', '5'] },
   },
   decorators: [
     (Story) => (
@@ -63,22 +63,22 @@ export const Disabled: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <CopyField
         label="API token"
         value="mpo_live_4f2a9c81e0b3"
-        size="$3"
+        size="3"
       />
       <CopyField
         label="API token"
         value="mpo_live_4f2a9c81e0b3"
-        size="$4"
+        size="4"
       />
       <CopyField
         label="API token"
         value="mpo_live_4f2a9c81e0b3"
-        size="$5"
+        size="5"
       />
     </YStack>
   ),

@@ -30,10 +30,10 @@ export const Severities: Story = {
   name: 'Severity tiers',
   render: () => (
     <YStack
-      gap="$4"
-      padding="$4"
+      gap="4"
+      padding="4"
       maxWidth={480}>
-      <Paragraph size="$3">
+      <Paragraph size="3">
         low = no confirm / no danger · medium = ConfirmDialog + danger · high = typed ConfirmDialog + danger
       </Paragraph>
       <ActionBar
@@ -73,10 +73,10 @@ export const ActionBarOnePrimary: Story = {
   name: 'ActionBar + verb/noun',
   render: () => (
     <YStack
-      gap="$4"
-      padding="$4"
+      gap="4"
+      padding="4"
       maxWidth={520}>
-      <Paragraph size="$3">One primary per region; labels from verb + noun.</Paragraph>
+      <Paragraph size="3">One primary per region; labels from verb + noun.</Paragraph>
       <ActionBar
         id="form-actions"
         cancel=<Button
@@ -124,7 +124,7 @@ export const TwoPrimariesWarn: Story = {
   render: () => (
     <ActionBar
       id="bad-region"
-      padding="$4">
+      padding="4">
       <Button accent>Save</Button>
       <Button accent>Publish</Button>
     </ActionBar>

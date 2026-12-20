@@ -7,10 +7,11 @@ import { isWeb, Label as TamaguiLabel, YStack } from 'tamagui';
 import { formatRequiredMarkSuffix, mapHouseRequiredMarking, useRequiredMarking } from '../required-marking';
 import type { RequiredMarkMode } from '../required-marking';
 import { formCommonColors } from '../shared/color-ramps';
+import { flattenStateStyles } from '../shared/flat-states';
 
 export interface LabelProps extends Omit<TamaguiLabelProps, 'size'> {
   /** Type step. Do not pass a control-height `sizeToken`. */
-  size?: SizeTokens;
+  size?: SizeTokens | TamaguiLabelProps['size'];
   required?: boolean;
   requiredMarking?: RequiredMarkMode;
   /**
@@ -51,14 +52,17 @@ const useLabelMarkMode = (
 
 type LabelKnobs = ReturnType<typeof useResolvedKnobs>['knobProps'];
 
+/** The default-size token (v2 `$true`) is the 4 stop; v3 has no `true` token key. */
+const typeStep = (size: FontSizeTokens): Exclude<FontSizeTokens, true> => (size === true ? '4' : size);
+
 const labelType = (knobProps: LabelKnobs, typeSize: FontSizeTokens, asPageHeading = false) =>
   asPageHeading
     ? {
         ...knobProps.heading,
-        fontSize: knobProps.pageTitle.size,
-        lineHeight: knobProps.pageTitle.size,
+        fontSize: typeStep(knobProps.pageTitle.size),
+        lineHeight: typeStep(knobProps.pageTitle.size),
       }
-    : { fontSize: typeSize, lineHeight: typeSize };
+    : { fontSize: typeStep(typeSize), lineHeight: typeStep(typeSize) };
 
 /** Disabled-but-readable labels keep full opacity; dim-whole ones take the assembly dim; hidden ones leave layout. */
 const labelStateProps = (
@@ -113,24 +117,26 @@ export const Label = (labelProps: LabelProps) => {
 
   const node = (
     <TamaguiLabel
-      htmlFor={htmlFor}
-      // T-LABEL: body metrics + label type fragment + textAccentColor.
-      // Never pass sizeToken as Tamagui `size` — that variant runs
-      // getButtonSized and inflates line-height to control height.
-      {...knobProps.body}
-      {...knobProps.label}
-      {...labelType(knobProps, typeSize, asPageHeading)}
-      fontWeight="400"
-      color={color}
-      cursor={labelCursor(htmlFor, disabled)}
-      display="flex"
-      alignItems="flex-start"
-      flexWrap="wrap"
-      {...labelStateProps(disabledState, disabled, hidden)}
-      pressStyle={{ color }}
-      hoverStyle={{ color }}
-      focusStyle={{ color }}
-      {...props}>
+      {...flattenStateStyles({
+        htmlFor,
+        // T-LABEL: body metrics + label type fragment + textAccentColor.
+        // Never pass sizeToken as Tamagui `size` — that variant runs
+        // getButtonSized and inflates line-height to control height.
+        ...knobProps.body,
+        ...knobProps.label,
+        ...labelType(knobProps, typeSize, asPageHeading),
+        fontWeight: '400',
+        color,
+        cursor: labelCursor(htmlFor, disabled),
+        display: 'flex',
+        alignItems: 'flex-start',
+        flexWrap: 'wrap',
+        ...labelStateProps(disabledState, disabled, hidden),
+        pressStyle: { color },
+        hoverStyle: { color },
+        focusStyle: { color },
+        ...props,
+      })}>
       {children}
       {suffix}
     </TamaguiLabel>

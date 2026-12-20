@@ -37,14 +37,14 @@ const Swatch = ({ label }: { label?: string }) => {
   const depth = useTintDepth();
   return (
     <YStack
-      backgroundColor="$color5"
-      borderColor="$color8"
+      backgroundColor="color5"
+      borderColor="color8"
       borderWidth={1}
-      borderRadius="$3"
-      padding="$3"
-      gap="$2"
+      borderRadius="3"
+      padding="3"
+      gap="2"
       testID={`tint-swatch-${label ?? depth}`}>
-      <SizableText color="$color11">
+      <SizableText color="color11">
         {label ?? 'depth'} {depth}
       </SizableText>
     </YStack>
@@ -81,7 +81,7 @@ export const altAndDisable = {
   render: () => (
     <WithDefaultTints>
       <XStack
-        gap="$4"
+        gap="4"
         flexWrap="wrap"
         alignItems="flex-start">
         <Tint>

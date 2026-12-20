@@ -309,8 +309,8 @@ export const inputColors: ComponentColorConfig = {
   border: { base: 7, hover: 6, active: 8 },
 };
 
-// oxlint-disable-next-line sonarjs/function-name -- exported public token helper; `$color` mirrors Tamagui's `$color1` token prefix and consumers import it by this name
-export const $color = (step: ColorStep) => `$color${step}` as const;
+// oxlint-disable-next-line sonarjs/function-name -- exported public token helper; the `$color` name is historical (v2 `$color1` tokens) and consumers import it by this name. It returns the bare v3 theme key.
+export const $color = (step: ColorStep) => `color${step}` as const;
 
 // ── Semantic groups ───────────────────────────────────────────
 

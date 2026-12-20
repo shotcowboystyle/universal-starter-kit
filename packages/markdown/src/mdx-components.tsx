@@ -44,7 +44,7 @@ const code = ({
     return <CodeInline>{unwrapText(children)}</CodeInline>;
   }
   return (
-    <YStack marginTop="$3">
+    <YStack marginTop="3">
       <MDXCodeBlock
         className={className}
         isHighlightingLines={line !== undefined}
@@ -59,14 +59,14 @@ const code = ({
 
 export const TableHighlight = styled(YStack, {
   name: 'TableHighlight',
-  backgroundColor: '$yellow1',
-  fullscreen: true,
+  backgroundColor: 'yellow1',
+  position: 'absolute',
+  inset: 0,
 });
 
 export type TableHighlightProps = React.ComponentProps<typeof TableHighlight>;
 
-// SAFETY: sizeToken is a `$n` size stop, a valid Paragraph size variant
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
+// SAFETY: sizeToken is a bare size stop ('4' etc.), a valid Paragraph size variant
 const paragraphSize = (sizeToken: string) => sizeToken as ParagraphProps['size'];
 
 const MdxBlockquote = ({ children, ...props }: Omit<YStackProps, 'children'> & { children?: ReactNode }) => {
@@ -75,7 +75,7 @@ const MdxBlockquote = ({ children, ...props }: Omit<YStackProps, 'children'> & {
   const inset = knobProps.panelPadding.padding;
   return (
     <YStack
-      marginVertical="$4"
+      marginVertical="4"
       paddingHorizontal={inset}
       // Logical start rail so the quote mirrors in RTL; tamagui
       // borderStartWidth does not compile to working CSS on web (SB-M-1215)
@@ -88,14 +88,14 @@ const MdxBlockquote = ({ children, ...props }: Omit<YStackProps, 'children'> & {
             },
           }
         : { style: { marginInlineStart: inset }, borderStartWidth: railWidth })}
-      borderColor="$borderColor"
+      borderColor="border-color"
       justifyContent="center"
       {...props}>
       <Paragraph
         whiteSpace="revert"
         size={paragraphSize(knobProps.sizeToken)}
         {...knobProps.body}
-        color="$color"
+        color="color"
         opacity={0.65}>
         {unwrapText(children)}
       </Paragraph>
@@ -199,14 +199,12 @@ const MdxAnchor = ({ href = '', children, ...props }: { href?: string; children?
         display="inline"
         cursor="pointer"
         {...knobProps.body}
-        focusVisibleStyle={{
-          outlineColor: '$outlineColor',
-          outlineWidth: 2,
-          outlineStyle: 'solid',
-          // LC-71 §4 halo: inline text link. Offset 0 puts the band across the
-          // line box, into the ascenders/descenders of the surrounding prose.
-          outlineOffset: FOCUS_RING_HALO_OFFSET,
-        }}
+        outlineColor="focus-visible:outline-color"
+        outlineWidth="focus-visible:2px"
+        outlineStyle="focus-visible:solid"
+        // LC-71 §4 halo: inline text link. Offset 0 puts the band across the
+        // line box, into the ascenders/descenders of the surrounding prose.
+        outlineOffset={`focus-visible:${FOCUS_RING_HALO_OFFSET}px`}
         {...props}>
         {children}
         {href.startsWith('http') ? (
@@ -246,7 +244,7 @@ const MdxP = (props: ParagraphProps) => {
       render="p"
       display="block"
       size={paragraphSize(knobProps.sizeToken)}
-      marginVertical="$2"
+      marginVertical="2"
       {...knobProps.body}
       {...props}
     />
@@ -270,7 +268,7 @@ export const mdxComponents: MDXComponents = {
     <MdxHeading
       Component={H1}
       width="max-content"
-      marginBottom="$2"
+      marginBottom="2"
       {...props}
     />
   ),
@@ -279,10 +277,10 @@ export const mdxComponents: MDXComponents = {
       Component={H2}
       dataHeading
       width="fit-content"
-      size="$9"
-      color="$color12"
-      marginTop="$8"
-      marginBottom="$4"
+      size="9"
+      color="color12"
+      marginTop="8"
+      marginBottom="4"
       {...props}>
       {children}
     </MdxHeading>
@@ -292,10 +290,10 @@ export const mdxComponents: MDXComponents = {
       Component={H3}
       link
       dataHeading
-      size="$8"
-      color="$color11"
-      marginTop="$6"
-      marginBottom="$2"
+      size="8"
+      color="color11"
+      marginTop="6"
+      marginBottom="2"
       {...props}
     />
   ),
@@ -304,25 +302,25 @@ export const mdxComponents: MDXComponents = {
       Component={H4}
       dataHeading
       width="fit-content"
-      size="$8"
-      color="$color8"
-      marginTop="$8"
-      marginBottom="$2"
+      size="8"
+      color="color8"
+      marginTop="8"
+      marginBottom="2"
       {...props}
     />
   ),
   h5: (props) => (
     <MdxHeading
       Component={H5}
-      size="$6"
-      marginTop="$4"
+      size="6"
+      marginTop="4"
       {...props}
     />
   ),
   h6: (props) => (
     <MdxHeading
       Component={H6}
-      marginTop="$4"
+      marginTop="4"
       {...props}
     />
   ),
@@ -358,7 +356,7 @@ export const mdxComponents: MDXComponents = {
   img: ({ src = '', alt, title, ...props }: ComponentProps<'img'>) => (
     <YStack
       render="span"
-      marginVertical="$6">
+      marginVertical="6">
       <MarkdownImage
         src={src}
         alt={alt}

@@ -1,3 +1,5 @@
+import type { GenericFont } from '@tamagui/web';
+
 export {
   $color,
   aaTextContrastRatio,
@@ -466,4 +468,10 @@ export type {
 } from './audit';
 
 // Thin type re-exports so packages/apps never import @tamagui/web directly.
-export type { GenericFonts, MediaQueryKey, ThemeName } from '@tamagui/web';
+export type { MediaQueryKey, ThemeName } from '@tamagui/web';
+// @tamagui/web v3 no longer exports GenericFonts; same shape as its internal alias.
+export type GenericFonts = Record<string, GenericFont>;
+
+export { elevationShadow, elevationVariant } from './theme/elevation-shadow';
+export type { ElevationInput, ElevationShadowProps } from './theme/elevation-shadow';
+export { kebabThemeKey, withKebabThemeKeys } from './theme/kebab-theme-keys';

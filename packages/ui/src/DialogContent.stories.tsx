@@ -28,11 +28,11 @@ const DialogHarness = ({ long = false, startOpen = true }: { long?: boolean; sta
             key="content"
             maxWidth={480}
             maxHeight={520}>
-            <Dialog.Title size="$7">Dialog title</Dialog.Title>
+            <Dialog.Title size="7">Dialog title</Dialog.Title>
             <Dialog.Description>Knob-aware dialog content surface.</Dialog.Description>
             {long ? (
               <YStack
-                gap="$2"
+                gap="2"
                 maxHeight={280}
                 overflow="scroll">
                 {Array.from({ length: 30 }).map((_, i) => (

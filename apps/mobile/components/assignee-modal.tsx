@@ -24,24 +24,24 @@ export const AssigneeModal = ({ visible, users, assigneeId, onSelect, onClose }:
       onRequestClose={onClose}>
       <View
         flex={1}
-        backgroundColor="$background">
+        backgroundColor="background">
         <View
           flexDirection="row"
           alignItems="center"
           justifyContent="space-between"
           borderBottomWidth={1}
-          borderColor="$borderColor"
+          borderColor="border-color"
           padding={16}>
           <Text
             fontSize={18}
             fontWeight="600"
-            color="$color">
+            color="color">
             Select Assignee
           </Text>
           <Pressable onPress={onClose}>
             <Text
               fontWeight="500"
-              color="$primary">
+              color="primary">
               Close
             </Text>
           </Pressable>
@@ -67,12 +67,12 @@ export const AssigneeModal = ({ visible, users, assigneeId, onSelect, onClose }:
               <View>
                 <Text
                   fontWeight="500"
-                  color="$color">
+                  color="color">
                   {item.name}
                 </Text>
                 <Text
                   fontSize={14}
-                  color="$mutedForeground">
+                  color="mutedForeground">
                   {item.email}
                 </Text>
               </View>

@@ -42,7 +42,7 @@ export const CodeBlockBaseline: Story = {
   render: (args: any) => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <CodeBlock
         lang={args.lang}
         theme={args.theme}>
@@ -56,7 +56,7 @@ export const CodeBlockEdge: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <CodeBlock lang="notareallanguage">unknown language fallback</CodeBlock>
       <CodeBlock lang="typescript">{EMPTY_SOURCE}</CodeBlock>
       <CodeBlock lang="javascript">{longLineSample}</CodeBlock>
@@ -72,7 +72,7 @@ export const MdxCodeBlockBaseline: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MDXCodeBlock className="language-tsx">{tsSample}</MDXCodeBlock>
     </YStack>
   ),
@@ -82,7 +82,7 @@ export const MdxCodeBlockLineNumbers: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MDXCodeBlock className="language-ts">{mdxLines}</MDXCodeBlock>
     </YStack>
   ),
@@ -92,7 +92,7 @@ export const MdxCodeBlockCutoff: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MDXCodeBlock className="language-js">{mdxLong}</MDXCodeBlock>
     </YStack>
   ),
@@ -102,7 +102,7 @@ export const MdxCodeBlockCollapsible: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MDXCodeBlock
         className="language-ts"
         isCollapsible>
@@ -116,7 +116,7 @@ export const MdxCodeBlockHighlight: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MDXCodeBlock
         className="language-ts"
         isHighlightingLines
@@ -131,7 +131,7 @@ export const MdxCodeBlockEdge: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MDXCodeBlock className="language-notareallanguage">weird lang</MDXCodeBlock>
       <MDXCodeBlock />
       <MDXCodeBlock

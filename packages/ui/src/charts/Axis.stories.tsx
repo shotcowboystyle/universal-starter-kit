@@ -159,13 +159,13 @@ export const LabelTruncation: Story = {
     },
   },
   render: () => (
-    <YStack gap="$4">
+    <YStack gap="4">
       {[520, 280].map((width) => (
         <Card
           key={width}
           width={width}>
-          <YStack gap="$2">
-            <Paragraph size="$2">{`${width}px container`}</Paragraph>
+          <YStack gap="2">
+            <Paragraph size="2">{`${width}px container`}</Paragraph>
             <ChartSurface
               label={`Department axis at ${width}px`}
               height={180}>

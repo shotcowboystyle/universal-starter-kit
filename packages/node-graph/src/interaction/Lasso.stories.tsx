@@ -111,19 +111,19 @@ const LassoFrame = ({ mode, onModeChange, readout, onGraphEvent, longPressLasso,
     height={hasDomRealm ? 560 : undefined}
     flex={hasDomRealm ? undefined : 1}
     minHeight={0}
-    padding="$3"
-    gap="$3">
+    padding="3"
+    gap="3">
     <XStack
       alignItems="center"
-      gap="$3"
+      gap="3"
       flexWrap="wrap">
       <GraphToolbar
         mode={mode}
         onModeChange={onModeChange}
       />
       <SizableText
-        fontFamily="$mono"
-        size="$2">
+        fontFamily="mono"
+        size="2">
         {readout}
       </SizableText>
     </XStack>
@@ -224,13 +224,13 @@ const LongPressStory = () => {
       onGraphEvent={onGraphEvent}
       longPressLasso>
       <SizableText
-        fontFamily="$mono"
-        size="$2"
+        fontFamily="mono"
+        size="2"
         opacity={0.75}>
         {`selected: ${selected.length ? selected.join(', ') : 'none'}`}
       </SizableText>
       <SizableText
-        size="$2"
+        size="2"
         opacity={0.7}>
         {hasDomRealm
           ? "Hold for 350 ms without moving more than 10 px, then drag. The interceptor takes the move stream away from d3-zoom inside the canvas's own realm, so the marquee draws and the graph underneath does not pan. A second finger cancels: a pinch is not a lasso."

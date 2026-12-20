@@ -92,7 +92,7 @@ const FormExample = () => {
   return (
     <Form form={form}>
       <YStack
-        gap="$4"
+        gap="4"
         maxWidth={480}>
         <MultiDatePicker
           label="Meeting Days"

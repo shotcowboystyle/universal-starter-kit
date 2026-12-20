@@ -5,7 +5,6 @@
  * root only wires them together.
  */
 
-import { ensureFocusVisibleRing } from '@repo/theme';
 import type { Row, Table } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -14,6 +13,7 @@ import type { TamaguiElement } from 'tamagui';
 
 import { useDataTableKeyboard } from '../../hooks/use-data-table-keyboard';
 import type { DataTableData, SelectAllScope } from '../../types';
+import { focusVisibleRingProps } from '../../utils/focus-visible-ring';
 import { INFINITE_TRIGGER_ROWS } from '../../utils/pagination-defaults';
 import { ROW_PRESS_SELECTOR, handleRowPressKeyDown, shouldIgnoreRowPress } from '../../utils/row-press';
 import { withInterp } from '../../utils/with-interp';
@@ -202,7 +202,7 @@ const useRovingAnchor = (rowCount: number) => {
 /** Web-only focus + keyboard props of a pressable row (native/SSR rows omit them entirely). */
 const rowPressWebProps = (roving: RovingState, rowIndex: number, activate: () => void) => ({
   tabIndex: rowIndex === roving.anchor ? 0 : -1,
-  focusVisibleStyle: ensureFocusVisibleRing({ outlineOffset: -2 }),
+  ...focusVisibleRingProps({ outlineOffset: -2 }),
   'data-row-press': 'true',
   'data-row-keyboard-focus': rowIndex === roving.anchor && roving.hasFocus ? 'true' : 'false',
   onFocus: (e: React.FocusEvent) => {
@@ -556,7 +556,7 @@ export const stickyInsets = <TData>(
   return null;
 };
 
-const STICKY_BASE = { position: 'sticky' as const, zIndex: 2, backgroundColor: '$color2' };
+const STICKY_BASE = { position: 'sticky' as const, zIndex: 2, backgroundColor: 'color2' };
 
 /** Sticky offsets of a pinned column (null when it is not pinned), as logical insets so RTL flips them. */
 export const useStickyStyle = <TData>({ table, enabled, ...rest }: StickyOptions<TData>) => {

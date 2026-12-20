@@ -27,26 +27,27 @@ interface ListItemInternalProps extends ListItemProps {
  * marker "scales with type/size").
  */
 const getTaskBoxMetrics = () => {
-  const bodyFont = getConfig()?.fontsParsed?.$body;
-  const fontSize = Math.round(Number(getVariableValue(bodyFont?.size?.$true) ?? 14));
-  const lineHeight = Math.round(Number(getVariableValue(bodyFont?.lineHeight?.$6) ?? fontSize * 2));
+  const bodyFont = getConfig()?.fontsParsed?.body;
+  const fontSize = Math.round(Number(getVariableValue(bodyFont?.size?.true) ?? 14));
+  const lineHeight = Math.round(Number(getVariableValue(bodyFont?.lineHeight?.['6']) ?? fontSize * 2));
   return { fontSize, boxSize: Math.round(fontSize * 1.15), lineHeight };
 };
 
 /** Box↔label gap by space knob — mirrors the forms Checkbox inline gap. */
 const taskInlineGapMap = new Map([
-  ['small', '$1.5'],
-  ['medium', '$2'],
-  ['large', '$2.5'],
+  ['small', '1-5'],
+  ['medium', '2'],
+  ['large', '2-5'],
 ]);
 
 /** Cap the radius knob for a small square control (R-CLAMP: never a circle). */
 const clampTaskBoxRadius = (radiusToken: string, pointy: boolean): string | number => {
-  if (pointy || radiusToken === '$0') {
+  if (pointy || radiusToken === '0') {
     return 0;
   }
-  const num = Math.trunc(Number(radiusToken.replace('$', '')));
-  return Number.isFinite(num) && num > 2 ? '$2' : radiusToken;
+  // v3 half-step radius keys are dash-joined ("3-5").
+  const num = Math.trunc(Number(radiusToken.replace('-', '.')));
+  return Number.isFinite(num) && num > 2 ? '2' : radiusToken;
 };
 
 /**
@@ -70,8 +71,8 @@ const TaskCheckbox = ({ checked }: { checked: boolean }) => {
         width={boxSize}
         height={boxSize}
         borderWidth={knobProps.borderRadius.borderWidth}
-        borderColor="$color7"
-        backgroundColor={knobProps.outlined ? 'transparent' : '$color5'}
+        borderColor="color7"
+        backgroundColor={knobProps.outlined ? 'transparent' : 'color5'}
         borderRadius={clampTaskBoxRadius(knobProps.borderRadius.borderRadius, knobProps.pointy)}
         alignItems="center"
         justifyContent="center">
@@ -96,9 +97,9 @@ export const MarkdownListItem = ({ checked, children, index = 0, ordered = false
     return (
       <XStack
         render="li"
-        marginBottom="$1"
+        marginBottom="1"
         alignItems="flex-start"
-        gap={taskInlineGapMap.get(knobProps.space) ?? '$2'}>
+        gap={taskInlineGapMap.get(knobProps.space) ?? '2'}>
         <TaskCheckbox checked={checked} />
         <View flex={1}>{children}</View>
       </XStack>
@@ -110,14 +111,14 @@ export const MarkdownListItem = ({ checked, children, index = 0, ordered = false
   return (
     <XStack
       render="li"
-      marginBottom="$1"
+      marginBottom="1"
       alignItems="flex-start"
-      gap={taskInlineGapMap.get(knobProps.space) ?? '$2'}>
+      gap={taskInlineGapMap.get(knobProps.space) ?? '2'}>
       <Text
         width={markerWidth}
-        color="$color11"
-        aria-hidden
-        {...knobProps.body}>
+        color="color11"
+        {...knobProps.body}
+        aria-hidden>
         {bullet}
       </Text>
       <View flex={1}>{children}</View>
@@ -142,10 +143,10 @@ export const MarkdownList = ({ ordered, start, children }: ListProps) => {
     <View
       render={ordered ? 'ol' : 'ul'}
       start={ordered ? (start ?? undefined) : undefined}
+      marginVertical="2"
       // SAFETY: web list reset; CSS list/logical properties are valid DOM styles but absent from React Native's style type.
       // oxlint-disable-next-line typescript/no-explicit-any, typescript/no-unsafe-assignment, typescript/no-unsafe-type-assertion -- see SAFETY above
-      style={listReset as any}
-      marginVertical="$2">
+      style={listReset as any}>
       {items}
     </View>
   );

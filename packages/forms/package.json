@@ -10,6 +10,8 @@
   "exports": {
     "./package.json": "./package.json",
     "./src/*": "./src/*",
+    "./icons/lucide": "./src/icons/lucide/index.ts",
+    "./shared/flat-states": "./src/shared/flat-states.ts",
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
@@ -28,7 +30,7 @@
     "@repo/theme": "workspace:*",
     "@tamagui/get-font-sized": "catalog:",
     "@tamagui/get-token": "catalog:",
-    "@tamagui/lucide-icons-2": "catalog:",
+    "@tamagui/helpers-icon": "catalog:",
     "@tamagui/roving-focus": "catalog:",
     "@tamagui/stacks": "catalog:",
     "@tamagui/web": "catalog:",

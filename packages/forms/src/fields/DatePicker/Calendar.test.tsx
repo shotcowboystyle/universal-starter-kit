@@ -35,12 +35,8 @@ const getDayButtons = (root: ParentNode): HTMLButtonElement[] => {
   return allButtons.filter((btn) => /^\d{1,2}$/u.test(btn.textContent?.trim() ?? ''));
 };
 
-/** Tamagui emits opacity as `_o-<value>` (see StarInk.native.spec). */
+/** Painted opacity (v3 atomic class names are hashed, so read the computed value). */
 const opacityOf = (el: HTMLElement): number => {
-  const fromClass = /(?:^|\s)_o-(?<value>[\d.]+)(?:\s|$)/u.exec(el.className)?.groups?.value;
-  if (fromClass !== undefined) {
-    return Number(fromClass);
-  }
   if (el.style.opacity !== '') {
     return Number(el.style.opacity);
   }

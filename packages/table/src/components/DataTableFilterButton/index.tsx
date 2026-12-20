@@ -62,27 +62,20 @@ const FieldRow = ({ field, highlighted, keyboardHighlight, onSelect }: FieldRowP
       role="option"
       id={`filter-field-${field.id}`}
       aria-selected={highlighted}
-      // LC-49 / LC-71: the listbox is the tab stop; options are not.
       tabIndex={-1}
       cursor="pointer"
-      paddingHorizontal="$2.5"
-      paddingVertical="$2"
-      // LC-55 FRAGMENT-LICENSE (D-03, G-08 arm): a hoverable option row is
-      // wayfinding, not chrome-earning — the full borderRadius fragment
-      // carries borderWidth and drew a permanent ring under the hover fill.
+      paddingHorizontal="2-5"
+      paddingVertical="2"
       {...knobProps.containerRadius}
-      backgroundColor={highlighted ? '$color4' : 'transparent'}
-      hoverStyle={{ backgroundColor: '$color4' }}
-      pressStyle={{ backgroundColor: '$color5' }}
-      outlineWidth={0}
-      focusStyle={{ outlineWidth: 0 }}
+      backgroundColor={`${highlighted ? 'color4' : 'transparent'} hover:color4 press:color5`}
+      outlineWidth="0px focus:0px"
       {...(keyboardHighlight ? keyboardFocusRingProps : null)}
       onPress={() => {
         onSelect(field);
       }}>
       <Text
-        fontSize="$3"
-        color="$color12"
+        fontSize="3"
+        color="color12"
         numberOfLines={1}>
         {field.label}
       </Text>
@@ -92,14 +85,14 @@ const FieldRow = ({ field, highlighted, keyboardHighlight, onSelect }: FieldRowP
 
 const GroupHeader = ({ children }: { children: string }) => (
   <Text
-    fontSize="$1"
+    fontSize="1"
     fontWeight="600"
-    color="$color10"
+    color="color10"
     textTransform="uppercase"
     letterSpacing={0.5}
-    paddingHorizontal="$2.5"
-    paddingTop="$2"
-    paddingBottom="$1">
+    paddingHorizontal="2-5"
+    paddingTop="2"
+    paddingBottom="1">
     {children}
   </Text>
 );
@@ -196,18 +189,18 @@ const FilterEditorStage = ({
     <YStack {...knobProps.gap}>
       <XStack
         alignItems="center"
-        gap="$2">
+        gap="2">
         <Button
-          size="$2"
+          size="2"
           chromeless
           aria-label={t('Back to field list')}
           onPress={onBack}
           icon={<BackCaretIcon size={14} />}
         />
         <Text
-          fontSize="$3"
+          fontSize="3"
           fontWeight="600"
-          color="$color11"
+          color="color11"
           flex={1}>
           {t('Filter: {{column}}', { column: field.label })}
         </Text>
@@ -225,7 +218,7 @@ const FilterEditorStage = ({
       {editingExisting && (
         <XStack justifyContent="flex-end">
           <Button
-            size="$2"
+            size="2"
             onPress={onRemove}>
             {t('Remove filter')}
           </Button>
@@ -297,19 +290,18 @@ const FieldListStage = ({
         onChange={onSearchChange}
         debounceMs={0}
         placeholder={t('Search fields...')}
-        size="$3"
+        size="3"
         compact
         aria-label={t('Search fields')}
       />
       <YStack
         {...LISTBOX_ROLE_PROPS}
+        maxHeight={320}
+        overflow="scroll"
+        outlineWidth="0px focus:0px"
         aria-label={t('Filterable fields')}
         aria-activedescendant={hasText(highlightedId) ? `filter-field-${highlightedId}` : undefined}
         tabIndex={0}
-        maxHeight={320}
-        overflow="scroll"
-        outlineWidth={0}
-        focusStyle={{ outlineWidth: 0 }}
         onFocus={() => {
           onListboxFocusChange(true);
         }}
@@ -328,9 +320,9 @@ const FieldListStage = ({
         />
         {columnFields.length + moreFields.length === 0 && (
           <Text
-            fontSize="$2"
-            color="$color10"
-            padding="$2.5">
+            fontSize="2"
+            color="color10"
+            padding="2-5">
             {t('No fields match')}
           </Text>
         )}
@@ -593,7 +585,7 @@ const FilterTriggerButton = ({ activeChipCount }: { activeChipCount: number }) =
   // at the source now (FloatingPanel opens on the capture phase), so a second
   // opener here would only be a place for the two to disagree.
   <Button
-    size="$3"
+    size="3"
     compact
     {...(activeChipCount > 0 ? { accent: true } : { variant: 'outlined' as const })}
     aria-label={t('Filter')}

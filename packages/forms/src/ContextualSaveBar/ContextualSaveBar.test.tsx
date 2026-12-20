@@ -457,7 +457,7 @@ describe(ContextualSaveBar, () => {
       </Preset>,
     );
     const bar = savebar(result.container);
-    expect(bar?.dataset.mpSavebarTopRadius).toBe('$0');
+    expect(bar?.dataset.mpSavebarTopRadius).toBe('0');
     expect(bar?.dataset.mpSavebarBottomRadius).toBe('0');
   });
 });

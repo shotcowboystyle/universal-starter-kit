@@ -59,10 +59,10 @@ describe('durationMath', () => {
   });
 
   it('sizes segment width from the size recipe, not a fixed 48/64', () => {
-    const md = sizeRecipeForToken('$4');
-    expect(durationSegmentWidth('$4', 2)).toBe(md.paddingHorizontal + md.fontSize * 2);
-    expect(durationSegmentWidth('$4', 3)).toBe(md.paddingHorizontal + md.fontSize * 3);
-    expect(durationSegmentWidth('$2', 2)).not.toBe(durationSegmentWidth('$6', 2));
-    expect(durationSegmentWidth('$2', 2)).toBeLessThan(durationSegmentWidth('$4', 2));
+    const md = sizeRecipeForToken('4');
+    expect(durationSegmentWidth('4', 2)).toBe(md.paddingHorizontal + md.fontSize * 2);
+    expect(durationSegmentWidth('4', 3)).toBe(md.paddingHorizontal + md.fontSize * 3);
+    expect(durationSegmentWidth('2', 2)).not.toBe(durationSegmentWidth('6', 2));
+    expect(durationSegmentWidth('2', 2)).toBeLessThan(durationSegmentWidth('4', 2));
   });
 });

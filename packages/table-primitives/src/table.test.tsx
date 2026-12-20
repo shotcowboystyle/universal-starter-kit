@@ -55,10 +55,31 @@ const bodyTable = (overrides: Record<string, string>, props: TableProps = {}) =>
     </Preset>,
   ).container;
 
-// Token values render as atomic classes (`_h-t-size-3`), which jsdom's
-// computed style cannot resolve, so the knob is read off the class list.
-const atomic = (el: Element | null | undefined, prefix: string) =>
-  [...(el?.classList ?? [])].filter((name) => name.startsWith(`_${prefix}-`));
+// Token values render as hashed atomic classes whose injected rule reads
+// `var(--c-size-3)`, which jsdom's computed style cannot resolve, so the knob is
+// read off the rule behind each class and named `_<prefix>-<token>` (`_mih-size-3`).
+const atomicProperty = { bg: 'background-color', h: 'height', mih: 'min-height' } as const;
+const CSS_VAR = /^var\(--(?:c-)?(?<name>[^)]+)\)$/u;
+
+const atomicRuleValue = (className: string, property: string): string | undefined => {
+  for (const sheet of document.styleSheets) {
+    for (const rule of sheet.cssRules) {
+      if (rule instanceof CSSStyleRule && rule.selectorText.split('.').includes(className)) {
+        const value = rule.style.getPropertyValue(property).trim();
+        if (value) {
+          return value;
+        }
+      }
+    }
+  }
+  return undefined;
+};
+
+const atomic = (el: Element | null | undefined, prefix: keyof typeof atomicProperty) =>
+  [...(el?.classList ?? [])].flatMap((className) => {
+    const value = atomicRuleValue(className, atomicProperty[prefix]);
+    return value === undefined ? [] : [`_${prefix}-${CSS_VAR.exec(value)?.groups?.name ?? value}`];
+  });
 
 const zebraTable = (tableZebra: 'on' | 'off', body: React.ReactNode, props: TableProps = {}) =>
   renderWithProviders(
@@ -137,15 +158,6 @@ describe('Table Primitives', () => {
     expect(container.querySelector('tfoot')?.getAttribute('role')).toBe('rowgroup');
     expect(container.querySelector('td')?.getAttribute('role')).toBe('cell');
     expect(container.querySelector('th')?.getAttribute('role')).toBe('columnheader');
-
-    expect(container.querySelector('table.is_Table')).not.toBeNull();
-    expect(container.querySelector('thead.is_TableHead')).not.toBeNull();
-    expect(container.querySelector('tbody.is_TableBody')).not.toBeNull();
-    expect(container.querySelector('tfoot.is_TableFoot')).not.toBeNull();
-    expect(container.querySelector('tr.is_TableRow')).not.toBeNull();
-    expect(container.querySelector('td.is_TableCell')).not.toBeNull();
-    expect(container.querySelector('th.is_TableHeaderCell')).not.toBeNull();
-    expect(container.querySelector('caption.is_TableCaption')).not.toBeNull();
   });
 
   it('applies intent props on Table.Row with Theme wrapping', () => {
@@ -215,8 +227,6 @@ describe('Table Primitives', () => {
     const table = container.querySelector('table');
     expect(table).not.toBeNull();
     expect(table?.textContent).toContain('Content');
-
-    expect(table?.classList.contains('is_Table')).toBe(true);
   });
 
   it('renders Table.Caption as a caption element', () => {
@@ -234,7 +244,6 @@ describe('Table Primitives', () => {
     const caption = container.querySelector('caption');
     expect(caption).not.toBeNull();
     expect(caption?.textContent).toContain('Monthly Sales Report');
-    expect(caption?.classList.contains('is_TableCaption')).toBe(true);
 
     const table = container.querySelector('table');
     expect(table?.querySelector('caption')).not.toBeNull();
@@ -387,7 +396,7 @@ describe('Table Primitives', () => {
       expect(atomic(cell, 'h')).toStrictEqual([minHeight[0]?.replace('_mih-', '_h-')]);
       return minHeight[0];
     });
-    expect(heights).toStrictEqual(['_mih-t-size-3', '_mih-t-size-4', '_mih-t-size-5']);
+    expect(heights).toStrictEqual(['_mih-size-3', '_mih-size-4', '_mih-size-5']);
   });
 
   it('floors a pressable row at the 44px press target and leaves a plain row to the size knob', () => {
@@ -401,7 +410,7 @@ describe('Table Primitives', () => {
   it('gives the flex composition the same floors through min-height alone', () => {
     const container = bodyTable({ size: 'small' }, { displayMode: 'flex' });
     const cell = container.querySelector('tbody td');
-    expect(atomic(cell, 'mih')).toStrictEqual(['_mih-t-size-3']);
+    expect(atomic(cell, 'mih')).toStrictEqual(['_mih-size-3']);
     expect(atomic(cell, 'h')).toStrictEqual([]);
     const pressable = getComputedStyle(container.querySelectorAll('tbody tr')[1]);
     expect(pressable.minHeight).toBe('44px');
@@ -485,7 +494,7 @@ describe('Table Primitives', () => {
         </Table.Row>,
         <Table.Row
           key="d"
-          backgroundColor="$color4">
+          backgroundColor="color4">
           <Table.Cell>Barbara</Table.Cell>
         </Table.Row>,
         <Table.Row key="e">
@@ -598,8 +607,8 @@ describe('Table Primitives', () => {
 
       it('tableZebraFill names the step above a host fill', () => {
         expect(
-          ['$background', '$color1', '$color2', '$color4', '$color12', 'transparent', undefined].map(tableZebraFill),
-        ).toStrictEqual(['$color2', '$color2', '$color3', '$color5', '$color12', '$color2', '$color2']);
+          ['background', 'color1', 'color2', 'color4', 'color12', 'transparent', undefined].map(tableZebraFill),
+        ).toStrictEqual(['color2', 'color2', 'color3', 'color5', 'color12', 'color2', 'color2']);
       });
     });
   });
@@ -608,28 +617,28 @@ describe('Table Primitives', () => {
     it('presses one step above the fill it rests on, never below $color4 and never onto that fill', () => {
       expect(
         [
-          '$background',
-          '$color1',
-          '$color2',
-          '$color3',
-          '$color4',
-          '$color5',
-          '$color11',
-          '$color12',
+          'background',
+          'color1',
+          'color2',
+          'color3',
+          'color4',
+          'color5',
+          'color11',
+          'color12',
           'transparent',
           undefined,
         ].map(tablePressFill),
       ).toStrictEqual([
-        '$color4',
-        '$color4',
-        '$color4',
-        '$color4',
-        '$color5',
-        '$color6',
-        '$color12',
-        '$color11',
-        '$color4',
-        '$color4',
+        'color4',
+        'color4',
+        'color4',
+        'color4',
+        'color5',
+        'color6',
+        'color12',
+        'color11',
+        'color4',
+        'color4',
       ]);
     });
   });

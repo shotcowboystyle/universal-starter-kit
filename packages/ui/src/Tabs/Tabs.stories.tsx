@@ -24,7 +24,7 @@ const meta: Meta<typeof Tabs> = {
   argTypes: {
     variant: { control: 'select', options: ['underline', 'contained', 'band'] },
     distribution: { control: 'select', options: ['content', 'equal'] },
-    size: { control: 'select', options: ['$2', '$3', '$4', '$5'] },
+    size: { control: 'select', options: ['2', '3', '4', '5'] },
     accent: { control: 'boolean' },
     error: { control: 'boolean' },
     warning: { control: 'boolean' },
@@ -44,9 +44,9 @@ export default meta;
 type Story = StoryObj<typeof Tabs>;
 
 const Panel = ({ title, body }: { title: string; body: string }) => (
-  <YStack gap="$2">
+  <YStack gap="2">
     <Text fontWeight="700">{title}</Text>
-    <Text color="$color11">{body}</Text>
+    <Text color="color11">{body}</Text>
   </YStack>
 );
 
@@ -122,14 +122,14 @@ export const Contained: Story = {
 
 export const Intents: Story = {
   render: () => (
-    <YStack gap="$6">
+    <YStack gap="6">
       {(['accent', 'error', 'warning', 'success'] as const).map((intent) => (
         <YStack
           key={intent}
-          gap="$2">
+          gap="2">
           <Text
-            fontSize="$2"
-            color="$color11">
+            fontSize="2"
+            color="color11">
             {intent}
           </Text>
           <Tabs
@@ -144,14 +144,14 @@ export const Intents: Story = {
 
 export const Sizes: Story = {
   render: () => (
-    <YStack gap="$6">
-      {(['$2', '$3', '$4', '$5'] as const).map((size) => (
+    <YStack gap="6">
+      {(['2', '3', '4', '5'] as const).map((size) => (
         <YStack
           key={size}
-          gap="$2">
+          gap="2">
           <Text
-            fontSize="$2"
-            color="$color11">
+            fontSize="2"
+            color="color11">
             size={size}
           </Text>
           <Tabs
@@ -188,14 +188,14 @@ const ControlledDemo = () => {
   const [tab, setTab] = React.useState('address');
   const values = ['details', 'address', 'settings'];
   return (
-    <YStack gap="$4">
+    <YStack gap="4">
       <XStack
-        gap="$2"
+        gap="2"
         alignItems="center">
         {values.map((v) => (
           <Button
             key={v}
-            size="$2"
+            size="2"
             onPress={() => {
               setTab(v);
             }}>
@@ -203,8 +203,8 @@ const ControlledDemo = () => {
           </Button>
         ))}
         <Text
-          color="$color11"
-          fontSize="$2">
+          color="color11"
+          fontSize="2">
           value={tab}
         </Text>
       </XStack>
@@ -219,21 +219,21 @@ const ControlledDemo = () => {
 
 const Box = ({ children, label }: { children: React.ReactNode; label: string }) => (
   <YStack
-    gap="$2"
+    gap="2"
     flex={1}
     minWidth={0}>
     <Text
-      fontSize="$2"
-      color="$color11">
+      fontSize="2"
+      color="color11">
       {label}
     </Text>
     <YStack
       height={260}
       minHeight={0}
       borderWidth={1}
-      borderColor="$color6"
-      borderRadius="$4"
-      padding="$3"
+      borderColor="color6"
+      borderRadius="4"
+      padding="3"
       overflow="hidden">
       {children}
     </YStack>
@@ -264,7 +264,7 @@ export const WithIconsAndBadges: Story = {
         icon: <ChatCircleIcon size={16} />,
         badge: (
           <Chip
-            size="$2"
+            size="2"
             color="blue">
             12
           </Chip>
@@ -282,7 +282,7 @@ export const WithIconsAndBadges: Story = {
         icon: <PaperclipIcon size={16} />,
         badge: (
           <Chip
-            size="$2"
+            size="2"
             color="gray">
             3
           </Chip>
@@ -307,7 +307,7 @@ export const WithIconsAndBadges: Story = {
       },
     ];
     return (
-      <YStack gap="$8">
+      <YStack gap="8">
         <Tabs items={items} />
         <Tabs
           items={items.slice(0, 3)}
@@ -327,9 +327,9 @@ export const LazyMountPanels: Story = {
         icon: <FileTextIcon size={16} />,
         content: (
           <YStack
-            gap="$2"
+            gap="2"
             maxWidth={320}>
-            <Text color="$color11">Type here, switch away, and come back — state survives:</Text>
+            <Text color="color11">Type here, switch away, and come back — state survives:</Text>
             <Input
               name="keptAlive"
               placeholder="Kept alive across tab switches"
@@ -369,7 +369,7 @@ export const FillBoundedParent: Story = {
           <ScrollView
             flex={1}
             minHeight={0}>
-            <Text color="$color11">{longBody}</Text>
+            <Text color="color11">{longBody}</Text>
           </ScrollView>
         ),
       },
@@ -386,7 +386,7 @@ export const FillBoundedParent: Story = {
     ];
     return (
       <XStack
-        gap="$4"
+        gap="4"
         alignItems="stretch">
         <Box label="default — panel sizes to content and overflows the box">
           <Tabs items={items} />
@@ -404,19 +404,19 @@ export const FillBoundedParent: Story = {
 
 export const DisabledStates: Story = {
   render: () => (
-    <YStack gap="$6">
-      <YStack gap="$2">
+    <YStack gap="6">
+      <YStack gap="2">
         <Text
-          fontSize="$2"
-          color="$color11">
+          fontSize="2"
+          color="color11">
           single disabled tab
         </Text>
         <Tabs items={baseItems} />
       </YStack>
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text
-          fontSize="$2"
-          color="$color11">
+          fontSize="2"
+          color="color11">
           whole strip disabled
         </Text>
         <Tabs
@@ -430,40 +430,40 @@ export const DisabledStates: Story = {
 
 export const CompactAndSize: Story = {
   render: () => (
-    <YStack gap="$6">
-      <YStack gap="$2">
+    <YStack gap="6">
+      <YStack gap="2">
         <Text
-          fontSize="$2"
-          color="$color11">
+          fontSize="2"
+          color="color11">
           size=$5 (height/type from size)
         </Text>
         <Tabs
           items={baseItems.slice(0, 3)}
-          size="$5"
+          size="5"
         />
       </YStack>
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text
-          fontSize="$2"
-          color="$color11">
+          fontSize="2"
+          color="color11">
           size=$5 compact (density steps pad, size stays)
         </Text>
         <Tabs
           items={baseItems.slice(0, 3)}
-          size="$5"
+          size="5"
           compact
         />
       </YStack>
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text
-          fontSize="$2"
-          color="$color11">
+          fontSize="2"
+          color="color11">
           nested compact (scale down)
         </Text>
         <YStack
-          backgroundColor="$color3"
-          borderRadius="$4"
-          padding="$3"
+          backgroundColor="color3"
+          borderRadius="4"
+          padding="3"
           maxWidth={420}>
           <Tabs
             items={baseItems.slice(0, 3)}
@@ -517,8 +517,8 @@ export const EqualSmall: Story = {
       maxWidth="100%">
       <Tabs
         items={baseItems}
+        size="2"
         distribution="equal"
-        size="$2"
         ariaLabel="Compact equal sections"
       />
     </YStack>
@@ -553,9 +553,9 @@ const InitialSixthActiveDemo = (args: React.ComponentProps<typeof Tabs>) => {
     ),
   }));
   return (
-    <YStack gap="$3">
+    <YStack gap="3">
       <XStack
-        gap="$2"
+        gap="2"
         flexWrap="wrap">
         <FlagButton
           flag={wide}
@@ -588,7 +588,7 @@ const InitialSixthActiveDemo = (args: React.ComponentProps<typeof Tabs>) => {
           Reset to sixth tab
         </Button>
       </XStack>
-      <Text color="$color11">
+      <Text color="color11">
         Use short labels, then load full labels to change content width. Hide and show the strip to defer usable
         measurements. Scroll manually after reveal to check that it stays put.
       </Text>

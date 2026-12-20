@@ -70,7 +70,7 @@ export const ZeroLines: Story = {
     <YStack
       maxWidth={400}
       borderWidth={1}
-      borderColor="$color6"
+      borderColor="color6"
       borderStyle="dashed"
       minHeight={24}>
       <SkeletonText {...args} />
@@ -84,7 +84,7 @@ export const NegativeLines: Story = {
     <YStack
       maxWidth={400}
       borderWidth={1}
-      borderColor="$color6"
+      borderColor="color6"
       borderStyle="dashed"
       minHeight={24}>
       <SkeletonText {...args} />
@@ -93,12 +93,12 @@ export const NegativeLines: Story = {
 };
 
 export const CustomMetricsNarrow: Story = {
-  args: { lines: 4, gap: '$4', lastLineWidth: '40%', height: 24 },
+  args: { lines: 4, gap: '4', lastLineWidth: '40%', height: 24 },
   render: (args) => (
     <YStack
       width={220}
       borderWidth={1}
-      borderColor="$color6"
+      borderColor="color6"
       borderStyle="dashed">
       <SkeletonText {...args} />
     </YStack>

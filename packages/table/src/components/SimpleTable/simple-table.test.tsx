@@ -12,6 +12,8 @@ import { fireEvent, waitFor } from '@testing-library/react';
 import { Theme } from 'tamagui';
 import { describe, expect, it, vi } from 'vitest';
 
+import { atomicClasses } from '../../shared/atomic-classes';
+
 import { SimpleTable, SimpleTableDesktop } from './index';
 import type { SimpleTableColumn, SimpleTableRow } from './index';
 
@@ -49,12 +51,12 @@ describe(SimpleTable, () => {
     expect(container.textContent).toContain('Seattle');
 
     // Verify table structure (Tamagui renders with class names)
-    expect(container.querySelector('.is_Table')).not.toBeNull();
-    expect(container.querySelector('.is_TableHead')).not.toBeNull();
-    expect(container.querySelector('.is_TableBody')).not.toBeNull();
-    expect(container.querySelector('.is_TableRow')).not.toBeNull();
-    expect(container.querySelector('.is_TableHeaderCell')).not.toBeNull();
-    expect(container.querySelector('.is_TableCell')).not.toBeNull();
+    expect(container.querySelector('table')).not.toBeNull();
+    expect(container.querySelector('thead')).not.toBeNull();
+    expect(container.querySelector('tbody')).not.toBeNull();
+    expect(container.querySelector('tr')).not.toBeNull();
+    expect(container.querySelector('th')).not.toBeNull();
+    expect(container.querySelector('td')).not.toBeNull();
   });
 
   it('applies column alignment prop correctly', () => {
@@ -180,7 +182,7 @@ describe(SimpleTable, () => {
     expect(container.textContent).toContain('Value');
 
     // Card mode should not render table structure
-    const hasTableStructure = container.querySelector('.is_Table');
+    const hasTableStructure = container.querySelector('table');
     expect(hasTableStructure).toBeNull();
 
     // Cards container should be rendered
@@ -255,7 +257,7 @@ describe(SimpleTable, () => {
       );
       const { container } = renderWithProviders(scheme === 'dark' ? <Theme name="dark">{ui}</Theme> : ui);
       return [...container.querySelectorAll('[data-testid="simple-table-card"]')].map((card) =>
-        [...card.classList].filter((name) => /^_bg-(?:background|color\d+)$/u.test(name)),
+        atomicClasses(card).filter((name) => /^_bg-(?:background|color\d+)$/u.test(name)),
       );
     };
     expect(cardFills('dark')).toStrictEqual([['_bg-color2'], ['_bg-color3']]);

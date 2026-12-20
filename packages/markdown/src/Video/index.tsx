@@ -28,8 +28,7 @@ export const Video = ({
   const { knobProps } = useResolvedKnobs();
   const radiusPx = tokenPx(knobProps.borderRadius.borderRadius, 8, 'radius');
   const fallbackMin = tokenPx(knobProps.sizeToken, 24) * 8;
-  // SAFETY: KnobProps types sizeToken as a plain string, but resolveKnobs only ever sets it to '$3' | '$4' | '$5', all font size tokens
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
+  // SAFETY: KnobProps types sizeToken as a plain string, but resolveKnobs only ever sets it to '3' | '4' | '5', all font size tokens
   const textSize = knobProps.sizeToken as FontSizeTokens;
   const hasMedia = !isWeb || src !== '';
   const hasCaption = Boolean(children);
@@ -41,12 +40,12 @@ export const Video = ({
       <YStack
         {...knobProps.panelPadding}
         {...knobProps.borderRadius}
-        backgroundColor="$color3"
+        backgroundColor="color3"
         alignItems="center"
         justifyContent="center"
         minHeight={fallbackMin}>
         <Paragraph
-          color="$color9"
+          color="color9"
           size={textSize}
           {...knobProps.body}>
           Video playback requires a native video player
@@ -75,9 +74,9 @@ export const Video = ({
     <YStack
       render="figure"
       marginHorizontal={0}
-      marginVertical="$6"
-      gap="$2"
-      paddingTop={hasCaption && !hasMedia ? '$2' : undefined}
+      marginVertical="6"
+      gap="2"
+      paddingTop={hasCaption && !hasMedia ? '2' : undefined}
       {...props}>
       {media}
       {hasCaption ? (

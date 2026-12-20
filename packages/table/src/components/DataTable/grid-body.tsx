@@ -112,35 +112,33 @@ const renderGroupedRow = <TData extends DataTableData>(g: GridModel<TData>, row:
   return (
     <Table.Row
       key={row.id}
-      backgroundColor="$color3"
+      backgroundColor="color3"
       flexShrink={0}
       aria-rowindex={rowIndex}>
       <Table.Cell {...{ colSpan: g.fullColSpan }}>
         <View
           flexDirection="row"
           alignItems="center"
-          gap="$2"
+          gap="2"
           paddingInlineStart={(row.depth ?? 0) * g.chrome.indent}
           cursor="pointer"
+          onKeyDown={toggleOnActivationKey(row)}
           onPress={() => {
             row.toggleExpanded();
           }}
-          // Keyboard/AT contract: expandable group
-          // header is a toggle button (Enter/Space).
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View is the cross-platform primitive (no native <button> on RN); role supplies the toggle semantics
           role="button"
           tabIndex={0}
-          aria-expanded={row.getIsExpanded()}
-          {...{ onKeyDown: toggleOnActivationKey(row) }}>
+          aria-expanded={row.getIsExpanded()}>
           <Text
-            fontFamily="$mono"
-            fontSize="$3">
+            fontFamily="mono"
+            fontSize="3">
             {row.getIsExpanded() ? '▼' : '▶'}
           </Text>
           <Text fontWeight="600">{summary.label}</Text>
           <Text
-            color="$placeholderColor"
-            fontSize="$2">
+            color="placeholder-color"
+            fontSize="2">
             ({summary.count})
           </Text>
         </View>
@@ -222,7 +220,7 @@ const renderFillerRow = <TData extends DataTableData>(g: GridModel<TData>) => {
     <Table.Row
       key="filler-row"
       aria-hidden={true}
-      backgroundColor="$color1"
+      backgroundColor="color1"
       flex={1}
       flexShrink={1}
       flexGrow={1}

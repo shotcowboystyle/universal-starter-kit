@@ -281,7 +281,8 @@ describe('renderNode — unknown node degradation', () => {
         )}
       </>,
     );
-    const view = container.firstElementChild as HTMLElement;
+    // v3's provider renders a hidden config-revision probe first, so find the View itself.
+    const view = container.querySelector<HTMLElement>('.is_View')!;
     expect(view.textContent).toBe('still visible');
     expect([...view.childNodes].every((n) => n.nodeType === 1)).toBe(true);
   });

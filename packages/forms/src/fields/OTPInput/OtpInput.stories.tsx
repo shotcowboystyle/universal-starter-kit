@@ -43,7 +43,7 @@ const meta: Meta<typeof OTPInput> = {
     },
     size: {
       control: 'select',
-      options: ['$2', '$3', '$4'],
+      options: ['2', '3', '4'],
       description: 'Size of the OTP input',
     },
     length: {
@@ -88,7 +88,7 @@ const FormExample = () => {
     <Form
       form={form}
       maxWidth={400}>
-      <YStack gap="$4">
+      <YStack gap="4">
         <Input
           label="Phone Number"
           placeholder="+1 (555) 123-4567"
@@ -112,7 +112,7 @@ const InteractiveExample = () => {
   const [value, setValue] = useState('');
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <OTPInput
         label="Enter Code"
@@ -179,21 +179,21 @@ export const WithError: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <OTPInput
         label="Small"
-        size="$2"
+        size="2"
         length={6}
       />
       <OTPInput
         label="Medium (default)"
-        size="$3"
+        size="3"
         length={6}
       />
       <OTPInput
         label="Large"
-        size="$4"
+        size="4"
         length={6}
       />
     </YStack>
@@ -218,7 +218,7 @@ export const AutoSubmit: Story = {
       };
 
       return (
-        <YStack gap="$4">
+        <YStack gap="4">
           <OTPInput
             {...args}
             onComplete={handleComplete}

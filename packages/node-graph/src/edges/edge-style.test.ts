@@ -38,10 +38,10 @@ const hex = /#[0-9a-f]{3,8}\b/iu;
 describe('the table in design §4.4', () => {
   it('is exactly what the code carries', () => {
     expect(edgeAppearances).toStrictEqual({
-      flow: { path: 'smoothstep', stroke: '$color9', marker: 'arrowclosed' },
-      data: { path: 'bezier', stroke: '$color8', marker: 'arrow' },
-      error: { path: 'smoothstep', stroke: '$red9', dash: '6 4', marker: 'arrowclosed' },
-      conditional: { path: 'step', stroke: '$color8', dash: '2 4', marker: 'arrow' },
+      flow: { path: 'smoothstep', stroke: 'color9', marker: 'arrowclosed' },
+      data: { path: 'bezier', stroke: 'color8', marker: 'arrow' },
+      error: { path: 'smoothstep', stroke: 'red9', dash: '6 4', marker: 'arrowclosed' },
+      conditional: { path: 'step', stroke: 'color8', dash: '2 4', marker: 'arrow' },
     });
   });
 
@@ -82,7 +82,8 @@ describe('no hex anywhere', () => {
   it('every stroke is a token expression', () => {
     for (const kind of builtinEdgeKindNames) {
       const { stroke } = edgeAppearances[kind];
-      expect(stroke, kind).toMatch(/^\$/u);
+      // v3 theme keys are bare (`color9`), never a CSS color literal.
+      expect(stroke, kind).toMatch(/^[a-z][a-zA-Z0-9]*$/u);
       expect(stroke, kind).not.toMatch(hex);
       expect(stroke, kind).not.toContain('color-mix(');
     }
@@ -172,8 +173,8 @@ describe(themeTokenName, () => {
     // Flow's own `.react-flow__edge-path` rule resolves to nothing because its
     // `--xy-edge-stroke` is undefined until task 1.7's bridge writes it. The
     // edges were invisible in the story until this landed.
-    expect(themeTokenName('$color9')).toBe('color9');
-    expect(themeTokenName('$red9')).toBe('red9');
+    expect(themeTokenName('color9')).toBe('color9');
+    expect(themeTokenName('red9')).toBe('red9');
   });
 
   it('leaves a value that is already a plain name alone', () => {
@@ -221,7 +222,7 @@ describe('an unknown kind', () => {
         borderWidth: 'medium',
         animation: 'quick',
       }).stroke,
-    ).toBe('$red9');
+    ).toBe('red9');
   });
 });
 

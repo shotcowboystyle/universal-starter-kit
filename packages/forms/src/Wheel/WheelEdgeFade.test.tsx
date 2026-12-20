@@ -129,7 +129,8 @@ describe('WheelEdgeFade — native', () => {
     expect(opaque).not.toBe('transparent');
     // The clear stop is the SAME color at zero alpha, so the band never
     // shifts hue across its length.
-    const channels = /rgba\((?<channels>[^)]+),\s*0\)$/u.exec(clear)?.groups?.channels;
+    // The v3 theme paints background as hsl(), so the clear stop is hsla(…, 0).
+    const channels = /(?:rgb|hsl)a\((?<channels>[^)]+),\s*0\)$/u.exec(clear)?.groups?.channels;
     expect(channels, `clear stop ${clear} must be the opaque stop at alpha 0`).toBeTruthy();
   });
 

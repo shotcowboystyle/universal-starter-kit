@@ -45,13 +45,13 @@ type Story = StoryObj<typeof FieldDisplay>;
 
 const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <XStack
-    gap="$3"
+    gap="3"
     alignItems="flex-start">
     <Paragraph
-      size="$2"
+      size="2"
       width={180}
-      color="$placeholderColor"
-      paddingTop="$2">
+      color="placeholder-color"
+      paddingTop="2">
       {label}
     </Paragraph>
     <XStack
@@ -72,7 +72,7 @@ const TINY_PNG =
 export const AllTypes: Story = {
   render: () => (
     <YStack
-      gap="$2"
+      gap="2"
       maxWidth={560}>
       <Row label="input">
         <FieldDisplay
@@ -229,7 +229,7 @@ export const AllTypes: Story = {
 export const EmptyAndFalsy: Story = {
   render: () => (
     <YStack
-      gap="$2"
+      gap="2"
       maxWidth={560}>
       <Row label="input null">
         <FieldDisplay
@@ -298,7 +298,7 @@ export const EmptyAndFalsy: Story = {
 export const UnsafeAndLongContent: Story = {
   render: () => (
     <YStack
-      gap="$2"
+      gap="2"
       maxWidth={560}>
       <Row label="html in input">
         <FieldDisplay

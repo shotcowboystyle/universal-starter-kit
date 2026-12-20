@@ -230,8 +230,8 @@ describe('useResolvedKnobs with Intent', () => {
     // Preset says textAccent: "low" → passed through
     expect(capture.result.knobProps.textAccent).toBe('low');
 
-    // Preset says Button.elevation: "large" → resolved to "$4"
-    expect(capture.result.knobProps.elevation).toBe('$4');
+    // Preset says Button.elevation: "large" → resolved to "4"
+    expect(capture.result.knobProps.elevation).toBe('4');
   });
 
   it('falls back to defaultIntents when preset has no intent overrides', () => {

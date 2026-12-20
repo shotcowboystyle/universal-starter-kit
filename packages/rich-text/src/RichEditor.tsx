@@ -175,10 +175,9 @@ const useEditorFontFamilies = ({ body, heading }: Pick<KnobProps, 'body' | 'head
       if (token === undefined || token === '') {
         return undefined;
       }
-      const key = token.startsWith('$') ? token.slice(1) : token;
       // SAFETY: Tamagui font definitions carry `family` as a CSS font-family string.
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
-      return fonts?.[key]?.family as string | undefined;
+      return fonts?.[token]?.family as string | undefined;
     };
     return { bodyFontFamily: resolve(bodyToken), headingFontFamily: resolve(headingToken) };
   }, [bodyToken, headingToken]);
@@ -216,8 +215,8 @@ const frameChrome = (fullscreen: boolean, hasError: boolean, knobProps: KnobProp
   return {
     borderRadius: fullscreen ? 0 : radius,
     borderWidth: fullscreen ? 0 : knobProps.borderRadius.borderWidth,
-    borderColor: hasError ? '$red10' : '$color6',
-    backgroundColor: fullscreen ? '$background' : (knobProps.inputBackground ?? '$color2'),
+    borderColor: hasError ? 'red10' : 'color6',
+    backgroundColor: fullscreen ? 'background' : (knobProps.inputBackground ?? 'color2'),
   } as const;
 };
 
@@ -393,9 +392,8 @@ const useRichEditorShell = ({
   const disabled = !editable;
   return {
     context: {
-      // SAFETY: knobs resolve sizeToken to a `$`-prefixed size key, which every font-size scale shares.
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
-      size: (knobProps.sizeToken ?? '$true') as FontSizeTokens,
+      // SAFETY: knobs resolve sizeToken to a bare size key, which every font-size scale shares.
+      size: (knobProps.sizeToken ?? 'true') as FontSizeTokens,
       compact,
       disabled,
     },

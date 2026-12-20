@@ -115,17 +115,17 @@ export const WithCaptions = {
         <YStack>
           <PhotoPlate item={item} />
           <YStack
-            padding="$2"
-            gap="$1">
+            padding="2"
+            gap="1">
             <Text
-              fontSize="$3"
-              color="$color12"
+              fontSize="3"
+              color="color12"
               numberOfLines={1}>
               {item.title}
             </Text>
             <Text
-              fontSize="$2"
-              color="$color11"
+              fontSize="2"
+              color="color11"
               numberOfLines={1}>
               {item.filename}
             </Text>

@@ -46,7 +46,7 @@ const meta: Meta<typeof PhoneInput> = {
     },
     size: {
       control: 'select',
-      options: ['$2', '$3', '$4'],
+      options: ['2', '3', '4'],
       description: 'Size of the phone input',
     },
     defaultCountry: {
@@ -74,7 +74,7 @@ const FormExample = () => {
     <Form
       form={form}
       className="max-w-md">
-      <YStack gap="$4">
+      <YStack gap="4">
         <PhoneInput
           label="Primary Phone"
           name="primaryPhone"
@@ -98,7 +98,7 @@ const InteractiveExample = () => {
   const [value, setValue] = useState('');
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <PhoneInput
         label="Phone Number"
@@ -154,21 +154,21 @@ export const WithError: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <PhoneInput
         label="Small"
-        size="$2"
+        size="2"
         defaultCountry="US"
       />
       <PhoneInput
         label="Medium (default)"
-        size="$3"
+        size="3"
         defaultCountry="US"
       />
       <PhoneInput
         label="Large"
-        size="$4"
+        size="4"
         defaultCountry="US"
       />
     </YStack>
@@ -182,8 +182,8 @@ export const Interactive: Story = {
 export const DifferentCountries: Story = {
   render: () => (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <PhoneInput
         label="US Phone Number"
         name="usPhone"

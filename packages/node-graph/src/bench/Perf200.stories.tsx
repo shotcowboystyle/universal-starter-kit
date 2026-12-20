@@ -149,18 +149,18 @@ const PerfToolbar = ({
   onToggleCulling,
 }: PerfToolbarProps) => (
   <XStack
-    gap="$2"
+    gap="2"
     alignItems="center"
     flexWrap="wrap">
     <Button
-      size="$2"
+      size="2"
       {...pressProps()}
       disabled={sampling}
       onPress={onStart}>
       Start
     </Button>
     <Button
-      size="$2"
+      size="2"
       {...pressProps()}
       disabled={!sampling}
       onPress={onStop}>
@@ -173,14 +173,14 @@ const PerfToolbar = ({
       number shipped with.
     */}
     <Button
-      size="$2"
+      size="2"
       {...pressProps()}
       disabled={!sampling}
       onPress={onMarkGesture}>
       {inGesture ? 'Gesture end' : 'Gesture start'}
     </Button>
     <Button
-      size="$2"
+      size="2"
       {...pressProps()}
       onPress={onTidy}>
       Tidy
@@ -191,7 +191,7 @@ const PerfToolbar = ({
       changes what the window measured.
     */}
     <Button
-      size="$2"
+      size="2"
       {...pressProps()}
       disabled={sampling}
       onPress={onToggleCulling}>
@@ -213,33 +213,33 @@ interface PerfReadoutProps {
 const PerfReadout = ({ variant, layoutRunner, wire, marked, inGesture, sampling, report }: PerfReadoutProps) => (
   <>
     <XStack
-      gap="$3"
+      gap="3"
       alignItems="center"
       flexWrap="wrap">
       <SizableText
-        size="$2"
+        size="2"
         opacity={0.7}
-        fontFamily="$mono">
+        fontFamily="mono">
         {`${variant} · ${benchCount} nodes · runner ${layoutRunner}`}
       </SizableText>
       {/* A climbing count beside a stuck readout says the canvas is alive and
           the COMMAND is what never arrived. */}
       <SizableText
-        size="$2"
+        size="2"
         opacity={0.7}
-        fontFamily="$mono">
+        fontFamily="mono">
         {`wire ${wire.events} · last ${wire.last}`}
       </SizableText>
       <SizableText
-        size="$2"
+        size="2"
         opacity={0.7}
-        fontFamily="$mono">
+        fontFamily="mono">
         {`gestures ${marked}${inGesture ? ' · one OPEN' : ''}`}
       </SizableText>
     </XStack>
     <SizableText
-      size="$2"
-      fontFamily="$mono">
+      size="2"
+      fontFamily="mono">
       {sampling ? 'sampling…' : summarize(report)}
     </SizableText>
   </>
@@ -444,10 +444,10 @@ const Bench = ({ variant }: { readonly variant: 'tamagui' | 'control' }) => {
       width="100%"
       {...frameSize}
       minHeight={0}
-      padding="$3"
-      gap="$2">
+      padding="3"
+      gap="2">
       <SizableText
-        size="$2"
+        size="2"
         opacity={0.7}>
         {benchBlurb}
       </SizableText>

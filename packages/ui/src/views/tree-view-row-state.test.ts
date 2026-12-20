@@ -49,14 +49,14 @@ describe(treeRowState, () => {
   it('paints the selected row with the accent fill', () => {
     const state = treeRowState({ ...base, selectedId: 'n' });
     expect(state.isSelected).toBe(true);
-    expect(state.background).toBe('$accentBackground');
+    expect(state.background).toBe('accentBackground');
   });
 
   it('gives a collapsed ancestor of the selection the muted fill', () => {
     const state = treeRowState({ ...base, selectedId: 'child', collapsedSelectedAncestors: new Set(['n']) });
     expect(state.isSelected).toBe(false);
     expect(state.background).not.toBe('transparent');
-    expect(state.background).not.toBe('$accentBackground');
+    expect(state.background).not.toBe('accentBackground');
   });
 
   it('inverts armed rows to their previous offset without a tween', () => {

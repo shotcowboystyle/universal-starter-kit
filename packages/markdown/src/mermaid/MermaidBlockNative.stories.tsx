@@ -63,12 +63,12 @@ export const InvalidSourceIsJustSource: Story = {
 export const AgainstTheWebPath: Story = {
   render: () => (
     <YStack
-      gap="$3"
+      gap="3"
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Paragraph
-        size="$2"
-        color="$color10">
+        size="2"
+        color="color10">
         This is MermaidBlock.native.tsx, the tier iOS and Android resolve. The web tier of the same component renders a
         live SVG for this source; see Markdown/Mermaid.
       </Paragraph>
@@ -81,9 +81,9 @@ export const AgainstTheWebPath: Story = {
 export const Edge: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <NativeMermaidBlock>{EMPTY_SOURCE}</NativeMermaidBlock>
       <NativeMermaidBlock>{'graph LR; A-->B'}</NativeMermaidBlock>
     </YStack>

@@ -96,21 +96,21 @@ const EngineSpecimen = ({ label, ...inputs }: EngineSpecimenProps) => {
 
   return (
     <YStack
-      gap="$2"
+      gap="2"
       flex={1}>
       <Paragraph fontWeight="600">{label}</Paragraph>
       <View
         borderWidth={1}
-        borderColor="$borderColor"
-        borderRadius="$4"
-        padding="$3"
-        backgroundColor="$color2"
+        borderColor="border-color"
+        borderRadius="4"
+        padding="3"
+        backgroundColor="color2"
         minHeight={80}>
         <div ref={hostRef} />
       </View>
       <Paragraph
-        size="$1"
-        color={result && !result.ok ? '$red11' : '$color10'}
+        size="1"
+        color={result && !result.ok ? 'red11' : 'color10'}
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a Tamagui Paragraph; the live-region role announces the async engine result
         role="status">
         {describeResult(result)}
@@ -123,7 +123,7 @@ export const Main: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <EngineSpecimen
         label="A flowchart through the engine"
         code={FLOWCHART}
@@ -139,8 +139,8 @@ export const Main: Story = {
 export const SchemeSwitch: Story = {
   render: () => (
     <XStack
-      gap="$4"
-      padding="$4"
+      gap="4"
+      padding="4"
       maxWidth={900}>
       <EngineSpecimen
         label="scheme: light"
@@ -165,7 +165,7 @@ export const InvalidSource: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <EngineSpecimen
         label="Invalid source returns the parse message"
         code={INVALID}
@@ -178,8 +178,8 @@ export const InvalidSource: Story = {
 export const FontFamily: Story = {
   render: () => (
     <XStack
-      gap="$4"
-      padding="$4"
+      gap="4"
+      padding="4"
       maxWidth={900}>
       <EngineSpecimen
         label="engine default font"
@@ -198,8 +198,8 @@ export const FontFamily: Story = {
 export const OtherGrammars: Story = {
   render: () => (
     <YStack
-      gap="$5"
-      padding="$4"
+      gap="5"
+      padding="4"
       maxWidth={700}>
       <EngineSpecimen
         label="sequenceDiagram"

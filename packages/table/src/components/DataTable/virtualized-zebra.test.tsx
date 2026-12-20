@@ -9,6 +9,7 @@ import { Preset } from '@repo/theme';
 import { waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { atomicClasses } from '../../shared/atomic-classes';
 import type { DataTableColumn } from '../../types';
 
 import { DataTable } from './index';
@@ -71,7 +72,7 @@ const virtualRows = async (tableZebra: 'on' | 'off') => {
   });
   return rows.map((row) => ({
     stripe: row.dataset.tableZebra,
-    fill: [...row.classList].filter((name) => /^_bg-[a-z]/u.test(name)),
+    fill: atomicClasses(row).filter((name) => /^_bg-[a-z]/u.test(name)),
   }));
 };
 

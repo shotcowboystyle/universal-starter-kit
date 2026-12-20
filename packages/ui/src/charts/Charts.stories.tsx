@@ -55,7 +55,7 @@ export const Bar = {
   render: () => (
     <YStack
       maxWidth={560}
-      gap="$4">
+      gap="4">
       <BarChart
         data={monthly}
         title="Revenue"
@@ -69,7 +69,7 @@ export const BarCategorical = {
   render: () => (
     <YStack
       maxWidth={560}
-      gap="$4">
+      gap="4">
       <BarChart
         data={categories}
         categorical
@@ -83,7 +83,7 @@ export const Line = {
   render: () => (
     <YStack
       maxWidth={560}
-      gap="$4">
+      gap="4">
       <LineChart
         data={monthly}
         title="Revenue"
@@ -97,7 +97,7 @@ export const Area = {
   render: () => (
     <YStack
       maxWidth={560}
-      gap="$4">
+      gap="4">
       <AreaChart
         data={monthly}
         curve="monotone"
@@ -135,7 +135,7 @@ export const GapBoundaries = {
   render: () => (
     <YStack
       maxWidth={560}
-      gap="$4">
+      gap="4">
       <PieChart
         data={categories}
         height={160}
@@ -155,7 +155,7 @@ export const GapThinSlices = {
   render: () => (
     <YStack
       maxWidth={560}
-      gap="$4">
+      gap="4">
       <PieChart
         data={[
           { label: 'Large', value: 9999 },
@@ -199,7 +199,7 @@ export const SparklineRow = {
   render: () => (
     <XStack
       maxWidth={560}
-      gap="$4"
+      gap="4"
       alignItems="center">
       <ChartDataView
         data={trend}
@@ -207,11 +207,11 @@ export const SparklineRow = {
         {({ action: dataAction, data }) => (
           <YStack
             flex={1}
-            gap="$2">
+            gap="2">
             <XStack
               alignItems="center"
               justifyContent="space-between">
-              <Text fontSize="$2">Weekly active</Text>
+              <Text fontSize="2">Weekly active</Text>
               {dataAction}
             </XStack>
             <Sparkline
@@ -227,11 +227,11 @@ export const SparklineRow = {
         {({ action: dataAction, data }) => (
           <YStack
             flex={1}
-            gap="$2">
+            gap="2">
             <XStack
               alignItems="center"
               justifyContent="space-between">
-              <Text fontSize="$2">No area</Text>
+              <Text fontSize="2">No area</Text>
               {dataAction}
             </XStack>
             <Sparkline
@@ -251,7 +251,7 @@ export const DataColors = {
   render: () => (
     <YStack
       maxWidth={560}
-      gap="$4">
+      gap="4">
       <BarChart
         data={[
           { label: 'A', value: 30, color: '#8250df' },
@@ -268,7 +268,7 @@ export const DarkScheme = {
   render: () => (
     <Theme name="dark">
       <Card maxWidth={560}>
-        <YStack gap="$4">
+        <YStack gap="4">
           <BarChart
             data={monthly}
             title="Revenue"
@@ -288,7 +288,7 @@ export const TintRed = {
   render: () => (
     <Theme name="red">
       <Card maxWidth={560}>
-        <YStack gap="$4">
+        <YStack gap="4">
           <BarChart
             data={monthly}
             title="Revenue"
@@ -311,7 +311,7 @@ export const TintGray = {
   render: () => (
     <Theme name="gray">
       <Card maxWidth={560}>
-        <YStack gap="$4">
+        <YStack gap="4">
           <BarChart
             data={monthly}
             title="Revenue"
@@ -332,7 +332,7 @@ export const AnimationNone = {
     <Preset overrides={{ animation: 'none' }}>
       <YStack
         maxWidth={560}
-        gap="$4">
+        gap="4">
         <BarChart
           data={monthly}
           title="Revenue"
@@ -351,7 +351,7 @@ export const NarrowViewport = {
   render: () => (
     <YStack
       width={320}
-      gap="$4">
+      gap="4">
       <BarChart
         data={monthly}
         title="Revenue"
@@ -369,7 +369,7 @@ export const NarrowViewport = {
         data={trend}
         title="Weekly active">
         {({ action: dataAction, data }) => (
-          <YStack gap="$2">
+          <YStack gap="2">
             <XStack justifyContent="space-between">
               <Text>Weekly active</Text>
               {dataAction}
@@ -390,7 +390,7 @@ export const CompleteDataView = {
     <YStack
       width="100%"
       maxWidth={560}
-      gap="$4">
+      gap="4">
       <BarChart
         data={Array.from({ length: 13 }, (_, index) => ({
           label: `Region ${index + 1}`,
@@ -406,7 +406,7 @@ export const CompleteDataView = {
         }))}
         title="Daily activity">
         {({ action: dataAction, data }) => (
-          <YStack gap="$2">
+          <YStack gap="2">
             <XStack
               alignItems="center"
               justifyContent="space-between">
@@ -438,7 +438,7 @@ const MetricDataHarness = ({
     <YStack
       width="100%"
       maxWidth={360}
-      gap="$3">
+      gap="3">
       <KPICard
         config={{
           id: 'revenue',
@@ -470,7 +470,7 @@ export const GapPatternBackdrop = {
     <YStack
       width="100%"
       maxWidth={560}
-      gap="$4">
+      gap="4">
       {[false, true].map((donut) => (
         <YStack
           key={String(donut)}
@@ -487,7 +487,7 @@ export const GapPatternBackdrop = {
               <YStack
                 key={index}
                 height={16}
-                backgroundColor={index % 2 ? '$color5' : '$color2'}
+                backgroundColor={index % 2 ? 'color5' : 'color2'}
               />
             ))}
           </YStack>
@@ -523,7 +523,7 @@ export const FixedWidthData = {
       <YStack
         width="100%"
         maxWidth={900}
-        gap="$4">
+        gap="4">
         <BarChart
           width={300}
           data={data}

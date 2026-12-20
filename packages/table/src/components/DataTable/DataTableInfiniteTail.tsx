@@ -71,9 +71,9 @@ export const DataTableInfiniteTail = ({
           flexDirection="column"
           width="100%"
           {...gapProps}
-          paddingVertical="$2"
-          aria-hidden
-          {...{ 'data-testid': 'infinite-append-skeleton' }}>
+          paddingVertical="2"
+          data-testid="infinite-append-skeleton"
+          aria-hidden>
           {Array.from({ length: 3 }).map((_, i) => (
             <Skeleton
               key={i}
@@ -88,10 +88,10 @@ export const DataTableInfiniteTail = ({
         role="status"
         aria-live="polite"
         textAlign="center"
-        paddingVertical="$2"
+        paddingVertical="2"
         fontSize={fontSize}
-        color="$color10"
-        {...{ 'data-testid': 'infinite-status' }}>
+        color="color10"
+        data-testid="infinite-status">
         {/* Numeric labels are bidi-isolated so RTL contexts keep
             the interpolated runs in order (FSI…PDI). */}
         {status}

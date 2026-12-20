@@ -99,18 +99,18 @@ const CharacterCount = ({
       justifyContent={countPosition.endsWith('right') ? 'flex-end' : 'flex-start'}
       pointerEvents="none"
       {...(countPosition.startsWith('top')
-        ? { marginBottom: '$2' }
+        ? { marginBottom: '2' }
         : {
             position: 'absolute',
             left: 0,
             right: 0,
             bottom: 0,
-            paddingHorizontal: '$3',
-            paddingBottom: '$2',
+            paddingHorizontal: '3',
+            paddingBottom: '2',
           })}>
       <Paragraph
         {...(hasText(countId) ? { id: countId } : undefined)}
-        size="$2"
+        size="2"
         color={isOverLimit ? formCommonColors.error : formCommonColors.muted}
         aria-label={characterCountLabel(safeLength, maxLength)}
         aria-live={countLive ? 'polite' : 'off'}
@@ -221,7 +221,7 @@ const textAreaPlatformProps = (
   // the host does not clip — we keep none so the inset ring
   // and overflow:hidden stay intact.
   const style = isWeb ? { resize: 'none' as const, overflowWrap: 'anywhere' as const, ...baseStyle } : baseStyle;
-  return { style, ...(countInside ? { paddingBottom: '$5' } : undefined) };
+  return { style, ...(countInside ? { paddingBottom: '5' } : undefined) };
 };
 
 interface TextAreaStateInput {
@@ -335,7 +335,7 @@ const TextAreaControl = (props: TextAreaControlProps) => {
             fontWeight={knobProps.body.fontWeight}
             // T-VALUE: entered text stays the full ramp. textAccent honors
             // on the FieldLayout helper, not here.
-            color="$color"
+            color="color"
             backgroundColor="transparent"
             borderWidth={0}
             borderColor="transparent"
@@ -345,13 +345,13 @@ const TextAreaControl = (props: TextAreaControlProps) => {
             {...platformProps}
             placeholderTextColor={placeholderTextColor}
             {...textAreaStateProps({ ...state, hasError, textValue })}
-            onFocus={(e: FocusEvent<HTMLDivElement>) => {
+            onFocus={(e: FocusEvent<HTMLInputElement>) => {
               setCountLive(true);
               textAreaProps?.onFocus?.(e);
             }}
             onChangeText={onTextChange}
             {...(onContentSizeChange ? { onContentSizeChange } : undefined)}
-            onBlur={(e: FocusEvent<HTMLDivElement>) => {
+            onBlur={(e: FocusEvent<HTMLInputElement>) => {
               setCountLive(false);
               textAreaProps?.onBlur?.(e);
             }}
@@ -367,7 +367,6 @@ const TextAreaControl = (props: TextAreaControlProps) => {
 const usePlaceholderColor = () => {
   const theme = useTheme();
   // SAFETY: theme values are resolved color strings; the prop type lists only color tokens but RN/RN-web accept any color string
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
   return (themeTokenValue(theme, 'placeholderColor') ?? formCommonColors.muted) as ColorTokens;
 };
 

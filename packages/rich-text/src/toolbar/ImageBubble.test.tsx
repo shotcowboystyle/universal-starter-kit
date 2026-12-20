@@ -64,7 +64,7 @@ const makeEditor = (attrs: { src?: string; alt?: string } = {}, active = true) =
 const render = (editor: any) =>
   renderWithProviders(
     <RichEditorContext.Provider
-      size="$true"
+      size
       compact={false}
       disabled={false}>
       <ImageBubble editor={editor} />

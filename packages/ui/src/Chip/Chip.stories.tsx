@@ -105,10 +105,10 @@ export const Dismissible: Story = {
 export const LongLabelDismiss: Story = {
   render: () => (
     <YStack
-      gap="$3"
+      gap="3"
       maxWidth={480}>
       <XStack
-        gap="$2"
+        gap="2"
         flexWrap="wrap">
         <Chip onDismiss={() => action('onDismiss')('characterization')}>Characterization requirements</Chip>
         <Chip
@@ -118,18 +118,18 @@ export const LongLabelDismiss: Story = {
         </Chip>
       </XStack>
       <XStack
-        gap="$2"
+        gap="2"
         flexWrap="wrap">
         <Chip
           onDismiss={() => action('onDismiss')('long-blue')}
           color="blue"
-          size="$5"
+          size="5"
           maxWidth={220}>
           Extraordinarily long chip label
         </Chip>
         <Chip
           onDismiss={() => action('onDismiss')('tiny')}
-          size="$2">
+          size="2">
           Minimum
         </Chip>
       </XStack>
@@ -152,16 +152,16 @@ export const Disabled: Story = {
 
 export const AllStates: Story = {
   render: () => (
-    <YStack gap="$6">
+    <YStack gap="6">
       <FilledGhostOutlinedSection
         Chip={Chip}
         title="Variants"
       />
 
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="400">Colors (ghost)</Text>
         <XStack
-          gap="$2"
+          gap="2"
           flexWrap="wrap">
           <Chip color="gray">Gray</Chip>
           <Chip color="red">Red</Chip>
@@ -173,22 +173,22 @@ export const AllStates: Story = {
         </XStack>
       </YStack>
 
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="400">Sizes</Text>
         <XStack
-          gap="$2"
+          gap="2"
           alignItems="center">
-          <Chip size="$2">$2</Chip>
-          <Chip size="$3">$3</Chip>
-          <Chip size="$4">$4</Chip>
-          <Chip size="$5">$5</Chip>
+          <Chip size="2">$2</Chip>
+          <Chip size="3">$3</Chip>
+          <Chip size="4">$4</Chip>
+          <Chip size="5">$5</Chip>
         </XStack>
       </YStack>
 
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="400">Selected</Text>
         <XStack
-          gap="$2"
+          gap="2"
           flexWrap="wrap">
           <Chip
             variant="outlined"
@@ -212,10 +212,10 @@ export const AllStates: Story = {
         </XStack>
       </YStack>
 
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="400">Icon</Text>
         <XStack
-          gap="$2"
+          gap="2"
           flexWrap="wrap">
           <Chip icon={<TagIcon />}>Tagged</Chip>
           <Chip

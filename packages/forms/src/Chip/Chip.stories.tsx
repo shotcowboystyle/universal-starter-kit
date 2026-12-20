@@ -125,11 +125,11 @@ export const Grouped: Story = {
 
 export const AllStates: Story = {
   render: () => (
-    <YStack gap="$6">
-      <YStack gap="$2">
+    <YStack gap="6">
+      <YStack gap="2">
         <Text fontWeight="400">Variants</Text>
         <XStack
-          gap="$2"
+          gap="2"
           flexWrap="wrap">
           <Chip variant="solid">Solid</Chip>
           <Chip variant="subtle">Subtle</Chip>

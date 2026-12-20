@@ -137,7 +137,7 @@ export const defaultBuilderOptions: CreateThemesBuilderOptions = {
   getTheme: ({ name, theme, palette }: GetThemeProps) => {
     // Component sub-themes (t_Card, t_ListItem, t_Button, ...) are narrow
     // templates -- background/color steps only, NO colorN/border tokens. An
-    // element inside one that sets borderColor="$borderColor" resolves
+    // element inside one that sets borderColor="borderColor" resolves
     // nothing and CSS falls back to currentColor: near-black borders on
     // every bordered card/row. Anchor border tokens from the scheme
     // palette (padded shape: [(len-12)/2 alpha anchors] + 12 colors +

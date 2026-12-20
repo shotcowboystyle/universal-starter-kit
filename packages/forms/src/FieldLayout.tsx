@@ -41,31 +41,31 @@ export const useFieldA11y = () => useContext(FieldA11yContext);
 
 const HELPER_TEXT_SIZE_MAP = new Map<string, FontSizeTokens>(
   Object.entries({
-    $1: '$1',
-    $2: '$1',
-    $3: '$2',
-    $4: '$3',
-    $5: '$4',
-    $6: '$5',
-    $7: '$6',
-    $8: '$7',
-    $9: '$8',
-    $10: '$9',
-    $11: '$10',
-    $12: '$11',
-    $13: '$12',
-    $14: '$13',
-    $15: '$14',
-    $16: '$15',
-    $17: '$16',
+    '1': '1',
+    '2': '1',
+    '3': '2',
+    '4': '3',
+    '5': '4',
+    '6': '5',
+    '7': '6',
+    '8': '7',
+    '9': '8',
+    '10': '9',
+    '11': '10',
+    '12': '11',
+    '13': '12',
+    '14': '13',
+    '15': '14',
+    '16': '15',
+    '17': '16',
   } satisfies Record<string, FontSizeTokens>),
 );
 
 const getHelperTextSize = (size?: SizeTokens): FontSizeTokens => {
   if (size === undefined || size === 0) {
-    return '$1';
+    return '1';
   }
-  return HELPER_TEXT_SIZE_MAP.get(size.toString()) ?? '$1';
+  return HELPER_TEXT_SIZE_MAP.get(size.toString()) ?? '1';
 };
 
 // ── FieldLayout ──────────────────────────────────────────────────────────────
@@ -418,7 +418,7 @@ const useFieldLayoutModel = ({
     assemblyProps: disabledState.assemblyKnobProps,
     sideLabel: isSideLabel(knobProps.fieldLabelPlacement, hasLabel, compactSpacing),
     // Use compact gap for inline-label fields (checkbox, switch) or when explicitly requested
-    gapProps: compactSpacing === true || !hasLabel ? { gap: '$1' } : knobProps.gap,
+    gapProps: compactSpacing === true || !hasLabel ? { gap: '1' } : knobProps.gap,
   };
 };
 

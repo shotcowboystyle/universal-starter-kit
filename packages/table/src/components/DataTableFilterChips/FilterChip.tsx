@@ -12,7 +12,6 @@ import type { ChipSize } from '@repo/forms';
 import {
   MIN_PRESS_TARGET,
   ensureCompositeFocusRing,
-  ensureFocusVisibleRing,
   pressTargetHitSlop,
   pressTargetStyle,
   useResolvedKnobs,
@@ -20,6 +19,7 @@ import {
 import { View, styled, useTheme } from 'tamagui';
 
 import { t } from '../../shared/t';
+import { focusVisibleRingProps } from '../../utils/focus-visible-ring';
 
 export interface FilterChipProps {
   label: string;
@@ -29,24 +29,20 @@ export interface FilterChipProps {
 }
 
 const DismissButton = styled(View, {
-  name: 'FilterChipDismiss',
+  displayName: 'FilterChipDismiss',
   cursor: 'pointer',
-  opacity: 0.7,
+  opacity: '0.7 hover:1 press:0.9 focus-visible:1',
   alignItems: 'center',
   justifyContent: 'center',
-  outlineWidth: 0,
-  hoverStyle: { opacity: 1 },
-  pressStyle: { opacity: 0.9 },
-  focusStyle: { outlineWidth: 0 },
-  focusVisibleStyle: { opacity: 1, outlineWidth: 0 },
+  outlineWidth: '0px focus:0px focus-visible:0px',
 });
 
 const DismissRing = styled(View, {
-  name: 'FilterChipDismissRing',
+  displayName: 'FilterChipDismissRing',
   alignItems: 'center',
   justifyContent: 'center',
-  padding: '$0.5',
-  hoverStyle: { backgroundColor: '$color5' },
+  padding: '0-5',
+  backgroundColor: 'hover:color5',
 });
 
 export const FilterChip = ({ label, onRemove, onPress }: FilterChipProps) => {
@@ -58,29 +54,28 @@ export const FilterChip = ({ label, onRemove, onPress }: FilterChipProps) => {
 
   // SAFETY: the knob size token is drawn from the same $1–$6 size scale Chip accepts; an empty token falls back to $3
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- knobs type the token as a generic size token, Chip narrows it to its own scale
-  const resolvedSize = (knobProps.sizeToken as ChipSize) || '$3';
+  const resolvedSize = (knobProps.sizeToken as ChipSize) || '3';
   const iconSize = chipIconSize(resolvedSize);
   const RING_INSET = 2;
   const dismissVisual = iconSize + RING_INSET * 2;
   const dismissOutset = Math.max(0, Math.ceil((MIN_PRESS_TARGET - dismissVisual) / 2));
   const editable = onPress != null;
+  const { outlineWidth: ringWidth, ...ring } = focusVisibleRingProps();
 
   return (
     <ChipFrame
       size={resolvedSize}
-      variant="subtle"
-      backgroundColor="$color4"
+      backgroundColor={editable ? 'color4 hover:color5' : 'color4'}
       {...knobProps.borderRadius}
       overflow="visible"
-      data-filter-chip=""
       cursor={editable ? 'pointer' : 'default'}
+      outlineWidth={editable ? `0px focus:0px ${ringWidth}` : '0px focus:0px'}
+      {...(editable ? ring : {})}
+      variant="subtle"
+      data-filter-chip=""
       role={editable ? 'button' : undefined}
       tabIndex={editable ? 0 : undefined}
       aria-label={editable ? t('Edit filter {{label}}', { label }) : undefined}
-      outlineWidth={0}
-      focusStyle={{ outlineWidth: 0 }}
-      focusVisibleStyle={editable ? ensureFocusVisibleRing() : undefined}
-      hoverStyle={editable ? { backgroundColor: '$color5' } : undefined}
       onPress={onPress}
       onKeyDown={
         editable
@@ -94,7 +89,7 @@ export const FilterChip = ({ label, onRemove, onPress }: FilterChipProps) => {
       }>
       <ChipText
         size={resolvedSize}
-        color="$color12"
+        color="color12"
         {...knobProps.body}>
         {label}
       </ChipText>

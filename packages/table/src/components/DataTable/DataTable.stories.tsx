@@ -31,7 +31,7 @@ const meta: Meta<typeof DataTable> = {
     (Story) => (
       <View
         flex={1}
-        padding="$4"
+        padding="4"
         width="100%">
         <Story />
       </View>
@@ -46,8 +46,8 @@ const LAST_LOGIN_LABEL = 'Last Login';
 const FIRST_NAME_LABEL = 'First Name';
 const SAMPLE_PHONE = '+1234567890';
 
-const statusBackground = { active: '$green5', inactive: '$red5', pending: '$yellow5' } as const;
-const statusColor = { active: '$green11', inactive: '$red11', pending: '$yellow11' } as const;
+const statusBackground = { active: 'green5', inactive: 'red5', pending: 'yellow5' } as const;
+const statusColor = { active: 'green11', inactive: 'red11', pending: 'yellow11' } as const;
 
 // Mock Data Types
 interface User extends DataTableData {
@@ -97,13 +97,13 @@ const columns: DataTableColumn<User>[] = [
     cell: (info) => (
       <Avatar
         circular
-        size="$3"
-        backgroundColor="$gray6">
+        size="3"
+        backgroundColor="gray6">
         <Avatar.Image
           alt="User avatar"
           src={info.getValue()}
         />
-        <Avatar.Fallback backgroundColor="$gray6" />
+        <Avatar.Fallback backgroundColor="gray6" />
       </Avatar>
     ),
     enableSorting: false,
@@ -118,11 +118,11 @@ const columns: DataTableColumn<User>[] = [
     cell: (info) => {
       const user = info.row.original;
       return (
-        <YStack gap="$1">
+        <YStack gap="1">
           <Text fontWeight="600">{`${user.firstName} ${user.lastName}`}</Text>
           <Text
-            fontSize="$2"
-            color="$gray11">
+            fontSize="2"
+            color="gray11">
             {user.email}
           </Text>
         </YStack>
@@ -146,13 +146,13 @@ const columns: DataTableColumn<User>[] = [
     header: 'Department',
     cell: (info) => (
       <View
-        backgroundColor="$blue5"
-        paddingHorizontal="$2"
-        paddingVertical="$1"
-        borderRadius="$2">
+        backgroundColor="blue5"
+        paddingHorizontal="2"
+        paddingVertical="1"
+        borderRadius="2">
         <Text
-          color="$blue11"
-          fontSize="$2">
+          color="blue11"
+          fontSize="2">
           {info.getValue()}
         </Text>
       </View>
@@ -180,12 +180,12 @@ const columns: DataTableColumn<User>[] = [
       return (
         <View
           backgroundColor={statusBackground[status]}
-          paddingHorizontal="$2"
-          paddingVertical="$1"
-          borderRadius="$2">
+          paddingHorizontal="2"
+          paddingVertical="1"
+          borderRadius="2">
           <Text
             color={statusColor[status]}
-            fontSize="$2"
+            fontSize="2"
             fontWeight="600"
             textTransform="capitalize">
             {status}
@@ -213,7 +213,7 @@ const columns: DataTableColumn<User>[] = [
   columnHelper.display({
     id: 'actions',
     header: 'Actions',
-    cell: (_info) => <Button size="$2">Edit</Button>,
+    cell: (_info) => <Button size="2">Edit</Button>,
     enableSorting: false,
     enableColumnFilter: false,
   }) as DataTableColumn<User>,
@@ -307,17 +307,17 @@ const AdvancedTableStory = () => {
   return (
     <View
       flex={1}
-      padding="$4">
-      <YStack gap="$6">
-        <YStack gap="$2">
+      padding="4">
+      <YStack gap="6">
+        <YStack gap="2">
           <Text
-            fontSize="$6"
+            fontSize="6"
             fontWeight="bold">
             Advanced User Management Table
           </Text>
           <Text
-            fontSize="$4"
-            color="$gray11">
+            fontSize="4"
+            color="gray11">
             Powerful filtering, sorting, and pagination with URL state management
           </Text>
         </YStack>
@@ -336,7 +336,7 @@ const AdvancedTableStory = () => {
           renderToolbar={(props) => (
             <DataTableToolbar
               {...props}
-              customActions={<Button size="$3">Export CSV</Button>}
+              customActions={<Button size="3">Export CSV</Button>}
             />
           )}
           renderFilters={(props) => (
@@ -367,7 +367,7 @@ const SimpleTableStory = () => {
   return (
     <View
       flex={1}
-      padding="$4">
+      padding="4">
       <DataTable
         data={data}
         columns={simpleColumns}
@@ -465,7 +465,7 @@ const basicColumns: DataTableColumn<Person>[] = [
       // AA on both schemes, unlike the raw CSS `green`/`red` they replace.
       return (
         <Text
-          color={status === 'active' ? '$green11' : '$red11'}
+          color={status === 'active' ? 'green11' : 'red11'}
           fontWeight="bold">
           {status}
         </Text>
@@ -680,8 +680,8 @@ export const WithRowExpansion: Story = {
     enableRowExpansion: true,
     renderSubComponent: (row) => (
       <View
-        padding="$4"
-        backgroundColor="$color2">
+        padding="4"
+        backgroundColor="color2">
         <Text>
           Expanded: {row.original.firstName} {row.original.lastName}
         </Text>
@@ -891,7 +891,7 @@ const EditableTableStory = () => {
   return (
     <View
       flex={1}
-      padding="$4">
+      padding="4">
       <DataTable
         data={data}
         columns={editableColumns as DataTableColumn[]}
@@ -1157,18 +1157,18 @@ const AllFieldTypesEditableStory = () => {
 
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
-      <YStack gap="$2">
+      padding="4">
+      <YStack gap="2">
         <Text
-          fontSize="$6"
+          fontSize="6"
           fontWeight="bold">
           All Field Types - Editable
         </Text>
         <Text
-          fontSize="$3"
-          color="$gray11">
+          fontSize="3"
+          color="gray11">
           Testing all 17 DataTable field types in editable mode
         </Text>
       </YStack>
@@ -1212,18 +1212,18 @@ export const AllFieldTypesEditable: Story = {
 // Story: All Field Types Read-Only
 const AllFieldTypesReadOnlyStory = () => (
   <YStack
-    gap="$4"
+    gap="4"
     flex={1}
-    padding="$4">
-    <YStack gap="$2">
+    padding="4">
+    <YStack gap="2">
       <Text
-        fontSize="$6"
+        fontSize="6"
         fontWeight="bold">
         All Field Types - Read Only
       </Text>
       <Text
-        fontSize="$3"
-        color="$gray11">
+        fontSize="3"
+        color="gray11">
         Testing all 17 DataTable field types in read-only mode
       </Text>
     </YStack>
@@ -1269,11 +1269,11 @@ const TextFieldStory = () => {
   const [data, setData] = React.useState(textFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Text Field Type
       </Text>
@@ -1330,11 +1330,11 @@ const NumberFieldStory = () => {
   const [data, setData] = React.useState(numberFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Number Field Type
       </Text>
@@ -1422,11 +1422,11 @@ const SelectFieldStory = () => {
   const [data, setData] = React.useState(selectFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Select Field Type
       </Text>
@@ -1478,11 +1478,11 @@ const CheckboxFieldStory = () => {
   const [data, setData] = React.useState(checkboxFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Checkbox Field Type
       </Text>
@@ -1534,11 +1534,11 @@ const SwitchFieldStory = () => {
   const [data, setData] = React.useState(switchFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Switch Field Type
       </Text>
@@ -1590,11 +1590,11 @@ const DateTimeFieldStory = () => {
   const [data, setData] = React.useState(dateTimeFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Date/Time Field Types
       </Text>
@@ -1646,11 +1646,11 @@ const DurationFieldStory = () => {
   const [data, setData] = React.useState(durationFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Duration Field Type
       </Text>
@@ -1702,11 +1702,11 @@ const ColorFieldStory = () => {
   const [data, setData] = React.useState(colorFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Color Field Type
       </Text>
@@ -1758,11 +1758,11 @@ const RatingFieldStory = () => {
   const [data, setData] = React.useState(ratingFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Rating Field Type
       </Text>
@@ -1814,11 +1814,11 @@ const PhoneFieldStory = () => {
   const [data, setData] = React.useState(phoneFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Phone Field Type
       </Text>
@@ -1885,11 +1885,11 @@ const CurrencyFieldStory = () => {
   const [data, setData] = React.useState(currencyFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Currency Field Type
       </Text>
@@ -1941,11 +1941,11 @@ const PercentFieldStory = () => {
   const [data, setData] = React.useState(percentFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Percent Field Type
       </Text>
@@ -2036,11 +2036,11 @@ const ComboboxFieldStory = () => {
   const [data, setData] = React.useState(comboboxFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Combobox Field Type
       </Text>
@@ -2125,11 +2125,11 @@ const LinkFieldStory = () => {
   const [data, setData] = React.useState(linkFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Link Field Type
       </Text>
@@ -2180,14 +2180,14 @@ const customFieldColumns: DataTableColumn<CustomFieldRow>[] = [
         <View
           flexDirection="row"
           alignItems="center"
-          gap="$2">
+          gap="2">
           <View
-            backgroundColor="$blue5"
-            padding="$1"
-            borderRadius="$2">
+            backgroundColor="blue5"
+            padding="1"
+            borderRadius="2">
             <Text
-              fontSize="$2"
-              color="$blue11">
+              fontSize="2"
+              color="blue11">
               {value?.role || 'N/A'}
             </Text>
           </View>
@@ -2204,20 +2204,20 @@ const customFieldColumns: DataTableColumn<CustomFieldRow>[] = [
       render: (value: string, _row: any, onChange: (v: string) => void) => (
         <View
           flexDirection="row"
-          gap="$1">
+          gap="1">
           {['premium', 'standard', 'trial'].map((badge) => (
             <View
               key={badge}
-              backgroundColor={value === badge ? '$green5' : '$gray3'}
-              padding="$1"
-              borderRadius="$2"
+              backgroundColor={value === badge ? 'green5' : 'gray3'}
+              padding="1"
+              borderRadius="2"
+              cursor="pointer"
               onPress={() => {
                 onChange(badge);
-              }}
-              cursor="pointer">
+              }}>
               <Text
-                fontSize="$2"
-                color={value === badge ? '$green11' : '$gray11'}>
+                fontSize="2"
+                color={value === badge ? 'green11' : 'gray11'}>
                 {badge}
               </Text>
             </View>
@@ -2232,11 +2232,11 @@ const CustomFieldStory = () => {
   const [data, setData] = React.useState(customFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Custom Field Type
       </Text>
@@ -2302,18 +2302,18 @@ const GlobalSearchStory = () => {
 
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
-      <YStack gap="$2">
+      padding="4">
+      <YStack gap="2">
         <Text
-          fontSize="$5"
+          fontSize="5"
           fontWeight="bold">
           Global Search
         </Text>
         <Text
-          fontSize="$3"
-          color="$gray11">
+          fontSize="3"
+          color="gray11">
           Search across all visible columns
         </Text>
       </YStack>
@@ -2362,18 +2362,18 @@ const ServerSideSearchStory = () => {
 
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
-      <YStack gap="$2">
+      padding="4">
+      <YStack gap="2">
         <Text
-          fontSize="$5"
+          fontSize="5"
           fontWeight="bold">
           Server-Side Search (Simulated)
         </Text>
         <Text
-          fontSize="$3"
-          color="$gray11">
+          fontSize="3"
+          color="gray11">
           Search triggers server callback with debouncing
         </Text>
       </YStack>
@@ -2442,11 +2442,11 @@ const TextareaFieldStory = () => {
   const [data, setData] = React.useState(textareaFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Textarea Field Type
       </Text>
@@ -2508,11 +2508,11 @@ const SignatureFieldStory = () => {
   const [data, setData] = React.useState(signatureFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Signature Field Type
       </Text>
@@ -2564,11 +2564,11 @@ const FileFieldStory = () => {
   const [data, setData] = React.useState(fileFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         File Field Type
       </Text>
@@ -2620,11 +2620,11 @@ const ImageFieldStory = () => {
   const [data, setData] = React.useState(imageFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Image Field Type
       </Text>
@@ -2691,11 +2691,11 @@ const GeolocationFieldStory = () => {
   const [data, setData] = React.useState(geolocationFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Geolocation Field Type
       </Text>
@@ -2747,11 +2747,11 @@ const BarcodeFieldStory = () => {
   const [data, setData] = React.useState(barcodeFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Barcode Field Type
       </Text>
@@ -2808,11 +2808,11 @@ const SliderFieldStory = () => {
   const [data, setData] = React.useState(sliderFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Slider Field Type
       </Text>
@@ -2864,11 +2864,11 @@ const ProgressFieldStory = () => {
   const [data, setData] = React.useState(progressFieldData);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       flex={1}
-      padding="$4">
+      padding="4">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="bold">
         Progress Field Type
       </Text>
@@ -2921,7 +2921,7 @@ export const ColumnLayoutAuto: Story = {
 const ScrollLayoutStory = () => {
   const data = useMemo(() => generateUsers(20), []);
   return (
-    <View padding="$4">
+    <View padding="4">
       <DataTable
         data={data}
         columns={columns}
@@ -2952,7 +2952,7 @@ const CardLayoutStory = () => {
   const data = useMemo(() => generateUsers(25), []);
   return (
     <View
-      padding="$4"
+      padding="4"
       maxWidth={480}
       width="100%">
       <DataTable
@@ -2998,7 +2998,7 @@ const documentListColumns: DataTableColumn<Person>[] = [
 export const DocumentList: Story = {
   render: () => (
     <View
-      padding="$4"
+      padding="4"
       maxWidth={720}
       width="100%">
       <DataTable
@@ -3172,7 +3172,7 @@ const rowPressColumns: DataTableColumn<User>[] = [
     header: 'Actions',
     cell: () => (
       <Button
-        size="$2"
+        size="2"
         onPress={fn()}>
         Edit
       </Button>
@@ -3525,13 +3525,13 @@ export const ColumnWidthContract: Story = {
     const [resizing, setResizing] = React.useState(false);
     return (
       <YStack
-        gap="$3"
+        gap="3"
         width="100%">
         <Text>Declared widths: Rank 48px, Account 320px (200–400px), Score 80px.</Text>
         <View
           flexDirection="row"
           flexWrap="wrap"
-          gap="$2">
+          gap="2">
           {(['equal', 'scroll', 'auto'] as const).map((mode) => (
             <Button
               key={mode}

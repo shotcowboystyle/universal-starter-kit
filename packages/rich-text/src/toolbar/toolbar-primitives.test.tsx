@@ -44,7 +44,7 @@ describe('ToolbarButton', () => {
     const onPress = vi.fn<() => void>();
     const { getByRole } = renderWithProviders(
       <RichEditorContext.Provider
-        size="$true"
+        size
         compact={false}
         disabled={false}>
         <ToolbarButton
@@ -64,7 +64,7 @@ describe('ToolbarButton', () => {
   it('reads size/compact from RichEditorContext', () => {
     const { container } = renderWithProviders(
       <RichEditorContext.Provider
-        size="$2"
+        size="2"
         compact
         disabled={false}>
         <ToolbarButton
@@ -82,7 +82,7 @@ describe('ToolbarDropdownButton', () => {
   it('renders with caret icon', () => {
     const { container } = renderWithProviders(
       <RichEditorContext.Provider
-        size="$true"
+        size
         compact={false}
         disabled={false}>
         <ToolbarDropdownButton

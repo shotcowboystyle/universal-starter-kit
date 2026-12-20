@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
-import type { ScrollView as RNScrollView } from 'react-native';
+import type { ScrollViewRef } from 'tamagui';
 
 import type { useTranslation } from '../shared/i18n';
 
@@ -123,7 +123,7 @@ export const settleOf = <T>(session: DragSession<T>, to: Point | null): SettleSe
 /** The refs every drag hook shares: board nodes, the column registry and the live gesture bookkeeping. */
 const useBoardRefs = <T>() => ({
   containerRef: useRef<HTMLElement | null>(null),
-  boardScrollRef: useRef<RNScrollView>(null),
+  boardScrollRef: useRef<ScrollViewRef>(null),
   columnHandles: useRef(new Map<string, ColumnHandle>()),
   dragRef: useRef<DragSession<T> | null>(null),
   overlayApiRef: useRef<OverlayApi | null>(null),

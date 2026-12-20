@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { LayoutChangeEvent } from 'react-native';
 import { YStack } from 'tamagui';
 import type { YStackProps } from 'tamagui';
+
+import type { ViewLayoutEvent } from '../shared/layout-event';
 
 import { useChartDataViewProps } from './ChartDataView';
 import { Svg, chartRootA11yProps } from './svg';
@@ -38,7 +39,7 @@ export interface ChartSurfaceProps extends Omit<YStackProps, 'children' | 'width
  * distortion, and touch-target floors are true 44px.
  *
  * Draw-in: the surface carries the knob `transition` with a mount
- * `enterStyle` (fade + rise). Both are omitted entirely at `animation=none`
+ * `enter:` clause (fade + rise). Both are omitted entirely at `animation=none`
  * or OS reduced motion (styles never render
  * without a driver).
  */
@@ -55,7 +56,7 @@ export const ChartSurface = ({
   const [measuredWidth, setMeasuredWidth] = useState(0);
   const width = widthProp ?? measuredWidth;
 
-  const handleLayout = useCallback((event: LayoutChangeEvent) => {
+  const handleLayout = useCallback((event: ViewLayoutEvent) => {
     const next = event.nativeEvent.layout.width;
     setMeasuredWidth((prev) => (Math.abs(prev - next) >= 0.5 ? next : prev));
   }, []);
@@ -66,7 +67,7 @@ export const ChartSurface = ({
       height={height}
       overflow="hidden"
       onLayout={widthProp === undefined ? handleLayout : undefined}
-      {...(animationEnabled ? { transition, enterStyle: { opacity: 0, y: 6 } } : {})}
+      {...(animationEnabled ? { transition, opacity: 'enter:0', y: 'enter:6px' } : {})}
       {...stackProps}>
       {width > 0 ? (
         <Svg

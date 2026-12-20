@@ -29,8 +29,8 @@
     "@tamagui/animations-react-native": "catalog:",
     "@tamagui/colors": "catalog:",
     "@tamagui/config": "catalog:",
+    "@tamagui/config-v5": "catalog:",
     "@tamagui/shorthands": "catalog:",
-    "@tamagui/theme-builder": "catalog:",
     "@tamagui/themes": "catalog:",
     "@tamagui/toast": "catalog:",
     "@tamagui/web": "catalog:",
@@ -54,12 +54,12 @@
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "@tamagui/animations-css": "^2.0.0-rc",
-    "@tamagui/animations-reanimated": "^2.0.0-rc",
-    "@tamagui/font-inter": "^2.0.0-rc",
+    "@tamagui/animations-css": "^3.3.3",
+    "@tamagui/animations-reanimated": "^3.3.3",
+    "@tamagui/font-inter": "^3.3.3",
     "react": "^19.1.0",
     "react-native": ">=0.83.0",
-    "tamagui": "^2.0.0-rc"
+    "tamagui": "^3.3.3"
   },
   "peerDependenciesMeta": {
     "@tamagui/animations-css": {

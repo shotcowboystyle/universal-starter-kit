@@ -11,10 +11,10 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { Platform, useWindowDimensions } from 'react-native';
-import type { LayoutChangeEvent } from 'react-native';
 import { Paragraph, SizableText, YStack } from 'tamagui';
 
 import { ActionBar } from '../actions/ActionBar';
+import type { ViewLayoutEvent } from '../shared/layout-event';
 
 import { SheetModal } from './index';
 
@@ -31,14 +31,14 @@ const Harness = ({
   return (
     <YStack
       minHeight={480}
-      gap="$3">
+      gap="3">
       <Button
         onPress={() => {
           setOpen(true);
         }}>
         Open sheet
       </Button>
-      <Paragraph size="$2">Dismiss by tapping the scrim, dragging to the bottom, or pressing Escape.</Paragraph>
+      <Paragraph size="2">Dismiss by tapping the scrim, dragging to the bottom, or pressing Escape.</Paragraph>
       <SheetModal
         open={open}
         onOpenChange={setOpen}
@@ -46,13 +46,13 @@ const Harness = ({
         {...(snapPoint === undefined ? {} : { snapPoint })}
         header={<SizableText fontWeight="600">Move to project</SizableText>}>
         {scrollable ? (
-          <YStack gap="$2">
+          <YStack gap="2">
             {Array.from({ length: 30 }).map((_, index) => (
               <Paragraph key={index}>Project {index + 1}</Paragraph>
             ))}
           </YStack>
         ) : (
-          <YStack gap="$3">
+          <YStack gap="3">
             <Paragraph>The sheet is a dialog region, so the action row inside it caps at two actions.</Paragraph>
             <ActionBar
               cancel={
@@ -224,7 +224,7 @@ const useFixtureRecorder = () => {
 
   const onLayout =
     (key: LayoutKey) =>
-    ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+    ({ nativeEvent: { layout } }: ViewLayoutEvent) => {
       record({ [key]: bounds(layout.x, layout.y, layout.width, layout.height) });
     };
 
@@ -244,7 +244,7 @@ const FixtureRecords = ({
   tailRef: RefObject<TamaguiElement | null>;
   onTailPress: () => void;
 }) => (
-  <FixtureStack gap="$2">
+  <FixtureStack gap="2">
     <Input
       label="Keyboard probe"
       placeholder="Generic text only"
@@ -252,8 +252,8 @@ const FixtureRecords = ({
     {Array.from({ length: 60 }, (_, index) => (
       <FixtureStack
         key={index}
-        gap="$1"
-        paddingVertical="$2">
+        gap="1"
+        paddingVertical="2">
         <FixtureText>Record {index + 1}</FixtureText>
         {Array.from({ length: 1 + (index % 4) }, (_item, line) => (
           <FixtureText key={line}>Generic detail {line + 1} for this record.</FixtureText>
@@ -323,8 +323,8 @@ const OwnedBodyFixture = ({ measured }: { measured: boolean }) => {
 
   return (
     <FixtureStack
-      gap="$3"
-      padding="$3">
+      gap="3"
+      padding="3">
       <FixtureText>{measured ? 'Owned measured viewport' : 'Owned ScrollView'}</FixtureText>
       <Button
         onPress={() => {
@@ -350,7 +350,7 @@ const OwnedBodyFixture = ({ measured }: { measured: boolean }) => {
       </FixtureText>
       <FixtureText
         testID="owned-sheet-readings"
-        selectable>
+        userSelect="text">
         {JSON.stringify(diagnostics, null, 2)}
       </FixtureText>
       <PublicSheetModal
@@ -365,7 +365,7 @@ const OwnedBodyFixture = ({ measured }: { measured: boolean }) => {
         fill={fill}
         header={
           <FixtureStack
-            gap="$1"
+            gap="1"
             flexShrink={0}>
             <FixtureText numberOfLines={1}>
               {kind} / {mode} / fill {fill ? 'on' : 'off'}
@@ -378,7 +378,7 @@ const OwnedBodyFixture = ({ measured }: { measured: boolean }) => {
               Offset {isMeasured(readings.offset) ? readings.offset.y : readings.offset} / tail presses{' '}
               {readings.tailPresses}
             </FixtureText>
-            <XStack gap="$2">
+            <XStack gap="2">
               <Button
                 flex={1}
                 onPress={measureBounds}>

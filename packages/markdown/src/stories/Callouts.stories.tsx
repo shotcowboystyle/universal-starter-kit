@@ -24,7 +24,7 @@ export const AsideString: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MDXAside>A short string aside renders without the cutoff frame.</MDXAside>
     </YStack>
   ),
@@ -34,7 +34,7 @@ export const AsideCutoff: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MDXAside>
         <YStack>
           {Array.from({ length: 20 }, (_, i) => (
@@ -53,7 +53,7 @@ export const AsideEdge: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MDXAside>
         <Paragraph>Short element child (still gets cutoff frame per implementation).</Paragraph>
       </MDXAside>
@@ -69,7 +69,7 @@ export const NoteStory: Story = {
   render: (args: any) => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MDXNote>{args.children}</MDXNote>
       <MDXNote>
         <Paragraph>
@@ -77,7 +77,7 @@ export const NoteStory: Story = {
           tempor incididunt ut labore et dolore magna aliqua.
         </Paragraph>
         <Button
-          size="$2"
+          size="2"
           alignSelf="flex-start">
           interactive child
         </Button>
@@ -101,7 +101,7 @@ export const NoticeStory: Story = {
   render: (args: any) => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Notice
         theme={args.theme}
         title={args.title}>
@@ -115,7 +115,7 @@ export const NoticeVariants: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Notice
         theme="yellow"
         title="Warning">
@@ -144,7 +144,7 @@ export const NoticeEdge: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Notice>{null}</Notice>
       <Notice theme="blue">
         A long notice body without a title. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod
@@ -154,10 +154,10 @@ export const NoticeEdge: Story = {
       <Notice
         theme="green"
         disableUnwrap>
-        <YStack gap="$2">
+        <YStack gap="2">
           <Paragraph>Interactive children:</Paragraph>
           <Button
-            size="$2"
+            size="2"
             alignSelf="flex-start">
             press me
           </Button>

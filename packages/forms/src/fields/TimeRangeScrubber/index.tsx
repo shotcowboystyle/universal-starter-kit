@@ -19,6 +19,7 @@ import type { BaseFieldProps } from '../../BoundFieldLayout';
 import { Field, FieldLayout } from '../../FieldLayout';
 import { FloatingPanel } from '../../FloatingPanel';
 import { formInputColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
 import { t } from '../../shared/t';
 import { getFieldError, useFormField, useResolvedValidators } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
@@ -298,28 +299,28 @@ const TimeRangeChip = ({
   tabIndex?: number;
 }) => (
   <View
-    height={CHIP_HEIGHT}
-    paddingHorizontal={7}
-    borderRadius={CHIP_RADIUS}
-    borderWidth={1}
-    borderColor={selected ? '$color11' : '$borderColor'}
-    backgroundColor={selected ? '$color11' : 'transparent'}
-    justifyContent="center"
-    alignItems="center"
-    cursor={disabled ? CURSOR_LOCKED : 'pointer'}
-    opacity={disabled ? 0.5 : 1}
-    focusable={!disabled}
-    tabIndex={disabled ? -1 : tabIndex}
-    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View renders on native too, where role is the only button semantic
-    role="button"
-    data-part={part}
-    onPress={disabled ? undefined : onPress}
-    hoverStyle={disabled ? undefined : { borderColor: '$borderColorHover' }}>
+    {...flattenStateStyles({
+      height: CHIP_HEIGHT,
+      paddingHorizontal: 7,
+      borderRadius: CHIP_RADIUS,
+      borderWidth: 1,
+      borderColor: selected ? 'color11' : 'border-color',
+      backgroundColor: selected ? 'color11' : 'transparent',
+      justifyContent: 'center',
+      alignItems: 'center',
+      cursor: disabled ? CURSOR_LOCKED : 'pointer',
+      opacity: disabled ? 0.5 : 1,
+      hoverStyle: disabled ? undefined : { borderColor: 'borderColorHover' },
+      tabIndex: disabled ? -1 : tabIndex,
+      role: 'button',
+      'data-part': part,
+      onPress: disabled ? undefined : onPress,
+    })}>
     <Text
       fontSize={12}
-      lineHeight={22}
-      color={selected ? '$color1' : '$color11'}
-      fontFamily="$body">
+      lineHeight="22px"
+      color={selected ? 'color1' : 'color11'}
+      fontFamily="body">
       {label}
     </Text>
   </View>
@@ -340,7 +341,7 @@ const WindowNudge = ({ label, locked, onPress, children }: WindowNudgeProps) => 
     justifyContent="center"
     borderRadius={CHIP_RADIUS}
     borderWidth={1}
-    borderColor="$borderColor"
+    borderColor="border-color"
     cursor={locked ? CURSOR_LOCKED : 'pointer'}
     tabIndex={-1}
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View renders on native too, where role is the only button semantic
@@ -404,9 +405,9 @@ const QuickRangeRow = ({
           }}
         />>
         <YStack
-          gap="$2"
-          data-part="quick-range-menu"
-          padding="$2">
+          gap="2"
+          padding="2"
+          data-part="quick-range-menu">
           {overflowRanges.map((range) => (
             <TimeRangeChip
               key={range.label}
@@ -435,14 +436,14 @@ const ReadoutRow = ({ value, frameAt, scrubTime }: ReadoutRowProps) => {
   return (
     <XStack
       alignItems="baseline"
-      gap="$3"
+      gap="3"
       justifyContent="flex-end"
       flexWrap="wrap">
       <Text
-        fontFamily="$mono"
+        fontFamily="mono"
         fontSize={12}
-        lineHeight={22}
-        color="$color12"
+        lineHeight="22px"
+        color="color12"
         data-part="readout"
         data-start={value?.start?.toISOString() ?? ''}
         data-end={value?.end?.toISOString() ?? ''}>
@@ -450,10 +451,10 @@ const ReadoutRow = ({ value, frameAt, scrubTime }: ReadoutRowProps) => {
       </Text>
       {frameAt ? (
         <Text
-          fontFamily="$mono"
+          fontFamily="mono"
           fontSize={12}
-          lineHeight={22}
-          color="$color11"
+          lineHeight="22px"
+          color="color11"
           data-part="frame-stale">
           {`${t('frame')} −${frameStale}`}
         </Text>
@@ -488,7 +489,7 @@ const ActivityLane = ({
           top="50%"
           y={-ACTIVITY_BAR_HEIGHT / 2}
           height={ACTIVITY_BAR_HEIGHT}
-          backgroundColor="$color6"
+          backgroundColor="color6"
           borderRadius={0}
           data-part="activity"
         />
@@ -512,7 +513,7 @@ const KeysLane = ({ keys, trailingKeys, windowValue }: LaneProps & { keys: Date[
             width={KEY_TICK.width}
             height={KEY_TICK.height}
             top={7}
-            backgroundColor="$color11"
+            backgroundColor="color11"
             opacity={inside ? 1 : 0.45}
             borderRadius={0}
             data-part="key-tick"
@@ -552,20 +553,20 @@ const CapPill = ({ scrubTime, scrubFraction, capLeft, onTrackLayout, onCapLayout
       maxHeight={CAP_HEIGHT}
       borderRadius={CAP_RADIUS}
       borderWidth={1}
-      borderColor="$borderColor"
-      backgroundColor="$color2"
+      borderColor="border-color"
+      backgroundColor="color2"
       onLayout={(event) => {
         onCapLayout(event.nativeEvent.layout.width);
       }}
       data-part="cap">
       <Text
-        fontFamily="$mono"
+        fontFamily="mono"
         fontSize={12}
-        lineHeight={16}
-        color="$color12"
+        lineHeight="16px"
+        color="color12"
         numberOfLines={1}
-        ellipsizeMode="clip"
-        whiteSpace="nowrap">
+        whiteSpace="nowrap"
+        ellipsizeMode="clip">
         {formatClock(scrubTime)}
       </Text>
     </View>
@@ -589,7 +590,7 @@ const AxisTrack = ({ windowValue, frames, activity, brush, bandRadius }: AxisTra
       right={0}
       top="50%"
       height={1}
-      backgroundColor="$color5"
+      backgroundColor="color5"
       y={-0.5}
     />
     {activity.length === 0 && frames.length === 0 ? null : (
@@ -599,7 +600,7 @@ const AxisTrack = ({ windowValue, frames, activity, brush, bandRadius }: AxisTra
         width={`${timeToFraction(windowValue.end, windowValue) * 100}%`}
         top="50%"
         height={1}
-        backgroundColor="$color7"
+        backgroundColor="color7"
         y={-0.5}
       />
     )}
@@ -612,7 +613,7 @@ const AxisTrack = ({ windowValue, frames, activity, brush, bandRadius }: AxisTra
         height={FRAME_TICK.height}
         top="50%"
         y={-FRAME_TICK.height}
-        backgroundColor="$color11"
+        backgroundColor="color11"
         borderRadius={0}
         data-part="frame-tick"
       />
@@ -738,24 +739,24 @@ const BrushHandle = (props: BrushHandleProps) => {
       y={-BRUSH_HANDLE.height / 2}
       width={BRUSH_HANDLE.width}
       height={BRUSH_HANDLE.height}
-      backgroundColor="$color11"
+      backgroundColor="color11"
       borderRadius={handleRadius}
       cursor={locked ? CURSOR_LOCKED : 'ew-resize'}
       zIndex={4}
+      {...handleAriaProps({ windowValue, disabled, readOnly, hasError })}
+      {...ring}
+      {...handleEventProps(part, { dragRoleRef, onKey, startPointer, applyDrag, clearHold, setKbFocus })}
       tabIndex={locked ? -1 : brushTabIndex(part)}
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- no native element carries slider semantics on a Tamagui View
       role="slider"
       aria-label={part === BRUSH_START ? t('Range start') : t('Range end')}
       aria-valuenow={time.getTime()}
-      {...handleAriaProps({ windowValue, disabled, readOnly, hasError })}
       data-part={part}
       data-radius-class="binary"
       data-radius={String(handleRadius)}
       data-session={session}
       data-transition={transition}
       hitSlop={rectHitSlop(BRUSH_HANDLE.width, BRUSH_HANDLE.height)}
-      {...ring}
-      {...handleEventProps(part, { dragRoleRef, onKey, startPointer, applyDrag, clearHold, setKbFocus })}
     />
   );
 };
@@ -800,27 +801,27 @@ const GripHandle = (props: GripHandleProps) => {
       height={gripSize}
       borderRadius={gripRadius}
       borderWidth={2}
-      borderColor="$color11"
-      backgroundColor="$color12"
+      borderColor="color11"
+      backgroundColor="color12"
       shadowOpacity={0}
       {...(isWeb ? { boxShadow: 'none' } : undefined)}
       cursor={locked ? CURSOR_LOCKED : 'grab'}
       zIndex={5}
+      {...handleAriaProps({ windowValue, disabled, readOnly, hasError })}
+      transition={transition}
+      {...focus}
+      {...handleEventProps('grip', { dragRoleRef, onKey, startPointer, applyDrag, clearHold, setKbFocus })}
       tabIndex={locked ? -1 : 1}
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- no native element carries slider semantics on a Tamagui View
       role="slider"
       aria-label={t('{{name}} playhead', { name })}
       aria-valuenow={scrubTime.getTime()}
-      {...handleAriaProps({ windowValue, disabled, readOnly, hasError })}
       data-part="grip"
       data-radius-class="binary"
       data-radius={String(gripRadius)}
       data-session={session}
       data-transition={transition}
       hitSlop={pressTargetHitSlop(gripSize)}
-      transition={transition}
-      {...focus}
-      {...handleEventProps('grip', { dragRoleRef, onKey, startPointer, applyDrag, clearHold, setKbFocus })}
     />
   );
 };
@@ -1004,7 +1005,7 @@ const useScrubberLook = ({
   const theme = useTheme();
   const gripSize = getScrubberGripRenderSize(size == null ? sizeToken : String(size));
   const outlineVal: unknown = theme.outlineColor?.val;
-  const fieldThemeOutline = isString(outlineVal) ? outlineVal : '$outlineColor';
+  const fieldThemeOutline = isString(outlineVal) ? outlineVal : 'outlineColor';
   return {
     gripSize,
     gripRadius: resolveScrubberRadius(radiusStop, gripSize),
@@ -1275,7 +1276,7 @@ const ScrubberRail = ({ control, engine, look }: ScrubberRailProps) => {
             top={0}
             bottom={0}
             width={PLAYHEAD_WIDTH}
-            backgroundColor="$color12"
+            backgroundColor="color12"
             zIndex={3}
             data-part="playhead"
           />

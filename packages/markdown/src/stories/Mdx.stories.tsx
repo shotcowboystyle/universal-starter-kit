@@ -54,7 +54,7 @@ export const Baseline: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MdxRenderer>{mdxDoc}</MdxRenderer>
     </YStack>
   ),
@@ -64,7 +64,7 @@ export const CustomComponentAndProps: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MdxRenderer
         components={{
           Notice: Notice as any,
@@ -86,9 +86,9 @@ export const EmptySource: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4"
+      padding="4"
       borderWidth={1}
-      borderColor="$color5">
+      borderColor="color5">
       <Paragraph>Frame around an empty MDX source:</Paragraph>
       <MdxRenderer>{EMPTY_SOURCE}</MdxRenderer>
     </YStack>
@@ -99,7 +99,7 @@ export const InvalidSource: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Paragraph>Invalid MDX below (unclosed JSX tag) — should fail predictably:</Paragraph>
       <MdxRenderer>{'# Broken\n\n<Unclosed\n'}</MdxRenderer>
       <Paragraph>Text after the invalid MDX renderer.</Paragraph>
@@ -111,7 +111,7 @@ export const MissingComponentMapping: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Paragraph>MDX referencing an unmapped component:</Paragraph>
       <MdxRenderer>{'<NotMapped>hello</NotMapped>\n'}</MdxRenderer>
       <Paragraph>Text after the MDX renderer.</Paragraph>

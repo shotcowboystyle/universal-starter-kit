@@ -90,7 +90,7 @@ import { readHexEscapeRegistry, readSizeRecipeEscapeRegistry } from './spec-regi
 
 const PACKAGE_JSON = 'package.json';
 const SPEC_PATH = 'docs/theme-propagation-spec.md';
-const THEME_BUILDER = '@tamagui/theme-builder';
+const THEME_BUILDER = '@tamagui/config-v5';
 const TAMAGUI_THEMES = '@tamagui/themes';
 
 /**
@@ -324,7 +324,7 @@ const checkCssInApps = () => {
 /**
  * The members of each registry package this file reads, and nothing more.
  * @typedef {{
- *   '@tamagui/theme-builder': { createThemes?: (options: object) => Record<string, object> },
+ *   '@tamagui/config-v5': { createThemes?: (options: object) => Record<string, object> },
  *   '@tamagui/themes': { themes?: Record<string, object>, tokens?: Record<string, Record<string, unknown>> },
  *   '@tamagui/colors': Record<string, object>,
  *   '@tamagui/config/v5': { defaultConfig?: { fonts?: Record<string, { size?: object }> } },

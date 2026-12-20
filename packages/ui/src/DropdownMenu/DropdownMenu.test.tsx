@@ -444,7 +444,7 @@ describe('DropdownMenu FloatingPanel cover contract', () => {
     expect(edit.dataset.mpPadX).toBe('13');
     expect(edit.dataset.mpRowHeight).toBe('44');
     expect(edit.dataset.mpFontWeight).toBe('400');
-    expect(edit.dataset.mpHoverFill).toBe('$color3');
+    expect(edit.dataset.mpHoverFill).toBe('color3');
     expect(edit.className).toMatch(/_btlr-0px/u);
   });
 
@@ -455,7 +455,7 @@ describe('DropdownMenu FloatingPanel cover contract', () => {
     });
     const selected = document.querySelector<HTMLElement>('[role="menuitemcheckbox"]');
     expect(selected?.getAttribute('aria-checked')).toBe('true');
-    expect(selected?.dataset.mpSelectedFill).toBe('$color2');
+    expect(selected?.dataset.mpSelectedFill).toBe('color2');
     const check = selected?.querySelector<HTMLElement>('[data-mp-check]');
     expect(check?.dataset.mpCheck).toBe('trailing');
     expect(selected?.lastElementChild).toBe(check);

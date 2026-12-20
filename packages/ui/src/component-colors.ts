@@ -18,16 +18,16 @@ export const componentColors = {
    * sub-theme can move.
    */
   surface: {
-    background: '$background',
-    border: '$color6',
+    background: 'background',
+    border: 'color6',
   },
 
   /** Interactive element states (buttons, clickable items, hover/press) */
   interactive: {
-    background: '$color3',
-    hover: '$color4',
-    active: '$color5',
-    border: '$color7',
+    background: 'color3',
+    hover: 'color4',
+    active: 'color5',
+    border: 'color7',
   },
 
   /** Text color levels. */
@@ -35,22 +35,22 @@ export const componentColors = {
     // Was `$color12`, a second answer to what `resolveKnobs`'
     // `textAccent: high` already resolves to. `$color` IS the theme's ink,
     // and it tracks a sub-theme where the raw ramp step does not.
-    primary: '$color',
+    primary: 'color',
     // `secondary` and `muted` were the same mistake one tier down —
     // a static `$color11` read into 85 `color` props, which pinned every
     // helper, caption and inactive label dim at `textAccent: high`. Secondary
     // text takes `useResolvedKnobs().knobProps.textAccentColor`, which is
     // `$color11` at low/medium (the AA floor) and `$color` at high.
-    subtle: '$color8',
+    subtle: 'color8',
   },
 
   /** Code block styling */
   code: {
-    background: '$color3',
-    foreground: '$color12',
-    border: '$color6',
-    lineNumber: '$color8',
-    highlightLine: '$yellow3',
+    background: 'color3',
+    foreground: 'color12',
+    border: 'color6',
+    lineNumber: 'color8',
+    highlightLine: 'yellow3',
   },
 
   /**
@@ -64,29 +64,29 @@ export const componentColors = {
    * keeps its own semantic ramp; idle/track/hover stay neutral chrome.
    */
   indicator: {
-    selected: '$accentBackground',
-    inactive: '$color5',
-    hover: '$color6',
-    completed: '$green9',
-    track: '$color8',
+    selected: 'accentBackground',
+    inactive: 'color5',
+    hover: 'color6',
+    completed: 'green9',
+    track: 'color8',
   },
 
   /** Tooltips and overlays */
   overlay: {
-    background: '$color3',
-    border: '$color6',
-    text: '$color11',
+    background: 'color3',
+    border: 'color6',
+    text: 'color11',
   },
 
   /** Badge semantic colors. Step 11 (not 9) so the count text clears AA:
    * white-on-$red9 measured 3.91:1 (SB-R-02). Step 11 flips with the scheme
    * (deep hue in light, pale hue in dark), pairing with $color1 text. */
   badge: {
-    red: '$red11',
-    blue: '$blue11',
-    green: '$green11',
-    orange: '$orange11',
-    gray: '$color11',
+    red: 'red11',
+    blue: 'blue11',
+    green: 'green11',
+    orange: 'orange11',
+    gray: 'color11',
   },
 
   /** Semantic status colors for diff-like displays. Step 11 (not 10) for the
@@ -94,16 +94,16 @@ export const componentColors = {
    * trend, Timeline diffs, Attachments errors) and step 10 measured
    * 3.37–4.36:1 on color1/2 surfaces — under the 4.5:1 normal-text floor. */
   semantic: {
-    error: '$red11',
-    success: '$green11',
-    info: '$color11',
+    error: 'red11',
+    success: 'green11',
+    info: 'color11',
   },
 
   /** Separator/divider tokens */
-  divider: '$color4',
+  divider: 'color4',
 
   /** Debug indicator color */
-  debug: '$color9',
+  debug: 'color9',
 } as const;
 
 /**
@@ -124,8 +124,9 @@ export const componentColors = {
  * mono at 400, not Inter 600–800.
  */
 export const sectionHeading = {
-  fontFamily: '$mono',
+  fontFamily: 'mono',
   fontSize: 20,
-  lineHeight: 26,
+  // v3 reads a bare number as a ratio (26 = 26x font size); px keeps 20/26.
+  lineHeight: '26px',
   fontWeight: '400',
 } as const;

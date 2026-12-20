@@ -91,13 +91,13 @@ export const ProjectActions = ({ id, title, description, ownerId }: ProjectActio
             maxWidth={480}
             width="90%"
             testID="edit-project-dialog">
-            <Dialog.Title size="$7">{t('editProjectTitle')}</Dialog.Title>
+            <Dialog.Title size="7">{t('editProjectTitle')}</Dialog.Title>
             <ProjectForm
               onSubmit={onSubmit}
               defaultValues={{ title, description }}>
               <XStack
                 justifyContent="flex-end"
-                gap="$2">
+                gap="2">
                 <Dialog.Close asChild>
                   <Button outlined>{t('cancel')}</Button>
                 </Dialog.Close>
@@ -117,7 +117,7 @@ export const ProjectActions = ({ id, title, description, ownerId }: ProjectActio
         <DropdownMenu.Trigger asChild>
           <Button
             chromeless
-            size="$3"
+            size="3"
             icon={MoreHorizontal}
             testID="project-option-button"
             aria-label={`${title} actions`}

@@ -11,7 +11,7 @@ import type {
   RefObject,
   SetStateAction,
 } from 'react';
-import { useProps, Text, XStack, getVariableValue, isWeb, useDidFinishSSR } from 'tamagui';
+import { Text, XStack, getVariableValue, isWeb, useDidFinishSSR } from 'tamagui';
 import type { Input, SizeTokens, TamaguiElement } from 'tamagui';
 
 import { Button } from '../../Button';
@@ -19,6 +19,7 @@ import { Field, FieldLayout } from '../../FieldLayout';
 import type { FormFieldProps } from '../../FieldLayout';
 import { FocusContext, Input as InputParts, InputContext } from '../../InputParts';
 import { formCommonColors, formControlColors, formInputColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
 import { t } from '../../shared/t';
 import {
   getFieldHeight,
@@ -152,15 +153,15 @@ const otpGroupSizes = (length: number, separator?: string): number[] | null => {
   return [half, half];
 };
 
-const digitFontSize = (cellSize: string | number | undefined): string => {
-  const key = String(cellSize ?? '$true');
-  if (key === '$2' || key === '28') {
-    return '$5';
+const digitFontSize = (cellSize: SizeTokens | number | undefined): string => {
+  const key = String(cellSize ?? 'true');
+  if (key === '2' || key === '28') {
+    return '5';
   }
-  if (key === '$4' || key === '$true' || key === '44') {
-    return '$7';
+  if (key === '4' || key === 'true' || key === '44') {
+    return '7';
   }
-  return '$6';
+  return '6';
 };
 
 /**
@@ -168,20 +169,20 @@ const digitFontSize = (cellSize: string | number | undefined): string => {
  *
  * The cell sets `height={cellSize}`, so its painted edge is the `$size` token —
  * NOT the touch-floored recipe height. On a touch surface those disagree at every
- * step (`sizeRecipeForToken("$4", { touch: true }).height` is 48 against a 44pt
+ * step (`sizeRecipeForToken("4", { touch: true }).height` is 48 against a 44pt
  * token, `$2` is 44 against 28), and a resolver fed the recipe height resolves 24
  * on a 44pt cell: over the edge, so the engine clamps it back to 22. That clamp is
  * exactly the defect to avoid, so the radius rides the painted token instead.
  * Same source as the avatar square face (`avatarTokenPx`, components/Avatar).
  */
 // oxlint-disable-next-line react-doctor/only-export-components -- exported pure helper consumed by tests and other fields
-export const otpCellHeightPx = (cellSize: string | number | undefined, touch = isTouchSurface()): number => {
+export const otpCellHeightPx = (cellSize: SizeTokens | number | undefined, touch = isTouchSurface()): number => {
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- cellSize is a string token | number px union; only the number arm is an explicit px height
   if (typeof cellSize === 'number' && Number.isFinite(cellSize) && cellSize > 0) {
     return cellSize;
   }
-  // SAFETY: a string cellSize is a size-token key ($1..$N) taken from the size prop or knob
-  const token = (cellSize ?? '$4') as SizeTokens;
+  // The default-size token (v2 `$true`) is the 4 stop.
+  const token: SizeTokens = cellSize === undefined || cellSize === true ? '4' : cellSize;
   const painted = Number(getVariableValue(getSize(token)));
   if (Number.isFinite(painted) && painted > 0) {
     return painted;
@@ -408,62 +409,65 @@ const OTPDigitInput = memo(function OTPDigitInput(props: OTPDigitInputProps) {
 
   return (
     <InputParts.Box
-      width={cellSize}
-      height={cellSize}
-      // Inside table cells Input.Box goes chromeless with `flex={1}` —
-      // flex-basis 0 beats `width` in Yoga and every digit collapses to 0pt
-      // (the row shrinks to just its gaps). Digit cells are fixed squares, so
-      // pin them inflexible; outside cells this is the default anyway.
-      flexGrow={0}
-      flexShrink={0}
-      flexBasis="auto"
-      borderRadius={cellRadius}
-      data-otp-part="cell"
-      justifyContent="center"
-      alignItems="center"
-      // Apple / Stripe slots are flat squares — Input.Box elevation would
-      // lift each cell off the page.
-      elevation={0}
-      shadowOpacity={0}
-      borderColor={cellBorderColor(value, hasError)}
-      hoverStyle={{ borderColor: hasError ? formCommonColors.error : formInputColors.border.hover }}
-      focusStyle={{ borderColor: hasError ? formCommonColors.error : formInputColors.border.focus }}
-      // Forward `disabled` so each cell renders the washed chrome.
-      disabled={disabled}
-      // Web only: keep the Box out of the tab order. The focus handlers live
-      // on the Area itself (native RN Views neither focus nor bubble focus).
-      {...(isWeb ? webBoxProps(motionClassName, cellRadius) : {})}>
+      {...flattenStateStyles({
+        width: cellSize,
+        height: cellSize,
+        // Inside table cells Input.Box goes chromeless with `flex={1}` —
+        // flex-basis 0 beats `width` in Yoga and every digit collapses to 0pt
+        // (the row shrinks to just its gaps). Digit cells are fixed squares, so
+        // pin them inflexible; outside cells this is the default anyway.
+        flexGrow: 0,
+        flexShrink: 0,
+        flexBasis: 'auto',
+        borderRadius: cellRadius,
+        'data-otp-part': 'cell',
+        justifyContent: 'center',
+        alignItems: 'center',
+        // Apple / Stripe slots are flat squares — Input.Box elevation would
+        // lift each cell off the page.
+        elevation: 0,
+        shadowOpacity: 0,
+        borderColor: cellBorderColor(value, hasError),
+        hoverStyle: { borderColor: hasError ? formCommonColors.error : formInputColors.border.hover },
+        focusStyle: { borderColor: hasError ? formCommonColors.error : formInputColors.border.focus },
+        // Forward `disabled` so each cell renders the washed chrome.
+        disabled,
+        // Web only: keep the Box out of the tab order. The focus handlers live
+        // on the Area itself (native RN Views neither focus nor bubble focus).
+        ...(isWeb ? webBoxProps(motionClassName, cellRadius) : undefined),
+      })}>
       <FocusContext.Provider {...suppressBoxFocusRing}>
         <InputParts.Area
-          ref={attachRef}
-          value={value}
-          focusStyle={cellFocusRing}
-          focusVisibleStyle={cellFocusRing}
-          keyboardType={isNumeric ? 'number-pad' : 'default'}
-          {...digitA11yProps(props)}
-          autoCorrect={false}
-          secureTextEntry={secureTextEntry}
-          textAlign="center"
-          padding={0}
-          fontWeight="600"
-          fontSize={digitFontSize(cellSize)}
-          disabled={disabled}
-          readOnly={!!readOnly}
-          placeholder=" "
-          onFocus={() => {
-            onFocus();
-            selectOnFocus(inputRef);
-          }}
-          onBlur={onBlur}
-          onChangeText={(text) => {
-            handleDigitText(text, type, onChange, onPaste);
-          }}
-          // oxlint-disable-next-line typescript/no-deprecated -- RN TextInput exposes no other hardware-key event on native
-          onKeyPress={nativeKeyPressProp(onKeyPress)}
-          {...(isWeb ? webAreaProps(isNumeric, digitIndex, digitCount, onKeyPress, onPaste) : {})}
-          // SAFETY: inputProps is typed against Input; Area wraps the same native input and accepts the same pass-through props
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type -- Input and Area prop types diverge on variant keys only
-          {...(inputProps as Record<string, unknown>)}
+          {...flattenStateStyles({
+            ref: attachRef,
+            value,
+            focusStyle: cellFocusRing,
+            focusVisibleStyle: cellFocusRing,
+            keyboardType: isNumeric ? 'number-pad' : 'default',
+            ...digitA11yProps(props),
+            autoCorrect: false,
+            secureTextEntry,
+            textAlign: 'center',
+            padding: 0,
+            fontWeight: '600',
+            fontSize: digitFontSize(cellSize),
+            disabled,
+            readOnly: !!readOnly,
+            placeholder: ' ',
+            onFocus: () => {
+              onFocus();
+              selectOnFocus(inputRef);
+            },
+            onBlur,
+            onChangeText: (text: string) => {
+              handleDigitText(text, type, onChange, onPaste);
+            },
+            onKeyPress: nativeKeyPressProp(onKeyPress),
+            ...(isWeb ? webAreaProps(isNumeric, digitIndex, digitCount, onKeyPress, onPaste) : undefined),
+            // SAFETY: inputProps is typed against Input; Area wraps the same native input and accepts the same pass-through props
+            // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type -- Input and Area prop types diverge on variant keys only
+            ...(inputProps as Record<string, unknown>),
+          })}
         />
       </FocusContext.Provider>
     </InputParts.Box>
@@ -623,17 +627,17 @@ const OTPCellsRow = (props: OTPCellsRowProps) => {
   const groups = otpGroupSizes(length, separator);
   const cellGap = knobProps.gap.gap;
   // Stripe / Apple 3+3: group gap is a clear pause, not one more cell-gap.
-  const groupGap = '$8';
+  const groupGap = '8';
   const hasValue = digits.some(Boolean);
   const clearButton =
     clearable && !readOnly && hasValue ? (
       <Button
         chromeless
         circular
-        size="$2"
+        size="2"
         onPress={onClear}
         disabled={disabled}
-        marginInlineStart="$2"
+        marginInlineStart="2"
         aria-label={t('Clear')}
         tabIndex={-1}>
         ×
@@ -1063,7 +1067,7 @@ const OTPSkeleton = ({ cellSize, hasLabel, length, separator, hydrationTouch, kn
   const cellRadius = getOTPCellRadius(knobProps.borderRadius.borderRadius, otpCellHeightPx(cellSize, hydrationTouch));
   const cellGap = knobProps.gap.gap;
   const groups = otpGroupSizes(length, separator);
-  const groupGap = '$8';
+  const groupGap = '8';
   // knobProps.body carries only fontFamily/fontWeight/color (no lineHeight),
   // so the skeleton label mirrors the live label's deterministic px height.
   const labelHeight = 16;
@@ -1142,7 +1146,7 @@ export const OTPInput = <
     compact,
     id: idProp,
     ...fieldProps
-  } = useProps(props);
+  } = props;
 
   const hydrationTouch = useTouchSurface();
   const { resolvedForm, knobProps, id } = useFormField({ form, id: idProp, compact });

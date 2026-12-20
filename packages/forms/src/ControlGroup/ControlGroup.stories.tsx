@@ -49,20 +49,20 @@ export const Vertical: Story = {
 export const ChildCounts: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={420}>
-      <Paragraph size="$2">empty</Paragraph>
+      <Paragraph size="2">empty</Paragraph>
       <ControlGroup>{null}</ControlGroup>
-      <Paragraph size="$2">one child</Paragraph>
+      <Paragraph size="2">one child</Paragraph>
       <ControlGroup>
         <Button>Only</Button>
       </ControlGroup>
-      <Paragraph size="$2">two children</Paragraph>
+      <Paragraph size="2">two children</Paragraph>
       <ControlGroup>
         <Button>One</Button>
         <Button>Two</Button>
       </ControlGroup>
-      <Paragraph size="$2">five children</Paragraph>
+      <Paragraph size="2">five children</Paragraph>
       <ControlGroup>
         <Button>A</Button>
         <Button>B</Button>
@@ -87,7 +87,7 @@ export const MixedControls: Story = {
   },
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={480}>
       <ControlGroup>
         <Button>Action</Button>
@@ -116,7 +116,7 @@ export const MixedControls: Story = {
 export const Connected: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={480}>
       <ControlGroup>
         <ControlGroup.Addon>@</ControlGroup.Addon>
@@ -166,7 +166,7 @@ export const RTL: Story = {
     <div dir="rtl">
       <YStack
         maxWidth={420}
-        gap="$4">
+        gap="4">
         <ControlGroup>
           <Button>الأول</Button>
           <Button>الأوسط</Button>

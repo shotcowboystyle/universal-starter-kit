@@ -8,7 +8,7 @@ import {
   defaultBuilderOptions,
   sizeRecipeForToken,
 } from '@repo/theme';
-import { configWithoutAnimations } from '@tamagui/config';
+import { defaultConfig as configWithoutAnimations } from '@tamagui/config/v5';
 import { animationsCSS } from '@tamagui/config/v5-css';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
@@ -17,11 +17,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Form } from '../../Form';
 import { __resetDevWarnSeen } from '../../shared/dev-warn';
+import { paintedDecl } from '../../shared/painted-css.test-helper';
 
 import { ToggleGroup } from './index';
 
 const elevationWrapperFor = (segment: HTMLElement): HTMLElement => {
-  const wrapper = segment.parentElement!;
+  // v3 wraps the segment in theme `<span>`s; the wrapper is the nearest div.
+  const wrapper = segment.parentElement!.closest('div')!;
   expect(wrapper?.getAttribute('style') ?? '').toMatch(/box-shadow/u);
   return wrapper;
 };
@@ -52,12 +54,16 @@ const renderWithHouseThemes = (ui: ReactElement) =>
  * First three numeric groups (h, s, l) of an hsla() string — the digit prefix
  * Tamagui embeds in the atomic class it generates for a concrete color value.
  */
-const hslDigits = (hsla: string): string => (hsla.match(/\d+/gu) ?? []).slice(0, 3).join('');
 
 const options = [
   { label: 'Left', value: 'left' },
   { label: 'Center', value: 'center' },
   { label: 'Right', value: 'right' },
+];
+
+const corners = (el: HTMLElement) => [
+  paintedDecl(el, ['border-start-start-radius', 'border-top-left-radius', 'border-radius']),
+  paintedDecl(el, ['border-start-end-radius', 'border-top-right-radius', 'border-radius']),
 ];
 
 describe(ToggleGroup, () => {
@@ -267,10 +273,10 @@ describe(ToggleGroup, () => {
       const idle = container.querySelector('[data-state="off"]')!;
       expect(selected).toBeTruthy();
       expect(idle).toBeTruthy();
-      expect(selected.className).toContain(`_bg-hsla${hslDigits(tint)}`);
-      expect(idle.className).not.toContain(`_bg-hsla${hslDigits(tint)}`);
+      expect(paintedDecl(selected, 'background-color')).toBe(tint);
+      expect(paintedDecl(idle, 'background-color')).not.toBe(tint);
       // Ink marks selection nowhere: the old neutral $color8 fill is gone.
-      expect(selected.className).not.toContain('_bg-color8');
+      expect(paintedDecl(selected, 'background-color')).not.toBe('var(--color8)');
     });
   });
 
@@ -286,8 +292,7 @@ describe(ToggleGroup, () => {
       const segments = [...container.querySelectorAll('[data-state]')] as HTMLElement[];
       expect(segments).toHaveLength(3);
       for (const segment of segments) {
-        expect(segment.className).toMatch(/_bw-0\b|_borderw-0\b|bw-0/u);
-        expect(segment.className).not.toMatch(/_bw-1\b/u);
+        expect(paintedDecl(segment, ['border-width', 'border-top-width'])).toBe('0px');
       }
     });
 
@@ -302,10 +307,10 @@ describe(ToggleGroup, () => {
       const segments = [...container.querySelectorAll('[data-state]')] as HTMLElement[];
       expect(segments).toHaveLength(3);
       const [first, middle, last] = segments;
-      // Tamagui emits per-corner radius classes from stackRadiusProps.
-      expect(middle.className).toMatch(/bssr-0|bstr-0|borderStartStartRadius-0/iu);
-      expect(first.className).not.toStrictEqual(middle.className);
-      expect(last.className).not.toStrictEqual(middle.className);
+      // stackRadiusProps paints per-corner radii: the middle is square.
+      expect(corners(middle)).toStrictEqual(['0px', '0px']);
+      expect(corners(first)).not.toStrictEqual(corners(middle));
+      expect(corners(last)).not.toStrictEqual(corners(middle));
     });
 
     it('rings the focused segment, never the group frame', () => {
@@ -320,7 +325,7 @@ describe(ToggleGroup, () => {
       expect(group).toBeTruthy();
       // Ring on the container is the known-bad segmented pattern: square
       // outline over a rounded frame, and it paints on mouse via :focus-within.
-      expect(group.className).not.toMatch(/outlineWidth-2px|outlinew-2px|_ow-2px/u);
+      expect(paintedDecl(group, 'outline-width')).not.toBe('2px');
     });
 
     it('paints segment height from the size recipe; press floor is hitSlop not minHeight', () => {
@@ -333,11 +338,11 @@ describe(ToggleGroup, () => {
       );
       const segments = [...container.querySelectorAll('[data-state]')] as HTMLElement[];
       expect(segments.length).toBeGreaterThan(0);
-      const recipe = sizeRecipeForToken('$4');
+      const recipe = sizeRecipeForToken('4');
       for (const segment of segments) {
-        expect(segment.className).toContain(`_h-${recipe.height}px`);
+        expect(getComputedStyle(segment).height).toBe(`${recipe.height}px`);
         // The 44px floor is hitSlop, never a painted minHeight.
-        expect(segment.className).not.toMatch(/_mih-44px|_minh-44px|minHeight-44px/u);
+        expect(paintedDecl(segment, 'min-height')).not.toBe('44px');
         expect(MIN_PRESS_TARGET).toBe(44);
       }
     });
@@ -353,7 +358,7 @@ describe(ToggleGroup, () => {
       const segments = [...container.querySelectorAll('[data-state]')] as HTMLElement[];
       expect(segments.length).toBeGreaterThan(0);
       for (const segment of segments) {
-        expect(segment.className).toMatch(/transition|tns-|trs-/iu);
+        expect(segment.style.transition).not.toBe('');
         expect(segment.style.transitionDuration).toMatch(/\dms/u);
         expect(segment.style.transitionDuration).not.toMatch(/^0m?s$/u);
       }
@@ -376,10 +381,10 @@ describe(ToggleGroup, () => {
       const segments = [...container.querySelectorAll('[data-state]')] as HTMLElement[];
       expect(segments).toHaveLength(3);
       for (const segment of segments) {
-        expect(segment.className).toContain('_fb-0px');
+        expect(getComputedStyle(segment).flexBasis).toBe('0px');
         const wrapper = elevationWrapperFor(segment);
-        expect(wrapper.className).toContain('_fd-row');
-        expect(wrapper.className).toContain('_fg-1');
+        expect(getComputedStyle(wrapper).flexDirection).toBe('row');
+        expect(getComputedStyle(wrapper).flexGrow).toBe('1');
       }
     });
 
@@ -397,8 +402,8 @@ describe(ToggleGroup, () => {
       const segments = [...container.querySelectorAll('[data-state]')] as HTMLElement[];
       expect(segments).toHaveLength(3);
       for (const segment of segments) {
-        expect(segment.className).toContain('_fb-0px');
-        expect(elevationWrapperFor(segment).className).toContain('_fd-row');
+        expect(getComputedStyle(segment).flexBasis).toBe('0px');
+        expect(getComputedStyle(elevationWrapperFor(segment)).flexDirection).toBe('row');
       }
     });
 
@@ -414,7 +419,7 @@ describe(ToggleGroup, () => {
       );
       const group = container.querySelector('[role="group"]')!;
       expect(group).toBeTruthy();
-      expect(group.className).not.toMatch(/_bxsh-/u);
+      expect(paintedDecl(group, 'box-shadow')).toBeUndefined();
       expect(group.getAttribute('style') ?? '').not.toMatch(/box-shadow/u);
     });
   });
@@ -462,7 +467,7 @@ describe(ToggleGroup, () => {
       const seams = [...container.querySelectorAll('[data-mp-toggle-seam]')] as HTMLElement[];
       expect(seams.length).toBeGreaterThan(0);
       for (const seam of seams) {
-        expect(seam.className + JSON.stringify(seam.style.cssText)).toMatch(/insetInlineEnd|inset-inline-end/iu);
+        expect(paintedDecl(seam, 'inset-inline-end') ?? seam.style.insetInlineEnd).toBe('0px');
         expect(seam.style.right).toBe('');
       }
     });
@@ -487,7 +492,7 @@ describe(ToggleGroup, () => {
     });
 
     it('sizes skeleton segments from the control recipe, never a 60px literal', () => {
-      const recipe = sizeRecipeForToken('$4');
+      const recipe = sizeRecipeForToken('4');
       const { container } = renderWithHouseThemes(
         <ToggleGroup
           label="Loading"
@@ -499,9 +504,9 @@ describe(ToggleGroup, () => {
       expect(skels).toHaveLength(options.length);
       const expectedWidth = recipe.paddingHorizontal * 2 + 40;
       for (const skel of skels) {
-        expect(skel.className).toContain(`_h-${recipe.height}px`);
-        expect(skel.className).toContain(`_w-${expectedWidth}px`);
-        expect(skel.className).not.toContain('_w-60px');
+        expect(getComputedStyle(skel).height).toBe(`${recipe.height}px`);
+        expect(getComputedStyle(skel).width).toBe(`${expectedWidth}px`);
+        expect(getComputedStyle(skel).width).not.toBe('60px');
       }
     });
   });

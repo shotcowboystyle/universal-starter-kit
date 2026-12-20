@@ -33,23 +33,22 @@ const RootWrapper = ({ children }: { children: React.ReactNode }) => {
             position="absolute"
             inset={0}
             zIndex={40}
-            backgroundColor="$shadowColor"
-            $md={{ display: 'none' }}
+            backgroundColor="shadow-color"
+            display="md:none"
             onPress={() => {
-              setMobileOpen(false);
-            }}
+                        setMobileOpen(false);
+                      }}
           />
         )}
         <YStack
           testID="sidebar-container"
-          display={mobileOpen ? 'flex' : 'none'}
-          position="absolute"
+          display={`${mobileOpen ? "flex" : "none"} md:${desktopOpen ? "flex" : "none"}`}
+          position="absolute md:relative"
           top={0}
           bottom={0}
           left={0}
-          zIndex={50}
-          backgroundColor="$background"
-          $md={{ display: desktopOpen ? 'flex' : 'none', position: 'relative', zIndex: 0 }}>
+          zIndex="50 md:0"
+          backgroundColor="background">
           <AppSidebar
             onNavigate={() => {
               setMobileOpen(false);

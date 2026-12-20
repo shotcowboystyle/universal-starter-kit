@@ -289,11 +289,7 @@ const CanvasBackground = ({ children }: { children: ReactNode }) => {
     <YStack
       flex={1}
       minHeight="100vh"
-      backgroundColor="$background"
-      // Stable inner root for the theme-matrix capturer. `#storybook-root`
-      // children include the Tamagui `<Theme>` host, which appears only
-      // when a color global is set — capturing there reports a remount as
-      // geometry drift and a dead color axis.
+      backgroundColor="background"
       id="mpo-matrix-root">
       {children}
     </YStack>

@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 /**
  * House Button shadow (KNOB-TOTALITY, curated surface).
  *
@@ -17,8 +18,8 @@
  *     and the Button.Text / Button.Icon statics stay available.
  *
  * happy-dom cannot cascade tamagui's class CSS, so assertions read the
- * atomic classes the knob emits (`_btlr-*` radius, `_bxsh-*` shadow,
- * `_h-t-size-*` height) — the Button.radiusKnob.test.tsx technique.
+ * declarations the frame's own rules paint (`var(--c-radius-N)` radius,
+ * box-shadow, px height) — the forms Button.radiusKnob.test.tsx technique.
  */
 import { renderWithProviders } from '@repo/test-utils';
 import { Preset } from '@repo/theme';
@@ -30,19 +31,23 @@ import { Button } from './Button';
 
 const pkg = await import('./index');
 
+/** The radius the frame's own rules paint (`var(--c-radius-0)`, `100000px`), as a one-item list. */
 const frameRadiusClasses = (): string[] => {
-  const frame = screen.getByRole('button');
-  return frame.className.split(' ').filter((c) => c.startsWith('_btlr-'));
+  const radius = paintedDecl(screen.getByRole('button'), ['border-top-left-radius', 'border-radius']);
+  return radius === undefined ? [] : [radius];
 };
 
-/** Read the rendered button's height back as px (see the size-knob spec). */
+const frameShadow = (): string => {
+  const frame = screen.getByRole('button');
+  return frame.style.boxShadow || (paintedDecl(frame, 'box-shadow') ?? '');
+};
+
+/** Read the rendered button's painted height back as px (see the size-knob spec). */
 const heightOf = () => {
-  const atom = screen
-    .getByRole('button')
-    .className.split(' ')
-    .find((c) => /^_h-\d+px$/u.test(c));
-  expect(atom).toBeDefined();
-  return Number(atom!.replaceAll(/^_h-|px$/gu, ''));
+  const height = paintedDecl(screen.getByRole('button'), 'height');
+  expect(height).toMatch(/^\d+(?:\.\d+)?px$/u);
+  // oxlint-disable-next-line unicorn/prefer-number-coercion -- painted CSS lengths carry a unit suffix ("44px"); Number() would return NaN
+  return Number.parseFloat(height!);
 };
 
 describe('components Button export identity', () => {
@@ -69,7 +74,7 @@ describe('components Button — borderRadius knob reaches the frame', () => {
         <Button>Save</Button>
       </Preset>,
     );
-    expect(frameRadiusClasses()).toStrictEqual(['_btlr-t-radius-0']);
+    expect(frameRadiusClasses()).toStrictEqual(['var(--c-radius-0)']);
     expect(screen.getByRole('button').dataset.radiusClass).toBeUndefined();
     cleanup();
 
@@ -78,7 +83,7 @@ describe('components Button — borderRadius knob reaches the frame', () => {
         <Button>Save</Button>
       </Preset>,
     );
-    expect(frameRadiusClasses()).toStrictEqual(['_btlr-t-radius-12']);
+    expect(frameRadiusClasses()).toStrictEqual(['var(--c-radius-12)']);
   });
 
   it('chromeless squares at none (chrome removed, knobs still tracked)', () => {
@@ -87,7 +92,7 @@ describe('components Button — borderRadius knob reaches the frame', () => {
         <Button chromeless>Save</Button>
       </Preset>,
     );
-    expect(frameRadiusClasses()).toStrictEqual(['_btlr-t-radius-0']);
+    expect(frameRadiusClasses()).toStrictEqual(['var(--c-radius-0)']);
   });
 
   it('circular stays the consumer shape eject: round even at none, no inline override', () => {
@@ -101,7 +106,7 @@ describe('components Button — borderRadius knob reaches the frame', () => {
       </Preset>,
     );
     const frame = screen.getByRole('button');
-    expect(frameRadiusClasses()).toStrictEqual(['_btlr-100000px']);
+    expect(frameRadiusClasses()).toStrictEqual(['100000px']);
     expect(frame.style.borderRadius).toBe('');
     expect(frame.dataset.radiusClass).toBe('R-IDENTITY');
     expect(frame.dataset.radiusPart).toBe('circular Button');
@@ -110,10 +115,10 @@ describe('components Button — borderRadius knob reaches the frame', () => {
   it('consumer borderRadius prop wins last over the knob fragment', () => {
     renderWithProviders(
       <Preset overrides={{ borderRadius: 'none' }}>
-        <Button borderRadius="$6">Save</Button>
+        <Button borderRadius="6">Save</Button>
       </Preset>,
     );
-    expect(frameRadiusClasses()).toStrictEqual(['_btlr-t-radius-6']);
+    expect(frameRadiusClasses()).toStrictEqual(['var(--c-radius-6)']);
   });
 });
 
@@ -126,7 +131,7 @@ describe('components Button — elevation and size knobs reach the frame', () =>
         <Button>Save</Button>
       </Preset>,
     );
-    expect(screen.getByRole('button').className).not.toMatch(/_bxsh-/u);
+    expect(frameShadow()).toBe('');
     cleanup();
 
     renderWithProviders(
@@ -134,7 +139,7 @@ describe('components Button — elevation and size knobs reach the frame', () =>
         <Button>Save</Button>
       </Preset>,
     );
-    expect(screen.getByRole('button').className).toMatch(/_bxsh-/u);
+    expect(frameShadow()).not.toBe('');
   });
 
   it('size knob drives the frame height', () => {

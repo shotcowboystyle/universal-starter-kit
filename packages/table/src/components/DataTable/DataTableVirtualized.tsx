@@ -84,7 +84,7 @@ export const DataTableVirtualized = <TRow extends VirtualizedTableRow>({
   rowHeightPx: rowHeightPxProp,
   tableZebraOn = false,
 }: DataTableVirtualizedProps<TRow>) => {
-  const rowHeightPx = rowHeightPxProp ?? dataTableChrome('$4').rowPx;
+  const rowHeightPx = rowHeightPxProp ?? dataTableChrome('4').rowPx;
   return (
     <div
       style={{
@@ -118,14 +118,14 @@ export const DataTableVirtualized = <TRow extends VirtualizedTableRow>({
                 top={0}
                 left={0}
                 width="100%"
+                flexDirection="row"
+                alignItems="center"
+                paddingHorizontal="2"
                 style={{
                   transform: `translateY(${virtualRow.start}px)`,
                   height: virtualRow.size,
                   minHeight: rowHeightPx,
                 }}
-                flexDirection="row"
-                alignItems="center"
-                paddingHorizontal="$2"
                 aria-hidden
                 data-testid="infinite-append-skeleton">
                 <Skeleton
@@ -149,21 +149,21 @@ export const DataTableVirtualized = <TRow extends VirtualizedTableRow>({
                 top={0}
                 left={0}
                 width="100%"
+                flexDirection="row"
+                alignItems="center"
+                backgroundColor="color3"
                 style={{
                   transform: `translateY(${virtualRow.start}px)`,
                   height: virtualRow.size,
                   minHeight: rowHeightPx,
                 }}
-                flexDirection="row"
-                alignItems="center"
-                backgroundColor="$color3"
                 // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- absolutely positioned virtual row; a real tr is not a valid child of the div scroller
                 role="row"
                 aria-rowindex={virtualRow.index + 1}>
                 <View
                   flexDirection="row"
                   alignItems="center"
-                  gap="$2"
+                  gap="2"
                   paddingLeft={(row.depth ?? 0) * 16 + 8}
                   cursor="pointer"
                   onPress={() => row.toggleExpanded?.()}
@@ -178,15 +178,15 @@ export const DataTableVirtualized = <TRow extends VirtualizedTableRow>({
                     }
                   }}>
                   <Text
-                    fontFamily="$mono"
-                    fontSize="$3">
+                    fontFamily="mono"
+                    fontSize="3">
                     {row.getIsExpanded?.() === true ? '▼' : '▶'}
                   </Text>
                   {/* oxlint-disable-next-line typescript/no-base-to-string -- TanStack types groupingValue as unknown; it is the primitive the grouped accessor returned */}
                   <Text fontWeight="600">{String(row.groupingValue ?? '—')}</Text>
                   <Text
-                    color="$placeholderColor"
-                    fontSize="$2">
+                    color="placeholder-color"
+                    fontSize="2">
                     ({row.subRows?.length ?? 0})
                   </Text>
                 </View>
@@ -230,7 +230,7 @@ export const DataTableVirtualized = <TRow extends VirtualizedTableRow>({
       {/* Filler to extend background when rows don't fill viewport */}
       <View
         flexDirection="row"
-        backgroundColor="$color1"
+        backgroundColor="color1"
         flex={1}
         minHeight={0}
         aria-hidden={true}

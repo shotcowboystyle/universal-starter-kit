@@ -22,7 +22,7 @@ const meta: Meta<typeof Switch> = {
     error: { control: 'text' },
     required: { control: 'boolean' },
     disabled: { control: 'boolean' },
-    size: { control: 'select', options: ['$2', '$3', '$4'] },
+    size: { control: 'select', options: ['2', '3', '4'] },
     checked: { control: 'boolean' },
   },
 };
@@ -43,7 +43,7 @@ const FormExample = () => {
   });
   return (
     <Form form={form}>
-      <YStack gap="$4">
+      <YStack gap="4">
         <Switch
           label="Push Notifications"
           name="notifications"
@@ -76,7 +76,7 @@ export const Standalone: Story = {
     helperText: 'Toggle dark mode',
     disabled: false,
     required: false,
-    size: '$3',
+    size: '3',
   },
   render: (args) => <Switch {...args} />,
 };
@@ -100,7 +100,7 @@ export const WithError: Story = {
 export const Pointy: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Switch
         label="Pointy (hard angles)"
@@ -119,7 +119,7 @@ export const Pointy: Story = {
 export const States: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Switch
         label="Off"
@@ -151,7 +151,7 @@ export const States: Story = {
 export const WithIcons: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Switch
         label="Do not disturb"
@@ -173,19 +173,19 @@ export const WithIcons: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Switch
         label="Small"
-        size="$2"
+        size="2"
       />
       <Switch
         label="Medium (default)"
-        size="$3"
+        size="3"
       />
       <Switch
         label="Large"
-        size="$4"
+        size="4"
       />
     </YStack>
   ),
@@ -195,11 +195,11 @@ const InteractiveExample = () => {
   const [checked, setChecked] = useState(false);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Paragraph
-        size="$2"
-        color="$placeholderColor">
+        size="2"
+        color="placeholder-color">
         Click to toggle, or press and drag the thumb on/off.
       </Paragraph>
       <Switch
@@ -210,7 +210,7 @@ const InteractiveExample = () => {
           action('onCheckedChange')(val);
         }}
       />
-      <Paragraph size="$2">Current value: {checked ? 'ON' : 'OFF'}</Paragraph>
+      <Paragraph size="2">Current value: {checked ? 'ON' : 'OFF'}</Paragraph>
     </YStack>
   );
 };
@@ -238,7 +238,7 @@ const ComparisonExample = () => {
       foreignTitle="Tamagui Switch"
       foreign={
         <XStack
-          gap="$2"
+          gap="2"
           alignItems="center">
           <TamaguiSwitch
             id="tamagui-sw"

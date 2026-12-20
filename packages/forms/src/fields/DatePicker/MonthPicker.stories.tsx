@@ -90,7 +90,7 @@ const FormExample = () => {
   return (
     <Form form={form}>
       <YStack
-        gap="$4"
+        gap="4"
         maxWidth={480}>
         <MonthPicker
           label="Fiscal Period"

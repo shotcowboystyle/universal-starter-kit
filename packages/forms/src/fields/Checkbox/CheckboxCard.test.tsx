@@ -11,6 +11,8 @@ import { renderWithProviders } from '@repo/test-utils';
 import { cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { paintedDecl } from '../../shared/painted-css.test-helper';
+
 import {
   CheckboxCardContent,
   CheckboxCardDescription,
@@ -20,54 +22,65 @@ import {
   getCheckboxCardLayout,
 } from './CheckboxCard';
 
-/**
- * The styled parts paint through Tamagui atomic classes, so the class list is
- * the honest read; `getComputedStyle` only resolves the subset whose CSS this
- * environment injects.
- */
-const classesOf = (node: Element | null): string => {
+// v3 hashes atomic class names: read what the classes paint instead.
+const DECL_PROPS = {
+  flexDirection: ['flex-direction'],
+  alignItems: ['align-items'],
+  cursor: ['cursor'],
+  borderWidth: ['border-width', 'border-top-width'],
+  borderColor: ['border-color', 'border-top-color'],
+  background: ['background-color'],
+  minWidth: ['min-width'],
+  fontWeight: ['font-weight'],
+  lineHeight: ['line-height'],
+  color: ['color'],
+} as const;
+
+const decl = (node: Element | null, key: keyof typeof DECL_PROPS, state?: string): string | undefined => {
   if (!node) {
     throw new Error('expected a rendered node');
   }
-  return [...node.classList].join(' ');
+  return paintedDecl(node, DECL_PROPS[key], state);
 };
 
-const num = (token: string) => Number(token.replace('$', ''));
+/** The first rendered element painting `key: value` (the provider wrappers paint nothing of the kind). */
+const painted = (container: HTMLElement, key: keyof typeof DECL_PROPS, value: string): Element | null =>
+  [...container.querySelectorAll('*')].find((el) => decl(el, key) === value) ?? null;
 
-const painted = (container: HTMLElement, marker: string): string =>
-  classesOf(container.querySelector(`[class*='${marker}']`));
+/** Size tokens are bare (`'2'`) and half steps hyphenated (`'2-5'`). */
+const num = (token: string) => Number(token.replace('-', '.'));
 
 describe('getCardDescriptionSize — T-HELPER is one step under the field', () => {
   afterEach(cleanup);
 
   it('maps each field size onto its helper tier', () => {
-    expect(getCardDescriptionSize('$1')).toBe('$1');
-    expect(getCardDescriptionSize('$2')).toBe('$1');
-    expect(getCardDescriptionSize('$3')).toBe('$2');
-    expect(getCardDescriptionSize('$4')).toBe('$3');
-    expect(getCardDescriptionSize('$5')).toBe('$4');
-    expect(getCardDescriptionSize('$6')).toBe('$5');
+    expect(getCardDescriptionSize('1')).toBe('1');
+    expect(getCardDescriptionSize('2')).toBe('1');
+    expect(getCardDescriptionSize('3')).toBe('2');
+    expect(getCardDescriptionSize('4')).toBe('3');
+    expect(getCardDescriptionSize('5')).toBe('4');
+    expect(getCardDescriptionSize('6')).toBe('5');
   });
 
   it('treats $true as the default field size, not as an unknown', () => {
-    expect(getCardDescriptionSize('$true' as never)).toBe('$3');
-    expect(getCardDescriptionSize('$true' as never)).toBe(getCardDescriptionSize('$4'));
+    expect(getCardDescriptionSize('true' as never)).toBe('3');
+    expect(getCardDescriptionSize('true' as never)).toBe(getCardDescriptionSize('4'));
   });
 
   it('falls back to $2 for no size and for a size off the ladder', () => {
-    expect(getCardDescriptionSize()).toBe('$2');
-    expect(getCardDescriptionSize('$9' as never)).toBe('$2');
+    expect(getCardDescriptionSize()).toBe('2');
+    expect(getCardDescriptionSize('9' as never)).toBe('2');
   });
 
   it('never returns a helper size at or above its own field size', () => {
     for (const [field, helper] of [
-      ['$3', '$2'],
-      ['$4', '$3'],
-      ['$5', '$4'],
-      ['$6', '$5'],
+      ['3', '2'],
+      ['4', '3'],
+      ['5', '4'],
+      ['6', '5'],
     ] as const) {
       expect(getCardDescriptionSize(field), field).toBe(helper);
-      expect(Number(helper.slice(1))).toBeLessThan(Number(field.slice(1)));
+      expect(Number(helper)).toBeLessThan(Number(field));
     }
   });
 });
@@ -77,14 +90,14 @@ describe('getCheckboxCardLayout — compact metrics off the space knob', () => {
 
   it('gives each space stop its own padding and gap', () => {
     expect(getCheckboxCardLayout('none')).toStrictEqual({
-      paddingVertical: '$2.5',
-      paddingHorizontal: '$3',
-      gap: '$2.5',
+      paddingVertical: '2-5',
+      paddingHorizontal: '3',
+      gap: '2-5',
     });
     expect(getCheckboxCardLayout('large')).toStrictEqual({
-      paddingVertical: '$3.5',
-      paddingHorizontal: '$4',
-      gap: '$3.5',
+      paddingVertical: '3-5',
+      paddingHorizontal: '4',
+      gap: '3-5',
     });
   });
 
@@ -107,31 +120,41 @@ describe('getCheckboxCardLayout — compact metrics off the space knob', () => {
 describe('CheckboxCardFrame — control leading, whole card interactive', () => {
   afterEach(cleanup);
 
-  it.each([
-    ['lays the control out in a row, top-aligned with the first label line', ['_fd-row', '_ai-flex-start']],
-    ['reads as pressable across the whole card', ['_fd-row', '_cur-pointer']],
-    ['carries exactly one border at rest, on the $color6 seam', ['_btw-1px', '_btc-color6']],
-    ['moves the border one step up the ramp on hover, and only on hover', ['_btc-0hover-color7', '_btc-color6']],
-  ])('%s', (_title, expectedClasses) => {
+  it('lays the control out in a row, top-aligned with the first label line', () => {
     const { container } = renderWithProviders(<CheckboxCardFrame />);
-    const card = painted(container, '_fd-row');
-    for (const expected of expectedClasses) {
-      expect(card).toContain(expected);
-    }
+    const card = painted(container, 'flexDirection', 'row');
+    expect(decl(card, 'alignItems')).toBe('flex-start');
+  });
+
+  it('reads as pressable across the whole card', () => {
+    const { container } = renderWithProviders(<CheckboxCardFrame />);
+    expect(decl(painted(container, 'flexDirection', 'row'), 'cursor')).toBe('pointer');
+  });
+
+  it('carries exactly one border at rest, on the $color6 seam', () => {
+    const { container } = renderWithProviders(<CheckboxCardFrame />);
+    const card = painted(container, 'flexDirection', 'row');
+    expect(decl(card, 'borderWidth')).toBe('1px');
+    expect(decl(card, 'borderColor')).toBe('var(--color6)');
+  });
+
+  it('moves the border one step up the ramp on hover, and only on hover', () => {
+    const { container } = renderWithProviders(<CheckboxCardFrame />);
+    const card = painted(container, 'flexDirection', 'row');
+    expect(decl(card, 'borderColor', 'hover')).toBe('var(--color7)');
+    expect(decl(card, 'borderColor')).toBe('var(--color6)');
   });
 
   it('active changes the FILL and leaves the border exactly where it was', () => {
     const rest = renderWithProviders(<CheckboxCardFrame />);
-    const restCard = painted(rest.container, '_fd-row');
-    expect(restCard).toContain('_bg-color2');
+    expect(decl(painted(rest.container, 'flexDirection', 'row'), 'background')).toBe('var(--color2)');
     cleanup();
     const active = renderWithProviders(<CheckboxCardFrame active />);
-    const activeCard = painted(active.container, '_fd-row');
-    expect(activeCard).toContain('_bg-color3');
-    expect(activeCard).not.toContain('_bg-color2');
+    const activeCard = painted(active.container, 'flexDirection', 'row');
+    expect(decl(activeCard, 'background')).toBe('var(--color3)');
     // the border is untouched: same width, same color, no second outline
-    expect(activeCard).toContain('_btw-1px');
-    expect(activeCard).toContain('_btc-color6');
+    expect(decl(activeCard, 'borderWidth')).toBe('1px');
+    expect(decl(activeCard, 'borderColor')).toBe('var(--color6)');
   });
 
   it('renders the control and the text column it is given', () => {
@@ -155,10 +178,10 @@ describe('CheckboxCardContent — the text column', () => {
 
   it('stacks the label over the description and can shrink under a long word', () => {
     const { container } = renderWithProviders(<CheckboxCardContent />);
-    const column = painted(container, '_miw-0px');
-    expect(column).toContain('_fd-column');
-    expect(column).toContain('_miw-0px');
-    expect(column).toContain('_fg-1');
+    const column = painted(container, 'minWidth', '0px');
+    expect(decl(column, 'flexDirection')).toBe('column');
+    // happy-dom drops the `flex` shorthand rule's body, so the grow is read off the definition.
+    expect(CheckboxCardContent.staticConfig.defaultProps?.flex).toBe(1);
   });
 });
 
@@ -167,24 +190,22 @@ describe('CheckboxCardLabel and CheckboxCardDescription', () => {
 
   it('makes the label the bold, full-contrast first line', () => {
     const { container } = renderWithProviders(<CheckboxCardLabel>Label</CheckboxCardLabel>);
-    const label = classesOf(container.querySelector('p'));
-    expect(label).toContain('_fow-600');
-    expect(label).toContain('_lh-20px');
-    expect(label).toContain('_col-color12');
+    const label = container.querySelector('p');
+    expect(decl(label, 'fontWeight')).toBe('600');
+    expect(decl(label, 'lineHeight')).toBe('20px');
+    expect(decl(label, 'color')).toBe('var(--color12)');
   });
 
   it('paints the description one ramp step down, in the muted tier', () => {
     const label = renderWithProviders(<CheckboxCardLabel>Label</CheckboxCardLabel>);
-    expect(classesOf(label.container.querySelector('p'))).toContain('_col-color12');
+    expect(decl(label.container.querySelector('p'), 'color')).toBe('var(--color12)');
     cleanup();
     const description = renderWithProviders(<CheckboxCardDescription>Helper</CheckboxCardDescription>);
-    const muted = classesOf(description.container.querySelector('p'));
-    expect(muted).toContain('_col-color11');
-    expect(muted).not.toContain('_col-color12');
+    expect(decl(description.container.querySelector('p'), 'color')).toBe('var(--color11)');
   });
 
   it('leaves the description at the normal weight, so only the label is bold', () => {
     const { container } = renderWithProviders(<CheckboxCardDescription>Helper</CheckboxCardDescription>);
-    expect(classesOf(container.querySelector('p'))).not.toContain('_fow-600');
+    expect(decl(container.querySelector('p'), 'fontWeight')).not.toBe('600');
   });
 });

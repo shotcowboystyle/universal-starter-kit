@@ -5,7 +5,7 @@ import { menuRowFrame } from './menu-row';
 describe('menuRowFrame (shared menu-row geometry)', () => {
   it('spans the overlay edge-to-edge with its own horizontal padding (SP-EDGE)', () => {
     expect(menuRowFrame.width).toBe('100%');
-    expect(menuRowFrame.paddingHorizontal).toBe('$3');
+    expect(menuRowFrame.paddingHorizontal).toBe('3');
   });
 
   it('keeps flat corners — the overlay container clips to the radius knob', () => {

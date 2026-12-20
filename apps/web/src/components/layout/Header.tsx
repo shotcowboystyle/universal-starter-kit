@@ -16,15 +16,17 @@ const Header = ({ onToggleSidebar }: { onToggleSidebar?: () => void }) => {
     <XStack
       render="header"
       alignItems="center"
-      gap="$2"
-      padding="$2"
-      $md={{ gap: '$4', minHeight: 64, paddingHorizontal: '$4' }}>
+      gap="2 md:4"
+      paddingTop="2"
+      paddingBottom="2"
+      paddingHorizontal="2 md:4"
+      minHeight="md:64px">
       <XStack
         alignItems="center"
-        gap="$2">
+        gap="2">
         <Button
           chromeless
-          size="$3"
+          size="3"
           icon={PanelLeftIcon}
           aria-label={t('toggle')}
           testID="sidebar-trigger"
@@ -44,7 +46,7 @@ const Header = ({ onToggleSidebar }: { onToggleSidebar?: () => void }) => {
 
       <XStack
         alignItems="center"
-        gap="$2">
+        gap="2">
         <UserNav />
         <ThemeToggle />
         <LanguageSwitcher />

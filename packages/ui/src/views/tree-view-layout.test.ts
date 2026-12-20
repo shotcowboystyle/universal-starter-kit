@@ -19,16 +19,16 @@ const knobs = (overrides: Partial<typeof defaultKnobs> = {}) =>
 describe(treeEdgeRowPad, () => {
   it('is the shared SP-EDGE token map (same stops as getTableCellPadding)', () => {
     expect(TREE_EDGE_ROW_PAD.small).toStrictEqual({
-      paddingHorizontal: '$1.5',
-      paddingVertical: '$2',
+      paddingHorizontal: '1-5',
+      paddingVertical: '2',
     });
     expect(TREE_EDGE_ROW_PAD.medium).toStrictEqual({
-      paddingHorizontal: '$2',
-      paddingVertical: '$3',
+      paddingHorizontal: '2',
+      paddingVertical: '3',
     });
     expect(TREE_EDGE_ROW_PAD.large).toStrictEqual({
-      paddingHorizontal: '$3',
-      paddingVertical: '$4',
+      paddingHorizontal: '3',
+      paddingVertical: '4',
     });
   });
 
@@ -64,7 +64,7 @@ describe(treeDefaultHeight, () => {
 
 describe('TREE_LIFT_SHADOW token', () => {
   it('uses a theme token, not a hex (design-audit inline color)', () => {
-    expect(TREE_LIFT_SHADOW.shadowColor).toBe('$shadowColor');
+    expect(TREE_LIFT_SHADOW.shadowColor).toBe('shadowColor');
     expect(TREE_LIFT_SHADOW.shadowColor).not.toMatch(/^#/u);
   });
 });

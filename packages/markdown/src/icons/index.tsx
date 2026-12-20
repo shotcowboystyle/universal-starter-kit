@@ -7,13 +7,13 @@ interface IconProps {
 }
 
 /**
- * Resolve theme tokens like "$color10" to concrete values — raw SVG stroke
+ * Resolve theme tokens like "color10" to concrete values — raw SVG stroke
  * attributes cannot consume unresolved token strings (SB-M-1206).
  */
 const useIconColor = (color?: string): string => {
   const theme: Record<string, { val?: string } | undefined> = useTheme();
-  if (color?.startsWith('$') === true) {
-    return theme[color.slice(1)]?.val ?? theme.color?.val ?? 'currentColor';
+  if (color !== undefined && theme[color] !== undefined) {
+    return theme[color]?.val ?? theme.color?.val ?? 'currentColor';
   }
   return color ?? theme.color?.val ?? 'currentColor';
 };

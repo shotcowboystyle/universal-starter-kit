@@ -1,5 +1,6 @@
 import { CheckIcon, WarningIcon } from '@phosphor-icons/react';
 import { splitNestedControl } from '@repo/forms';
+import { flattenStateStyles } from '@repo/forms/shared/flat-states';
 import {
   MIN_PRESS_TARGET,
   ensureKeyboardModalityTracking,
@@ -73,12 +74,12 @@ type MarkerKind = StepState | 'error';
 // ── Styled ────────────────────────────────────────────────────
 
 const StepsRoot = styled(YStack, {
-  name: 'ProgressSteps',
+  displayName: 'ProgressSteps',
   width: '100%',
 });
 
 const Marker = styled(View, {
-  name: 'ProgressStepMarker',
+  displayName: 'ProgressStepMarker',
   alignItems: 'center',
   justifyContent: 'center',
   flexShrink: 0,
@@ -89,22 +90,21 @@ const Marker = styled(View, {
 });
 
 const StepButton = styled(View, {
-  name: 'ProgressStepButton',
+  displayName: 'ProgressStepButton',
   backgroundColor: 'transparent',
   borderWidth: 0,
   cursor: 'pointer',
   // The button is the hit target; the ring lives on the marker.
-  outlineWidth: 0,
-  focusStyle: { outlineWidth: 0, outlineStyle: 'none' },
-  focusVisibleStyle: { outlineWidth: 0, outlineStyle: 'none' },
+  outlineWidth: '0px focus:0px focus-visible:0px',
+  outlineStyle: 'focus:none focus-visible:none',
 });
 
 const StepMarkerTarget = styled(View, {
-  name: 'ProgressStepMarkerTarget',
+  displayName: 'ProgressStepMarkerTarget',
 });
 
 const Connector = styled(View, {
-  name: 'ProgressStepConnector',
+  displayName: 'ProgressStepConnector',
   flexShrink: 0,
 });
 
@@ -133,7 +133,7 @@ interface MarkerInk {
 
 const markerBackground = (kind: MarkerKind, currentFill: Fill) => {
   if (kind === 'error') {
-    return '$red9';
+    return 'red9';
   }
   if (kind === 'completed') {
     return componentColors.indicator.completed;
@@ -149,17 +149,17 @@ const markerForeground = (kind: MarkerKind, ink: MarkerInk) => {
     return ink.accent;
   }
   if (kind === 'error') {
-    return ink.onError ?? '$color1';
+    return ink.onError ?? 'color1';
   }
   if (kind === 'completed') {
-    return ink.onCompleted ?? '$color1';
+    return ink.onCompleted ?? 'color1';
   }
-  return ink.onSelected ?? '$color1';
+  return ink.onSelected ?? 'color1';
 };
 
 const labelColor = (kind: MarkerKind, state: StepState, accent: MarkerInk['accent']) => {
   if (kind === 'error') {
-    return '$red11';
+    return 'red11';
   }
   if (state === 'upcoming') {
     return accent;
@@ -250,7 +250,7 @@ const MarkerGlyph = ({
     <SizableText
       {...rail.knobProps.label}
       fontWeight="400"
-      color={kind === 'current' ? (rail.ink.onSelected ?? '$color1') : fg}>
+      color={kind === 'current' ? (rail.ink.onSelected ?? 'color1') : fg}>
       {index + 1}
     </SizableText>
   );
@@ -301,15 +301,13 @@ const StepMarkerBlock = ({
         {...nestedBox}
         borderRadius={1000}
         borderWidth={markerRing}
-        backgroundColor={markerBg}
-        borderColor={markerBorder}
         data-nested-px={markerPx}
         data-step-state={kind}
         data-marker-ring={markerRing}
         transition={knobProps.transition}
         aria-current={state === 'current' ? 'step' : undefined}
-        {...focusProps}
-        {...hoverProps}>
+        // One fold: the hover clause shares its prop with the rest fill/border.
+        {...flattenStateStyles({ backgroundColor: markerBg, borderColor: markerBorder, ...focusProps, ...hoverProps })}>
         <MarkerGlyph
           kind={kind}
           index={index}
@@ -337,7 +335,7 @@ const StepLabelBlock = ({
   const helper = step.description ?? (step.optional && kind !== 'error' ? t('Optional') : null);
   return (
     <YStack
-      gap="$0.5"
+      gap="0-5"
       flexShrink={1}
       {...(horizontal ? { alignItems: 'center', maxWidth: 160 } : { flexGrow: 1, justifyContent: 'center' })}>
       <SizableText
@@ -352,8 +350,8 @@ const StepLabelBlock = ({
       {helper == null ? null : (
         <SizableText
           {...knobProps.body}
-          fontSize="$1"
-          color={kind === 'error' ? '$red11' : knobProps.textAccentColor}
+          fontSize="1"
+          color={kind === 'error' ? 'red11' : knobProps.textAccentColor}
           textAlign={horizontal ? 'center' : undefined}
           numberOfLines={2}>
           {helper}
@@ -596,7 +594,7 @@ const useStepInks = () => {
     currentFill,
     onSelected: useReadableTextOn(currentFill),
     onCompleted: useReadableTextOn(componentColors.indicator.completed),
-    onError: useReadableTextOn('$red9'),
+    onError: useReadableTextOn('red9'),
   };
 };
 

@@ -1,4 +1,4 @@
-import { tokens } from '@tamagui/themes';
+import { tokens } from '@tamagui/themes/v5';
 import { describe, expect, it, vi } from 'vitest';
 
 import { normalizeToHex, relativeLuminance, contrastRatio, findReadableStep, semanticGroups } from './color-rules';
@@ -175,29 +175,29 @@ describe(resolveKnobs, () => {
   // ── borderRadius ──────────────────────────────────────────
 
   describe('borderRadius knob', () => {
-    it('maps "none" → "$0"', () => {
+    it('maps "none" → "0"', () => {
       const { knobProps } = resolveKnobs(knobsWith({ borderRadius: 'none' }));
-      expect(knobProps.borderRadius.borderRadius).toBe('$0');
+      expect(knobProps.borderRadius.borderRadius).toBe('0');
     });
 
-    it('maps "small" → "$2"', () => {
+    it('maps "small" → "2"', () => {
       const { knobProps } = resolveKnobs(knobsWith({ borderRadius: 'small' }));
-      expect(knobProps.borderRadius.borderRadius).toBe('$2');
+      expect(knobProps.borderRadius.borderRadius).toBe('2');
     });
 
-    it('maps "medium" → "$4"', () => {
+    it('maps "medium" → "4"', () => {
       const { knobProps } = resolveKnobs(knobsWith({ borderRadius: 'medium' }));
-      expect(knobProps.borderRadius.borderRadius).toBe('$4');
+      expect(knobProps.borderRadius.borderRadius).toBe('4');
     });
 
-    it('maps "large" → "$6"', () => {
+    it('maps "large" → "6"', () => {
       const { knobProps } = resolveKnobs(knobsWith({ borderRadius: 'large' }));
-      expect(knobProps.borderRadius.borderRadius).toBe('$6');
+      expect(knobProps.borderRadius.borderRadius).toBe('6');
     });
 
-    it('maps "full" → "$12"', () => {
+    it('maps "full" → "12"', () => {
       const { knobProps } = resolveKnobs(knobsWith({ borderRadius: 'full' }));
-      expect(knobProps.borderRadius.borderRadius).toBe('$12');
+      expect(knobProps.borderRadius.borderRadius).toBe('12');
     });
   });
 
@@ -235,25 +235,25 @@ describe(resolveKnobs, () => {
 
     it('overlay elevation at small is $2, not the control $1 token', () => {
       const { knobProps } = resolveKnobs(knobsWith({ elevation: 'small' }));
-      expect(knobProps.overlayElevation).toBe('$2');
-      expect(knobProps.elevatedSurface.elevation).toBe('$2');
+      expect(knobProps.overlayElevation).toBe('2');
+      expect(knobProps.elevatedSurface.elevation).toBe('2');
       expect(knobProps.elevatedSurface.elevation).not.toBe(knobProps.elevation);
     });
 
-    it('maps "medium" → "$2"', () => {
-      expect(resolveKnobs(knobsWith({ elevation: 'medium' })).knobProps.elevation).toBe('$2');
+    it('maps "medium" → "2"', () => {
+      expect(resolveKnobs(knobsWith({ elevation: 'medium' })).knobProps.elevation).toBe('2');
     });
 
-    it('maps "large" → "$4"', () => {
-      expect(resolveKnobs(knobsWith({ elevation: 'large' })).knobProps.elevation).toBe('$4');
+    it('maps "large" → "4"', () => {
+      expect(resolveKnobs(knobsWith({ elevation: 'large' })).knobProps.elevation).toBe('4');
     });
 
     it('light scheme keeps overlay fill at $background and paints a black shadow', () => {
       const { knobProps } = resolveKnobs(knobsWith({ elevation: 'large' }), undefined, 'light');
       expect(knobProps.scheme).toBe('light');
-      expect(knobProps.elevatedSurface.backgroundColor).toBe('$background');
-      expect(knobProps.cardSurface.backgroundColor).toBe('$background');
-      expect(knobProps.inputBackground).toBe('$background');
+      expect(knobProps.elevatedSurface.backgroundColor).toBe('background');
+      expect(knobProps.cardSurface.backgroundColor).toBe('background');
+      expect(knobProps.inputBackground).toBe('background');
       expect(knobProps.elevatedSurface.shadowColor).toBe('#000');
       expect(knobProps.elevatedSurface.shadowOpacity).toBe(0.12);
       expect(knobProps.elevationChrome.elevation).toBe(8);
@@ -263,12 +263,12 @@ describe(resolveKnobs, () => {
       const none = resolveKnobs(knobsWith({ elevation: 'none' }), undefined, 'dark');
       const small = resolveKnobs(knobsWith({ elevation: 'small' }), undefined, 'dark');
       const large = resolveKnobs(knobsWith({ elevation: 'large' }), undefined, 'dark');
-      expect(none.knobProps.elevatedSurface.backgroundColor).toBe('$background');
-      expect(small.knobProps.elevatedSurface.backgroundColor).toBe('$color2');
-      expect(large.knobProps.elevatedSurface.backgroundColor).toBe('$color4');
-      expect(large.knobProps.cardSurface.backgroundColor).toBe('$color4');
-      expect(large.knobProps.inputBackground).toBe('$color5');
-      expect(large.knobProps.elevatedSurface.shadowColor).toBe('$color12');
+      expect(none.knobProps.elevatedSurface.backgroundColor).toBe('background');
+      expect(small.knobProps.elevatedSurface.backgroundColor).toBe('color2');
+      expect(large.knobProps.elevatedSurface.backgroundColor).toBe('color4');
+      expect(large.knobProps.cardSurface.backgroundColor).toBe('color4');
+      expect(large.knobProps.inputBackground).toBe('color5');
+      expect(large.knobProps.elevatedSurface.shadowColor).toBe('color12');
       expect(large.knobProps.elevatedSurface.shadowOpacity).toBe(0.12);
       expect(none.knobProps.elevationChrome).toStrictEqual({});
     });
@@ -276,7 +276,7 @@ describe(resolveKnobs, () => {
     it('dark outlined inputs stay transparent — tint is for filled surfaces', () => {
       const { knobProps } = resolveKnobs(knobsWith({ elevation: 'large', fillStyle: 'outlined' }), undefined, 'dark');
       expect(knobProps.inputBackground).toBe('transparent');
-      expect(knobProps.elevatedSurface.backgroundColor).toBe('$color4');
+      expect(knobProps.elevatedSurface.backgroundColor).toBe('color4');
     });
   });
 
@@ -316,11 +316,11 @@ describe(resolveKnobs, () => {
 
   describe('overlay elevation ladder', () => {
     it('overlay medium and large paint the reference popper and dialog shadows', () => {
-      expect(paint('medium', 'light').overlayElevation).toBe('$3');
+      expect(paint('medium', 'light').overlayElevation).toBe('3');
       expect(paint('medium', 'light').elevatedSurface.style?.boxShadow).toBe(
         '0 4px 8px rgba(0,0,0,0.10), 0 12px 32px rgba(0,0,0,0.08)',
       );
-      expect(paint('large', 'light').overlayElevation).toBe('$5');
+      expect(paint('large', 'light').overlayElevation).toBe('5');
       expect(paint('large', 'light').elevatedSurface.style?.boxShadow).toBe('0 12px 24px rgba(0,0,0,0.12)');
     });
 
@@ -354,12 +354,12 @@ describe(resolveKnobs, () => {
   describe('interaction state overrides', () => {
     it('hover.elevation maps to elevation.hoverKnobProps.elevation', () => {
       const { elevation } = resolveKnobs(knobsWith({ hover: { elevation: 'medium' } }));
-      expect(elevation.hoverKnobProps?.elevation).toBe('$2');
+      expect(elevation.hoverKnobProps?.elevation).toBe('2');
     });
 
     it('press.elevation maps to elevation.pressKnobProps.elevation', () => {
       const { elevation } = resolveKnobs(knobsWith({ press: { elevation: 'large' } }));
-      expect(elevation.pressKnobProps?.elevation).toBe('$4');
+      expect(elevation.pressKnobProps?.elevation).toBe('4');
     });
 
     it('hover.borderWidth maps to control.hoverKnobProps.borderWidth', () => {
@@ -369,24 +369,24 @@ describe(resolveKnobs, () => {
 
     it('hover.borderRadius maps to control.hoverKnobProps.borderRadius', () => {
       const { control } = resolveKnobs(knobsWith({ hover: { borderRadius: 'full' } }));
-      expect(control.hoverKnobProps?.borderRadius).toBe('$12');
+      expect(control.hoverKnobProps?.borderRadius).toBe('12');
     });
 
     it('empty state knobs still emit default hover/press layers + focus ring (W12)', () => {
       const { control } = resolveKnobs(defaultKnobs);
-      expect(control.hoverKnobProps).toStrictEqual({ backgroundColor: '$backgroundHover' });
-      expect(control.pressKnobProps).toStrictEqual({ backgroundColor: '$backgroundPress' });
+      expect(control.hoverKnobProps).toStrictEqual({ backgroundColor: 'backgroundHover' });
+      expect(control.pressKnobProps).toStrictEqual({ backgroundColor: 'backgroundPress' });
       expect(control.focusKnobProps).toBeUndefined();
       expect(control.focusVisibleKnobProps).toMatchObject({
         outlineWidth: 2,
         outlineStyle: 'solid',
-        outlineColor: '$outlineColor',
+        outlineColor: 'outlineColor',
       });
     });
 
     it('focus.elevation maps to elevation.focusKnobProps.elevation', () => {
       const { elevation } = resolveKnobs(knobsWith({ focus: { elevation: 'large' } }));
-      expect(elevation.focusKnobProps?.elevation).toBe('$4');
+      expect(elevation.focusKnobProps?.elevation).toBe('4');
     });
 
     it('focusVisible.borderWidth maps to control.focusVisibleKnobProps.borderWidth', () => {
@@ -398,14 +398,14 @@ describe(resolveKnobs, () => {
   // ── space ──────────────────────────────────────────────
 
   describe('space knob', () => {
-    it('maps panelPadding "small" → "$3"', () => {
+    it('maps panelPadding "small" → "3"', () => {
       const { knobProps } = resolveKnobs(knobsWith({ space: 'small' }));
-      expect(knobProps.panelPadding.padding).toBe('$3');
+      expect(knobProps.panelPadding.padding).toBe('3');
     });
 
-    it('maps gap "large" → "$5"', () => {
+    it('maps gap "large" → "5"', () => {
       const { knobProps } = resolveKnobs(knobsWith({ space: 'large' }));
-      expect(knobProps.gap.gap).toBe('$5');
+      expect(knobProps.gap.gap).toBe('5');
     });
 
     it('passes space value through to knobProps', () => {
@@ -416,35 +416,35 @@ describe(resolveKnobs, () => {
     // T2.1a — space "large" no longer changes sizeToken
     it('space does not affect sizeToken', () => {
       const { knobProps } = resolveKnobs(knobsWith({ space: 'large', size: 'medium' }));
-      expect(knobProps.sizeToken).toBe('$4');
+      expect(knobProps.sizeToken).toBe('4');
     });
 
     // T2.1b — space "small" still maps panelPadding regardless of size
-    it('space "small" maps panelPadding → "$3" regardless of size', () => {
+    it('space "small" maps panelPadding → "3" regardless of size', () => {
       const { knobProps } = resolveKnobs(knobsWith({ space: 'small', size: 'large' }));
-      expect(knobProps.panelPadding.padding).toBe('$3');
+      expect(knobProps.panelPadding.padding).toBe('3');
     });
 
-    // T2.1c — space "large" still maps gapLg → "$6" regardless of size
-    it('space "large" maps gapLg → "$6" regardless of size', () => {
+    // T2.1c — space "large" still maps gapLg → "6" regardless of size
+    it('space "large" maps gapLg → "6" regardless of size', () => {
       const { knobProps } = resolveKnobs(knobsWith({ space: 'large', size: 'small' }));
-      expect(knobProps.gapLg.gap).toBe('$6');
+      expect(knobProps.gapLg.gap).toBe('6');
     });
   });
 
   // ── size ──────────────────────────────────────────────────
 
   describe('size knob', () => {
-    // T1.1b — size "large" maps sizeToken → "$5"
-    it('maps sizeToken "large" → "$5"', () => {
+    // T1.1b — size "large" maps sizeToken → "5"
+    it('maps sizeToken "large" → "5"', () => {
       const { knobProps } = resolveKnobs(knobsWith({ size: 'large' }));
-      expect(knobProps.sizeToken).toBe('$5');
+      expect(knobProps.sizeToken).toBe('5');
     });
 
-    // T1.1c — size "small" maps sizeToken → "$3"
-    it('maps sizeToken "small" → "$3"', () => {
+    // T1.1c — size "small" maps sizeToken → "3"
+    it('maps sizeToken "small" → "3"', () => {
       const { knobProps } = resolveKnobs(knobsWith({ size: 'small' }));
-      expect(knobProps.sizeToken).toBe('$3');
+      expect(knobProps.sizeToken).toBe('3');
     });
 
     // T1.1e — knobProps.size passthrough
@@ -456,10 +456,10 @@ describe(resolveKnobs, () => {
     });
 
     // T1.1f — independent axes: size "large" + space "small"
-    it('size "large" + space "small" → sizeToken "$5" AND gap "$2"', () => {
+    it('size "large" + space "small" → sizeToken "5" AND gap "2"', () => {
       const { knobProps } = resolveKnobs(knobsWith({ size: 'large', space: 'small' }));
-      expect(knobProps.sizeToken).toBe('$5');
-      expect(knobProps.gap.gap).toBe('$2');
+      expect(knobProps.sizeToken).toBe('5');
+      expect(knobProps.gap.gap).toBe('2');
     });
 
     // T2.1e — changing size does NOT affect panelPadding, gap, or gapLg
@@ -476,10 +476,10 @@ describe(resolveKnobs, () => {
     // T2.1f — default knobs produce identical output to prior default
     it('default knobs (size+space both medium) produce consistent output', () => {
       const resolved = resolveKnobs(defaultKnobs);
-      expect(resolved.knobProps.sizeToken).toBe('$4');
-      expect(resolved.knobProps.gap.gap).toBe('$4');
-      expect(resolved.knobProps.panelPadding.padding).toBe('$4');
-      expect(resolved.knobProps.gapLg.gap).toBe('$5');
+      expect(resolved.knobProps.sizeToken).toBe('4');
+      expect(resolved.knobProps.gap.gap).toBe('4');
+      expect(resolved.knobProps.panelPadding.padding).toBe('4');
+      expect(resolved.knobProps.gapLg.gap).toBe('5');
     });
 
     it('fills control / controlType / controlIcon from the size recipe', () => {
@@ -511,9 +511,9 @@ describe(resolveKnobs, () => {
     it('cardSurface = bg + radius + panelPadding, no border/shadow', () => {
       const { knobProps } = resolveKnobs(defaultKnobs);
       expect(knobProps.cardSurface).toStrictEqual({
-        backgroundColor: '$background',
-        borderRadius: '$4',
-        padding: '$4',
+        backgroundColor: 'background',
+        borderRadius: '4',
+        padding: '4',
       });
       expect(knobProps.cardSurface).not.toHaveProperty('borderWidth');
       expect(knobProps.cardSurface).not.toHaveProperty('elevation');
@@ -522,12 +522,12 @@ describe(resolveKnobs, () => {
     it('cardSurface tracks borderRadius and space knobs (cap bites: large radius 16px > small padding 13px)', () => {
       const { knobProps } = resolveKnobs(knobsWith({ borderRadius: 'large', space: 'small' }));
       expect(knobProps.cardSurface.borderRadius).toBe(13);
-      expect(knobProps.cardSurface.padding).toBe('$3');
+      expect(knobProps.cardSurface.padding).toBe('3');
     });
 
     it('cardSurface keeps the radius token while it fits the padding', () => {
       const { knobProps } = resolveKnobs(knobsWith({ borderRadius: 'large', space: 'medium' }));
-      expect(knobProps.cardSurface.borderRadius).toBe('$6');
+      expect(knobProps.cardSurface.borderRadius).toBe('6');
     });
 
     it('elevatedSurface = surface + radius + overlay elevation + paint', () => {
@@ -555,8 +555,8 @@ describe(resolveKnobs, () => {
 
     it('featureSurface uses big radius, $6 padding, and an ultra-soft shadow', () => {
       const { knobProps } = resolveKnobs(defaultKnobs);
-      expect(knobProps.featureSurface.borderRadius).toBe('$10');
-      expect(knobProps.featureSurface.padding).toBe('$6');
+      expect(knobProps.featureSurface.borderRadius).toBe('10');
+      expect(knobProps.featureSurface.padding).toBe('6');
       expect(knobProps.featureSurface.shadowOffset).toStrictEqual({ width: 0, height: 9 });
       expect(knobProps.featureSurface.shadowRadius).toBe(12);
       expect(knobProps.featureSurface).not.toHaveProperty('borderWidth');
@@ -566,20 +566,20 @@ describe(resolveKnobs, () => {
       expect(defaultKnobs.borderRadius).toBe('medium');
       expect(defaultKnobs.space).toBe('medium');
       for (const borderRadius of ['none', 'small', 'large', 'full'] as const) {
-        expect(resolveKnobs(knobsWith({ borderRadius })).knobProps.featureSurface.borderRadius).not.toBe('$10');
+        expect(resolveKnobs(knobsWith({ borderRadius })).knobProps.featureSurface.borderRadius).not.toBe('10');
       }
       for (const space of ['small', 'large'] as const) {
-        expect(resolveKnobs(knobsWith({ space })).knobProps.featureSurface.padding).not.toBe('$6');
+        expect(resolveKnobs(knobsWith({ space })).knobProps.featureSurface.padding).not.toBe('6');
       }
     });
 
     it('featureSurface radius follows the radius knob, one token per stop around $10, uncapped by space', () => {
       const expected = {
-        none: '$0',
-        small: '$9',
-        medium: '$10',
-        large: '$11',
-        full: '$12',
+        none: '0',
+        small: '9',
+        medium: '10',
+        large: '11',
+        full: '12',
       } as const;
       for (const [borderRadius, token] of Object.entries(expected)) {
         for (const space of ['small', 'medium', 'large'] as const) {
@@ -593,7 +593,7 @@ describe(resolveKnobs, () => {
     });
 
     it('featureSurface padding follows the space knob, one token per stop around $6', () => {
-      const expected = { small: '$5', medium: '$6', large: '$7' } as const;
+      const expected = { small: '5', medium: '6', large: '7' } as const;
       for (const [space, token] of Object.entries(expected)) {
         for (const borderRadius of ['none', 'small', 'medium', 'large', 'full'] as const) {
           expect(
@@ -606,16 +606,16 @@ describe(resolveKnobs, () => {
 
     it('compact density steps featureSurface padding through the space knob', () => {
       const { knobProps } = resolveKnobs(applyDensity(knobsWith({ density: 'compact' })));
-      expect(knobProps.featureSurface.padding).toBe('$5');
-      expect(knobProps.featureSurface.borderRadius).toBe('$10');
+      expect(knobProps.featureSurface.padding).toBe('5');
+      expect(knobProps.featureSurface.borderRadius).toBe('10');
     });
 
     it('featureSurface never clips a child at its inset: padding >= radius x (1 - 1/sqrt 2) at every stop pair', () => {
       for (const borderRadius of ['none', 'small', 'medium', 'large', 'full'] as const) {
         for (const space of ['small', 'medium', 'large'] as const) {
           const { featureSurface } = resolveKnobs(knobsWith({ borderRadius, space })).knobProps;
-          const radiusPx = (tokens.radius as any)[featureSurface.borderRadius.slice(1)].val as number;
-          const paddingPx = (tokens.space as any)[featureSurface.padding.slice(1)].val as number;
+          const radiusPx = (tokens.radius as any)[featureSurface.borderRadius] as number;
+          const paddingPx = (tokens.space as any)[featureSurface.padding] as number;
           expect(paddingPx, `${borderRadius}/${space}`).toBeGreaterThanOrEqual(radiusPx * (1 - Math.SQRT1_2));
         }
       }
@@ -627,8 +627,8 @@ describe(resolveKnobs, () => {
   describe('containerRadius (Axiom 1 child-clip cap)', () => {
     it('default knobs are untouched (radius $4 = 9px fits medium padding 18px)', () => {
       const { knobProps } = resolveKnobs(defaultKnobs);
-      expect(knobProps.containerRadius).toStrictEqual({ borderRadius: '$4' });
-      expect(knobProps.cardSurface.borderRadius).toBe('$4');
+      expect(knobProps.containerRadius).toStrictEqual({ borderRadius: '4' });
+      expect(knobProps.cardSurface.borderRadius).toBe('4');
     });
 
     it('caps full radius at the padding px for every space', () => {
@@ -646,9 +646,9 @@ describe(resolveKnobs, () => {
     it('only bites at large/full: none/small/medium keep their token at every space', () => {
       for (const space of Object.values(Space)) {
         for (const [radius, token] of [
-          ['none', '$0'],
-          ['small', '$2'],
-          ['medium', '$4'],
+          ['none', '0'],
+          ['small', '2'],
+          ['medium', '4'],
         ] as const) {
           const { knobProps } = resolveKnobs(knobsWith({ borderRadius: radius, space }));
           expect(knobProps.containerRadius.borderRadius).toBe(token);
@@ -662,25 +662,25 @@ describe(resolveKnobs, () => {
       ).toBe(13);
       expect(
         resolveKnobs(knobsWith({ borderRadius: 'large', space: 'medium' })).knobProps.containerRadius.borderRadius,
-      ).toBe('$6');
+      ).toBe('6');
       expect(
         resolveKnobs(knobsWith({ borderRadius: 'large', space: 'large' })).knobProps.containerRadius.borderRadius,
-      ).toBe('$6');
+      ).toBe('6');
     });
 
     it('mirrored px values agree with the live @tamagui/themes tokens (drift guard)', () => {
       const radiusTokenByKnob = {
-        none: '$0',
-        small: '$2',
-        medium: '$4',
-        large: '$6',
-        full: '$12',
+        none: '0',
+        small: '2',
+        medium: '4',
+        large: '6',
+        full: '12',
       } as const;
-      const paddingTokenByKnob = { small: '$3', medium: '$4', large: '$6' } as const;
+      const paddingTokenByKnob = { small: '3', medium: '4', large: '6' } as const;
       for (const [radiusKnob, radiusToken] of Object.entries(radiusTokenByKnob)) {
         for (const [spaceKnob, paddingToken] of Object.entries(paddingTokenByKnob)) {
-          const radiusPx = (tokens.radius as any)[radiusToken.slice(1)].val as number;
-          const paddingPx = (tokens.space as any)[paddingToken.slice(1)].val as number;
+          const radiusPx = (tokens.radius as any)[radiusToken] as number;
+          const paddingPx = (tokens.space as any)[paddingToken] as number;
           const expected = radiusPx > paddingPx ? paddingPx : radiusToken;
           expect(
             capContainerRadius(radiusKnob as Knobs['borderRadius'], spaceKnob as Knobs['space']),
@@ -904,19 +904,19 @@ describe(resolveKnobs, () => {
 
   describe('typography knobs', () => {
     it('heading font maps correctly', () => {
-      expect(resolveKnobs(knobsWith({ headingFont: 'sans-serif' })).knobProps.heading.fontFamily).toBe('$heading');
-      expect(resolveKnobs(knobsWith({ headingFont: 'serif' })).knobProps.heading.fontFamily).toBe('$serif');
-      expect(resolveKnobs(knobsWith({ headingFont: 'mono' })).knobProps.heading.fontFamily).toBe('$mono');
-      expect(resolveKnobs(knobsWith({ headingFont: 'slab' })).knobProps.heading.fontFamily).toBe('$slab');
-      expect(resolveKnobs(knobsWith({ headingFont: 'pixel' })).knobProps.heading.fontFamily).toBe('$pixel');
+      expect(resolveKnobs(knobsWith({ headingFont: 'sans-serif' })).knobProps.heading.fontFamily).toBe('heading');
+      expect(resolveKnobs(knobsWith({ headingFont: 'serif' })).knobProps.heading.fontFamily).toBe('serif');
+      expect(resolveKnobs(knobsWith({ headingFont: 'mono' })).knobProps.heading.fontFamily).toBe('mono');
+      expect(resolveKnobs(knobsWith({ headingFont: 'slab' })).knobProps.heading.fontFamily).toBe('slab');
+      expect(resolveKnobs(knobsWith({ headingFont: 'pixel' })).knobProps.heading.fontFamily).toBe('pixel');
     });
 
     it('body font maps correctly', () => {
-      expect(resolveKnobs(knobsWith({ bodyFont: 'sans-serif' })).knobProps.body.fontFamily).toBe('$body');
-      expect(resolveKnobs(knobsWith({ bodyFont: 'serif' })).knobProps.body.fontFamily).toBe('$serif');
-      expect(resolveKnobs(knobsWith({ bodyFont: 'mono' })).knobProps.body.fontFamily).toBe('$mono');
-      expect(resolveKnobs(knobsWith({ bodyFont: 'slab' })).knobProps.body.fontFamily).toBe('$slab');
-      expect(resolveKnobs(knobsWith({ bodyFont: 'pixel' })).knobProps.body.fontFamily).toBe('$pixel');
+      expect(resolveKnobs(knobsWith({ bodyFont: 'sans-serif' })).knobProps.body.fontFamily).toBe('body');
+      expect(resolveKnobs(knobsWith({ bodyFont: 'serif' })).knobProps.body.fontFamily).toBe('serif');
+      expect(resolveKnobs(knobsWith({ bodyFont: 'mono' })).knobProps.body.fontFamily).toBe('mono');
+      expect(resolveKnobs(knobsWith({ bodyFont: 'slab' })).knobProps.body.fontFamily).toBe('slab');
+      expect(resolveKnobs(knobsWith({ bodyFont: 'pixel' })).knobProps.body.fontFamily).toBe('pixel');
     });
 
     it('fontWeight maps correctly', () => {
@@ -929,31 +929,31 @@ describe(resolveKnobs, () => {
 
   describe('pageTitleScale knob', () => {
     it('defaults to the moderate page-title step ($8 = 32px)', () => {
-      expect(resolveKnobs(defaultKnobs).knobProps.pageTitle).toStrictEqual({ size: '$8' });
+      expect(resolveKnobs(defaultKnobs).knobProps.pageTitle).toStrictEqual({ size: '8' });
     });
 
     it('"display" re-opens the hero step ($10 = 64px)', () => {
       expect(resolveKnobs(knobsWith({ pageTitleScale: 'display' })).knobProps.pageTitle).toStrictEqual({
-        size: '$10',
+        size: '10',
       });
     });
 
     it('an omitted knob still resolves moderate (preset constructions predate the dial)', () => {
       expect(resolveKnobs(omitKey(defaultKnobs, 'pageTitleScale') as Knobs).knobProps.pageTitle).toStrictEqual({
-        size: '$8',
+        size: '8',
       });
     });
 
     it('resolvePageTitleScale is the one table both channels read', () => {
-      expect(resolvePageTitleScale('moderate')).toStrictEqual({ size: '$8' });
-      expect(resolvePageTitleScale('display')).toStrictEqual({ size: '$10' });
+      expect(resolvePageTitleScale('moderate')).toStrictEqual({ size: '8' });
+      expect(resolvePageTitleScale('display')).toStrictEqual({ size: '10' });
     });
 
     it('product presets ship moderate; `hero` is the only display opt-in', () => {
       expect(defaultPreset.knobs.pageTitleScale).toBe('moderate');
       expect(boldPreset.knobs.pageTitleScale).toBe('moderate');
       expect(heroPreset.knobs.pageTitleScale).toBe('display');
-      expect(resolveKnobs(heroPreset.knobs).knobProps.pageTitle).toStrictEqual({ size: '$10' });
+      expect(resolveKnobs(heroPreset.knobs).knobProps.pageTitle).toStrictEqual({ size: '10' });
     });
 
     it('`hero` differs from the default preset in nothing but the title step', () => {
@@ -988,18 +988,18 @@ describe(resolveKnobs, () => {
   describe('override callback', () => {
     it('merges partial knobProps overrides on top', () => {
       const { knobProps } = resolveKnobs(defaultKnobs, () => ({
-        elevation: '$4',
+        elevation: '4',
       }));
-      expect(knobProps.elevation).toBe('$4');
+      expect(knobProps.elevation).toBe('4');
     });
 
     it('does not mutate original knobProps', () => {
       const baseline = resolveKnobs(defaultKnobs);
       const overridden = resolveKnobs(defaultKnobs, () => ({
-        elevation: '$4',
+        elevation: '4',
       }));
       expect(baseline.knobProps.elevation).toBeUndefined();
-      expect(overridden.knobProps.elevation).toBe('$4');
+      expect(overridden.knobProps.elevation).toBe('4');
     });
 
     // T4.1g — override callback receives knobProps with both size and space
@@ -1019,27 +1019,27 @@ describe(resolveKnobs, () => {
 
   describe('gap review', () => {
     const sizeTokenMap: Record<Knobs['size'], string> = {
-      small: '$3',
-      medium: '$4',
-      large: '$5',
+      small: '3',
+      medium: '4',
+      large: '5',
     };
 
     const gapMap: Record<Knobs['space'], string> = {
-      small: '$2',
-      medium: '$4',
-      large: '$5',
+      small: '2',
+      medium: '4',
+      large: '5',
     };
 
     const panelPaddingMap: Record<Knobs['space'], string> = {
-      small: '$3',
-      medium: '$4',
-      large: '$6',
+      small: '3',
+      medium: '4',
+      large: '6',
     };
 
     const gapLgMap: Record<Knobs['space'], string> = {
-      small: '$3',
-      medium: '$5',
-      large: '$6',
+      small: '3',
+      medium: '5',
+      large: '6',
     };
 
     // T4.1a — every Size enum value produces a valid sizeToken
@@ -1099,7 +1099,7 @@ describe(resolveKnobs, () => {
     it('emptyStateKnobs is still valid (no required size field breaks it)', () => {
       const knobs = knobsWith({ hover: emptyStateKnobs });
       const { control } = resolveKnobs(knobs);
-      expect(control.hoverKnobProps).toStrictEqual({ backgroundColor: '$backgroundHover' });
+      expect(control.hoverKnobProps).toStrictEqual({ backgroundColor: 'backgroundHover' });
     });
 
     // T4.1j — size "large" does not change borderRadius
@@ -1164,8 +1164,8 @@ describe(applyDensity, () => {
     const compact = resolveKnobs(knobsWith({ density: 'compact' }));
     expect(comfortable.knobProps.control.height).toBe(44);
     expect(compact.knobProps.control.height).toBe(44);
-    expect(comfortable.knobProps.sizeToken).toBe('$4');
-    expect(compact.knobProps.sizeToken).toBe('$4');
+    expect(comfortable.knobProps.sizeToken).toBe('4');
+    expect(compact.knobProps.sizeToken).toBe('4');
     expect(compact.knobProps.control.paddingHorizontal).not.toBe(comfortable.knobProps.control.paddingHorizontal);
     expect(comfortable.knobProps.control.paddingHorizontal).toBe(18);
     expect(compact.knobProps.control.paddingHorizontal).toBe(16);
@@ -1188,17 +1188,17 @@ describe(applyDensity, () => {
   it('compact density produces the same sizeToken and a smaller gap than comfortable', () => {
     const comfortable = resolveKnobs(applyDensity(knobsWith({ size: 'medium', space: 'medium' })));
     const compact = resolveKnobs(applyDensity(knobsWith({ size: 'medium', space: 'medium', density: 'compact' })));
-    expect(comfortable.knobProps.sizeToken).toBe('$4');
-    expect(compact.knobProps.sizeToken).toBe('$4');
+    expect(comfortable.knobProps.sizeToken).toBe('4');
+    expect(compact.knobProps.sizeToken).toBe('4');
     expect(compact.knobProps.control.height).toBe(comfortable.knobProps.control.height);
-    expect(comfortable.knobProps.gap).toStrictEqual({ gap: '$4' });
-    expect(compact.knobProps.gap).toStrictEqual({ gap: '$2' });
+    expect(comfortable.knobProps.gap).toStrictEqual({ gap: '4' });
+    expect(compact.knobProps.gap).toStrictEqual({ gap: '2' });
   });
 
   it('pairs label type to size — never the control-height sizeToken', () => {
-    expect(resolveKnobs(knobsWith({ size: 'small' })).knobProps.label.fontSize).toBe('$2');
-    expect(resolveKnobs(knobsWith({ size: 'medium' })).knobProps.label.fontSize).toBe('$3');
-    expect(resolveKnobs(knobsWith({ size: 'large' })).knobProps.label.fontSize).toBe('$4');
+    expect(resolveKnobs(knobsWith({ size: 'small' })).knobProps.label.fontSize).toBe('2');
+    expect(resolveKnobs(knobsWith({ size: 'medium' })).knobProps.label.fontSize).toBe('3');
+    expect(resolveKnobs(knobsWith({ size: 'large' })).knobProps.label.fontSize).toBe('4');
     expect(resolveKnobs(defaultKnobs).knobProps.label.fontSize).not.toBe(
       resolveKnobs(defaultKnobs).knobProps.sizeToken,
     );
@@ -1320,22 +1320,22 @@ describe('disabledState recipe', () => {
     // Text-bearing chrome: fill/border wash to muted ramp steps, no opacity
     // (inner text keeps its own alpha so it can hold >= AA).
     expect(disabledState.surfaceKnobProps).toStrictEqual({
-      backgroundColor: '$color3',
-      borderColor: '$color6',
+      backgroundColor: 'color3',
+      borderColor: 'color6',
       cursor: 'not-allowed',
     });
     expect(disabledState.surfaceKnobProps).not.toHaveProperty('opacity');
     // Selected-while-disabled tier: one wash step stronger than the plain
     // wash so the chosen segment stays visibly chosen (Axiom 6).
     expect(disabledState.selectedSurfaceKnobProps).toStrictEqual({
-      backgroundColor: '$color5',
-      borderColor: '$color8',
+      backgroundColor: 'color5',
+      borderColor: 'color8',
       cursor: 'not-allowed',
     });
     // Text-free chrome: opacity dim.
     expect(disabledState.chromeKnobProps).toStrictEqual({ opacity: 0.5, cursor: 'not-allowed' });
     // Inner text re-anchors to the documented lowest AA step ($color11).
-    expect(disabledState.textKnobProps).toStrictEqual({ color: '$color11' });
+    expect(disabledState.textKnobProps).toStrictEqual({ color: 'color11' });
     // keepLabel never dims the assembly (label/helper stay fully readable).
     expect(disabledState.assemblyKnobProps).toStrictEqual({});
   });
@@ -1352,8 +1352,8 @@ describe('disabledState recipe', () => {
     // active fill when disabled, so the assembly dim alone cannot show
     // which option is chosen.
     expect(disabledState.selectedSurfaceKnobProps).toStrictEqual({
-      backgroundColor: '$color5',
-      borderColor: '$color8',
+      backgroundColor: 'color5',
+      borderColor: 'color8',
       cursor: 'not-allowed',
     });
   });
@@ -1386,7 +1386,7 @@ describe('disabledState recipe', () => {
       disabledState.selectedSurfaceKnobProps.borderColor,
       disabledState.textKnobProps.color,
     ]) {
-      expect(value).toMatch(/^\$color\d+$/u);
+      expect(value).toMatch(/^color\d+$/u);
     }
   });
 });
@@ -1416,7 +1416,7 @@ describe('touch height floor via resolveKnobs', () => {
 
 describe('containerCapProps provenance', () => {
   it('names the knob stop a borderRadiusMap token came from', () => {
-    expect(containerCapProps('PageSection', '$12', 'small')).toStrictEqual({
+    expect(containerCapProps('PageSection', '12', 'small')).toStrictEqual({
       'data-constraint-container': 'PageSection',
       'data-radius-knob': 'full',
       'data-space-knob': 'small',
@@ -1425,7 +1425,7 @@ describe('containerCapProps provenance', () => {
 
   it('makes no claim for a radius that did not come from the knob', () => {
     expect(containerCapProps('TextArea', 13, 'small')).toBeUndefined();
-    expect(containerCapProps('TextArea', '$5', 'small')).toBeUndefined();
-    expect(containerCapProps('TextArea', '$12', 'roomy')).toBeUndefined();
+    expect(containerCapProps('TextArea', '5', 'small')).toBeUndefined();
+    expect(containerCapProps('TextArea', '12', 'roomy')).toBeUndefined();
   });
 });

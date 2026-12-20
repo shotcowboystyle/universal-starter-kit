@@ -11,8 +11,8 @@
  * never read disabled. The sweep also caught light warning and success labels
  * at 4.48 and 4.27:1 on their own wash, since step 11 is only AA on steps 1-2.
  *
- * jsdom cascades no Tamagui CSS, so this reads what the frame asks for: the
- * atomic class, the injected rule behind it, and for a `var(--token)` rule the
+ * happy-dom cascades no Tamagui CSS, so this reads what the frame asks for:
+ * the injected rule behind its own classes, and for a `var(--token)` rule the
  * house theme table of the scope that paints it.
  */
 
@@ -31,6 +31,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { TamaguiProvider, YStack } from 'tamagui';
 import { afterEach, describe, expect, it } from 'vitest';
+
+import { paintedDecl } from '../shared/painted-css.test-helper';
 
 import { Button } from './index';
 import type { ButtonProps } from './index';
@@ -70,25 +72,10 @@ const houseRender = (ui: ReactElement, scheme: Scheme, disabledStyle: string) =>
       defaultTheme={scheme}
       disableInjectCSS>
       <Preset overrides={{ disabledStyle: disabledStyle as 'keepLabel' | 'dimWhole' }}>
-        <YStack backgroundColor="$background">{ui}</YStack>
+        <YStack backgroundColor="background">{ui}</YStack>
       </Preset>
     </TamaguiProvider>,
   );
-
-const injectedRuleValue = (className: string, property: string): string => {
-  for (const sheet of document.styleSheets) {
-    for (const rule of sheet.cssRules) {
-      if (!(rule instanceof CSSStyleRule) || !rule.selectorText.endsWith(`.${className}`)) {
-        continue;
-      }
-      const value = rule.style.getPropertyValue(property);
-      if (value) {
-        return value.trim();
-      }
-    }
-  }
-  throw new Error(`no injected ${property} rule for .${className}`);
-};
 
 /** The innermost Tamagui theme scope painting `el`, e.g. `accent_Button`. */
 const scopeOf = (el: Element): string | null => {
@@ -126,19 +113,16 @@ const resolveInScope = (value: string, scheme: Scheme, scope: string | null): st
   throw new Error(`--${token} resolves in none of ${chain.join(', ')}`);
 };
 
-/** What `el` paints for one atomic property: `_bg-` → background-color. */
-const painted = (el: Element, prefix: string, property: string, scheme: Scheme): string => {
-  const cls = [...el.classList].find((c) => c.startsWith(prefix) && !/^_[a-z]+-0(?:hover|active|focus|press)/u.test(c));
-  if (cls === undefined) {
-    throw new Error(`${el.tagName} carries no ${prefix} class`);
+/** What `el`'s own rules paint for `property`, resolved through its theme scope. */
+const painted = (el: Element, property: string, scheme: Scheme): string => {
+  const value = paintedDecl(el, property);
+  if (value === undefined) {
+    throw new Error(`${el.tagName} paints no ${property}`);
   }
-  return resolveInScope(injectedRuleValue(cls, property), scheme, scopeOf(el));
+  return resolveInScope(value.trim(), scheme, scopeOf(el));
 };
 
-const opacityOf = (el: Element): number => {
-  const cls = [...el.classList].find((c) => c.startsWith('_o-'));
-  return cls === undefined ? 1 : Number(injectedRuleValue(cls, 'opacity'));
-};
+const opacityOf = (el: Element): number => Number(paintedDecl(el, 'opacity') ?? 1);
 
 const labF = (t: number) => (t > 216 / 24_389 ? Math.cbrt(t) : ((24_389 / 27) * t + 16) / 116);
 
@@ -180,9 +164,9 @@ const measure = (scheme: Scheme, disabledStyle: string, props: Partial<ButtonPro
   const disabledLabel = screen.getByText('Disabled');
   const enabled = enabledLabel.closest('[role=button]')!;
   const disabled = disabledLabel.closest('[role=button]')!;
-  const enabledFill = painted(enabled, '_bg-', 'background-color', scheme);
-  const disabledFill = painted(disabled, '_bg-', 'background-color', scheme);
-  const labelInk = painted(disabledLabel, '_col-', 'color', scheme);
+  const enabledFill = painted(enabled, 'background-color', scheme);
+  const disabledFill = painted(disabled, 'background-color', scheme);
+  const labelInk = painted(disabledLabel, 'color', scheme);
   return {
     enabledFill,
     disabledFill,

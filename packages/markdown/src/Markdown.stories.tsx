@@ -90,7 +90,7 @@ export const Main: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Markdown>{sampleMarkdown}</Markdown>
     </YStack>
   ),
@@ -100,7 +100,7 @@ export const CodeBlock: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Markdown>
         {`\`\`\`javascript
 const express = require('express');
@@ -123,7 +123,7 @@ export const Simple: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Markdown>
         {`# Simple Example
 

@@ -82,7 +82,7 @@ export const NoCountNoDot: Story = {
 
 export const WithCount: Story = {
   render: () => (
-    <XStack gap="$4">
+    <XStack gap="4">
       <Badge count={1}>
         <IconButton>
           <EnvelopeIcon size={24} />
@@ -109,7 +109,7 @@ export const WithCount: Story = {
 
 export const MaxCount: Story = {
   render: () => (
-    <XStack gap="$4">
+    <XStack gap="4">
       <Badge
         count={100}
         max={99}>
@@ -132,7 +132,7 @@ export const Standalone: Story = {
   name: 'Standalone (CounterLabel)',
   render: () => (
     <XStack
-      gap="$3"
+      gap="3"
       alignItems="center">
       <Badge count={3} />
       <Badge
@@ -159,7 +159,7 @@ export const Standalone: Story = {
 
 export const DotVariant: Story = {
   render: () => (
-    <XStack gap="$4">
+    <XStack gap="4">
       <Badge dot>
         <IconButton>
           <BellIcon size={24} />
@@ -187,10 +187,10 @@ export const Colors: Story = {
   render: () => {
     const colors: BadgeColor[] = ['red', 'blue', 'green', 'orange', 'gray'];
     return (
-      <YStack gap="$4">
-        <YStack gap="$2">
+      <YStack gap="4">
+        <YStack gap="2">
           <Text fontWeight="700">Count badges</Text>
-          <XStack gap="$4">
+          <XStack gap="4">
             {colors.map((color) => (
               <Badge
                 key={color}
@@ -203,9 +203,9 @@ export const Colors: Story = {
             ))}
           </XStack>
         </YStack>
-        <YStack gap="$2">
+        <YStack gap="2">
           <Text fontWeight="700">Dot badges</Text>
-          <XStack gap="$4">
+          <XStack gap="4">
             {colors.map((color) => (
               <Badge
                 key={color}
@@ -227,12 +227,12 @@ export const Positions: Story = {
   render: () => {
     const positions: BadgePosition[] = ['top-right', 'top-left', 'bottom-right', 'bottom-left'];
     return (
-      <XStack gap="$6">
+      <XStack gap="6">
         {positions.map((position) => (
           <YStack
             key={position}
             alignItems="center"
-            gap="$2">
+            gap="2">
             <Badge
               count={5}
               position={position}>
@@ -241,8 +241,8 @@ export const Positions: Story = {
               </IconButton>
             </Badge>
             <Text
-              fontSize="$1"
-              color="$color10">
+              fontSize="1"
+              color="color10">
               {position}
             </Text>
           </YStack>
@@ -254,10 +254,10 @@ export const Positions: Story = {
 
 export const WithOffset: Story = {
   render: () => (
-    <XStack gap="$6">
+    <XStack gap="6">
       <YStack
         alignItems="center"
-        gap="$2">
+        gap="2">
         <Badge
           count={5}
           offset={[0, 0]}>
@@ -266,14 +266,14 @@ export const WithOffset: Story = {
           </IconButton>
         </Badge>
         <Text
-          fontSize="$1"
-          color="$color10">
+          fontSize="1"
+          color="color10">
           No offset
         </Text>
       </YStack>
       <YStack
         alignItems="center"
-        gap="$2">
+        gap="2">
         <Badge
           count={5}
           offset={[4, 4]}>
@@ -282,14 +282,14 @@ export const WithOffset: Story = {
           </IconButton>
         </Badge>
         <Text
-          fontSize="$1"
-          color="$color10">
+          fontSize="1"
+          color="color10">
           Offset [4, 4]
         </Text>
       </YStack>
       <YStack
         alignItems="center"
-        gap="$2">
+        gap="2">
         <Badge
           count={5}
           offset={[-4, -4]}>
@@ -298,8 +298,8 @@ export const WithOffset: Story = {
           </IconButton>
         </Badge>
         <Text
-          fontSize="$1"
-          color="$color10">
+          fontSize="1"
+          color="color10">
           Offset [-4, -4]
         </Text>
       </YStack>
@@ -309,24 +309,24 @@ export const WithOffset: Story = {
 
 export const ShowZero: Story = {
   render: () => (
-    <XStack gap="$4">
+    <XStack gap="4">
       <YStack
         alignItems="center"
-        gap="$2">
+        gap="2">
         <Badge count={0}>
           <IconButton>
             <BellIcon size={24} />
           </IconButton>
         </Badge>
         <Text
-          fontSize="$1"
-          color="$color10">
+          fontSize="1"
+          color="color10">
           count=0 (hidden)
         </Text>
       </YStack>
       <YStack
         alignItems="center"
-        gap="$2">
+        gap="2">
         <Badge
           count={0}
           showZero>
@@ -335,8 +335,8 @@ export const ShowZero: Story = {
           </IconButton>
         </Badge>
         <Text
-          fontSize="$1"
-          color="$color10">
+          fontSize="1"
+          color="color10">
           count=0, showZero
         </Text>
       </YStack>
@@ -346,10 +346,10 @@ export const ShowZero: Story = {
 
 export const Visibility: Story = {
   render: () => (
-    <XStack gap="$4">
+    <XStack gap="4">
       <YStack
         alignItems="center"
-        gap="$2">
+        gap="2">
         <Badge
           count={5}
           visible>
@@ -358,14 +358,14 @@ export const Visibility: Story = {
           </IconButton>
         </Badge>
         <Text
-          fontSize="$1"
-          color="$color10">
+          fontSize="1"
+          color="color10">
           visible=true
         </Text>
       </YStack>
       <YStack
         alignItems="center"
-        gap="$2">
+        gap="2">
         <Badge
           count={5}
           visible={false}>
@@ -374,8 +374,8 @@ export const Visibility: Story = {
           </IconButton>
         </Badge>
         <Text
-          fontSize="$1"
-          color="$color10">
+          fontSize="1"
+          color="color10">
           visible=false
         </Text>
       </YStack>
@@ -385,7 +385,7 @@ export const Visibility: Story = {
 
 export const OnButtons: Story = {
   render: () => (
-    <XStack gap="$4">
+    <XStack gap="4">
       <Badge count={3}>
         <Button>Messages</Button>
       </Badge>
@@ -401,11 +401,11 @@ export const OnButtons: Story = {
 export const AllStates: Story = {
   render: () => (
     <YStack
-      gap="$6"
-      padding="$3">
-      <YStack gap="$2">
+      gap="6"
+      padding="3">
+      <YStack gap="2">
         <Text fontWeight="700">Counts</Text>
-        <XStack gap="$4">
+        <XStack gap="4">
           <Badge count={1}>
             <IconButton>
               <BellIcon size={24} />
@@ -429,9 +429,9 @@ export const AllStates: Story = {
         </XStack>
       </YStack>
 
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="700">Dots</Text>
-        <XStack gap="$4">
+        <XStack gap="4">
           <Badge
             dot
             color="red">
@@ -456,9 +456,9 @@ export const AllStates: Story = {
         </XStack>
       </YStack>
 
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text fontWeight="700">Positions</Text>
-        <XStack gap="$4">
+        <XStack gap="4">
           <Badge
             count={1}
             position="top-right">

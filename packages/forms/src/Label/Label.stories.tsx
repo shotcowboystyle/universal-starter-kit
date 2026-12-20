@@ -27,7 +27,7 @@ const meta: Meta<typeof Label> = {
   parameters: { status: { type: 'beta' } },
   argTypes: {
     children: { control: 'text' },
-    size: { control: 'select', options: ['$1', '$2', '$3', '$4', '$6', '$8'] },
+    size: { control: 'select', options: ['1', '2', '3', '4', '6', '8'] },
     htmlFor: { control: 'text' },
     required: { control: 'boolean' },
     hidden: { control: 'boolean' },
@@ -50,7 +50,7 @@ export const Basic: Story = {
 export const WithControl: Story = {
   render: () => (
     <YStack
-      gap="$1.5"
+      gap="1-5"
       maxWidth={320}>
       <Label
         htmlFor="label-story-input"
@@ -68,9 +68,9 @@ export const WithControl: Story = {
 export const RequiredAndOptional: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={320}>
-      <YStack gap="$1.5">
+      <YStack gap="1-5">
         <Label
           htmlFor="label-required"
           required>
@@ -78,7 +78,7 @@ export const RequiredAndOptional: Story = {
         </Label>
         <Control id="label-required" />
       </YStack>
-      <YStack gap="$1.5">
+      <YStack gap="1-5">
         <Label
           htmlFor="label-optional"
           required={false}
@@ -94,7 +94,7 @@ export const RequiredAndOptional: Story = {
 export const ErrorState: Story = {
   render: () => (
     <YStack
-      gap="$1.5"
+      gap="1-5"
       maxWidth={320}>
       <Label
         htmlFor="label-error"
@@ -110,7 +110,7 @@ export const ErrorState: Story = {
 export const Disabled: Story = {
   render: () => (
     <YStack
-      gap="$1.5"
+      gap="1-5"
       maxWidth={320}>
       <Label
         htmlFor="label-disabled"
@@ -128,7 +128,7 @@ export const Disabled: Story = {
 export const AsPageHeading: Story = {
   render: () => (
     <YStack
-      gap="$2"
+      gap="2"
       maxWidth={400}>
       <Label
         htmlFor="label-heading"
@@ -143,7 +143,7 @@ export const AsPageHeading: Story = {
 export const Hidden: Story = {
   render: () => (
     <YStack
-      gap="$1.5"
+      gap="1-5"
       maxWidth={320}>
       <Label
         htmlFor="label-hidden"
@@ -161,16 +161,16 @@ export const Hidden: Story = {
 export const EdgeCases: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={360}>
-      <YStack gap="$1.5">
+      <YStack gap="1-5">
         <Label htmlFor="label-empty" />
         <Control
           id="label-empty"
           placeholder="empty label above"
         />
       </YStack>
-      <YStack gap="$1.5">
+      <YStack gap="1-5">
         <Label htmlFor="label-long">
           This is an extremely long label that keeps going and going to check wrapping behavior of label text over
           multiple lines without breaking the layout of the associated control
@@ -180,7 +180,7 @@ export const EdgeCases: Story = {
           placeholder="long label above"
         />
       </YStack>
-      <YStack gap="$1.5">
+      <YStack gap="1-5">
         <Label htmlFor="label-rtl">تسمية باللغة العربية</Label>
         <Control
           id="label-rtl"

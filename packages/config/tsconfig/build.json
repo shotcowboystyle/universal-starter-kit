@@ -23,12 +23,11 @@
     // them to their published declarations (paths take precedence over
     // exports conditions). Extensionless on purpose: a literal .ts/.d.ts
     // candidate flips resolvedUsingTsExtension and crashes tsc 5.9 when the
-    // import specifier has no extension.
+    // import specifier has no extension. Without baseUrl (removed in TS 7)
+    // these resolve against this directory, so this entry points at the repo
+    // root; each package's tsconfig.build.json restates its own local paths.
     "paths": {
-      "@react-navigation/*": [
-        "node_modules/@react-navigation/*/lib/typescript/src/index",
-        "../../node_modules/@react-navigation/*/lib/typescript/src/index"
-      ]
+      "@react-navigation/*": ["../../../node_modules/@react-navigation/*/lib/typescript/src/index"]
     }
   }
 }

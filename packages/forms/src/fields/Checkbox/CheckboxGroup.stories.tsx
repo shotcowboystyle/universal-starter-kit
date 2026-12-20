@@ -17,7 +17,7 @@ const meta: Meta<typeof CheckboxGroup> = {
   argTypes: {
     ...fieldArgTypes,
     orientation: { control: 'select', options: ['vertical', 'horizontal'] },
-    size: { control: 'select', options: ['$2', '$3', '$4'] },
+    size: { control: 'select', options: ['2', '3', '4'] },
   },
   args: {
     label: 'Features',
@@ -84,7 +84,7 @@ export const CardMode: Story = {
 export const States: Story = {
   render: () => (
     <YStack
-      gap="$6"
+      gap="6"
       maxWidth={400}>
       <CheckboxGroup
         label="Group disabled"
@@ -129,7 +129,7 @@ export const States: Story = {
 export const SkeletonState: Story = {
   render: () => (
     <YStack
-      gap="$6"
+      gap="6"
       maxWidth={400}>
       <CheckboxGroup
         label="Loading vertical"
@@ -152,19 +152,19 @@ export const SkeletonState: Story = {
 export const OptionEdgeCases: Story = {
   render: () => (
     <YStack
-      gap="$6"
+      gap="6"
       maxWidth={400}>
-      <Paragraph size="$2">empty options</Paragraph>
+      <Paragraph size="2">empty options</Paragraph>
       <CheckboxGroup
         label="Empty"
         options={[]}
       />
-      <Paragraph size="$2">single option</Paragraph>
+      <Paragraph size="2">single option</Paragraph>
       <CheckboxGroup
         label="Single"
         options={[{ value: 'only', label: 'Only option' }]}
       />
-      <Paragraph size="$2">duplicate values</Paragraph>
+      <Paragraph size="2">duplicate values</Paragraph>
       <CheckboxGroup
         label="Duplicates"
         options={[
@@ -173,7 +173,7 @@ export const OptionEdgeCases: Story = {
           { value: 'unique', label: 'Unique' },
         ]}
       />
-      <Paragraph size="$2">disabled option inside enabled group</Paragraph>
+      <Paragraph size="2">disabled option inside enabled group</Paragraph>
       <CheckboxGroup
         label="Partially disabled"
         options={[
@@ -183,7 +183,7 @@ export const OptionEdgeCases: Story = {
         ]}
         defaultValue={['off']}
       />
-      <Paragraph size="$2">all options disabled</Paragraph>
+      <Paragraph size="2">all options disabled</Paragraph>
       <CheckboxGroup
         label="All disabled"
         options={[
@@ -191,7 +191,7 @@ export const OptionEdgeCases: Story = {
           { value: 'b', label: 'Beta', disabled: true },
         ]}
       />
-      <Paragraph size="$2">unknown selected value</Paragraph>
+      <Paragraph size="2">unknown selected value</Paragraph>
       <CheckboxGroup
         label="Unknown selection"
         options={[
@@ -200,7 +200,7 @@ export const OptionEdgeCases: Story = {
         ]}
         defaultValue={['ghost']}
       />
-      <Paragraph size="$2">long labels</Paragraph>
+      <Paragraph size="2">long labels</Paragraph>
       <CheckboxGroup
         label="Long labels"
         options={[
@@ -221,8 +221,8 @@ export const HorizontalWrap: Story = {
     <YStack
       maxWidth={320}
       borderWidth={1}
-      borderColor="$borderColor"
-      padding="$2">
+      borderColor="border-color"
+      padding="2">
       <CheckboxGroup
         label="Horizontal in narrow container"
         orientation="horizontal"
@@ -265,7 +265,7 @@ const RequiredFormExample = () => {
   return (
     <Form form={form}>
       <YStack
-        gap="$4"
+        gap="4"
         maxWidth={400}>
         <CheckboxGroup
           label="Permissions"

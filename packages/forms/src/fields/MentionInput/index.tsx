@@ -2,7 +2,7 @@ import { useTouchSurface } from '@repo/theme';
 import type { DeepKeys, DeepValue } from '@tanstack/form-core';
 import { useEffect } from 'react';
 import type { ReactElement } from 'react';
-import { useProps, isWeb } from 'tamagui';
+import { isWeb } from 'tamagui';
 
 import { Field, FieldLayout } from '../../FieldLayout';
 import type { FormFieldProps } from '../../FieldLayout';
@@ -169,7 +169,7 @@ export const MentionInput = <
   props: MentionInputProps<TParentData, TName, TFieldValidator, TFormValidator, TData>,
 ) => {
   const hydrationTouch = useTouchSurface();
-  const resolved = useProps(props);
+  const resolved = props;
   const { form, compact, required, validators, label, name, skeleton, defaultValue, mode, preserveValue } = resolved;
   const { error: errorProp, onBlur, labelProps, helperText, size, disabled } = resolved;
 

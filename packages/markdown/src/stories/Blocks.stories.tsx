@@ -33,7 +33,7 @@ export const HeadingScale: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Heading level={1}>Heading level 1</Heading>
       <Heading level={2}>Heading level 2</Heading>
       <Heading level={3}>Heading level 3</Heading>
@@ -53,7 +53,7 @@ export const HeadingEdge: Story = {
   render: (args: any) => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Heading level={args.level}>{args.children}</Heading>
       <Heading level={2}>{null}</Heading>
       <Heading level={2}>
@@ -82,7 +82,7 @@ export const ParagraphStory: Story = {
   render: (args: any) => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Paragraph>{args.children}</Paragraph>
       <Paragraph>{null}</Paragraph>
       <Paragraph>
@@ -107,7 +107,7 @@ export const BlockquoteStory: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Blockquote>
         <Paragraph>A simple quote paragraph.</Paragraph>
       </Blockquote>
@@ -142,7 +142,7 @@ export const Rules: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <TamaguiParagraph>HorizontalRule (markdown mapped):</TamaguiParagraph>
       <HorizontalRule />
       <TamaguiParagraph>HR (MDX alias):</TamaguiParagraph>
@@ -151,7 +151,7 @@ export const Rules: Story = {
       <YStack
         width={160}
         borderWidth={1}
-        borderColor="$color5">
+        borderColor="color5">
         <HorizontalRule />
         <Hr />
       </YStack>
@@ -163,7 +163,7 @@ export const Lists: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <TamaguiParagraph fontWeight="400">Unordered</TamaguiParagraph>
       <MarkdownList ordered={false}>
         <MarkdownListItem index={0}>
@@ -235,7 +235,7 @@ export const UlLi: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Ul>
         <Li>custom LI one</Li>
         <Li>

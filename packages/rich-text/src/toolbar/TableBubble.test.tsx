@@ -77,7 +77,7 @@ const makeEditor = (active = true) => {
 const render = (editor: any, capabilities?: EditorCapabilities) =>
   renderWithProviders(
     <RichEditorContext.Provider
-      size="$true"
+      size
       compact={false}
       disabled={false}>
       <TableBubble

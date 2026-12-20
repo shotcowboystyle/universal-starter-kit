@@ -34,7 +34,7 @@ const meta: Meta<typeof Geolocation> = {
     error: { control: 'text' },
     required: { control: 'boolean' },
     disabled: { control: 'boolean' },
-    size: { control: 'select', options: ['$2', '$3', '$4'] },
+    size: { control: 'select', options: ['2', '3', '4'] },
     value: { control: 'text' },
   },
 };
@@ -58,7 +58,7 @@ const MainFormExample = () => {
     <Form
       form={form}
       maxWidth={500}>
-      <YStack gap="$4">
+      <YStack gap="4">
         <Geolocation
           label="Delivery Location"
           name="location"
@@ -158,26 +158,26 @@ export const WithError: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={500}>
       <Text fontWeight="bold">Size $2</Text>
       <Geolocation
         label="Small"
-        size="$2"
+        size="2"
         locationIcon=<NavigationArrowIcon size={16} />
         onChange={action('onChange')}
       />
       <Text fontWeight="bold">Size $3</Text>
       <Geolocation
         label="Medium"
-        size="$3"
+        size="3"
         locationIcon=<NavigationArrowIcon size={16} />
         onChange={action('onChange')}
       />
       <Text fontWeight="bold">Size $4</Text>
       <Geolocation
         label="Large"
-        size="$4"
+        size="4"
         locationIcon=<NavigationArrowIcon size={16} />
         onChange={action('onChange')}
       />
@@ -214,7 +214,7 @@ const InteractiveExample = () => {
   const [value, setValue] = useState(JSON.stringify({ lat: 40.7128, lng: -74.006 }));
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={500}>
       <CoordinateGeolocation
         label="Pick Location"
@@ -238,7 +238,7 @@ const WithCoordinatesExample = () => {
   const [value, setValue] = useState(JSON.stringify({ lat: 37.7749, lng: -122.4194 }));
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={500}>
       <CoordinateGeolocation
         label="Office Location"
@@ -263,7 +263,7 @@ export const WithExpandButton: Story = {
       const [value, setValue] = useState(JSON.stringify({ lat: 51.5074, lng: -0.1278 }));
       return (
         <YStack
-          gap="$4"
+          gap="4"
           maxWidth={500}>
           <Geolocation
             label="Delivery Location"
@@ -298,7 +298,7 @@ const ExpandableFormExample = () => {
     <Form
       form={form}
       maxWidth={500}>
-      <YStack gap="$4">
+      <YStack gap="4">
         <Geolocation
           label="Meeting Point"
           name="location"
@@ -399,7 +399,7 @@ const DeferredControlledExample = () => {
   const [proposal, setProposal] = useState<string | null>(null);
   const [readOnly, setReadOnly] = useState(false);
   return (
-    <YStack gap="$3">
+    <YStack gap="3">
       <Geolocation
         label="Location"
         value={value}
@@ -448,7 +448,7 @@ const PendingReverseExample = () => {
     });
   }, []);
   return (
-    <YStack gap="$3">
+    <YStack gap="3">
       <Geolocation
         label="Location"
         value={value}
@@ -509,7 +509,7 @@ export const LiveKeylessSearch: Story = {
   render: () => (
     <GeocoderProvider geocoder={photon}>
       <YStack
-        gap="$4"
+        gap="4"
         maxWidth={500}>
         <LiveField
           label="Location"
@@ -525,7 +525,7 @@ export const LiveKeylessAddress: Story = {
   render: () => (
     <GeocoderProvider geocoder={photon}>
       <YStack
-        gap="$4"
+        gap="4"
         maxWidth={500}>
         <LiveField
           label="Office"

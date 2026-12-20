@@ -24,7 +24,7 @@ const FormExample = () => {
     <Form
       form={form}
       maxWidth={400}>
-      <YStack gap="$4">
+      <YStack gap="4">
         <Duration
           label="Work Duration"
           name="workTime"
@@ -47,7 +47,7 @@ const InteractiveExample = () => {
   const m = Math.floor((value % 3600) / 60);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={300}>
       <Duration
         label="Session Length"
@@ -83,7 +83,7 @@ const meta: Meta<typeof Duration> = {
     error: { control: 'text' },
     required: { control: 'boolean' },
     disabled: { control: 'boolean' },
-    size: { control: 'select', options: ['$2', '$3', '$4', '$6'] },
+    size: { control: 'select', options: ['2', '3', '4', '6'] },
     value: { control: 'number', description: 'Duration in seconds' },
     showSeconds: { control: 'boolean', description: 'Show seconds segment' },
     hideDays: { control: 'boolean', description: 'Fold days into hours' },
@@ -146,27 +146,27 @@ export const WithError: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={300}>
       <Text fontWeight="bold">Size $2</Text>
       <Duration
         label="Small"
         value={3600}
-        size="$2"
+        size="2"
         onChange={action('onChange')}
       />
       <Text fontWeight="bold">Size $3</Text>
       <Duration
         label="Medium"
         value={3600}
-        size="$3"
+        size="3"
         onChange={action('onChange')}
       />
       <Text fontWeight="bold">Size $4</Text>
       <Duration
         label="Large"
         value={3600}
-        size="$4"
+        size="4"
         onChange={action('onChange')}
       />
     </YStack>
@@ -178,7 +178,7 @@ export const FullWidth: Story = {
   render: () => (
     <YStack
       width="100%"
-      gap="$4">
+      gap="4">
       <Duration
         label="Full width"
         helperText="Clock and segments stay on the left of a stretched box"
@@ -187,7 +187,7 @@ export const FullWidth: Story = {
       />
       <Duration
         label="Small"
-        size="$3"
+        size="3"
         helperText="Segment inputs fill the 36px box"
         value={3600}
         onChange={action('onChange')}

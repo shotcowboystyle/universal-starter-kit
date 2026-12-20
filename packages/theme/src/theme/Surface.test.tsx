@@ -123,31 +123,31 @@ describe(Surface, () => {
       const wrapper = surfaceWrapper({ size: 'small', density: 'compact' });
       const { result } = renderHook(() => useResolvedKnobs(), { wrapper });
       expect(result.current.knobProps.size).toBe('small');
-      expect(result.current.knobProps.sizeToken).toBe('$3');
+      expect(result.current.knobProps.sizeToken).toBe('3');
       expect(result.current.knobProps.density).toBe('compact');
-      expect(result.current.knobProps.gap).toStrictEqual({ gap: '$2' });
+      expect(result.current.knobProps.gap).toStrictEqual({ gap: '2' });
       expect(result.current.knobProps.control.height).toBe(36);
     });
 
     it('a large size request inside a medium Surface resolves medium', () => {
       const wrapper = surfaceWrapper({ size: 'medium' });
-      const { result } = renderHook(() => useResolvedKnobs({ size: '$5' }), { wrapper });
+      const { result } = renderHook(() => useResolvedKnobs({ size: '5' }), { wrapper });
       expect(result.current.knobProps.size).toBe('medium');
-      expect(result.current.knobProps.sizeToken).toBe('$4');
+      expect(result.current.knobProps.sizeToken).toBe('4');
     });
 
     it('Surface size is inherited as the subtree default (lg over global medium)', () => {
       const wrapper = surfaceWrapper({ size: 'lg' });
       const { result } = renderHook(() => useResolvedKnobs(), { wrapper });
       expect(result.current.knobProps.size).toBe('large');
-      expect(result.current.knobProps.sizeToken).toBe('$5');
+      expect(result.current.knobProps.sizeToken).toBe('5');
     });
 
     it('compact:false inside a compact Surface stays compact and still steps space', () => {
       const wrapper = surfaceWrapper({ density: 'compact' });
       const { result } = renderHook(() => useResolvedKnobs({ compact: false }), { wrapper });
       expect(result.current.knobProps.density).toBe('compact');
-      expect(result.current.knobProps.gap).toStrictEqual({ gap: '$2' });
+      expect(result.current.knobProps.gap).toStrictEqual({ gap: '2' });
     });
   });
 });

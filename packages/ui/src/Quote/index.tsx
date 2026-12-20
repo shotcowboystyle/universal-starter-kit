@@ -20,13 +20,13 @@ export interface QuoteProps extends Omit<GetProps<typeof QuoteFrame>, 'children'
 // ── Styled ────────────────────────────────────────────────────
 
 const QuoteFrame = styled(XStack, {
-  name: 'Quote',
+  displayName: 'Quote',
   width: '100%',
   alignItems: 'stretch',
 });
 
 const QuoteRail = styled(View, {
-  name: 'QuoteRail',
+  displayName: 'QuoteRail',
   flexGrow: 0,
   flexShrink: 0,
   alignSelf: 'stretch',
@@ -34,14 +34,14 @@ const QuoteRail = styled(View, {
 });
 
 const QuoteBody = styled(YStack, {
-  name: 'QuoteBody',
+  displayName: 'QuoteBody',
   flexGrow: 1,
   flexShrink: 1,
   minWidth: 0,
 });
 
 const QuoteBlock = styled(YStack, {
-  name: 'QuoteBlock',
+  displayName: 'QuoteBlock',
   margin: 0,
   padding: 0,
   backgroundColor: 'transparent',

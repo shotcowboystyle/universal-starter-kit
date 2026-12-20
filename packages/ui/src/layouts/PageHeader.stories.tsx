@@ -47,7 +47,7 @@ const HeaderCanvas = ({ children }: { children: ReactNode }) => (
     scroll={false}
     maxWidth={720}>
     {children}
-    <Paragraph color="$color11">Page body shares the title inset. The hairline is edge-to-edge.</Paragraph>
+    <Paragraph color="color11">Page body shares the title inset. The hairline is edge-to-edge.</Paragraph>
   </Screen>
 );
 
@@ -153,7 +153,7 @@ export const LongTitleNarrow: Story = {
     <YStack
       maxWidth={320}
       borderWidth={1}
-      borderColor="$color6"
+      borderColor="color6"
       borderStyle="dashed">
       <PageHeader
         {...args}

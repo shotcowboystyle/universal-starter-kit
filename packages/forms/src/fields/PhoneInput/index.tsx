@@ -12,6 +12,7 @@ import type { FieldLayoutProps } from '../../FieldLayout';
 import type { TanstackFieldProps } from '../../form-field-props';
 import { Input as InputParts } from '../../InputParts';
 import { formButtonColors, formCommonColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
 import { t } from '../../shared/t';
 import { useIsInTableCell } from '../../shared/table-cell-context';
 import { useBoundField } from '../../shared/use-bound-field';
@@ -214,23 +215,24 @@ const CountryTrigger = ({
   inTableCell,
 }: CountryTriggerProps) => (
   <XStack
-    data-testid="phone-country"
-    alignItems="center"
-    gap="$1.5"
-    // size-recipe-escape: zero-reset — the country trigger rides inside Input.Box, which owns the inset
-    paddingHorizontal={0}
-    height="100%"
-    cursor={disabled ? 'not-allowed' : 'pointer'}
-    hoverStyle={disabled ? undefined : { backgroundColor: formButtonColors.background.hover }}>
+    {...flattenStateStyles({
+      'data-testid': 'phone-country',
+      alignItems: 'center',
+      gap: '1-5',
+      paddingHorizontal: 0,
+      height: '100%',
+      cursor: disabled ? 'not-allowed' : 'pointer',
+      hoverStyle: disabled ? undefined : { backgroundColor: formButtonColors.background.hover },
+    })}>
     {showFlags ? (
       <Text
         fontSize={flagSize}
-        lineHeight={flagSize + 4}
+        lineHeight={`${flagSize + 4}px`}
         userSelect="none">
         {countryCodeToFlag(code)}
       </Text>
     ) : (
-      <InputParts.Icon color="$placeholderColor">
+      <InputParts.Icon color="placeholderColor">
         <GlobeIcon />
       </InputParts.Icon>
     )}
@@ -239,8 +241,7 @@ const CountryTrigger = ({
       data-text-class="T-VALUE"
       fontFamily={knobProps.body.fontFamily}
       fontWeight={knobProps.body.fontWeight}
-      // T-VALUE: dial is the country-code value, never textAccent / muted
-      color="$color"
+      color="color"
       userSelect="none">
       +{dialOf(code)}
     </Text>
@@ -443,7 +444,7 @@ const CountrySelector = (props: CountrySelectorProps) => {
       alignItems="stretch"
       flexGrow={0}
       flexShrink={0}
-      gap="$1.5"
+      gap="1-5"
       {...(readOnly ? { pointerEvents: 'none' as const } : undefined)}>
       <Combobox
         triggerSizing="content"
@@ -470,7 +471,7 @@ const CountrySelector = (props: CountrySelectorProps) => {
       {inTableCell ? null : (
         <View
           alignSelf="stretch"
-          paddingVertical="$1.5">
+          paddingVertical="1-5">
           <View
             data-testid="phone-divider"
             width={1}
@@ -570,7 +571,7 @@ const PhoneRow = (componentProps: PhoneRowProps) => {
           {...(inputProps as ComponentProps<typeof InputParts.Area>)}
           data-testid="phone-input"
           data-text-class="T-VALUE"
-          color="$color"
+          color="color"
         />
       </InputParts.Section>
     </InputParts.Box>

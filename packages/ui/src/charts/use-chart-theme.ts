@@ -51,9 +51,9 @@ export interface ChartTheme {
 }
 
 const labelFontSizeBySizeToken = new Map([
-  ['$3', 11],
-  ['$4', 12],
-  ['$5', 13],
+  ['3', 11],
+  ['4', 12],
+  ['5', 13],
 ]);
 
 const resolveFontFamily = (fontToken: string): string | undefined => {

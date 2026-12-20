@@ -42,7 +42,7 @@ const NotifyActionLabel = ({ action }: { action: NotifyAction }) => {
       {...knobProps.body}
       {...knobProps.label}
       fontWeight="400"
-      color="$color12"
+      color="color12"
       userSelect="none"
       cursor="pointer"
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui SizableText renders a span; swapping the tag would change layout/styling of the pinned-weight action label

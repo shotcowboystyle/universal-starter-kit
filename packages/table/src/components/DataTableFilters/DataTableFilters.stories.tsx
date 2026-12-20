@@ -325,7 +325,7 @@ export const InteractiveDemo: Story = {
       };
 
       return (
-        <YStack gap="$4">
+        <YStack gap="4">
           <DataTableFilters
             {...args}
             filters={filters}
@@ -337,7 +337,7 @@ export const InteractiveDemo: Story = {
 
           <Card>
             <Text
-              fontSize="$4"
+              fontSize="4"
               fontWeight="bold">
               Current Filters:
             </Text>
@@ -419,11 +419,11 @@ export const Accessibility: Story = {
     filters: sampleFilters,
   },
   render: (args) => (
-    <YStack gap="$4">
+    <YStack gap="4">
       <DataTableFilters {...args} />
       <Card>
         <Text
-          fontSize="$4"
+          fontSize="4"
           fontWeight="bold">
           Accessibility Features:
         </Text>

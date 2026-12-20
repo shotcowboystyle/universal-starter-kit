@@ -79,7 +79,7 @@ const productColumns = [
       const status = info.getValue();
       return (
         <Text
-          color={status === 'active' ? '$green11' : '$red11'}
+          color={status === 'active' ? 'green11' : 'red11'}
           fontWeight="500">
           {status.charAt(0).toUpperCase() + status.slice(1)}
         </Text>
@@ -107,20 +107,20 @@ export default {
 
 export const Default = () => (
   <YStack
-    gap="$4"
-    padding="$4">
+    gap="4"
+    padding="4">
     <Text
-      fontSize="$4"
+      fontSize="4"
       fontWeight="600">
       Export Products Data
     </Text>
 
     <Card
-      padding="$4"
-      borderRadius="$4">
-      <YStack gap="$3">
+      padding="4"
+      borderRadius="4">
+      <YStack gap="3">
         <Text
-          fontSize="$3"
+          fontSize="3"
           fontWeight="500">
           Sample Data Preview:
         </Text>
@@ -159,8 +159,8 @@ export const Default = () => (
     />
 
     <Text
-      fontSize="$3"
-      color="$gray11">
+      fontSize="3"
+      color="gray11">
       Click any export button to download the data in different formats.
     </Text>
   </YStack>
@@ -200,10 +200,10 @@ export const CustomFormats = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         Custom Export Formats
       </Text>
@@ -216,8 +216,8 @@ export const CustomFormats = () => {
       />
 
       <Text
-        fontSize="$3"
-        color="$gray11">
+        fontSize="3"
+        color="gray11">
         Only CSV, JSON, and XML formats are enabled in this example.
       </Text>
     </YStack>
@@ -238,10 +238,10 @@ const handleExport = async (options: ExportOptions) => {
 
 export const WithExportHandler = () => (
   <YStack
-    gap="$4"
-    padding="$4">
+    gap="4"
+    padding="4">
     <Text
-      fontSize="$4"
+      fontSize="4"
       fontWeight="600">
       With Custom Export Handler
     </Text>
@@ -254,12 +254,12 @@ export const WithExportHandler = () => (
     />
 
     <Card
-      padding="$3"
-      borderRadius="$4"
-      backgroundColor="$blue2">
+      padding="3"
+      borderRadius="4"
+      backgroundColor="blue2">
       <Text
-        fontSize="$3"
-        color="$blue11">
+        fontSize="3"
+        color="blue11">
         This example uses a custom export handler that simulates a longer export process.
       </Text>
     </Card>
@@ -268,10 +268,10 @@ export const WithExportHandler = () => (
 
 export const Disabled = () => (
   <YStack
-    gap="$4"
-    padding="$4">
+    gap="4"
+    padding="4">
     <Text
-      fontSize="$4"
+      fontSize="4"
       fontWeight="600">
       Disabled Export Component
     </Text>
@@ -283,8 +283,8 @@ export const Disabled = () => (
     />
 
     <Text
-      fontSize="$3"
-      color="$gray11">
+      fontSize="3"
+      color="gray11">
       All export buttons are disabled in this state.
     </Text>
   </YStack>
@@ -292,10 +292,10 @@ export const Disabled = () => (
 
 export const EmptyData = () => (
   <YStack
-    gap="$4"
-    padding="$4">
+    gap="4"
+    padding="4">
     <Text
-      fontSize="$4"
+      fontSize="4"
       fontWeight="600">
       Empty Data Export
     </Text>
@@ -307,8 +307,8 @@ export const EmptyData = () => (
     />
 
     <Text
-      fontSize="$3"
-      color="$gray11">
+      fontSize="3"
+      color="gray11">
       Exporting empty data will create files with just headers (if enabled).
     </Text>
   </YStack>
@@ -330,10 +330,10 @@ const largeDataset = Array.from({ length: 100 }, (_, i) => ({
 
 export const LargeDataset = () => (
   <YStack
-    gap="$4"
-    padding="$4">
+    gap="4"
+    padding="4">
     <Text
-      fontSize="$4"
+      fontSize="4"
       fontWeight="600">
       Large Dataset Export
     </Text>
@@ -351,8 +351,8 @@ export const LargeDataset = () => (
     />
 
     <Text
-      fontSize="$3"
-      color="$gray11">
+      fontSize="3"
+      color="gray11">
       Export performance may vary with larger datasets.
     </Text>
   </YStack>
@@ -384,10 +384,10 @@ export const PrintOnly = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         Print-Only Mode
       </Text>
@@ -400,8 +400,8 @@ export const PrintOnly = () => {
       />
 
       <Text
-        fontSize="$3"
-        color="$gray11">
+        fontSize="3"
+        color="gray11">
         Only the Print functionality is available in this configuration.
       </Text>
     </YStack>
@@ -475,21 +475,21 @@ export const WithComplexData = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         Complex Data Export
       </Text>
 
       <Card
-        padding="$3"
-        borderRadius="$4"
-        backgroundColor="$purple2">
+        padding="3"
+        borderRadius="4"
+        backgroundColor="purple2">
         <Text
-          fontSize="$3"
-          color="$purple11">
+          fontSize="3"
+          color="purple11">
           This example demonstrates exporting data with nested objects and arrays.
         </Text>
       </Card>

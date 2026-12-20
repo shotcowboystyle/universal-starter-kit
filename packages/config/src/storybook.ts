@@ -98,6 +98,12 @@ const exportAlias = (pkgDir: string, pkgName: string, exportKey: string): [strin
     return null;
   }
   const subpath = exportKey.replace(/^\.\//u, '');
+  // `./src/*` exposes a whole directory; without its own alias the package
+  // root alias (a file) would swallow `pkg/src/...` as `index.ts/src/...`.
+  if (subpath.endsWith('/*')) {
+    const dir = path.join(pkgDir, subpath.slice(0, -2));
+    return fs.existsSync(dir) && fs.statSync(dir).isDirectory() ? [`${pkgName}/${subpath.slice(0, -2)}`, dir] : null;
+  }
   if (path.extname(subpath) === '') {
     const resolved = resolveSubpathSource(pkgDir, subpath);
     return resolved === undefined ? null : [`${pkgName}/${subpath}`, resolved];
@@ -307,18 +313,18 @@ export const createStorybookViteConfig = (options: CreateStorybookViteConfigOpti
         // @tamagui_react-native-svg (Svg, the markdown icons) at hashes of
         // their own while the other 21 tamagui dep files shared one.
         '@tamagui/animations-css',
+        '@tamagui/animations-css/extras',
         '@tamagui/react-native-svg',
         '@tamagui/colors',
-        '@tamagui/config',
         '@tamagui/config/v5',
         '@tamagui/constants',
         '@tamagui/font-inter',
         '@tamagui/get-font-sized',
         '@tamagui/get-token',
+        '@tamagui/helpers-icon',
         '@tamagui/input',
         '@tamagui/label',
         '@tamagui/linear-gradient',
-        '@tamagui/lucide-icons-2',
         '@tamagui/popover',
         '@tamagui/portal',
         '@tamagui/roving-focus',
@@ -327,7 +333,7 @@ export const createStorybookViteConfig = (options: CreateStorybookViteConfigOpti
         '@tamagui/shorthands',
         '@tamagui/stacks',
         '@tamagui/text',
-        '@tamagui/theme-builder',
+        '@tamagui/config-v5',
         '@tamagui/themes',
         '@tamagui/toast',
         '@tamagui/use-presence',

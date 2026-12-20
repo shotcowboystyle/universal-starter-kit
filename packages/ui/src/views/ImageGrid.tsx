@@ -243,7 +243,7 @@ const ImageGridTile = ({
             position="absolute"
             inset={0}
             pointerEvents="none"
-            backgroundColor="$color12"
+            backgroundColor="color12"
             opacity={0.08}
             borderRadius={radius}
           />
@@ -633,11 +633,9 @@ const ImageGridBody = <T,>(body: ImageGridBodyProps<T>) => {
       aria-rowcount={Math.ceil(items.length / columns)}
       aria-activedescendant={effectiveFocused >= 0 ? `${gridId}-item-${effectiveFocused}` : undefined}
       tabIndex={0}
-      outlineWidth={0}
-      focusStyle={{ outlineWidth: 0 }}
-      focusVisibleStyle={{ outlineWidth: 0 }}
-      onFocus={handleContainerFocus}
-      {...scrollerProps}>
+      outlineWidth="0px focus:0px focus-visible:0px"
+      {...scrollerProps}
+      onFocus={handleContainerFocus}>
       <ImageGridRows
         items={items}
         columns={columns}
@@ -655,7 +653,7 @@ const ImageGridBody = <T,>(body: ImageGridBodyProps<T>) => {
       />
       {isLoading && items.length > 0 && (
         <YStack
-          padding="$2"
+          padding="2"
           alignItems="center">
           <Spinner size="small" />
         </YStack>

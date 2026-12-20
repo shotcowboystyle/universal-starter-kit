@@ -10,6 +10,7 @@ import {
   pressSlopOutsetProps,
   resolveDismissRadius,
 } from '@repo/forms';
+import { flattenStateStyles } from '@repo/forms/shared/flat-states';
 import { isWeb } from '@repo/platform';
 import {
   MIN_PRESS_TARGET,
@@ -34,7 +35,7 @@ import { Text, View, getTokenValue, styled } from 'tamagui';
 export type ChipTone = 'filled' | 'outlined' | 'ghost';
 export type ChipVariant = ChipTone | 'solid' | 'subtle' | 'outline';
 export type ChipColor = 'gray' | 'red' | 'green' | 'blue' | 'yellow' | 'orange' | 'purple';
-export type ChipSize = '$2' | '$3' | '$4' | '$5';
+export type ChipSize = '2' | '3' | '4' | '5';
 
 export interface ChipProps {
   children: ReactNode;
@@ -69,60 +70,60 @@ interface ChipSwatch {
 
 const colorMap: Record<ChipColor, ChipSwatch> = {
   gray: {
-    tint: '$color4',
-    hoverTint: '$color5',
-    fill: '$color11',
-    fillText: '$color1',
-    text: '$color12',
-    border: '$color7',
+    tint: 'color4',
+    hoverTint: 'color5',
+    fill: 'color11',
+    fillText: 'color1',
+    text: 'color12',
+    border: 'color7',
   },
   red: {
-    tint: '$red4',
-    hoverTint: '$red5',
-    fill: '$red11',
-    fillText: '$color1',
-    text: '$red12',
-    border: '$red7',
+    tint: 'red4',
+    hoverTint: 'red5',
+    fill: 'red11',
+    fillText: 'color1',
+    text: 'red12',
+    border: 'red7',
   },
   green: {
-    tint: '$green4',
-    hoverTint: '$green5',
-    fill: '$green11',
-    fillText: '$color1',
-    text: '$green12',
-    border: '$green7',
+    tint: 'green4',
+    hoverTint: 'green5',
+    fill: 'green11',
+    fillText: 'color1',
+    text: 'green12',
+    border: 'green7',
   },
   blue: {
-    tint: '$blue4',
-    hoverTint: '$blue5',
-    fill: '$blue11',
-    fillText: '$color1',
-    text: '$blue12',
-    border: '$blue7',
+    tint: 'blue4',
+    hoverTint: 'blue5',
+    fill: 'blue11',
+    fillText: 'color1',
+    text: 'blue12',
+    border: 'blue7',
   },
   yellow: {
-    tint: '$yellow4',
-    hoverTint: '$yellow5',
-    fill: '$yellow11',
-    fillText: '$color1',
-    text: '$yellow12',
-    border: '$yellow7',
+    tint: 'yellow4',
+    hoverTint: 'yellow5',
+    fill: 'yellow11',
+    fillText: 'color1',
+    text: 'yellow12',
+    border: 'yellow7',
   },
   orange: {
-    tint: '$orange4',
-    hoverTint: '$orange5',
-    fill: '$orange11',
-    fillText: '$color1',
-    text: '$orange12',
-    border: '$orange7',
+    tint: 'orange4',
+    hoverTint: 'orange5',
+    fill: 'orange11',
+    fillText: 'color1',
+    text: 'orange12',
+    border: 'orange7',
   },
   purple: {
-    tint: '$purple4',
-    hoverTint: '$purple5',
-    fill: '$purple11',
-    fillText: '$color1',
-    text: '$purple12',
-    border: '$purple7',
+    tint: 'purple4',
+    hoverTint: 'purple5',
+    fill: 'purple11',
+    fillText: 'color1',
+    text: 'purple12',
+    border: 'purple7',
   },
 };
 
@@ -157,10 +158,10 @@ export const chipTone = (variant?: ChipVariant): ChipTone =>
  */
 // oxlint-disable-next-line react-doctor/only-export-components -- styled() frame is shared with chip-scale companions (Tags); consumers import it with Chip from this module
 export const ChipFrame = styled(View, {
-  name: 'Chip',
+  displayName: 'Chip',
   flexDirection: 'row',
   alignItems: 'center',
-  ...chipFrameVariants.$3,
+  ...chipFrameVariants['3'],
   // Every variant carries the same 1px border and only the color changes.
   // Giving the border to `outline` alone made an outlined chip 2px taller
   // than a solid/subtle one at the same size token, so the moment the two
@@ -170,9 +171,7 @@ export const ChipFrame = styled(View, {
   // box height back.
   borderWidth: 1,
   borderColor: 'transparent',
-  outlineWidth: 0,
-  focusStyle: { outlineWidth: 0 },
-
+  outlineWidth: '0px focus:0px',
   variants: {
     size: chipFrameSizeVariants,
     variant: {
@@ -184,23 +183,22 @@ export const ChipFrame = styled(View, {
       outlined: {},
     },
   } as const,
-
   defaultVariants: {
     variant: 'ghost',
-    size: '$3',
+    size: '3',
   },
 });
 
 // oxlint-disable-next-line react-doctor/only-export-components -- styled() label is shared with chip-scale companions (Tags); consumers import it with Chip from this module
 export const ChipText = styled(Text, {
-  name: 'ChipText',
+  displayName: 'ChipText',
   // Label weight is 400. Never 500, never 600.
   fontWeight: '400',
   numberOfLines: 1,
   userSelect: 'none',
   flexShrink: 1,
   minWidth: 0,
-  ...chipTextVariants.$3,
+  ...chipTextVariants['3'],
 
   variants: {
     size: chipTextSizeVariants,
@@ -208,7 +206,7 @@ export const ChipText = styled(Text, {
 });
 
 const IconSlot = styled(View, {
-  name: 'ChipIcon',
+  displayName: 'ChipIcon',
   alignItems: 'center',
   justifyContent: 'center',
   flexShrink: 0,
@@ -233,36 +231,23 @@ export const chipTextSize = (size: string): number => sizeRecipeForToken(size, {
 // compensating negative outsets + hitSlop at the call site). It stays
 // UNPAINTED — hover/press feedback here is subtree opacity only.
 const DismissButton = styled(View, {
-  name: 'ChipDismiss',
+  displayName: 'ChipDismiss',
   cursor: 'pointer',
-  opacity: 0.7,
+  opacity: '0.7 hover:1 press:0.9 focus-visible:1',
   alignItems: 'center',
   justifyContent: 'center',
   flexShrink: 0,
-  outlineWidth: 0,
-  hoverStyle: {
-    opacity: 1,
-  },
-  pressStyle: {
-    opacity: 0.9,
-  },
-  focusStyle: { outlineWidth: 0 },
-  focusVisibleStyle: {
-    opacity: 1,
-    outlineWidth: 0,
-  },
+  outlineWidth: '0px focus:0px focus-visible:0px',
 });
 
 // The painted dismiss ring is glyph-scale. Keyboard outline rides
 // `.mp-chip-dismiss-ring` (theme composite sheet), never the 44px floor.
 const DismissRing = styled(View, {
-  name: 'ChipDismissRing',
+  displayName: 'ChipDismissRing',
   alignItems: 'center',
   justifyContent: 'center',
-  padding: '$0.5',
-  hoverStyle: {
-    backgroundColor: '$color5',
-  },
+  padding: '0-5',
+  backgroundColor: 'hover:color5',
 });
 
 // Pitch-limited: wrapped chip rows sit `$2` apart, so each row's
@@ -270,10 +255,10 @@ const DismissRing = styled(View, {
 // outset stops there rather than at 44; no chip size paints tall enough for
 // the half-gap to overshoot the floor. The slop pseudo-element is placed from
 // the padding box, so the frame's own border width is added back.
-const CHIP_ROW_GAP = '$2';
+const CHIP_ROW_GAP = '2';
 
 const chipBodySlop = (borderWidth: number): number => {
-  // SAFETY: '$2' is a registered space token; getTokenValue's Token union is only a type-level subset of them
+  // SAFETY: '2' is a registered space token; getTokenValue's Token union is only a type-level subset of them
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the literal is not part of the generated Token union
   const gap: unknown = getTokenValue(CHIP_ROW_GAP as Parameters<typeof getTokenValue>[0], 'space');
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- getTokenValue resolves to a number or a raw string; only numbers are px
@@ -515,11 +500,9 @@ export const Chip = (props: ChipProps) => {
     <ChipFrame
       size={resolvedSize}
       variant={variant}
-      backgroundColor={backgroundColor}
       {...knobProps.borderRadius}
       // Icon↔label gap is control-INTERNAL: it rides the recipe's gap
       // channel via the size variants above, not the layout space knob.
-      borderColor={borderColor}
       // One box for every tone: the border is always painted and only its
       // color changes. Giving the width to outlined chips alone made them
       // 2px taller than filled/subtle ones at the same size token, which is
@@ -532,16 +515,21 @@ export const Chip = (props: ChipProps) => {
       cursor={chipCursor(disabled, interactive)}
       data-chip=""
       data-selected={isSelected ? 'true' : undefined}
-      {...chipStateProps({
-        interactive,
-        disabled,
-        hasSelection: selected != null,
-        isSelected,
-        borderWidth: knobProps.borderRadius.borderWidth,
-        disabledState,
-        control,
-        hoverBackground,
-        activate,
+      // One fold: hover/press/focus clauses share each prop with its rest value.
+      {...flattenStateStyles({
+        backgroundColor,
+        borderColor,
+        ...chipStateProps({
+          interactive,
+          disabled,
+          hasSelection: selected != null,
+          isSelected,
+          borderWidth: knobProps.borderRadius.borderWidth,
+          disabledState,
+          control,
+          hoverBackground,
+          activate,
+        }),
       })}>
       {hasLeading ? <IconSlot {...iconSlotProps}>{leading}</IconSlot> : null}
       <ChipText

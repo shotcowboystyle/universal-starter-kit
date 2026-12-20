@@ -178,23 +178,15 @@ const ToolbarInner = ({
     <XStack
       role="toolbar"
       aria-label={t('Toolbar')}
-      // Earned inset: the bar paints no
-      // distinguishable surface — SF-TRANSPARENT, so it earns no horizontal
-      // inset. Spread the panelPadding recipe whole, then eject the
-      // horizontal sides. Vertical padding stays (rhythm against the
-      // divider edge the bar actually paints).
       {...knobProps.panelPadding}
       paddingHorizontal={0}
       {...knobProps.gapLg}
-      // Bar edge is a divider (not a control border): hairline on high-DPI
-      // (Axiom 15). Only class the side that carries the rule so the low-DPI
-      // fallback cannot paint the other edge.
       borderTopWidth={position === 'bottom' ? hairlineWidth : 0}
       borderBottomWidth={position === 'top' ? hairlineWidth : 0}
       {...(isWeb && {
         className: position === 'top' ? 'mp-hairline-b' : 'mp-hairline-t',
       })}
-      borderColor="$borderColor"
+      borderColor="border-color"
       backgroundColor="transparent"
       justifyContent="space-between"
       alignItems="center"

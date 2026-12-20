@@ -9,9 +9,14 @@ export const isObjectLike = (value: unknown): value is object => typeof value ==
 
 export const isNumber = (value: unknown): value is number => typeof value === 'number';
 
-/** True when the field's elevation recipe resolved to a real elevation (not unset or zero). */
-export const hasElevationProp = ({ elevation }: Pick<ElevationWrapperProps, 'elevation'>): boolean =>
-  elevation !== undefined && elevation !== 0;
+/**
+ * True when the field's elevation recipe resolved to a real RESTING elevation
+ * (not unset or zero); a state-only depth (hover clause) does not count.
+ */
+export const hasElevationProp = ({ elevationAndroid }: Pick<ElevationWrapperProps, 'elevationAndroid'>): boolean => {
+  const resting = isObjectLike(elevationAndroid) ? elevationAndroid.default : elevationAndroid;
+  return resting !== undefined && resting !== 0;
+};
 
 const hasStringVal = (entry: unknown): entry is { val: string } =>
   entry instanceof Object && 'val' in entry && isString(entry.val);

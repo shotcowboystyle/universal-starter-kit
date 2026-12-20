@@ -58,7 +58,8 @@ import type { AnchorProps, ParagraphProps, SizableTextProps, TextProps } from 't
 export type { AnchorProps, ParagraphProps, SizableTextProps, TextProps } from 'tamagui';
 
 /** Measured $4 label ramp — Inter 14/25, weight from the fontWeight knob. */
-const LABEL_RAMP = { fontSize: 14, lineHeight: 25 } as const;
+// v3 reads a bare lineHeight number as a ratio; px keeps the 14/25 ramp.
+const LABEL_RAMP = { fontSize: 14, lineHeight: '25px' } as const;
 
 type Weight = TextProps['fontWeight'];
 

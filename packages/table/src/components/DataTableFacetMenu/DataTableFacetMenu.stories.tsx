@@ -95,7 +95,7 @@ const InToolbarStory = () => {
   );
 
   return (
-    <YStack padding="$4">
+    <YStack padding="4">
       <DataTable
         data={rows}
         columns={ticketColumns}
@@ -105,7 +105,7 @@ const InToolbarStory = () => {
             {...props}
             customActions={
               <XStack
-                gap="$2"
+                gap="2"
                 alignItems="center">
                 <DataTableFacetMenu
                   label="Assignee"
@@ -145,9 +145,9 @@ const ReplaceSelectionStory = () => {
   const [active, setActive] = useState<string[]>(['Alice']);
   return (
     <YStack
-      padding="$4"
+      padding="4"
       alignItems="flex-start"
-      gap="$3">
+      gap="3">
       <DataTableFacetMenu
         label="Created By"
         options={[
@@ -173,9 +173,9 @@ const ToggleSelectionStory = () => {
   const [active, setActive] = useState<string[]>(['bug']);
   return (
     <YStack
-      padding="$4"
+      padding="4"
       alignItems="flex-start"
-      gap="$3">
+      gap="3">
       <DataTableFacetMenu
         label="Tags"
         selection="toggle"
@@ -202,7 +202,7 @@ export const ToggleSelection = {
 export const LoadingWithStaleCounts = {
   render: () => (
     <YStack
-      padding="$4"
+      padding="4"
       alignItems="flex-start">
       <DataTableFacetMenu
         label="Assigned To"
@@ -221,7 +221,7 @@ export const LoadingWithStaleCounts = {
 export const Empty = {
   render: () => (
     <YStack
-      padding="$4"
+      padding="4"
       alignItems="flex-start">
       <DataTableFacetMenu
         label="Tags"

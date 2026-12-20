@@ -4,7 +4,7 @@
  */
 
 import { ColumnsPlusRightIcon, RowsPlusBottomIcon, TrashIcon } from '@phosphor-icons/react';
-import { OVERLAY_ATTACH_GAP, useResolvedKnobs } from '@repo/theme';
+import { OVERLAY_ATTACH_GAP, elevationShadow, useResolvedKnobs } from '@repo/theme';
 import { PopoverContent } from '@repo/ui';
 import type { Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
@@ -133,7 +133,7 @@ const TableActionItems = ({ actions, editor, onDone }: TableActionItemsProps) =>
   });
 
 const MenuDivider = () => (
-  <XStack paddingVertical="$0.5">
+  <XStack paddingVertical="0-5">
     <ToolbarSeparatorFrame
       vertical={false}
       width="100%"
@@ -176,14 +176,14 @@ export const TableBubble = ({ editor, capabilities = 'full' }: TableBubbleProps)
       getReferencedVirtualElement={() => getBlockVirtualElement(editor, 'table')}
       options={{ placement: 'top-start', offset: OVERLAY_ATTACH_GAP }}>
       <XStack
-        backgroundColor="$background"
+        backgroundColor="background"
         borderWidth={1}
-        borderColor="$borderColor"
+        borderColor="border-color"
         borderRadius={knobProps.borderRadius.borderRadius}
-        padding="$1"
-        gap="$1"
+        padding="1"
+        gap="1"
         alignItems="center"
-        elevation={knobProps.elevation}>
+        {...elevationShadow(knobProps.elevation)}>
         <ToolbarButton
           onPress={() => {
             editor.chain().focus().addRowAfter().run();
@@ -220,7 +220,7 @@ export const TableBubble = ({ editor, capabilities = 'full' }: TableBubbleProps)
             padding={0}
             overflow="hidden">
             <YStack
-              gap="$0.5"
+              gap="0-5"
               minWidth={180}>
               <TableActionItems
                 actions={ROW_ACTIONS}

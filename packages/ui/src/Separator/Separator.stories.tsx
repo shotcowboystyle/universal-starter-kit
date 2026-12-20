@@ -33,7 +33,7 @@ export const Default: Story = {
   render: (args) => (
     <YStack
       width={420}
-      gap="$3">
+      gap="3">
       <Text {...sectionHeading}>Group title</Text>
       <Separator {...args} />
       <Text>Content under the rule — the separator paints, it is not a 1px gap.</Text>
@@ -46,7 +46,7 @@ export const Quiet: Story = {
   render: (args) => (
     <YStack
       width={420}
-      gap="$3">
+      gap="3">
       <Separator />
       <Text>Between a default rule…</Text>
       <Separator {...args} />
@@ -61,7 +61,7 @@ export const Vertical: Story = {
     <XStack
       height={44}
       alignItems="center"
-      gap="$3">
+      gap="3">
       <Text>Start</Text>
       <Separator {...args} />
       <Text>End</Text>

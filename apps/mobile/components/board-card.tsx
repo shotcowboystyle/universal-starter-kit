@@ -61,7 +61,7 @@ export const BoardCard = ({ board, showOwner }: BoardCardProps) => {
             paddingRight={16}
             fontSize={18}
             fontWeight="600"
-            color="$color"
+            color="color"
             numberOfLines={1}>
             {board.title}
           </Text>
@@ -75,7 +75,7 @@ export const BoardCard = ({ board, showOwner }: BoardCardProps) => {
         <Text
           marginBottom={12}
           fontSize={14}
-          color="$mutedForeground"
+          color="mutedForeground"
           numberOfLines={2}>
           {description ?? t('kanban.noDescription')}
         </Text>
@@ -85,20 +85,20 @@ export const BoardCard = ({ board, showOwner }: BoardCardProps) => {
           {showOwner ? (
             <Text
               fontSize={14}
-              color="$color">
+              color="color">
               {t('kanban.owner')}: {owner}
             </Text>
           ) : null}
 
           <Text
             fontSize={14}
-            color="$color">
+            color="color">
             {t('kanban.projects')}: {projects}
           </Text>
 
           <Text
             fontSize={14}
-            color="$color">
+            color="color">
             {t('kanban.members')}: {members}
           </Text>
         </View>

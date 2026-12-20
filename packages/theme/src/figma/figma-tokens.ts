@@ -24,7 +24,7 @@
  * stamps `generatedAt` when writing to disk.
  */
 
-import { tokens } from '@tamagui/themes';
+import { tokens } from '@tamagui/themes/v5';
 import type { Variable } from '@tamagui/web';
 
 import { createThemesBuilder, tintHueNames } from '../theme/create-themes';
@@ -455,7 +455,9 @@ const numberTable = (table: FontTable | undefined, label: string) => {
     throw new Error(`figmaTokens: font is missing ${label} table`);
   }
   for (const [key, value] of Object.entries(table)) {
-    const num = Number(value);
+    // v3 font tables carry px lengths ("23px"); Figma wants the number.
+    // oxlint-disable-next-line unicorn/prefer-number-coercion -- parseFloat on purpose: Number("23px") is NaN
+    const num = Number.parseFloat(String(value));
     if (Number.isFinite(num)) {
       out[key] = num;
     }

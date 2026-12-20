@@ -5,8 +5,8 @@ import { Skeleton, XStack, YStack } from '@repo/ui';
 const WorkspaceLoading = () => (
   <YStack
     flex={1}
-    gap="$4"
-    padding="$4">
+    gap="4"
+    padding="4">
     <XStack
       alignItems="center"
       justifyContent="space-between">
@@ -23,13 +23,11 @@ const WorkspaceLoading = () => (
     </XStack>
     <XStack
       flexWrap="wrap"
-      gap="$4">
+      gap="4">
       {Array.from({ length: 6 }).map((_, i) => (
         <YStack
           key={i}
-          width="100%"
-          $md={{ width: '48%' }}
-          $lg={{ width: '31%' }}>
+          width="100% md:48% lg:31%">
           <Skeleton
             variant="rounded"
             height={180}

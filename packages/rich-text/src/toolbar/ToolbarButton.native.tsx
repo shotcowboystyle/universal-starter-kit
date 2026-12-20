@@ -91,7 +91,7 @@ export const ToolbarButton = ({
       size={size}
       compact={compact}
       {...disabledProps(isDisabled, onPress)}
-      paddingHorizontal="$2"
+      paddingHorizontal="2"
       {...(pressed === undefined ? undefined : { 'aria-pressed': pressed })}
       {...activeTheme(active)}
       {...props}>
@@ -125,7 +125,7 @@ export const ToolbarDropdownButton = ({
       {...props}>
       <XStack
         alignItems="center"
-        gap="$1">
+        gap="1">
         {children}
         <Text fontSize={10}>▼</Text>
       </XStack>

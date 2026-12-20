@@ -139,15 +139,17 @@ describe('GraphNode', () => {
             },
           );
           const frame = frameOf(container);
-          const painted = declarationFor(frame, 'border-top-left-radius') ?? '';
+          // v3 emits the `border-radius` shorthand; happy-dom does not expand it.
+          const painted =
+            declarationFor(frame, 'border-top-left-radius') ?? declarationFor(frame, 'border-radius') ?? '';
           expect(painted, `${borderRadius}/${space} paints no radius at all`).not.toBe('');
           const reported = Number(frame.dataset.graphNodeRadius);
           // happy-dom does not resolve custom properties, so a token-valued
           // declaration reads back as `var(--t-radius-N)`. Decode it the same
           // way the component does and require the two to agree.
-          const token = /^var\(--(?:t-)?radius-(?<stop>\d+)\)$/u.exec(painted);
+          const token = /^var\(--(?:[ct]-)?radius-(?<stop>\d+)\)$/u.exec(painted);
           // oxlint-disable-next-line unicorn/prefer-number-coercion -- `painted` is a CSS length ("9px"); Number() would read it as NaN
-          const paintedPx = token ? containerRadiusPx(`$${token[1]}`) : Number.parseFloat(painted);
+          const paintedPx = token ? containerRadiusPx(token[1]) : Number.parseFloat(painted);
           expect(paintedPx, `${borderRadius}/${space} painted ${painted}`).toBe(reported);
           cleanup();
         }
@@ -205,8 +207,9 @@ describe('GraphNode', () => {
           title="Transform"
         />,
       );
-      expect(getComputedStyle(frameOf(container)).overflowX).toBe('visible');
-      expect(getComputedStyle(frameOf(container)).overflowY).toBe('visible');
+      // v3 emits the `overflow` shorthand, which happy-dom does not expand to
+      // the computed long-hands, so read the declaration itself.
+      expect(declarationFor(frameOf(container), 'overflow')).toBe('visible');
     });
 
     it('is the containing block for its own ports', () => {

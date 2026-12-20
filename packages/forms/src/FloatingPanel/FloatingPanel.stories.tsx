@@ -29,15 +29,15 @@ const BasicStory = () => {
   const [open, setOpen] = useState(false);
   return (
     <YStack
-      padding="$4"
-      gap="$4"
+      padding="4"
+      gap="4"
       maxWidth={400}>
       <Paragraph color={formCommonColors.muted}>Click the trigger to open the floating panel.</Paragraph>
       <FloatingPanel
         open={open}
         onOpenChange={setOpen}
         trigger={<Button>{open ? 'Panel is open' : 'Click to open panel'}</Button>}>
-        <YStack gap="$3">
+        <YStack gap="3">
           <H4>Panel Content</H4>
           <Paragraph>
             Anchored to the trigger with a gap, never covering it. Escape or an outside click dismisses and returns
@@ -61,9 +61,9 @@ const ClosingItems = ({ items, onSelect }: { items: string[]; onSelect: () => vo
     {items.map((item) => (
       <View
         key={item}
-        paddingHorizontal="$3"
-        paddingVertical="$2.5"
-        hoverStyle={{ backgroundColor: '$backgroundHover' }}
+        paddingHorizontal="3"
+        paddingVertical="2-5"
+        backgroundColor="hover:background-hover"
         cursor="pointer"
         onPress={onSelect}>
         <Text>{item}</Text>
@@ -77,8 +77,8 @@ const ScrollableContentStory = () => {
   const items = Array.from({ length: 50 }, (_, i) => `Item ${i + 1}`);
   return (
     <YStack
-      padding="$4"
-      gap="$4"
+      padding="4"
+      gap="4"
       maxWidth={400}>
       <Paragraph color={formCommonColors.muted}>
         A scrollable floating panel with many items. Drag the handle to resize.
@@ -103,8 +103,8 @@ const DisabledStory = () => {
   const [open, setOpen] = useState(false);
   return (
     <YStack
-      padding="$4"
-      gap="$4"
+      padding="4"
+      gap="4"
       maxWidth={400}>
       <FloatingPanel
         open={open}
@@ -124,8 +124,8 @@ const FillSizingStory = () => {
   const items = Array.from({ length: 30 }, (_, i) => `Option ${i + 1}`);
   return (
     <YStack
-      padding="$4"
-      gap="$4"
+      padding="4"
+      gap="4"
       maxWidth={400}>
       <Paragraph color={formCommonColors.muted}>
         sizing=&quot;fill&quot; opens the panel at maximum available viewport size immediately, without requiring scroll
@@ -152,8 +152,8 @@ const ForceSheetStory = () => {
   const [open, setOpen] = useState(false);
   return (
     <YStack
-      padding="$4"
-      gap="$4"
+      padding="4"
+      gap="4"
       maxWidth={400}>
       <Paragraph color={formCommonColors.muted}>
         sheet forces Sheet mode even on desktop (floating panel otherwise).
@@ -163,7 +163,7 @@ const ForceSheetStory = () => {
         onOpenChange={setOpen}
         sheet
         trigger={<Button>{open ? 'Sheet open' : 'Click for Sheet (forced)'}</Button>}>
-        <YStack gap="$3">
+        <YStack gap="3">
           <H4>Forced Sheet</H4>
           <Paragraph>This panel always uses Sheet, even on large screens.</Paragraph>
           <Button
@@ -208,7 +208,7 @@ const ScrollClipPair = ({ where }: { where: string }) => {
   const [value, setValue] = useState<string>();
   return (
     <YStack
-      gap="$3"
+      gap="3"
       data-testid={`scroll-clip-pair-${where}`}>
       <Select
         label={`Select (${where})`}
@@ -224,7 +224,7 @@ const ScrollClipPair = ({ where }: { where: string }) => {
         onOpenChange={setOpen}
         trigger={<Button>{`FloatingPanel (${where})`}</Button>}>
         <YStack
-          gap="$3"
+          gap="3"
           data-testid={`scroll-clip-panel-${where}`}>
           <H4>Panel {where}</H4>
           <Paragraph>
@@ -256,23 +256,23 @@ export const InsideScrollView: Story = {
       theme="blue"
       overrides={{ borderRadius: 'large' }}>
       <XStack
-        padding="$4"
-        gap="$6"
+        padding="4"
+        gap="6"
         alignItems="flex-start"
         flexWrap="wrap">
         <YStack
           width={320}
-          gap="$2">
+          gap="2">
           <Paragraph color={formCommonColors.muted}>Inside a ScrollView</Paragraph>
           <ScrollView
             testID="scroll-clip-scroller"
             height={260}
             borderWidth={1}
-            borderColor="$borderColor"
-            borderRadius="$4">
+            borderColor="border-color"
+            borderRadius="4">
             <YStack
-              padding="$3"
-              gap="$3">
+              padding="3"
+              gap="3">
               {Array.from({ length: 2 }, (_, i) => (
                 <Paragraph
                   key={i}
@@ -286,11 +286,11 @@ export const InsideScrollView: Story = {
         </YStack>
         <YStack
           width={320}
-          gap="$2">
+          gap="2">
           <Paragraph color={formCommonColors.muted}>Outside, for comparison</Paragraph>
           <YStack
-            padding="$3"
-            gap="$3">
+            padding="3"
+            gap="3">
             <ScrollClipPair where="outside" />
           </YStack>
         </YStack>

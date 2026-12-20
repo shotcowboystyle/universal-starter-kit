@@ -15,11 +15,11 @@ import { useState } from 'react';
 import type { ColorTokens, GetProps } from 'tamagui';
 import { Text, View, isWeb, styled, useTheme } from 'tamagui';
 
+import { flattenStateStyles } from '../shared/flat-states';
 import { t } from '../shared/t';
 
 import {
   CHIP_RECIPE_FAMILY,
-  CHIP_SIZE_TOKENS,
   asKeyDownProp,
   chipDismissHandlers,
   chipFrameGeometry,
@@ -34,7 +34,7 @@ import {
 
 export type ChipVariant = 'solid' | 'subtle' | 'outline';
 export type ChipColor = 'gray' | 'red' | 'green' | 'blue' | 'yellow' | 'orange' | 'purple';
-export type ChipSize = '$2' | '$3' | '$4' | '$5';
+export type ChipSize = '2' | '3' | '4' | '5';
 
 /** Public aliases (spec filled/outlined/ghost) map onto the Chip vocabulary. */
 export type ChipVariantProp = ChipVariant | 'filled' | 'outlined' | 'ghost';
@@ -77,60 +77,60 @@ const colorMap: Record<
   }
 > = {
   gray: {
-    bg: '$color4',
-    fill: '$color8',
-    text: '$color12',
-    border: '$color7',
-    dismissHover: '$color6',
-    dismissPress: '$color7',
+    bg: 'color4',
+    fill: 'color8',
+    text: 'color12',
+    border: 'color7',
+    dismissHover: 'color6',
+    dismissPress: 'color7',
   },
   red: {
-    bg: '$red4',
-    fill: '$red8',
-    text: '$red12',
-    border: '$red7',
-    dismissHover: '$red6',
-    dismissPress: '$red7',
+    bg: 'red4',
+    fill: 'red8',
+    text: 'red12',
+    border: 'red7',
+    dismissHover: 'red6',
+    dismissPress: 'red7',
   },
   green: {
-    bg: '$green4',
-    fill: '$green8',
-    text: '$green12',
-    border: '$green7',
-    dismissHover: '$green6',
-    dismissPress: '$green7',
+    bg: 'green4',
+    fill: 'green8',
+    text: 'green12',
+    border: 'green7',
+    dismissHover: 'green6',
+    dismissPress: 'green7',
   },
   blue: {
-    bg: '$blue4',
-    fill: '$blue8',
-    text: '$blue12',
-    border: '$blue7',
-    dismissHover: '$blue6',
-    dismissPress: '$blue7',
+    bg: 'blue4',
+    fill: 'blue8',
+    text: 'blue12',
+    border: 'blue7',
+    dismissHover: 'blue6',
+    dismissPress: 'blue7',
   },
   yellow: {
-    bg: '$yellow4',
-    fill: '$yellow8',
-    text: '$yellow12',
-    border: '$yellow7',
-    dismissHover: '$yellow6',
-    dismissPress: '$yellow7',
+    bg: 'yellow4',
+    fill: 'yellow8',
+    text: 'yellow12',
+    border: 'yellow7',
+    dismissHover: 'yellow6',
+    dismissPress: 'yellow7',
   },
   orange: {
-    bg: '$orange4',
-    fill: '$orange8',
-    text: '$orange12',
-    border: '$orange7',
-    dismissHover: '$orange6',
-    dismissPress: '$orange7',
+    bg: 'orange4',
+    fill: 'orange8',
+    text: 'orange12',
+    border: 'orange7',
+    dismissHover: 'orange6',
+    dismissPress: 'orange7',
   },
   purple: {
-    bg: '$purple4',
-    fill: '$purple8',
-    text: '$purple12',
-    border: '$purple7',
-    dismissHover: '$purple6',
-    dismissPress: '$purple7',
+    bg: 'purple4',
+    fill: 'purple8',
+    text: 'purple12',
+    border: 'purple7',
+    dismissHover: 'purple6',
+    dismissPress: 'purple7',
   },
 };
 
@@ -159,15 +159,6 @@ const resolveVariant = (variant: ChipVariantProp | undefined): ChipVariant => {
  * audited $3/$4 pill height). Module-eval objects so styled() can flatten
  * (pilot pattern: InputParts spreads `recipeFamilies.control.boxVariants`).
  */
-// Negative mirror of the frame pads: the dismiss end-cap cancels the pill's
-// padding so `alignSelf: stretch` spans the full pill height (see below).
-const chipDismissVariants = Object.fromEntries(
-  CHIP_SIZE_TOKENS.map((token) => {
-    const { paddingHorizontal, paddingVertical } = chipFrameGeometry(token);
-    return [token, { marginVertical: -paddingVertical, marginInlineEnd: -paddingHorizontal }];
-  }),
-);
-
 /**
  * Exported so chip-scale companions (e.g. the Tags "Add Tag" trigger) share
  * the exact same size variants — padding/font stay in lockstep with Chip for
@@ -180,7 +171,7 @@ export const ChipFrame = styled(View, {
   alignItems: 'center',
   // Radius comes from the knob spread in Chip (knobProps.borderRadius) so the
   // borderRadius knob wins — no hardcoded base radius (same as Tags chips).
-  ...chipFrameVariants.$3,
+  ...chipFrameVariants['3'],
   overflow: 'visible',
   // Same box for every variant — see the components Chip: giving the border
   // to `outline` alone makes an outlined chip 2px taller than a solid or
@@ -200,7 +191,7 @@ export const ChipFrame = styled(View, {
 
   defaultVariants: {
     variant: 'subtle',
-    size: '$3',
+    size: '3',
   },
 });
 
@@ -210,7 +201,7 @@ export const ChipText = styled(Text, {
   fontWeight: '500',
   numberOfLines: 1,
   userSelect: 'none',
-  ...chipTextVariants.$3,
+  ...chipTextVariants['3'],
 
   variants: {
     size: chipTextSizeVariants,
@@ -222,14 +213,12 @@ const ChipBody = styled(View, {
   name: 'ChipBody',
   flexDirection: 'row',
   alignItems: 'center',
-  gap: chipFrameVariants.$3.gap,
+  gap: chipFrameVariants['3'].gap,
   minWidth: 0,
   flexShrink: 1,
   backgroundColor: 'transparent',
-  outlineWidth: 0,
+  outlineWidth: '0px focus:0px focus-visible:0px',
   cursor: 'pointer',
-  focusStyle: { outlineWidth: 0 },
-  focusVisibleStyle: { outlineWidth: 0 },
 });
 
 /** Icon size that pairs with each chip size — the generated recipe's icon channel. */
@@ -268,44 +257,34 @@ export const chipDismissFloorOutset = (side: number): number => Math.max(0, (CHI
 const DismissButton = styled(View, {
   name: 'ChipDismiss',
   cursor: 'pointer',
-  opacity: 0.7,
   alignItems: 'center',
   justifyContent: 'center',
   flexShrink: 0,
   alignSelf: 'stretch',
   // Containing block for the absolute hit-area overlay below.
   position: 'relative',
-  outlineWidth: 0,
-  hoverStyle: {
-    opacity: 1,
-  },
-  pressStyle: {
-    opacity: 0.9,
-  },
-  focusStyle: { outlineWidth: 0 },
   // Shared house ring recipe (2px solid $outlineColor, −2 inset) — the
   // inset ring hugs the circular end-cap target.
-  focusVisibleStyle: {
-    opacity: 1,
-    ...FOCUS_VISIBLE_RING,
-  },
-
+  ...flattenStateStyles({
+    opacity: '0.7 hover:1 press:0.9',
+    outlineWidth: '0px focus:0px',
+    focusVisibleStyle: {
+      opacity: 1,
+      ...FOCUS_VISIBLE_RING,
+    },
+  }),
   variants: {
     // Mirrors the ChipFrame size variants NEGATED (derived from the same
     // generated recipe geometry): the vertical margins cancel paddingVertical
     // (stretch then spans the full pill height) and the inline-end margin
     // cancels paddingHorizontal (the square hugs the pill's right edge).
-    size: {
-      ...chipDismissVariants,
-      '...size': (val: SizeVal) => {
-        const { paddingHorizontal, paddingVertical } = chipFrameGeometry(String(val ?? '$3'));
-        return { marginVertical: -paddingVertical, marginInlineEnd: -paddingHorizontal };
-      },
-    },
+    size: styled.dynamic<SizeVal | boolean>((val) => {
+      const { paddingHorizontal, paddingVertical } = chipFrameGeometry(String(val ?? '3'));
+      return { marginVertical: -paddingVertical, marginInlineEnd: -paddingHorizontal };
+    }),
   } as const,
-
   defaultVariants: {
-    size: '$3',
+    size: '3',
   },
 });
 
@@ -317,11 +296,9 @@ const DismissRing = styled(View, {
   name: 'ChipDismissRing',
   alignItems: 'center',
   justifyContent: 'center',
-  padding: '$0.5',
+  padding: '0-5',
   outlineWidth: 0,
-  hoverStyle: {
-    backgroundColor: '$color5',
-  },
+  backgroundColor: 'hover:color5',
 });
 
 const CHIP_RING_STYLE_ID = 'mp-chip-focus-ring';
@@ -349,11 +326,7 @@ const isStringNode = (node: ReactNode): node is string => typeof node === 'strin
 
 const isTextNode = (node: ReactNode): node is string | number => isStringNode(node) || typeof node === 'number';
 
-const chipBackground = (
-  selected: boolean,
-  variant: ChipVariant,
-  colors: (typeof colorMap)[ChipColor],
-): ColorTokens | 'transparent' => {
+const chipBackground = (selected: boolean, variant: ChipVariant, colors: (typeof colorMap)[ChipColor]): ColorTokens => {
   if (selected) {
     return colors.fill;
   }
@@ -378,7 +351,7 @@ const useGlyphInk = (ink: string): string => {
   const theme = useTheme();
   // SAFETY: tamagui's theme proxy is keyed by token name at runtime; its typed keys are only the declared tokens
   const themeInks = theme as Record<string, { val?: string } | undefined>;
-  return ink.startsWith('$') ? (themeInks[ink.slice(1)]?.val ?? 'currentColor') : ink;
+  return themeInks[ink]?.val ?? ink;
 };
 
 const chipLeading = (icon: ReactNode, selected: boolean, iconSize: number, glyphInk: string): ReactNode => {
@@ -413,7 +386,7 @@ const chipFrameProps = ({
   onPress,
   interactive,
 }: ChipFramePropsInput) => ({
-  platform: isWeb ? { className: 'mp-chip', tabIndex: -1 } : { focusable: interactive },
+  platform: isWeb ? { className: 'mp-chip', tabIndex: -1 } : { tabIndex: interactive ? 0 : -1 },
   cursor: interactive ? ('pointer' as const) : undefined,
   focusVisibleStyle: isWeb || !interactive ? { outlineWidth: 0 } : ensureFocusVisibleRing(),
   text: disabled ? disabledState.textKnobProps : undefined,
@@ -431,7 +404,7 @@ const chipFrameProps = ({
           onPress: () => {
             onPress();
           },
-          pressStyle: { opacity: 0.88 },
+          opacity: 'press:0.88',
         }
       : undefined,
 });
@@ -542,8 +515,7 @@ const ChipDismissButton = ({
       <DismissRing
         className="mp-chip-dismiss-ring"
         borderRadius={radius}
-        hoverStyle={{ backgroundColor: hoverFill }}
-        pressStyle={{ backgroundColor: pressFill }}>
+        backgroundColor={{ hover: hoverFill, press: pressFill }}>
         <XIcon
           size={iconSize}
           color={glyphInk}
@@ -649,29 +621,20 @@ export const Chip = (props: ChipProps) => {
   return (
     <ChipFrame
       size={resolvedSize}
-      variant={variant}
       backgroundColor={chipBackground(selected, variant, colors)}
       {...knobProps.borderRadius}
       {...frameProps.group}
-      // The radius fragment also carries borderWidth, so this must land AFTER
-      // `{...knobProps.borderRadius}` or large would paint 2 and grow the box.
       {...chipOutline(selected, variant, colors)}
-      // DISABLED-VISIBLE: hue tint washes to the muted neutral tiers
-      // while the label pins to the lowest AA step (keepLabel); dimWhole
-      // dims the chip as its own assembly.
-      // Axiom 6 HONEST STATE: the disabled state must also live in
-      // the a11y tree, not just the pixels — cross-platform `aria-disabled`
-      // (RN maps it to accessibilityState.disabled; no RN-prop DOM leak).
       {...frameProps.disabled}
       overflow="visible"
       cursor={frameProps.cursor}
+      {...frameProps.platform}
+      {...flattenStateStyles({ outlineWidth: 'focus:0px', focusVisibleStyle: frameProps.focusVisibleStyle })}
+      {...frameProps.press}
+      variant={variant}
       data-mp-chip=""
       data-selected={selected ? 'true' : undefined}
-      data-group-position={groupPosition}
-      {...frameProps.platform}
-      focusStyle={{ outlineWidth: 0 }}
-      focusVisibleStyle={frameProps.focusVisibleStyle}
-      {...frameProps.press}>
+      data-group-position={groupPosition}>
       {isWeb && interactive ? (
         <ChipPressBody
           label={isStringNode(children) ? children : undefined}

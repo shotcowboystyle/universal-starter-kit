@@ -1,4 +1,5 @@
 import { DotsSixVerticalIcon, FileIcon, FolderIcon, FolderOpenIcon } from '@phosphor-icons/react';
+import { flattenStateStyles } from '@repo/forms/shared/flat-states';
 import {
   MIN_PRESS_TARGET,
   getGroupPosition,
@@ -9,10 +10,10 @@ import {
 } from '@repo/theme';
 import React from 'react';
 import type { ReactNode } from 'react';
-import type { LayoutChangeEvent } from 'react-native';
 import { Text, View, XStack, styled } from 'tamagui';
 
 import { useTranslation } from '../shared/i18n';
+import type { ViewLayoutEvent } from '../shared/layout-event';
 
 import { webOnlyProps } from './dom-interop';
 import { hasNode, isNonEmpty } from './guards';
@@ -114,7 +115,7 @@ const RowLabel = <T,>({ node, depth, isSelected, look, renderNode }: RowLabelPro
     <Text
       {...look.knobProps.body}
       {...look.knobProps.label}
-      color={isSelected && isNonEmpty(look.onAccentLabel) ? look.onAccentLabel : '$color'}
+      color={isSelected && isNonEmpty(look.onAccentLabel) ? look.onAccentLabel : 'color'}
       numberOfLines={1}
       flexShrink={1}>
       {node.label}
@@ -177,7 +178,7 @@ const IndentGuides = ({ depth, isSelected, look }: IndentGuidesProps) => {
             bottom={0}
             {...hairline.vline}
             pointerEvents="none"
-            backgroundColor={isSelected ? '$color1' : '$borderColor'}
+            backgroundColor={isSelected ? 'color1' : 'border-color'}
             opacity={isSelected ? 0.35 : 0.5}
             {...(isRTL ? { right: inset } : { left: inset })}
           />
@@ -200,30 +201,29 @@ const DragHandle = <T,>({ item, look, startDrag }: DragHandleProps<T>) => {
   const handleOutset = Math.max(0, (MIN_PRESS_TARGET - estimateSize) / 2);
   return (
     <DragHandleTarget
-      {...{ 'data-treeview-handle': item.node.id }}
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View is the cross-platform primitive (no native <button> on RN); role supplies the accessibility semantics
-      role="button"
-      aria-label={t('Drag {{label}} to reorder', { label: item.node.label })}
-      tabIndex={-1}
+      data-treeview-handle={item.node.id}
       alignItems="center"
       justifyContent="center"
       flexShrink={0}
       minWidth={MIN_PRESS_TARGET}
       minHeight={MIN_PRESS_TARGET}
       marginVertical={-handleOutset}
-      hitSlop={pressTargetHitSlop(iconSize)}
       cursor="grab"
-      opacity={0.6}
+      opacity="0.6 hover:1"
       transition={transition}
-      hoverStyle={{ opacity: 1 }}
-      onPress={(e) => {
-        e?.stopPropagation?.();
-      }}
       {...webOnlyProps({
         onPointerDown: (e) => {
           startDrag(item, e);
         },
-      })}>
+      })}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View is the cross-platform primitive (no native <button> on RN); role supplies the accessibility semantics
+      role="button"
+      aria-label={t('Drag {{label}} to reorder', { label: item.node.label })}
+      tabIndex={-1}
+      hitSlop={pressTargetHitSlop(iconSize)}
+      onPress={(e) => {
+        e?.stopPropagation?.();
+      }}>
       <DotsSixVerticalIcon
         size={iconSize}
         weight="bold"
@@ -286,14 +286,17 @@ export const TreeRow = <T,>({ item, index, shared }: TreeRowProps<T>) => {
       cursor="pointer"
       position="relative"
       y={state.y}
-      opacity={state.opacity}
       transition={state.transition}
       {...stackRadiusProps(groupPosition, knobProps.borderRadius.borderRadius)}
-      onLayout={(e: LayoutChangeEvent) => {
+      onLayout={(e: ViewLayoutEvent) => {
         actions.measureRow(node.id, e.nativeEvent.layout.height);
       }}
-      backgroundColor={state.background}
-      {...rowStateStyles(look.control, isSelected)}
+      // One fold: hover/press clauses must share the prop with its base value.
+      {...flattenStateStyles({
+        backgroundColor: state.background,
+        opacity: state.opacity,
+        ...rowStateStyles(look.control, isSelected),
+      })}
       // Keyboard ring on the focused row only (activedescendant).
       // Selected is fill above; selected + keyboard-focused = both.
       {...(isFocused && keyboardRing ? keyboardFocusRingProps : { outlineWidth: 0 })}

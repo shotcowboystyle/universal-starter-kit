@@ -2,7 +2,7 @@ import { FolderIcon, HeartIcon } from '@phosphor-icons/react';
 /**
  * A phosphor glyph handed a Tamagui token paints that token's color
  * on web. Raw @phosphor-icons/react writes `color` straight into `<svg fill>`;
- * "$color9" is not a paint, the browser drops it and the glyph falls back to
+ * "color9" is not a paint, the browser drops it and the glyph falls back to
  * black. createVitestConfig carries the same IconBase resolution every web
  * bundle gets (phosphorTokenColorPlugin), so these renders go through it.
  */
@@ -32,7 +32,7 @@ describe('phosphor glyph token color on web', () => {
       <>
         <FolderIcon
           data-testid="glyph"
-          color="$color9"
+          color="color9"
         />
         <ThemeValue name="color9" />
       </>,
@@ -48,12 +48,12 @@ describe('phosphor glyph token color on web', () => {
       <>
         <HeartIcon
           data-testid="light"
-          color="$color11"
+          color="color11"
         />
         <Theme name="dark">
           <HeartIcon
             data-testid="dark"
-            color="$color11"
+            color="color11"
           />
           <ThemeValue name="color11" />
         </Theme>
@@ -70,7 +70,7 @@ describe('phosphor glyph token color on web', () => {
         <HeartIcon
           data-testid="glyph"
           weight="fill"
-          color="$red11"
+          color="red11"
         />
         <ThemeValue name="red11" />
       </>,
@@ -99,7 +99,7 @@ describe('phosphor glyph token color on web', () => {
       <>
         <HeartIcon
           data-testid="glyph"
-          color="$notAThemeKey"
+          color="notAThemeKey"
         />
         <ThemeValue name="color" />
       </>,

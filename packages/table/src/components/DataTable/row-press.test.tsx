@@ -121,7 +121,7 @@ describe('DataTable onRowPress (grid)', () => {
         header: 'Actions',
         cell: ({ row }) => (
           <Button
-            size="$2"
+            size="2"
             onPress={() => {
               buttonPress(row.original.id);
             }}>

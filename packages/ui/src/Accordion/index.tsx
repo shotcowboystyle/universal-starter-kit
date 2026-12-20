@@ -1,4 +1,5 @@
 import { CaretDownIcon } from '@phosphor-icons/react';
+import { flattenStateStyles } from '@repo/forms/shared/flat-states';
 import { isWeb } from '@repo/platform';
 import {
   GroupPositionContext,
@@ -185,11 +186,16 @@ const useAccordionKnobs = () => {
   return useResolvedKnobs({ component: 'Accordion', compact, size });
 };
 
-const tokenPx = (token: string | number | undefined, fallback: number, scale: 'size' | 'fontSize'): number => {
+/** A size/font token as a prop carries it: token key, px, or `true` / `false`. */
+type TokenInput = string | number | boolean | undefined;
+
+// `true` is the default token (the `4` row); `false` means none.
+const tokenPx = (tokenIn: TokenInput, fallback: number, scale: 'size' | 'fontSize'): number => {
+  const token = tokenIn === true ? '4' : tokenIn;
   if (Number.isFinite(token)) {
     return Number(token);
   }
-  if (token == null) {
+  if (token == null || token === false) {
     return fallback;
   }
   try {
@@ -216,7 +222,7 @@ interface CardShadow {
   shadowOffset: { width: number; height: number };
   shadowOpacity: number;
   shadowRadius: number;
-  elevation: number;
+  elevationAndroid: number;
 }
 
 const CARD_SHADOW_1: CardShadow = {
@@ -225,7 +231,7 @@ const CARD_SHADOW_1: CardShadow = {
   shadowOpacity: 0.12,
   // house light angle: blur = 2 x y-offset on every tier (Axiom 14)
   shadowRadius: 2,
-  elevation: 2,
+  elevationAndroid: 2,
 };
 
 const CARD_SHADOW_2: CardShadow = {
@@ -233,7 +239,7 @@ const CARD_SHADOW_2: CardShadow = {
   shadowOffset: { width: 0, height: 3 },
   shadowOpacity: 0.15,
   shadowRadius: 6,
-  elevation: 4,
+  elevationAndroid: 4,
 };
 
 const CARD_SHADOW_4: CardShadow = {
@@ -241,19 +247,19 @@ const CARD_SHADOW_4: CardShadow = {
   shadowOffset: { width: 0, height: 10 },
   shadowOpacity: 0.15,
   shadowRadius: 20,
-  elevation: 8,
+  elevationAndroid: 8,
 };
 
 const cardElevationShadow = new Map<string, CardShadow>([
-  ['$1', CARD_SHADOW_1],
-  ['$2', CARD_SHADOW_2],
-  ['$4', CARD_SHADOW_4],
+  ['1', CARD_SHADOW_1],
+  ['2', CARD_SHADOW_2],
+  ['4', CARD_SHADOW_4],
 ]);
 
 const elevationKeyAlias = new Map<string, string>([
-  ['20', '$1'],
-  ['28', '$2'],
-  ['44', '$4'],
+  ['20', '1'],
+  ['28', '2'],
+  ['44', '4'],
 ]);
 
 const resolveCardShadow = (token: string | number): CardShadow =>
@@ -586,22 +592,26 @@ const triggerStateProps = (
   { restFill, hoverFill, pressFill }: TriggerFills,
 ) => ({
   cursor: item.disabled ? ('not-allowed' as const) : ('pointer' as const),
-  outlineWidth: 0,
   'data-group-position': item.position,
   'data-selected': item.open ? 'true' : undefined,
   'data-keyboard-focus': kbFocus ? 'true' : undefined,
   // Interaction rows follow the radius knob through the
   // stacked-group corner fragment above — never a uniform radius,
   // which would seat a rounded highlight against a straight seam.
-  ...cornerProps,
-  ...restFill,
-  ...(!item.disabled && {
-    hoverStyle: { ...hoverFill, ...cornerProps },
-    pressStyle: { ...pressFill, ...cornerProps },
+  // One fold so each state clause shares its prop with the rest value. The
+  // keyboard ring rides the focus clauses too, or they would erase it.
+  ...flattenStateStyles({
+    outlineWidth: 0,
+    ...cornerProps,
+    ...restFill,
+    ...(!item.disabled && {
+      hoverStyle: { ...hoverFill, ...cornerProps },
+      pressStyle: { ...pressFill, ...cornerProps },
+    }),
+    focusStyle: { outlineWidth: 0, ...restFill, ...cornerProps, ...(kbFocus ? keyboardFocusRingProps : undefined) },
+    focusVisibleStyle: { outlineWidth: 0, ...(kbFocus ? keyboardFocusRingProps : undefined) },
+    ...(kbFocus ? keyboardFocusRingProps : undefined),
   }),
-  focusStyle: { outlineWidth: 0, ...restFill, ...cornerProps },
-  focusVisibleStyle: { outlineWidth: 0 },
-  ...(kbFocus ? keyboardFocusRingProps : undefined),
 });
 
 const useTriggerFocus = (onFocus: AccordionTriggerProps['onFocus'], onBlur: AccordionTriggerProps['onBlur']) => {
@@ -727,9 +737,13 @@ const AccordionTrigger = forwardRef<TamaguiElement, AccordionTriggerProps>(funct
       margin={0}
       width="100%">
       <TamaguiAccordion.Trigger
+        // v3's styled-HOC chain drops an undefined `transition` before the
+        // inner trigger frame, so that frame skips its animation hooks at
+        // animation `none` and would throw "Rendered more hooks" when the knob
+        // flips live. Remount across the animated / still boundary instead.
+        key={knobProps.transition === undefined ? 'still' : 'animated'}
         {...(isWeb ? { type } : {})}
         ref={ref}
-        unstyled
         id={item.triggerId}
         aria-controls={item.contentId}
         flexDirection="row"

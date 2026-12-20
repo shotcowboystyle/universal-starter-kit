@@ -337,7 +337,7 @@ const TailGroups = ({ visible, editorRef, state, executeCommand }: SectionContex
 /** The bottom-docked toolbar flips its hairline to the top edge. */
 const dockedFrame = (docked: 'top' | 'bottom', hasError = false) =>
   docked === 'bottom'
-    ? { borderBottomWidth: 0, borderTopWidth: 1, borderTopColor: hasError ? '$red10' : '$color6' }
+    ? { borderBottomWidth: 0, borderTopWidth: 1, borderTopColor: hasError ? 'red10' : 'color6' }
     : undefined;
 
 export const FixedToolbar = ({

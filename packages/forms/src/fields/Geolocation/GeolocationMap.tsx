@@ -1,6 +1,5 @@
 import { MapPinIcon } from '@phosphor-icons/react';
 import { useCallback, useMemo, useState } from 'react';
-import type { LayoutChangeEvent } from 'react-native';
 import { Text, View, YStack } from 'tamagui';
 
 import { formCommonColors } from '../../shared/color-ramps';
@@ -14,7 +13,7 @@ const isVitestRun = (): boolean =>
   typeof process !== 'undefined' && process.env.VITEST !== undefined && process.env.VITEST !== '';
 
 /** `color` tints the phosphor pin via currentColor; Tamagui applies it on web Views though the RN-flavored View type omits it. */
-const pinTint = { color: '$red10' } as const;
+const pinTint = { color: 'red10' } as const;
 
 const tileSrc = (zoom: number, x: number, y: number) => {
   if (isVitestRun()) {
@@ -48,7 +47,7 @@ export const GeolocationMap = ({
   const [box, setBox] = useState({ width: 0, height: 0 });
   const interactive = !disabled && !readOnly && onChange !== undefined;
 
-  const onLayout = useCallback((event: LayoutChangeEvent) => {
+  const onLayout = useCallback((event: { nativeEvent: { layout: { width: number; height: number } } }) => {
     const { width, height } = event.nativeEvent.layout;
     setBox((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
   }, []);
@@ -89,7 +88,7 @@ export const GeolocationMap = ({
       height="100%"
       overflow="hidden"
       position="relative"
-      backgroundColor="$backgroundHover"
+      backgroundColor="background-hover"
       onLayout={onLayout}
       aria-label={title}>
       {isVitestRun()
@@ -160,8 +159,8 @@ export const GeolocationMap = ({
 
       <Text
         position="absolute"
-        bottom="$1"
-        insetInlineStart="$2"
+        bottom="1"
+        insetInlineStart="2"
         fontSize={10}
         color={formCommonColors.muted}
         pointerEvents="none"

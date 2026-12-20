@@ -13,13 +13,15 @@ import { Preset } from '@repo/theme';
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { paintedDecl } from '../shared/painted-css.test-helper';
+
 import { Button } from './index';
 
 const MEASURED = {
-  $2: { paddingHorizontal: 7, fontSize: 12, radius: 5 },
-  $3: { paddingHorizontal: 13, fontSize: 13, radius: 7 },
-  $4: { paddingHorizontal: 18, fontSize: 14, radius: 9 },
-  $6: { paddingHorizontal: 32, fontSize: 18, radius: 16 },
+  '2': { paddingHorizontal: 7, fontSize: 12, radius: 5 },
+  '3': { paddingHorizontal: 13, fontSize: 13, radius: 7 },
+  '4': { paddingHorizontal: 18, fontSize: 14, radius: 9 },
+  '6': { paddingHorizontal: 32, fontSize: 18, radius: 16 },
 } as const;
 
 const KNOB_STOPS = {
@@ -30,15 +32,10 @@ const KNOB_STOPS = {
   full: 50,
 } as const;
 
-const lastPx = (el: Element, re: RegExp): number | null => {
-  let found: number | null = null;
-  for (const c of el.className.split(/\s+/u)) {
-    const px = re.exec(c)?.groups?.px;
-    if (px !== undefined) {
-      found = Number(px);
-    }
-  }
-  return found;
+const px = (el: Element, props: string | readonly string[]): number | null => {
+  const value = paintedDecl(el, props);
+  // oxlint-disable-next-line unicorn/prefer-number-coercion -- painted CSS lengths carry a unit suffix ("44px"); Number() would return NaN
+  return value === undefined ? null : Number.parseFloat(value);
 };
 
 const RADIUS_TOKEN_PX = new Map<string, number>([
@@ -51,34 +48,31 @@ const RADIUS_TOKEN_PX = new Map<string, number>([
   ['12', 50],
 ]);
 
+const RADIUS_TOKEN_VAR = /^var\(--[\w-]*radius-(?<tok>\d+)\)$/u;
+
+/** Concrete px, or a `$radius.N` token var mapped through the house radius scale. */
 const radiusPx = (el: HTMLElement): number | null => {
-  let found: number | null = null;
-  for (const c of el.className.split(/\s+/u)) {
-    const px = /^_btlr-(?<px>\d+)px$/u.exec(c)?.groups?.px;
-    if (px !== undefined) {
-      found = Number(px);
-    }
-    const tok = /^_btlr-t-radius-(?<tok>\d+)$/u.exec(c)?.groups?.tok;
-    if (tok !== undefined) {
-      found = RADIUS_TOKEN_PX.get(tok) ?? found;
-    }
+  const value = paintedDecl(el, ['border-top-left-radius', 'border-radius']);
+  if (value === undefined) {
+    return null;
   }
-  return found;
+  const tok = RADIUS_TOKEN_VAR.exec(value)?.groups?.tok;
+  // oxlint-disable-next-line unicorn/prefer-number-coercion -- painted CSS lengths carry a unit suffix ("44px"); Number() would return NaN
+  return tok === undefined ? Number.parseFloat(value) : (RADIUS_TOKEN_PX.get(tok) ?? null);
 };
 
-const padXPx = (el: HTMLElement): number | null =>
-  lastPx(el, /^_px-(?<px>\d+)px$/u) ?? lastPx(el, /^_p[lr]-(?<px>\d+)px$/u);
+const padXPx = (el: HTMLElement): number | null => px(el, ['padding-left', 'padding-inline']);
 
-const gapPx = (el: HTMLElement): number | null => lastPx(el, /^_gap-(?<px>\d+)px$/u);
+const gapPx = (el: HTMLElement): number | null => px(el, ['column-gap', 'gap']);
 
 const labelPx = (el: HTMLElement): number | null => {
   for (const node of el.querySelectorAll('*')) {
-    const n = lastPx(node, /^_fos-(?<px>\d+)px$/u) ?? lastPx(node, /^_fs-(?<px>\d+)px$/u);
+    const n = px(node, 'font-size');
     if (n != null) {
       return n;
     }
   }
-  return lastPx(el, /^_fos-(?<px>\d+)px$/u) ?? lastPx(el, /^_fs-(?<px>\d+)px$/u);
+  return px(el, 'font-size');
 };
 
 const renderSize = (size: keyof typeof MEASURED) => {
@@ -96,18 +90,18 @@ describe('painted Button size ladder', () => {
   afterEach(cleanup);
 
   it('padX, label and radius at $2/$3/$4/$6 match the reference table', () => {
-    for (const token of ['$2', '$3', '$4', '$6'] as const) {
+    for (const token of ['2', '3', '4', '6'] as const) {
       const row = MEASURED[token];
       const frame = renderSize(token);
-      expect(padXPx(frame), `${token} padX (${frame.className})`).toBe(row.paddingHorizontal);
+      expect(padXPx(frame), `${token} padX`).toBe(row.paddingHorizontal);
       expect(labelPx(frame), `${token} label`).toBe(row.fontSize);
-      expect(radiusPx(frame), `${token} radius (${frame.className})`).toBe(row.radius);
+      expect(radiusPx(frame), `${token} radius`).toBe(row.radius);
       cleanup();
     }
   });
 
   it('gap equals radius at every size step', () => {
-    for (const token of ['$2', '$3', '$4', '$6'] as const) {
+    for (const token of ['2', '3', '4', '6'] as const) {
       const frame = renderSize(token);
       expect(gapPx(frame), `${token} gap`).toBe(MEASURED[token].radius);
       expect(gapPx(frame), `${token} gap==radius`).toBe(radiusPx(frame));
@@ -116,19 +110,19 @@ describe('painted Button size ladder', () => {
   });
 
   it('corner overrides preserve the measured internal gap', () => {
-    for (const [stop, px] of Object.entries(KNOB_STOPS) as [keyof typeof KNOB_STOPS, number][]) {
+    for (const [stop, stopPx] of Object.entries(KNOB_STOPS) as [keyof typeof KNOB_STOPS, number][]) {
       renderWithProviders(
         <Preset overrides={{ borderRadius: stop }}>
           <Button
-            size="$4"
+            size="4"
             icon={<span>i</span>}>
             Restart
           </Button>
         </Preset>,
       );
       const frame = screen.getByRole('button');
-      expect(radiusPx(frame), `${stop} radius`).toBe(px);
-      expect(gapPx(frame), `${stop} gap`).toBe(MEASURED.$4.radius);
+      expect(radiusPx(frame), `${stop} radius`).toBe(stopPx);
+      expect(gapPx(frame), `${stop} gap`).toBe(MEASURED['4'].radius);
       cleanup();
     }
   });

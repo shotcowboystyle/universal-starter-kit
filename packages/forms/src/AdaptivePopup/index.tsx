@@ -1,11 +1,16 @@
 import { OVERLAY_BREAKPOINT, ensureFocusVisibleRing, useResolvedKnobs } from '@repo/theme';
-import { X } from '@tamagui/lucide-icons-2';
-import { useCallback, useRef } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject } from 'react';
-import { Dialog, isWeb, Sheet, Unspaced, useMedia, View, VisuallyHidden, XStack, YStack } from 'tamagui';
+import { createContext, useCallback, useContext, useRef } from 'react';
+import type { ComponentProps, KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject } from 'react';
+import type { TamaguiElement, TransitionProp } from 'tamagui';
+import { Dialog, H2, isWeb, Paragraph, Sheet, useMedia, View, VisuallyHidden, XStack, YStack } from 'tamagui';
+// v2 `unstyled` Dialog.Content = the unstyled behavior frame (tamagui's Dialog.Content adds the skin).
+import { Dialog as UnstyledDialog } from 'tamagui/unstyled';
 
 import { useViewportGtSm } from '../FloatingPanel';
+// oxlint-disable-next-line react-doctor/no-barrel-import -- generated index of the few icons this package uses (tamagui CLI); pickers' tests mock it as one module
+import { X } from '../icons/lucide';
 import { formCommonColors } from '../shared/color-ramps';
+import { flattenStateStyles } from '../shared/flat-states';
 import { DialogShowFocus, useReturnFocusOnClose, useSheetModalFocus } from '../shared/focus-management';
 import { t } from '../shared/t';
 import { useSheetEscapeDismiss } from '../shared/use-sheet-escape-dismiss';
@@ -96,11 +101,8 @@ const readRtl = (): boolean =>
  * the open was keyboard-origin (text-entry carve-out) or the close control
  * rings when Tab reaches it.
  */
-const overlayFrameFocus = {
-  outlineWidth: 0,
-  focusStyle: { outlineWidth: 0 },
-  focusVisibleStyle: { outlineWidth: 0 },
-} as const;
+// A plain value carries no state clause, so focus keeps the same 0.
+const overlayFrameFocus = { outlineWidth: 0 } as const;
 
 /**
  * Overlay close: nested density, keyboard-only ring on the painted
@@ -120,28 +122,28 @@ const PopupCloseButton = ({ onPress }: { onPress: () => void }) => {
   };
   return (
     <View
-      {...box}
-      position="absolute"
-      top={0}
-      right={0}
-      zIndex={1}
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View renders on native too, where role is the only button semantic
-      role="button"
-      aria-label={t('Close')}
-      data-testid="adaptive-popup-close"
-      data-nested-px={px}
-      cursor="pointer"
-      alignItems="center"
-      justifyContent="center"
-      borderRadius={knobProps.pointy ? 0 : 9999}
-      outlineWidth={0}
-      focusStyle={{ outlineWidth: 0 }}
-      focusVisibleStyle={ensureFocusVisibleRing()}
-      onPress={onPress}
-      {...(isWeb ? {} : { hitSlop })}
-      {...(isWeb
-        ? { tabIndex: 0, onKeyDown }
-        : { accessible: true, accessibilityRole: 'button', accessibilityLabel: t('Close') })}>
+      {...flattenStateStyles({
+        ...box,
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        zIndex: 1,
+        cursor: 'pointer',
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: knobProps.pointy ? 0 : 9999,
+        outlineWidth: '0px focus:0px',
+        focusVisibleStyle: ensureFocusVisibleRing(),
+        ...(isWeb ? undefined : { hitSlop }),
+        ...(isWeb
+          ? { tabIndex: 0, onKeyDown }
+          : { accessible: true, accessibilityRole: 'button', accessibilityLabel: t('Close') }),
+        role: 'button',
+        'aria-label': t('Close'),
+        'data-testid': 'adaptive-popup-close',
+        'data-nested-px': px,
+        onPress,
+      })}>
       <X
         size={glyph}
         color={formCommonColors.muted}
@@ -179,6 +181,19 @@ interface PopupHeaderProps {
   closePx: number;
 }
 
+/**
+ * v3 Dialog.Title/Description register with their Dialog root and throw
+ * without one. The sheet face has no Dialog (it names itself with
+ * aria-label), so there they are the plain frames Dialog styles them from.
+ */
+const InDialogContext = createContext(false);
+
+const PopupTitleText = (props: ComponentProps<typeof H2>) =>
+  useContext(InDialogContext) ? <Dialog.Title {...props} /> : <H2 {...props} />;
+
+const PopupDescriptionText = (props: ComponentProps<typeof Paragraph>) =>
+  useContext(InDialogContext) ? <Dialog.Description {...props} /> : <Paragraph {...props} />;
+
 const PopupHeader = ({ title, showCloseButton, closePx }: PopupHeaderProps) => {
   const { knobProps } = useResolvedKnobs();
   const hasTitle = Boolean(title);
@@ -186,19 +201,16 @@ const PopupHeader = ({ title, showCloseButton, closePx }: PopupHeaderProps) => {
     return null;
   }
   return (
-    <Unspaced>
-      <XStack
-        justifyContent="space-between"
-        alignItems="center"
-        paddingRight={showCloseButton ? closePx : undefined}
-        minHeight={showCloseButton ? closePx : undefined}>
-        {hasTitle ? (
-          <YStack flex={1}>
-            <Dialog.Title {...knobProps.heading}>{title}</Dialog.Title>
-          </YStack>
-        ) : null}
-      </XStack>
-    </Unspaced>
+    <XStack
+      justifyContent="space-between"
+      alignItems="center"
+      {...(showCloseButton ? { paddingRight: closePx, minHeight: closePx } : undefined)}>
+      {hasTitle ? (
+        <YStack flex={1}>
+          <PopupTitleText {...knobProps.heading}>{title}</PopupTitleText>
+        </YStack>
+      ) : null}
+    </XStack>
   );
 };
 
@@ -208,17 +220,17 @@ const PopupDescription = ({ description }: { description: ReactNode }) => {
   if (!hasDescription) {
     return (
       <VisuallyHidden>
-        <Dialog.Description> </Dialog.Description>
+        <PopupDescriptionText> </PopupDescriptionText>
       </VisuallyHidden>
     );
   }
   return (
-    <Dialog.Description
+    <PopupDescriptionText
       {...knobProps.body}
       {...knobProps.label}
       color={formCommonColors.muted}>
       {description}
-    </Dialog.Description>
+    </PopupDescriptionText>
   );
 };
 
@@ -236,7 +248,7 @@ const PopupBody = ({ title, description, footer, size, showCloseButton, onClose,
       {...knobProps.gap}>
       {hasTitle ? null : (
         <VisuallyHidden>
-          <Dialog.Title>Dialog</Dialog.Title>
+          <PopupTitleText>Dialog</PopupTitleText>
         </VisuallyHidden>
       )}
       <PopupHeader
@@ -246,7 +258,7 @@ const PopupBody = ({ title, description, footer, size, showCloseButton, onClose,
       />
       <PopupDescription description={description} />
       <YStack flex={fill}>{children}</YStack>
-      {hasFooter ? <YStack paddingTop="$2">{footer}</YStack> : null}
+      {hasFooter ? <YStack paddingTop="2">{footer}</YStack> : null}
       {showCloseButton ? <PopupCloseButton onPress={onClose} /> : null}
     </YStack>
   );
@@ -346,21 +358,19 @@ const SheetFace = ({
         zIndex={zIndex.sheet}
         transition={knobProps.transition}>
         <Sheet.Overlay
-          backgroundColor="$shadow6"
+          backgroundColor="shadow6"
           transition={knobProps.transition}
-          enterStyle={{ opacity: 0 }}
-          exitStyle={{ opacity: 0 }}
+          opacity="enter:0 exit:0"
         />
         <Sheet.Handle {...{ 'aria-hidden': true }} />
-        <Sheet.Frame
-          // Sheet.Frame forwards its ref at runtime; the styled prop type
-          // just omits `ref`, hence the spread. tabIndex -1 makes the frame a
+        <Sheet.Container
+          // Web: the frame host is a DOM node. tabIndex -1 makes the frame a
           // programmatic focus target without joining the tab order.
-          {...{
-            ref: frameRef,
-            tabIndex: -1,
+          ref={(node: TamaguiElement | null) => {
+            // Native has no HTMLElement; the focus hooks that read this ref are DOM-only.
+            frameRef.current = typeof HTMLElement !== 'undefined' && node instanceof HTMLElement ? node : null;
           }}
-          unstyled
+          tabIndex={-1}
           position="relative"
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Sheet.Frame is a Tamagui view that also renders on native; role is its dialog semantic
           role="dialog"
@@ -369,22 +379,34 @@ const SheetFace = ({
           data-testid="adaptive-popup-surface"
           data-adaptive-popup-mode="sheet"
           {...knobProps.elevatedSurface}
-          borderBottomLeftRadius={0}
-          borderBottomRightRadius={0}
           {...overlayFrameFocus}
           {...knobProps.panelPadding}
           transition={knobProps.transition}>
+          <Sheet.Background
+            borderBottomLeftRadius={0}
+            borderBottomRightRadius={0}
+          />
           {body}
-        </Sheet.Frame>
+        </Sheet.Container>
       </Sheet>
     </>
   );
 };
 
+/** v2 `animateOnly={['transform', 'opacity']}`: v3 scopes a transition through `properties`. */
+const transformOpacityOnly = (transition: TransitionProp | undefined): TransitionProp | undefined => {
+  if (transition === undefined) {
+    return undefined;
+  }
+  const properties = 'transform, opacity';
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- TransitionProp is a preset name or a config object; typeof is the discriminant
+  return typeof transition === 'string' ? { preset: transition, properties } : { ...transition, properties };
+};
+
 // Dialog.Trigger is the wrapper View (tabIndex -1), not the painted Button.
 // Prevent Radix restoring there so useReturnFocusOnClose can return to the opener.
-const preventCloseAutoFocus = (event: Event) => {
-  event.preventDefault();
+const preventCloseAutoFocus = (details: { cancel: () => void }) => {
+  details.cancel();
 };
 
 const ModalDialogShell = ({
@@ -410,12 +432,11 @@ const ModalDialogShell = ({
       <Dialog.Portal zIndex={zIndex.dropdown}>
         <Dialog.Overlay
           key="overlay"
-          backgroundColor="$shadow6"
+          backgroundColor="shadow6"
           transition={knobProps.transition}
-          enterStyle={{ opacity: 0 }}
-          exitStyle={{ opacity: 0 }}
+          opacity="enter:0 exit:0"
         />
-        {children}
+        <InDialogContext.Provider value>{children}</InDialogContext.Provider>
       </Dialog.Portal>
     </Dialog>
   );
@@ -448,45 +469,48 @@ const DrawerFace = ({ open, onOpenChange, trigger, disabled, size, body }: Popup
       onOpenChange={onOpenChange}
       trigger={trigger}
       disabled={disabled}>
-      <Dialog.Content
+      <UnstyledDialog.Content
         key="content"
-        unstyled
-        position="fixed"
-        top={0}
-        bottom={0}
-        {...(rtl ? { left: 0 } : { right: 0 })}
-        height="100%"
-        width={drawerWidth}
-        maxHeight="100%"
-        margin={0}
-        x={0}
-        y={0}
-        pointerEvents="auto"
-        tabIndex={-1}
-        data-testid="adaptive-popup-surface"
-        data-adaptive-popup-mode="drawer"
-        data-popup-ground="$background"
-        data-drawer-gap="0"
-        data-drawer-edge="inline-end"
-        data-popup-width={String(drawerWidth)}
-        data-drawer-attached-radius="0"
-        {...knobProps.elevatedSurface}
-        {...drawerRadiusRest}
-        {...drawerRadius}
-        elevate={false}
-        elevation={knobProps.elevatedSurface.elevation}
-        backgroundColor="$background"
-        {...overlayFrameFocus}
-        transition={knobProps.transition}
-        animateOnly={['transform', 'opacity']}
-        enterStyle={{ opacity: 0, x: slideFromEnd }}
-        exitStyle={{ opacity: 0, x: slideFromEnd }}
-        {...knobProps.panelPadding}
-        onOpenAutoFocus={focusFirstField}
-        onCloseAutoFocus={preventCloseAutoFocus}>
+        {...flattenStateStyles({
+          position: 'fixed',
+          top: 0,
+          bottom: 0,
+          ...(rtl ? { left: 0 } : { right: 0 }),
+          height: '100%',
+          width: drawerWidth,
+          maxHeight: '100%',
+          margin: 0,
+          x: 0,
+          y: 0,
+          pointerEvents: 'auto',
+          ...knobProps.elevatedSurface,
+          ...drawerRadiusRest,
+          ...drawerRadius,
+          // v3 dropped the `elevation` style prop: the surface paint carries the
+          // shadow, Android keeps the depth through `elevationAndroid`.
+          // oxlint-disable-next-line sonarjs/no-undefined-assignment -- overrides the spread knob's `elevation` key so it never reaches the frame
+          elevation: undefined,
+          elevationAndroid: knobProps.elevatedSurface.elevation,
+          backgroundColor: 'background',
+          ...overlayFrameFocus,
+          transition: transformOpacityOnly(knobProps.transition),
+          enterStyle: { opacity: 0, x: slideFromEnd },
+          exitStyle: { opacity: 0, x: slideFromEnd },
+          ...knobProps.panelPadding,
+          tabIndex: -1,
+          'data-testid': 'adaptive-popup-surface',
+          'data-adaptive-popup-mode': 'drawer',
+          'data-popup-ground': 'background',
+          'data-drawer-gap': '0',
+          'data-drawer-edge': 'inline-end',
+          'data-popup-width': String(drawerWidth),
+          'data-drawer-attached-radius': '0',
+          elevate: false,
+          onCloseAutoFocus: preventCloseAutoFocus,
+        })}>
         {body}
         <DialogShowFocus onOpenAutoFocus={focusFirstField} />
-      </Dialog.Content>
+      </UnstyledDialog.Content>
     </ModalDialogShell>
   );
 };
@@ -499,33 +523,27 @@ const DialogFace = ({ open, onOpenChange, trigger, disabled, size, body }: Popup
       onOpenChange={onOpenChange}
       trigger={trigger}
       disabled={disabled}>
-      <Dialog.Content
+      <UnstyledDialog.Content
         key="content"
-        // Dialog.Content's styled base bakes in `elevate: true` (plus its
-        // own bg/border/radius/padding); `unstyled` drops that so the
-        // elevatedSurface knob recipe (SF-OVERLAY/E-OVERLAY) is the only
-        // surface source and elevation `none` actually flattens.
-        unstyled
         position="relative"
         pointerEvents="auto"
-        tabIndex={-1}
-        data-testid="adaptive-popup-surface"
-        data-adaptive-popup-mode="dialog"
         {...knobProps.elevatedSurface}
         {...overlayFrameFocus}
-        transition={knobProps.transition}
-        animateOnly={['transform', 'opacity']}
-        enterStyle={{ opacity: 0, scale: 0.96, y: -10 }}
-        exitStyle={{ opacity: 0, scale: 0.96, y: -10 }}
+        transition={transformOpacityOnly(knobProps.transition)}
+        opacity="enter:0 exit:0"
+        scale="enter:0.96 exit:0.96"
+        y="enter:-10px exit:-10px"
         maxWidth={widthFor(size)}
         maxHeight={heightFor(size)}
         width="90vw"
         {...knobProps.panelPadding}
-        onOpenAutoFocus={focusFirstField}
+        tabIndex={-1}
+        data-testid="adaptive-popup-surface"
+        data-adaptive-popup-mode="dialog"
         onCloseAutoFocus={preventCloseAutoFocus}>
         {body}
         <DialogShowFocus onOpenAutoFocus={focusFirstField} />
-      </Dialog.Content>
+      </UnstyledDialog.Content>
     </ModalDialogShell>
   );
 };

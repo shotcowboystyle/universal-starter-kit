@@ -58,7 +58,7 @@ export const Default = {
   name: 'Main',
   render: () => (
     <YStack
-      padding="$4"
+      padding="4"
       height={360}>
       <DataTable
         data={rows}

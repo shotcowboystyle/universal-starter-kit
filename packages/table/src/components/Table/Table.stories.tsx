@@ -23,7 +23,7 @@ const MainRender = (props: TableProps) => (
 export const main = {
   name: 'Main',
   args: {
-    cellWidth: '$8',
+    cellWidth: '8',
   } satisfies Partial<TableProps>,
   render: (args: TableProps) => <MainRender {...args} />,
 };
@@ -43,21 +43,21 @@ export const withCustomWidths = () => (
   <Table>
     <Table.Head>
       <Table.Row>
-        <Table.HeaderCell {...({ cellWidth: '$6' } as const)}>ID</Table.HeaderCell>
-        <Table.HeaderCell {...({ cellWidth: '$12' } as const)}>Name</Table.HeaderCell>
-        <Table.HeaderCell {...({ cellWidth: '$10' } as const)}>Role</Table.HeaderCell>
+        <Table.HeaderCell {...({ cellWidth: '6' } as const)}>ID</Table.HeaderCell>
+        <Table.HeaderCell {...({ cellWidth: '12' } as const)}>Name</Table.HeaderCell>
+        <Table.HeaderCell {...({ cellWidth: '10' } as const)}>Role</Table.HeaderCell>
       </Table.Row>
     </Table.Head>
     <Table.Body>
       <Table.Row>
-        <Table.Cell {...({ cellWidth: '$6' } as const)}>1</Table.Cell>
-        <Table.Cell {...({ cellWidth: '$12' } as const)}>Alice Johnson</Table.Cell>
-        <Table.Cell {...({ cellWidth: '$10' } as const)}>Developer</Table.Cell>
+        <Table.Cell {...({ cellWidth: '6' } as const)}>1</Table.Cell>
+        <Table.Cell {...({ cellWidth: '12' } as const)}>Alice Johnson</Table.Cell>
+        <Table.Cell {...({ cellWidth: '10' } as const)}>Developer</Table.Cell>
       </Table.Row>
       <Table.Row>
-        <Table.Cell {...({ cellWidth: '$6' } as const)}>2</Table.Cell>
-        <Table.Cell {...({ cellWidth: '$12' } as const)}>Bob Smith</Table.Cell>
-        <Table.Cell {...({ cellWidth: '$10' } as const)}>Designer</Table.Cell>
+        <Table.Cell {...({ cellWidth: '6' } as const)}>2</Table.Cell>
+        <Table.Cell {...({ cellWidth: '12' } as const)}>Bob Smith</Table.Cell>
+        <Table.Cell {...({ cellWidth: '10' } as const)}>Designer</Table.Cell>
       </Table.Row>
     </Table.Body>
   </Table>

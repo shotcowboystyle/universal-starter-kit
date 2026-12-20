@@ -1,5 +1,3 @@
-import { renderWithProviders } from '@repo/test-utils';
-import { Preset } from '@repo/theme';
 // Regression test for the Tags "Add Tag" trigger scale (post Tags→Chip
 // consolidation): the trigger previously rendered as a Tamagui Button whose
 // size token set a fixed field height ($4 → 44px) — 2x the Chip pill. The
@@ -8,8 +6,12 @@ import { Preset } from '@repo/theme';
 // press-floor rollout the interactive trigger is a transparent wrapper
 // floored at 44px via the house pressTarget* channel; the chip-scale pill
 // nests inside it.
-// jsdom's getComputedStyle cannot cascade Tamagui's class-based CSS, so this
-// asserts on the atomic classes (same approach as Timeline.radius.test.tsx).
+// jsdom's getComputedStyle cannot cascade Tamagui's class-based CSS, and v3
+// hashes the atomic class names, so this reads the declarations each
+// element's own classes paint (paintedDecl).
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
+import { renderWithProviders } from '@repo/test-utils';
+import { Preset } from '@repo/theme';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,17 +20,26 @@ import type { TagItem } from './Tags';
 
 const tags = [{ id: 'tag-1', label: 'urgent' }];
 
-const classesByPrefix = (el: Element, prefixes: string[]): string[] =>
-  el.className
-    .split(' ')
-    .filter((c) => prefixes.some((p) => c.startsWith(p)))
-    .toSorted();
+/** The painted value of each CSS property, `''` where none is set. */
+const painted = (el: Element, props: readonly string[]): string[] => props.map((p) => paintedDecl(el, p) ?? '');
 
-/** Walk up from the chip label to the ChipFrame (first ancestor with padding classes). */
+const PADDING = ['padding-inline', 'padding-block', 'padding-top', 'padding-bottom', 'padding-left', 'padding-right'];
+const BORDER_WIDTH = [
+  'border-width',
+  'border-top-width',
+  'border-bottom-width',
+  'border-left-width',
+  'border-right-width',
+];
+
+/** The painted border width, shorthand or per-edge. */
+const edge = (el: Element) => paintedDecl(el, BORDER_WIDTH);
+
+/** Walk up from the chip label to the ChipFrame (first ancestor that paints padding). */
 const chipFrameOf = (label: HTMLElement): HTMLElement => {
   let el: HTMLElement | null = label.parentElement;
   for (let i = 0; i < 8 && el; i += 1) {
-    if (classesByPrefix(el, ['_pt-', '_pl-']).length > 0) {
+    if (painted(el, PADDING).some(Boolean)) {
       return el;
     }
     el = el.parentElement;
@@ -62,8 +73,7 @@ describe('Tags Add Tag trigger (chip-scale)', () => {
     const chip = chipFrameOf(screen.getByText('urgent'));
     const trigger = screen.getByLabelText('Add Tag');
     const pill = triggerPillOf(trigger);
-    const paddingPrefixes = ['_pt-', '_pb-', '_pl-', '_pr-'];
-    expect(classesByPrefix(pill, paddingPrefixes)).toStrictEqual(classesByPrefix(chip, paddingPrefixes));
+    expect(painted(pill, PADDING)).toStrictEqual(painted(chip, PADDING));
   });
 
   it('trigger pill height matches the chip pill (size recipe)', () => {
@@ -76,10 +86,9 @@ describe('Tags Add Tag trigger (chip-scale)', () => {
     // border: the trigger is outlined and the tag chips are not, and while
     // the border width lived on the `outline` variant alone the trigger
     // rendered 2px taller than the chips beside it in the same row.
-    expect(classesByPrefix(pill, ['_h-'])).toStrictEqual(classesByPrefix(chip, ['_h-']));
-    const borderPrefixes = ['_btw-', '_bbw-', '_blw-', '_brw-', '_bw-'];
-    expect(classesByPrefix(pill, borderPrefixes)).toStrictEqual(classesByPrefix(chip, borderPrefixes));
-    expect(classesByPrefix(pill, borderPrefixes).length).toBeGreaterThan(0);
+    expect(painted(pill, ['height'])).toStrictEqual(painted(chip, ['height']));
+    expect(painted(pill, BORDER_WIDTH)).toStrictEqual(painted(chip, BORDER_WIDTH));
+    expect(painted(pill, BORDER_WIDTH).some(Boolean)).toBe(true);
   });
 
   /**
@@ -90,8 +99,8 @@ describe('Tags Add Tag trigger (chip-scale)', () => {
    * row was the one outlined control the borderWidth knob could not thin.
    */
   it.each([
-    ['none', '0--5px'],
-    ['small', '0--5px'],
+    ['none', '0.5px'],
+    ['small', '0.5px'],
     ['medium', '1px'],
     ['large', '2px'],
   ] as const)('outlined borderWidth %s resolves to %s, floored only by the resolver', (borderWidth, px) => {
@@ -106,25 +115,24 @@ describe('Tags Add Tag trigger (chip-scale)', () => {
     );
     const pill = triggerPillOf(screen.getByLabelText('Add Tag'));
     const chip = chipFrameOf(screen.getByText('urgent'));
-    const edges = ['_btw-', '_bbw-', '_blw-', '_brw-'];
-    const expected = edges.map((edge) => `${edge}${px}`).toSorted();
-    expect(classesByPrefix(pill, edges)).toStrictEqual(expected);
+    expect(edge(pill)).toBe(px);
     // The trigger and the chips it sits beside share one box at every stop;
     // a floor on only one of them is what pulled their heights apart.
-    expect(classesByPrefix(chip, edges)).toStrictEqual(expected);
+    expect(edge(chip)).toBe(px);
   });
 
   it('trigger wrapper carries the 44px press-floor (minHeight class)', () => {
     renderTags();
     const trigger = screen.getByLabelText('Add Tag');
-    expect(classesByPrefix(trigger, ['_mih-']).length).toBeGreaterThan(0);
+    expect(paintedDecl(trigger, 'min-height')).toBe('44px');
   });
 
   it('trigger label font size class matches the chip label', () => {
     renderTags();
     const chipLabel = screen.getByText('urgent');
     const triggerLabel = screen.getByText('Add Tag');
-    expect(classesByPrefix(triggerLabel, ['_fos-'])).toStrictEqual(classesByPrefix(chipLabel, ['_fos-']));
+    expect(painted(triggerLabel, ['font-size'])).toStrictEqual(painted(chipLabel, ['font-size']));
+    expect(paintedDecl(chipLabel, 'font-size')).toBeDefined();
   });
 
   it('clicking the trigger opens the add-tag panel', async () => {

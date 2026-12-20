@@ -9,6 +9,7 @@ import { Checkbox as TamaguiCheckbox, Label, View, XStack, getVariable, isWeb, u
 import type { BaseFieldProps } from '../../BoundFieldLayout';
 import { Field, FieldLayout } from '../../FieldLayout';
 import { formCommonColors, formSelectedColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
 import { useIsInTableCell } from '../../shared/table-cell-context';
 import {
   getElevationWrapperProps,
@@ -19,6 +20,7 @@ import {
 } from '../../shared/utils';
 import type { ElevationWrapperProps } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
+import { hasElevationProp } from '../field-helpers';
 
 import { useCheckboxGroupSkipsElevation } from './checkbox-group-context';
 import {
@@ -59,10 +61,10 @@ export interface CheckboxProps extends BaseFieldProps {
 }
 
 const INLINE_GAP_BY_SPACE = new Map<string, string>([
-  ['none', '$1'],
-  ['small', '$1.5'],
-  ['medium', '$2'],
-  ['large', '$2.5'],
+  ['none', '1'],
+  ['small', '1-5'],
+  ['medium', '2'],
+  ['large', '2-5'],
 ]);
 
 /**
@@ -71,13 +73,13 @@ const INLINE_GAP_BY_SPACE = new Map<string, string>([
  * real anatomy.
  */
 // oxlint-disable-next-line react-doctor/only-export-components -- public helper consumed by sibling checkbox surfaces alongside the component
-export const getCheckboxInlineGap = (space: string): string => INLINE_GAP_BY_SPACE.get(space) ?? '$2';
+export const getCheckboxInlineGap = (space: string): string => INLINE_GAP_BY_SPACE.get(space) ?? '2';
 
 const CHECKBOX_SIZE_BY_TOKEN = new Map<string, SizeTokens>([
-  ['$2', '$3'],
-  ['$3', '$3'],
-  ['$4', '$true'],
-  ['$5', '$5'],
+  ['2', '3'],
+  ['3', '3'],
+  ['4', 'true'],
+  ['5', '5'],
 ]);
 
 const resolveCheckboxSize = (size: SizeTokens | undefined, sizeToken: SizeTokens): SizeTokens =>
@@ -135,7 +137,7 @@ interface CheckboxIndicatorProps {
 /** The selection mark: check, or minus when indeterminate. Custom `children` replace it entirely. */
 const CheckboxMark = ({ checked, iconSize, knobProps }: CheckboxIndicatorProps) => {
   const tamaguiTheme = useTheme();
-  const accentTokenKey = (knobProps.textAccentColor ?? '$color').replace('$', '');
+  const accentTokenKey = (knobProps.textAccentColor ?? 'color').replace('$', '');
   const accentVariable: unknown = getVariable(
     tamaguiTheme[accentTokenKey]?.get('web') ?? tamaguiTheme.color?.get('web'),
   );
@@ -181,15 +183,17 @@ interface CheckboxLabelProps {
 const CheckboxLabel = ({ id, label, required, size, color, text, knobProps, labelProps }: CheckboxLabelProps) => (
   <Label
     htmlFor={id}
-    size={size ?? '$true'}
+    size={size ?? true}
     {...knobProps.textWeight}
-    color={color}
-    hoverStyle={{ color, ...text.hoverKnobProps }}
-    pressStyle={{ color, ...text.pressKnobProps }}
-    focusStyle={{ color, ...text.focusKnobProps }}
-    focusVisibleStyle={{ color, ...text.focusVisibleKnobProps }}
-    paddingInlineEnd="$1"
-    {...labelProps}>
+    {...flattenStateStyles({
+      color,
+      hoverStyle: { color, ...text.hoverKnobProps },
+      pressStyle: { color, ...text.pressKnobProps },
+      focusStyle: { color, ...text.focusKnobProps },
+      focusVisibleStyle: { color, ...text.focusVisibleKnobProps },
+      paddingInlineEnd: '1',
+      ...labelProps,
+    })}>
     {label}
     {required === true ? ' *' : null}
   </Label>
@@ -274,7 +278,7 @@ const ElevationShell = ({
   children: ReactNode;
 }) => {
   const inTableCell = useIsInTableCell();
-  if ((elevationWrapperProps.elevation ?? 0) !== 0 && !inTableCell) {
+  if (hasElevationProp(elevationWrapperProps) && !inTableCell) {
     return (
       <View
         borderRadius={radius}
@@ -678,7 +682,7 @@ export const Checkbox = (props: CheckboxProps) => {
     knobProps,
     disabledState,
     inlineGap,
-    hasElevation: (elevationWrapperProps.elevation ?? 0) !== 0,
+    hasElevation: hasElevationProp(elevationWrapperProps),
     frameShared: {
       id,
       size: resolvedSize,

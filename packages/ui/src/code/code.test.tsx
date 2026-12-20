@@ -51,7 +51,9 @@ describe('Code Component', () => {
 });
 
 describe('code barrel', () => {
-  it('exports the code family as named exports', async () => {
+  // The dynamic import transforms CodeBlock's whole graph (the @repo/forms
+  // barrel included) inside the test, which overran 30s on a loaded runner.
+  it('exports the code family as named exports', { timeout: 120_000 }, async () => {
     const CodeExports = await import('./index');
     for (const name of ['Code', 'CodeInline', 'CodeBlock', 'HighlightedCode', 'Pre', 'highlightCode']) {
       expect(CodeExports).toHaveProperty(name);

@@ -20,7 +20,7 @@ const DemoRegion = ({ children }: { children: ReactNode }) => {
       {...knobProps.gap}
       {...knobProps.panelPadding}
       borderWidth={1}
-      borderColor="$borderColor"
+      borderColor="border-color"
       {...knobProps.containerRadius}>
       {children}
     </YStack>
@@ -137,23 +137,23 @@ export const RoutingTable: Story = {
     <NotifyHost>
       <StoryReset />
       <YStack
-        gap="$4"
-        padding="$4"
+        gap="4"
+        padding="4"
         maxWidth={720}>
         <SizableText
           fontWeight="700"
-          fontSize="$5">
+          fontSize="5">
           notify() routing
         </SizableText>
         <Paragraph
-          size="$3"
-          color="$color11">
+          size="3"
+          color="color11">
           Success and page info go to toast. Page errors/warnings become sticky banners. Field and section scopes render
           inline alerts in the regions below. Blocking error/warning opens a ConfirmDialog (alertdialog; Escape/Cancel
           dismisses; error confirm is destructive).
         </Paragraph>
         <XStack
-          gap="$2"
+          gap="2"
           flexWrap="wrap">
           {cases.map(({ label, event: ev }) => (
             <Button
@@ -170,8 +170,8 @@ export const RoutingTable: Story = {
           <SizableText fontWeight="600">Section region</SizableText>
           <NotifyRegion scope="section" />
           <Paragraph
-            size="$2"
-            color="$color10">
+            size="2"
+            color="color10">
             Section-scoped notify() alerts land here.
           </Paragraph>
         </DemoRegion>
@@ -182,8 +182,8 @@ export const RoutingTable: Story = {
             compact
           />
           <Paragraph
-            size="$2"
-            color="$color10">
+            size="2"
+            color="color10">
             Field-scoped notify() alerts land here.
           </Paragraph>
         </DemoRegion>

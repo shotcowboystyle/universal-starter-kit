@@ -41,10 +41,10 @@ export const WithActions: Story = {
         <XStack
           justifyContent="space-between"
           alignItems="center"
-          gap="$2"
+          gap="2"
           flexWrap="wrap">
           <SizableText fontWeight="700">Header with actions</SizableText>
-          <Button size="$2">Edit</Button>
+          <Button size="2">Edit</Button>
         </XStack>
       </Card.Header>
     </Card>
@@ -59,14 +59,14 @@ export const LongTitleNarrow: Story = {
           <XStack
             justifyContent="space-between"
             alignItems="center"
-            gap="$2"
+            gap="2"
             flexWrap="wrap">
             <SizableText
               fontWeight="700"
               flexShrink={1}>
               A very long header title that must wrap inside a narrow card without clipping
             </SizableText>
-            <Button size="$2">Act</Button>
+            <Button size="2">Act</Button>
           </XStack>
         </Card.Header>
       </Card>

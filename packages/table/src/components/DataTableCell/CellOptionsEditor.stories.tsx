@@ -57,8 +57,8 @@ const CellFrame = ({ children }: { children: React.ReactNode }) => (
   <View
     width={180}
     borderWidth={1}
-    borderColor="$color6"
-    borderRadius="$2"
+    borderColor="color6"
+    borderRadius="2"
     overflow="hidden">
     {children}
   </View>
@@ -68,10 +68,10 @@ const CommitCell = () => {
   const [value, setValue] = useState('high');
   return (
     <YStack
-      padding="$4"
-      gap="$3"
+      padding="4"
+      gap="3"
       alignItems="flex-start">
-      <Paragraph size="$2">COMMIT: picking is the exit. Panel closes on any pick.</Paragraph>
+      <Paragraph size="2">COMMIT: picking is the exit. Panel closes on any pick.</Paragraph>
       <CellFrame>
         <CellOptionsEditor
           field="radiogroup"
@@ -91,7 +91,7 @@ const CommitCell = () => {
         </CellOptionsEditor>
       </CellFrame>
       <Paragraph
-        size="$2"
+        size="2"
         testID="committed-value">{`value: ${value}`}</Paragraph>
     </YStack>
   );
@@ -106,10 +106,10 @@ const ComposeCell = () => {
   const [value, setValue] = useState<string[]>(['bug']);
   return (
     <YStack
-      padding="$4"
-      gap="$3"
+      padding="4"
+      gap="3"
       alignItems="flex-start">
-      <Paragraph size="$2">COMPOSE: multi-select stays open so several options land in one visit.</Paragraph>
+      <Paragraph size="2">COMPOSE: multi-select stays open so several options land in one visit.</Paragraph>
       <CellFrame>
         <CellOptionsEditor
           field="togglegroup"
@@ -130,7 +130,7 @@ const ComposeCell = () => {
         </CellOptionsEditor>
       </CellFrame>
       <Paragraph
-        size="$2"
+        size="2"
         testID="committed-value">{`value: ${value.join(', ')}`}</Paragraph>
     </YStack>
   );
@@ -148,8 +148,8 @@ export const Compose = {
 export const Disabled = {
   render: () => (
     <YStack
-      padding="$4"
-      gap="$3"
+      padding="4"
+      gap="3"
       alignItems="flex-start">
       <CellFrame>
         <CellOptionsEditor

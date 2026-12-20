@@ -39,7 +39,7 @@ export const LinkActionButtons = ({ isLink, linkUrl, onRemove, onSubmit }: LinkA
   <>
     {isLink && (
       <Button
-        size="$2"
+        size="2"
         error
         onPress={onRemove}
         aria-label={t('Remove link')}>
@@ -47,7 +47,7 @@ export const LinkActionButtons = ({ isLink, linkUrl, onRemove, onSubmit }: LinkA
       </Button>
     )}
     <Button
-      size="$2"
+      size="2"
       theme="active"
       onPress={onSubmit}
       disabled={!linkUrl.trim()}

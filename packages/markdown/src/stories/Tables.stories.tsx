@@ -26,7 +26,7 @@ export const MarkdownTableRenderer: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MarkdownTable>
         <MarkdownTableRow isHeader>
           <MarkdownTableCell isHeader>Feature</MarkdownTableCell>
@@ -63,7 +63,7 @@ export const MarkdownTableEdge: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <Paragraph>No header:</Paragraph>
       <MarkdownTable>
         <MarkdownTableRow>
@@ -94,7 +94,7 @@ export const MdxTable: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MDXTable>
         <MDXTableHead>
           <MDXTableRow>
@@ -152,7 +152,7 @@ export const MarkdownSimpleTableStory: Story = {
   render: (args: any) => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MarkdownSimpleTable
         headers={args.headers}
         rows={args.rows}
@@ -165,7 +165,7 @@ export const MarkdownSimpleTableEmpty: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MarkdownSimpleTable
         headers={[]}
         rows={[]}
@@ -179,14 +179,14 @@ export const TableHighlightStory: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <YStack
         position="relative"
         height={80}
         borderWidth={1}
-        borderColor="$color5">
+        borderColor="color5">
         <TableHighlight />
-        <Paragraph padding="$3">row content sitting above the highlight layer</Paragraph>
+        <Paragraph padding="3">row content sitting above the highlight layer</Paragraph>
       </YStack>
     </YStack>
   ),

@@ -57,8 +57,7 @@ const NewProjectDialog = ({ onProjectAdd }: NewProjectDialogProps) => {
       <Dialog.Trigger asChild>
         <Button
           outlined
-          width="100%"
-          $md={{ width: 200 }}
+          width="100% md:200px"
           testID="new-project-trigger">
           {t('addNewProject')}
         </Button>
@@ -70,12 +69,12 @@ const NewProjectDialog = ({ onProjectAdd }: NewProjectDialogProps) => {
           maxWidth={425}
           width="90%"
           testID="new-project-dialog">
-          <Dialog.Title size="$7">{t('addNewProjectTitle')}</Dialog.Title>
+          <Dialog.Title size="7">{t('addNewProjectTitle')}</Dialog.Title>
           <Dialog.Description>{t('addNewProjectDescription')}</Dialog.Description>
           <ProjectForm onSubmit={handleSubmit}>
             <XStack
               justifyContent="flex-end"
-              gap="$2">
+              gap="2">
               <Dialog.Close asChild>
                 <Button chromeless>{t('cancel')}</Button>
               </Dialog.Close>

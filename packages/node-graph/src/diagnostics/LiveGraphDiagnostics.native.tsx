@@ -44,8 +44,8 @@ export const LiveGraphDiagnostics = () => {
   return (
     <YStack
       flex={1}
-      gap="$3"
-      padding="$3">
+      gap="3"
+      padding="3">
       <YStack
         width="100%"
         height={300}>
@@ -58,7 +58,7 @@ export const LiveGraphDiagnostics = () => {
       {wire ? (
         <>
           <SizableText
-            size="$2"
+            size="2"
             opacity={0.6}>
             Read off the canvas above, inside the WebView. Nothing here is a literal.
           </SizableText>
@@ -69,8 +69,8 @@ export const LiveGraphDiagnostics = () => {
         </>
       ) : (
         <SizableText
-          size="$2"
-          fontFamily="$mono">
+          size="2"
+          fontFamily="mono">
           waiting for the canvas&apos;s ready event…
         </SizableText>
       )}

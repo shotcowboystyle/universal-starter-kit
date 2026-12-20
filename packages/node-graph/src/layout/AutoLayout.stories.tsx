@@ -88,7 +88,7 @@ const scrambled = (count: number) =>
 const FailureNote = ({ text }: { readonly text: string | null }) =>
   text === null ? null : (
     <SizableText
-      size="$2"
+      size="2"
       theme="red">
       {text}
     </SizableText>
@@ -97,7 +97,7 @@ const FailureNote = ({ text }: { readonly text: string | null }) =>
 const PendingNote = ({ text }: { readonly text: string | null }) =>
   text === null ? null : (
     <SizableText
-      size="$2"
+      size="2"
       opacity={0.7}>
       {text}
     </SizableText>
@@ -105,22 +105,22 @@ const PendingNote = ({ text }: { readonly text: string | null }) =>
 
 const MonoCell = ({ text }: { readonly text: string }) => (
   <SizableText
-    size="$2"
+    size="2"
     opacity={0.7}
-    fontFamily="$mono">
+    fontFamily="mono">
     {text}
   </SizableText>
 );
 
 const LayoutReadout = ({ parts }: { readonly parts: ReadoutParts }) => (
   <XStack
-    gap="$3"
+    gap="3"
     alignItems="center"
     flexWrap="wrap">
     <SizableText
-      size="$2"
-      theme={parts.runnerTheme}
-      fontFamily="$mono">
+      size="2"
+      fontFamily="mono"
+      theme={parts.runnerTheme}>
       {parts.runner}
     </SizableText>
     <FailureNote text={parts.wrongRunnerNote} />
@@ -165,7 +165,7 @@ const ChecksumControls = () => {
         Stamp positions
       </Button>
       <SizableText
-        size="$2"
+        size="2"
         opacity={0.7}>
         {checksum === null ? 'no stamp yet' : `checksum ${checksum}`}
       </SizableText>
@@ -281,10 +281,10 @@ const AutoLayoutPage = ({ count, showChecksum, parkHandle, fitView }: AutoLayout
       height={hasDomRealm ? 640 : undefined}
       flex={hasDomRealm ? undefined : 1}
       minHeight={0}
-      padding="$3"
-      gap="$2">
+      padding="3"
+      gap="2">
       <SizableText
-        size="$2"
+        size="2"
         opacity={0.7}>
         {hasDomRealm
           ? 'Press Tidy. The readout is the assertion: `worker-blob` on web AND on device — the relayout runs inside the canvas, and on native the canvas is a WebView, which has a real Worker. `inline` on a platform that has Worker is a failed run, not a slow one.'
@@ -293,7 +293,7 @@ const AutoLayoutPage = ({ count, showChecksum, parkHandle, fitView }: AutoLayout
       {/* OUTSIDE the canvas. On native a child of <NodeGraph> is dropped, which
           is why this page had no Tidy button on any device until milestone 6. */}
       <XStack
-        gap="$3"
+        gap="3"
         alignItems="center"
         flexWrap="wrap">
         <GraphToolbar

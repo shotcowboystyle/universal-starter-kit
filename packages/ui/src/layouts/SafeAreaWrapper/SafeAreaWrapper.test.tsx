@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -56,13 +57,12 @@ describe('SafeAreaWrapper web', () => {
 
   it('lets caller padding compose on the wrapper', () => {
     const { container } = renderWithProviders(
-      <SafeAreaWrapper padding="$4">
+      <SafeAreaWrapper padding="4">
         <span>Padded</span>
       </SafeAreaWrapper>,
     );
     const frame = container.querySelector<HTMLElement>('[data-testid="safe-area-wrapper"]')!;
     expect(frame.textContent).toContain('Padded');
-    const haystack = `${frame.className} ${frame.getAttribute('style') ?? ''}`;
-    expect(haystack).toMatch(/_pt-|_pr-|_pb-|_pl-/u);
+    expect(frame.style.padding || paintedDecl(frame, ['padding', 'padding-top'])).toBe('var(--c-space-4)');
   });
 });

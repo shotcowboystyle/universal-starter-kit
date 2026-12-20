@@ -1,7 +1,8 @@
 import { Button } from '@repo/forms';
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { createThemesBuilder, defaultAccentTheme, defaultBaseTheme, defaultBuilderOptions } from '@repo/theme';
-import { configWithoutAnimations } from '@tamagui/config';
+import { defaultConfig as configWithoutAnimations } from '@tamagui/config/v5';
 import { animationsCSS } from '@tamagui/config/v5-css';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { TamaguiProvider, createTamagui } from 'tamagui';
@@ -39,11 +40,7 @@ const classesByPrefix = (el: Element, prefix: string) =>
     .filter((c) => c.startsWith(prefix))
     .toSorted();
 
-const atoms = (el: Element, prefixes: string[]): string[] =>
-  el.className
-    .split(' ')
-    .filter((c) => prefixes.some((p) => c.startsWith(p)))
-    .toSorted();
+const digits = (color: string | undefined) => (color?.match(/\d+/gu) ?? []).join(',');
 
 describe('Layouts Index', () => {
   afterEach(cleanup);
@@ -228,7 +225,7 @@ describe(Toolbar, () => {
   it('the Surface host clamps toolbar buttons to the small recipe', () => {
     // jsdom cannot cascade Tamagui class CSS — measure via atomic classes
     // (tags-trigger.spec idiom). The toolbar button's height class must
-    // match a bare size="$3" Button and differ from the ambient default.
+    // match a bare size="3" Button and differ from the ambient default.
     const frameOf = (label: HTMLElement) => {
       let el: HTMLElement | null = label.parentElement;
       for (let i = 0; i < 8 && el; i += 1) {
@@ -242,8 +239,8 @@ describe(Toolbar, () => {
     renderWithProviders(
       <>
         <Toolbar primaryActions={[{ label: 'Save', onPress: () => {} }]} />
-        <Button size="$3">Small</Button>
-        <Button size="$4">Medium</Button>
+        <Button size="3">Small</Button>
+        <Button size="4">Medium</Button>
       </>,
     );
     const toolbarBtn = frameOf(screen.getByText('Save'));
@@ -275,9 +272,7 @@ describe(Toolbar, () => {
     renderWithProviders(<Toolbar primaryActions={[{ label: 'Save', onPress: () => {} }]} />);
     const node = screen.getByText('Save');
     expect(node.tagName).not.toBe('BUTTON');
-    expect(node.className).toMatch(/_fow-400\b/u);
-    expect(node.className).not.toMatch(/_fow-500\b/u);
-    expect(node.className).not.toMatch(/_fow-600\b/u);
+    expect(paintedDecl(node, 'font-weight')).toBe('400');
   });
 
   it('explains disabled actions via disabledReason; loading is busy, not bare-disabled', () => {
@@ -349,8 +344,6 @@ describe(ViewSwitcher, () => {
   it('fills the selected chip with the accent-tinted surface, not a neutral step', () => {
     const tint = houseThemes.light.accent11;
     expect(tint).toBeTruthy();
-    // Digit prefix Tamagui embeds in the atomic class for a concrete color.
-    const tintDigits = (tint.match(/\d+/gu) ?? []).slice(0, 3).join('');
 
     const views: ViewOption[] = [
       { type: 'list', label: 'List' },
@@ -372,8 +365,8 @@ describe(ViewSwitcher, () => {
     const idle = container.querySelector<HTMLElement>('[data-state="off"]')!;
     expect(selected).toBeTruthy();
     expect(idle).toBeTruthy();
-    expect(selected.className).toContain(`_bg-hsla${tintDigits}`);
-    expect(idle.className).not.toContain(`_bg-hsla${tintDigits}`);
+    expect(digits(paintedDecl(selected, 'background-color'))).toBe(digits(tint));
+    expect(digits(paintedDecl(idle, 'background-color'))).not.toBe(digits(tint));
   });
 
   it('measures the segment label on the text node — never 500 or 600 (§6.1)', () => {
@@ -389,9 +382,7 @@ describe(ViewSwitcher, () => {
       />,
     );
     const textNode = screen.getByText('List');
-    const weight = atoms(textNode, ['_fow-']);
-    expect(weight.length).toBeGreaterThan(0);
-    expect(weight.join(' ')).not.toMatch(/500|600|weight-5|weight-6|fow-5|fow-6/u);
+    expect(paintedDecl(textNode, 'font-weight')).toBe('400');
   });
 
   it('puts data-testid, data-density and data-size on the root', () => {
@@ -566,9 +557,7 @@ describe('Attachments', () => {
     );
     const node = screen.getByText('Upload');
     expect(node.tagName).not.toBe('BUTTON');
-    expect(node.className).toMatch(/_fow-400\b/u);
-    expect(node.className).not.toMatch(/_fow-500\b/u);
-    expect(node.className).not.toMatch(/_fow-600\b/u);
+    expect(paintedDecl(node, 'font-weight')).toBe('400');
   });
 });
 

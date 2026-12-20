@@ -75,19 +75,20 @@ const BoardContent = () => {
         }}
         onDragCancel={onDragCancel}>
         <YStack
-          marginBottom="$4"
-          gap="$2"
-          alignItems="flex-start"
+          marginBottom="4"
+          gap="2"
+          alignItems="flex-start sm:center"
           justifyContent="space-between"
-          $sm={{ flexDirection: 'row', alignItems: 'center' }}>
+          flexDirection="sm:row">
           <YStack
-            width="100%"
-            $sm={{ width: 200 }}>
+            width="100% sm:200px">
             <NewProjectDialog />
           </YStack>
           <XStack
-            width="100%"
-            $sm={{ flex: 1, width: 'auto', minWidth: 0, justifyContent: 'flex-end' }}>
+            width="100% sm:auto"
+            flex="sm:1"
+            minWidth="sm:0px"
+            justifyContent="sm:flex-end">
             <TaskFilter />
           </XStack>
         </YStack>
@@ -95,9 +96,8 @@ const BoardContent = () => {
           {isLoadingProjects ? (
             <Skeleton
               variant="rounded"
-              width="100%"
+              width="100% md:380px"
               height="75vh"
-              $md={{ width: 380 }}
               testID="projects-skeleton"
             />
           ) : (

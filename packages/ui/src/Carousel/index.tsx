@@ -10,9 +10,8 @@
 import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
 import { zIndex } from '@repo/forms';
 import { MIN_PRESS_TARGET, pressTargetHitSlop, pressTargetStyle, useResolvedKnobs } from '@repo/theme';
-import type { ComponentProps, KeyboardEvent, ReactNode, RefObject } from 'react';
+import type { ComponentProps, CSSProperties, KeyboardEvent, ReactNode, RefObject } from 'react';
 import { useState, useRef, useCallback, useEffect, Children } from 'react';
-import type { ViewStyle } from 'react-native';
 import type { GetProps, ScrollView as TamaguiScrollView, TamaguiElement } from 'tamagui';
 import { View, XStack, getTokens, isWeb, styled } from 'tamagui';
 
@@ -24,11 +23,8 @@ import { withInterp } from '../shared/t';
 
 // ── Types ─────────────────────────────────────────────────────
 
-// Web-only scroll-snap CSS that react-native-web forwards but ViewStyle omits.
-interface WebTrackStyle extends ViewStyle {
-  scrollSnapType: 'x mandatory';
-  scrollBehavior?: 'auto';
-}
+// Web-only scroll-snap CSS that react-native-web forwards (v3 style accepts CSSProperties).
+type WebTrackStyle = Pick<CSSProperties, 'scrollSnapType' | 'scrollBehavior'>;
 
 export interface CarouselProps {
   children: ReactNode;
@@ -91,20 +87,20 @@ const isTypingTarget = (target: EventTarget | null): boolean =>
 // ── Styled components ─────────────────────────────────────────
 
 const CarouselContainer = styled(View, {
-  name: 'Carousel',
+  displayName: 'Carousel',
   position: 'relative',
   width: '100%',
   overflow: 'hidden',
 });
 
 const CarouselStage = styled(View, {
-  name: 'CarouselStage',
+  displayName: 'CarouselStage',
   position: 'relative',
   width: '100%',
 });
 
 const CarouselSlide = styled(View, {
-  name: 'CarouselSlide',
+  displayName: 'CarouselSlide',
   flexShrink: 0,
 });
 
@@ -115,7 +111,7 @@ const CarouselSlide = styled(View, {
 // untokened scale on the hit box. This node never paints a ring —
 // `:focus-visible` forwards it to ArrowVisual.
 const ArrowButton = styled(View, {
-  name: 'CarouselArrow',
+  displayName: 'CarouselArrow',
   position: 'absolute',
   top: '50%',
   transform: [{ translateY: '-50%' }],
@@ -125,13 +121,7 @@ const ArrowButton = styled(View, {
   justifyContent: 'center',
   backgroundColor: 'transparent',
   cursor: 'pointer',
-  outlineWidth: 0,
-  focusStyle: {
-    outlineWidth: 0,
-  },
-  focusVisibleStyle: {
-    outlineWidth: 0,
-  },
+  outlineWidth: '0px focus:0px focus-visible:0px',
   variants: {
     disabled: {
       true: {
@@ -142,13 +132,13 @@ const ArrowButton = styled(View, {
 });
 
 const ArrowVisual = styled(View, {
-  name: 'CarouselArrowVisual',
+  displayName: 'CarouselArrowVisual',
   alignItems: 'center',
   justifyContent: 'center',
 });
 
 const DotsWrapper = styled(View, {
-  name: 'CarouselDotsWrapper',
+  displayName: 'CarouselDotsWrapper',
   alignItems: 'center',
 });
 
@@ -639,13 +629,9 @@ export const Carousel = (props: CarouselProps) => {
               setSlideWidth(e.nativeEvent.layout.width);
             }}
             tabIndex={-1}
-            // The viewport is not a control. Never a keyboard stop,
-            // never a UA outline — rings live on arrows and dots.
-            outlineWidth={0}
-            outlineStyle="none"
-            focusStyle={{ outlineWidth: 0, outlineStyle: 'none' }}
-            focusVisibleStyle={{ outlineWidth: 0, outlineStyle: 'none' }}
-            {...{ dataSet: { carouselTrack: 'true' } }}>
+            outlineWidth="0px focus:0px focus-visible:0px"
+            outlineStyle="none focus:none focus-visible:none"
+            data-carousel-track="true">
             <XStack {...(gapProp == null ? knobProps.gap : { gap: gapProp })}>
               <CarouselSlides
                 slideWidth={slideWidth}

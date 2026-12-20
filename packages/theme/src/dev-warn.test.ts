@@ -89,7 +89,7 @@ describe('devWarn catalog (blueprint §5)', () => {
 
   it('size-recipe-escape stays quiet with a reason, without numeric overrides, or in production', () => {
     warnSizeRecipeEscape({ height: 40, sizeRecipeEscape: 'Pinned to a dial' });
-    warnSizeRecipeEscape({ height: '$4', paddingHorizontal: '$2' });
+    warnSizeRecipeEscape({ height: '4', paddingHorizontal: '2' });
     process.env.NODE_ENV = 'production';
     warnSizeRecipeEscape({ height: 40, component: 'Button' });
     expect(warnSpy).not.toHaveBeenCalled();
@@ -157,7 +157,7 @@ describe('devWarn catalog (blueprint §5)', () => {
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('outline-none'));
     __resetDevWarnSeen();
     warnSpy.mockClear();
-    warnOutlineNone({ outlineWidth: 2, outlineStyle: 'solid', outlineColor: '$outlineColor' });
+    warnOutlineNone({ outlineWidth: 2, outlineStyle: 'solid', outlineColor: 'outlineColor' });
     expect(warnSpy).not.toHaveBeenCalled();
   });
 });

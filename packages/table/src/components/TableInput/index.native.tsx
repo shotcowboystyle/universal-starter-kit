@@ -12,7 +12,7 @@
 import { TrashIcon, PlusIcon } from '@phosphor-icons/react';
 import { Button, Skeleton } from '@repo/forms';
 import { tableZebraFill, tableZebraStripe } from '@repo/table-primitives';
-import { hairline } from '@repo/theme';
+import { elevationShadow, hairline } from '@repo/theme';
 import { FlashList } from '@shopify/flash-list';
 import { useMemo, useState } from 'react';
 import { Text, View, XStack, YStack } from 'tamagui';
@@ -61,16 +61,16 @@ const TableInputInner = <TData extends DataTableData>(props: TableInputInnerProp
 
   const renderHeader = () => (
     <XStack
-      backgroundColor="$color2"
+      backgroundColor="color2"
       {...hairline.bottom}
       {...cellPad}>
       {showRowNumbers && (
         <View
           width={indexWidth}
-          paddingHorizontal="$1">
+          paddingHorizontal="1">
           <Text
             fontWeight="400"
-            color="$color10"
+            color="color10"
             fontSize={knobProps.label.fontSize}>
             #
           </Text>
@@ -80,10 +80,10 @@ const TableInputInner = <TData extends DataTableData>(props: TableInputInnerProp
         <View
           key={columnIds[index]}
           flex={1}
-          paddingHorizontal="$1">
+          paddingHorizontal="1">
           <Text
             fontWeight="400"
-            color="$color12"
+            color="color12"
             fontSize={knobProps.label.fontSize}>
             {
               // oxlint-disable-next-line anti-slop/no-runtime-typeof -- ColumnDef header is a string or a render function; only a string is a label
@@ -106,7 +106,7 @@ const TableInputInner = <TData extends DataTableData>(props: TableInputInnerProp
       <XStack
         {...hairline.bottom}
         {...cellPad}
-        backgroundColor={isActive ? '$color3' : zebraFill}
+        backgroundColor={isActive ? 'color3' : zebraFill}
         {...{ 'data-table-zebra': stripe }}
         onPressIn={() => {
           setActiveRowId(rowId);
@@ -114,10 +114,10 @@ const TableInputInner = <TData extends DataTableData>(props: TableInputInnerProp
         {showRowNumbers && (
           <View
             width={indexWidth}
-            paddingHorizontal="$1"
+            paddingHorizontal="1"
             justifyContent="center">
             <Text
-              color="$color10"
+              color="color10"
               fontSize={knobProps.label.fontSize}>
               {index + 1}
             </Text>
@@ -135,7 +135,7 @@ const TableInputInner = <TData extends DataTableData>(props: TableInputInnerProp
               <View
                 key={columnId}
                 flex={1}
-                paddingHorizontal="$1"
+                paddingHorizontal="1"
               />
             );
           }
@@ -143,7 +143,7 @@ const TableInputInner = <TData extends DataTableData>(props: TableInputInnerProp
             <View
               key={columnId}
               flex={1}
-              paddingHorizontal="$1">
+              paddingHorizontal="1">
               <DataTableCell
                 value={value}
                 onChange={(newValue) => {
@@ -218,7 +218,7 @@ const TableInputInner = <TData extends DataTableData>(props: TableInputInnerProp
           {showRowNumbers && (
             <View
               width={indexWidth}
-              paddingHorizontal="$1">
+              paddingHorizontal="1">
               <Skeleton
                 variant="rounded"
                 width={16}
@@ -230,7 +230,7 @@ const TableInputInner = <TData extends DataTableData>(props: TableInputInnerProp
             <View
               key={columnIds[colIndex]}
               flex={1}
-              paddingHorizontal="$1">
+              paddingHorizontal="1">
               <Skeleton
                 variant="rounded"
                 width="70%"
@@ -247,9 +247,9 @@ const TableInputInner = <TData extends DataTableData>(props: TableInputInnerProp
 
   const renderEmpty = () => (
     <View
-      padding="$4"
+      padding="4"
       alignItems="center">
-      <Text color="$color10">{emptyMessage}</Text>
+      <Text color="color10">{emptyMessage}</Text>
     </View>
   );
 
@@ -275,7 +275,7 @@ const TableInputInner = <TData extends DataTableData>(props: TableInputInnerProp
     <YStack
       {...knobProps.surface}
       {...knobProps.borderRadiusNested}
-      elevation={knobProps.elevation}
+      {...elevationShadow(knobProps.elevation)}
       overflow="hidden"
       accessibilityLabel={ariaLabel}
       aria-busy={skeleton || undefined}>

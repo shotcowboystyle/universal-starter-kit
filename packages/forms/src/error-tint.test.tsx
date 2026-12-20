@@ -11,7 +11,7 @@ import {
   defaultBuilderOptions,
   subsetThemes,
 } from '@repo/theme';
-import { configWithoutAnimations } from '@tamagui/config';
+import { defaultConfig as configWithoutAnimations } from '@tamagui/config/v5';
 import { animationsCSS } from '@tamagui/config/v5-css';
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';

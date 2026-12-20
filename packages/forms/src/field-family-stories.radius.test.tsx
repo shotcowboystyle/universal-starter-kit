@@ -11,11 +11,10 @@
  * The measurement here is therefore the STORY's, not the component's: walk the
  * borderRadius knob and assert the control inside each story tracks it.
  *
- * Under jsdom the providers inject no CSS and the radius atom keeps its token
- * reference (`_btlr-t-radius-6`) rather than resolving to `16px`, so this file
- * gates the token ladder. At `medium` the Box paints the size table's corner
- * as a number (`_btlr-9px` at the default `$4`), so that stop
- * reads the px atom. The pixel ladder (0/5/9/16/50) and the dark scheme are
+ * Under the test DOM the radius rule keeps its token reference
+ * (`var(--c-radius-6)`) rather than resolving to `16px`, so this file gates
+ * the token ladder. At `medium` the Box paints the size table's corner as a
+ * number (`9px` at the default `4`), so that stop reads px. The pixel ladder (0/5/9/16/50) and the dark scheme are
  * measured for real by scripts/knob-axis-probe.mjs against a browser.
  */
 
@@ -32,14 +31,15 @@ import fieldLayoutMeta, { Basic as FieldLayoutBasic } from './FieldLayout.storie
 import fieldsetMeta, { Default as FieldsetDefault } from './Fieldset.stories';
 import formGridMeta, { Basic as FormGridBasic } from './FormGrid.stories';
 import labelMeta, { WithControl } from './Label/Label.stories';
+import { paintedDecl } from './shared/painted-css.test-helper';
 
-/** Knob stop -> the radius atom the frame paints: a token `$N`, or px at `medium`. */
+/** Knob stop -> the radius the frame paints: a token step `N`, or px at `medium`. */
 const ladder: Record<BorderRadius, string> = {
-  none: '$0',
-  small: '$2',
+  none: '0',
+  small: '2',
   medium: '9px',
-  large: '$6',
-  full: '$12',
+  large: '6',
+  full: '12',
 };
 const stops = Object.keys(ladder) as BorderRadius[];
 const stopCases = stops.map((stop) => ({ stop, atom: ladder[stop] }));
@@ -49,25 +49,26 @@ interface StoryLike {
   render?: (args: object) => ReactElement;
 }
 
-const radiusAtom = (cls: string): string | undefined => {
-  const token = /^_btlr-t-radius-(?<step>\d+)$/u.exec(cls);
-  if (token?.groups !== undefined) {
-    return `$${token.groups.step}`;
+/**
+ * The radius an element paints: a token step (`var(--c-radius-6)` reads `6`)
+ * or a px value. v3 hashes atomic class names, so the stylesheet rule the
+ * element's classes own is the reading, not the class text.
+ */
+const radiusOf = (el: Element): string | undefined => {
+  const painted = paintedDecl(el, ['border-radius', 'border-top-left-radius']);
+  if (painted === undefined) {
+    return undefined;
   }
-  return /^_btlr-(?<px>\d+px)$/u.exec(cls)?.groups?.px;
+  return /^var\(--c-radius-(?<step>\d+)\)$/u.exec(painted)?.groups?.step ?? painted;
 };
-
-const classesOf = (el: HTMLElement): string[] => (el.getAttribute('class') ?? '').split(/\s+/u);
 
 /** Every radius token present in the subtree, deduped — the probe's reading. */
 const radiusTokens = (container: HTMLElement): string[] => {
   const found = new Set<string>();
   for (const el of container.querySelectorAll<HTMLElement>('*')) {
-    for (const cls of classesOf(el)) {
-      const radius = radiusAtom(cls);
-      if (radius !== undefined) {
-        found.add(radius);
-      }
+    const radius = radiusOf(el);
+    if (radius !== undefined) {
+      found.add(radius);
     }
   }
   return [...found].toSorted();
@@ -143,11 +144,9 @@ describe('form layout stories mount knob-consuming field chrome', () => {
 const inputChromeTokens = (container: HTMLElement): string[] =>
   [...container.querySelectorAll<HTMLElement>('input')].map((input) => {
     for (let el = input.parentElement; el && el !== container; el = el.parentElement) {
-      for (const cls of classesOf(el)) {
-        const radius = radiusAtom(cls);
-        if (radius !== undefined) {
-          return radius;
-        }
+      const radius = radiusOf(el);
+      if (radius !== undefined) {
+        return radius;
       }
     }
     return 'none found';

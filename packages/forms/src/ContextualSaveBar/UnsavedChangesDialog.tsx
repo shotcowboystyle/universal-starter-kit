@@ -4,6 +4,7 @@ import { Dialog, Paragraph, XStack } from 'tamagui';
 
 import { Button } from '../Button';
 import { formCommonColors } from '../shared/color-ramps';
+import { flattenStateStyles } from '../shared/flat-states';
 import { DialogShowFocus, useReturnFocusOnClose } from '../shared/focus-management';
 import { t } from '../shared/t';
 
@@ -68,11 +69,13 @@ export const UnsavedChangesDialog = ({ open, fieldCount, onKeepEditing, onDiscar
       <Dialog.Portal>
         <Dialog.Overlay
           key="overlay"
-          backgroundColor="$background"
-          opacity={0.5}
-          transition={knobProps.transition}
-          enterStyle={knobProps.transition === undefined ? undefined : { opacity: 0 }}
-          exitStyle={knobProps.transition === undefined ? undefined : { opacity: 0 }}
+          {...flattenStateStyles({
+            backgroundColor: 'background',
+            opacity: 0.5,
+            transition: knobProps.transition,
+            enterStyle: knobProps.transition === undefined ? undefined : { opacity: 0 },
+            exitStyle: knobProps.transition === undefined ? undefined : { opacity: 0 },
+          })}
         />
         <Dialog.Content
           key="content"
@@ -80,34 +83,31 @@ export const UnsavedChangesDialog = ({ open, fieldCount, onKeepEditing, onDiscar
           tabIndex={-1}
           width="90%"
           maxWidth={440}
-          padding="$4"
-          gap="$4"
+          padding="4"
+          gap="4"
           {...knobProps.elevatedSurface}
-          elevate={false}
-          backgroundColor="$background"
-          borderColor="$borderColor"
+          backgroundColor="background"
+          borderColor="border-color"
           borderWidth={1}
           {...knobProps.containerRadius}
-          outlineWidth={0}
-          focusStyle={{ outlineWidth: 0 }}
-          focusVisibleStyle={{ outlineWidth: 0 }}
+          outlineWidth="0px focus:0px focus-visible:0px"
+          elevate={false}
           data-mp-savebar-guard=""
-          onPointerDownOutside={(e) => {
-            e.preventDefault();
+          onPointerDownOutside={(details) => {
+            details.cancel();
           }}
-          onInteractOutside={(e) => {
-            e.preventDefault();
-          }}
-          onOpenAutoFocus={focusKeepEditing}>
+          onInteractOutside={(details) => {
+            details.cancel();
+          }}>
           <Dialog.Title
             {...knobProps.body}
-            fontSize="$4">
+            fontSize="4">
             {t('Discard unsaved changes?')}
           </Dialog.Title>
           <Dialog.Description asChild>
             <Paragraph
               {...knobProps.body}
-              size="$3"
+              size="3"
               color={formCommonColors.muted}>
               {body}
             </Paragraph>

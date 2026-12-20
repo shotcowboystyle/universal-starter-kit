@@ -48,28 +48,28 @@ const MountSpecimen = ({ label, svg }: { label: string; svg: string }) => {
   }, [svg]);
 
   return (
-    <YStack gap="$2">
+    <YStack gap="2">
       <Paragraph fontWeight="600">{label}</Paragraph>
       <View
         borderWidth={1}
-        borderColor="$borderColor"
-        borderRadius="$4"
-        padding="$3"
-        backgroundColor="$color2">
+        borderColor="border-color"
+        borderRadius="4"
+        padding="3"
+        backgroundColor="color2">
         <div
           ref={hostRef}
           data-mount-host="true"
         />
       </View>
       <Paragraph
-        size="$1"
-        color="$color10">
+        size="1"
+        color="color10">
         {result ? `returned ${result.mounted}` : 'mounting…'}
       </Paragraph>
       <Paragraph
-        size="$1"
-        color="$color10"
-        fontFamily="$mono">
+        size="1"
+        color="color10"
+        fontFamily="mono">
         {result ? result.html || '(container left empty)' : ''}
       </Paragraph>
     </YStack>
@@ -101,7 +101,7 @@ export const Main: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MountSpecimen
         label="A well-formed diagram mounts as real SVG nodes"
         svg={plainDiagram}
@@ -119,7 +119,7 @@ export const HostileMarkupIsStripped: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MountSpecimen
         label="script / iframe / onload / javascript: href removed, drawing kept"
         svg={hostileDiagram}
@@ -136,7 +136,7 @@ export const MalformedFallsBackToHtmlParsing: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4">
+      padding="4">
       <MountSpecimen
         label="Unclosed html label inside foreignObject"
         svg={foreignObjectDiagram}
@@ -150,8 +150,8 @@ export const NoSvgReturnsFalse: Story = {
   render: () => (
     <YStack
       maxWidth={700}
-      padding="$4"
-      gap="$5">
+      padding="4"
+      gap="5">
       <MountSpecimen
         label="Plain text"
         svg="not markup at all"

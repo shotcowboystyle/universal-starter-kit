@@ -38,11 +38,11 @@ const VISIBLE_LINES = 22;
 
 /** Code line-height px per size-token stop — clamp/fade derive from this. */
 const lineHeightBySize = new Map<string, number>([
-  ['$2', 16],
-  ['$3', 16],
-  ['$4', 18],
-  ['$5', 20],
-  ['$6', 22],
+  ['2', 16],
+  ['3', 16],
+  ['4', 18],
+  ['5', 20],
+  ['6', 22],
 ]);
 
 const clampHeightForSize = (sizeToken: string): number => VISIBLE_LINES * (lineHeightBySize.get(sizeToken) ?? 18);
@@ -118,7 +118,7 @@ const RevealFade = ({ height, label, onReveal }: { height: number; label: string
     left={0}
     right={0}
     height={height}
-    colors={['$backgroundTransparent', '$background']}
+    colors={['backgroundTransparent', 'background']}
     zIndex={zIndex.localTop}>
     <Spacer flex={1} />
     <Button
@@ -126,7 +126,7 @@ const RevealFade = ({ height, label, onReveal }: { height: number; label: string
       alignSelf="center">
       {label}
     </Button>
-    <Spacer size="$4" />
+    <Spacer size="4" />
   </LinearGradient>
 );
 
@@ -177,7 +177,7 @@ export const CodeBlock = (props: CodeBlockProps) => {
   const { knobProps } = useResolvedKnobs();
   // Content type scale follows the size knob (via sizeToken);
   // an explicit size prop ejects.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: `size` is documented as a font size token and sizeToken is a `$n` size stop
+  // SAFETY: `size` is documented as a font size token and sizeToken is a `$n` size stop
   const codeSize = (size ?? knobProps.sizeToken) as FontSizeTokens;
   const codeText = children.trim();
   const tokens = useShikiTokens(codeText, language, theme);
@@ -201,7 +201,7 @@ export const CodeBlock = (props: CodeBlockProps) => {
   return (
     <YStack
       position="relative"
-      marginBottom="$4">
+      marginBottom="4">
       <ErrorBoundary>
         <YStack
           ref={clampRef}

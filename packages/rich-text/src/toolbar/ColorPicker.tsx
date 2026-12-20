@@ -104,8 +104,8 @@ export const TextColorPicker = ({ editorRef, state, disabled }: ColorPickerProps
       </Popover.Trigger>
       <PopoverContent {...knobProps.panelPadding}>
         <Popover.Arrow
-          borderColor="$borderColor"
-          backgroundColor="$background"
+          borderColor="border-color"
+          backgroundColor="background"
         />
         <ColorGrid
           title={t(TEXT_COLOR)}
@@ -154,8 +154,8 @@ export const HighlightColorPicker = ({ editorRef, state, disabled }: ColorPicker
       </Popover.Trigger>
       <PopoverContent {...knobProps.panelPadding}>
         <Popover.Arrow
-          borderColor="$borderColor"
-          backgroundColor="$background"
+          borderColor="border-color"
+          backgroundColor="background"
         />
         <ColorGrid
           title={t('Highlight')}

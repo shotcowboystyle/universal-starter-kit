@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { fireEvent, screen } from '@testing-library/react';
 import { H1 } from 'tamagui';
@@ -9,12 +10,6 @@ const ChildThatThrows = () => {
   throw new Error('Test Error');
 };
 const ChildThatRenders = () => <H1>Hello from child!</H1>;
-
-const weightClasses = (el: Element): string[] =>
-  el.className
-    .split(' ')
-    .filter((c) => c.startsWith('_fow-'))
-    .toSorted();
 
 describe(ErrorBoundary, () => {
   it('should render children when no error occurs', () => {
@@ -46,10 +41,7 @@ describe(ErrorBoundary, () => {
     );
     const node = screen.getByText('Try again?');
     expect(node.tagName).not.toBe('BUTTON');
-    expect(node.className).toMatch(/_fow-400\b/u);
-    expect(node.className).not.toMatch(/_fow-500\b/u);
-    expect(node.className).not.toMatch(/_fow-600\b/u);
-    expect(weightClasses(node).some((c) => c.includes('400'))).toBe(true);
+    expect(paintedDecl(node, 'font-weight')).toBe('400');
   });
 
   it('should reset error state and re-render children when retry button is clicked', async () => {

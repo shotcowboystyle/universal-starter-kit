@@ -8,6 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/hooks/use-auth';
 import { authRedirectTarget } from '@/lib/auth-redirect';
@@ -54,7 +55,7 @@ const RootLayoutNav = () => {
         flex={1}
         alignItems="center"
         justifyContent="center"
-        backgroundColor="$background">
+        backgroundColor="background">
         <ActivityIndicator size="large" />
       </View>
     );
@@ -95,13 +96,15 @@ const RootLayout = () => {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <TamaguiProvider
-        config={tamaguiConfig}
-        defaultTheme={colorScheme ?? 'dark'}>
-        <QueryClientProvider client={queryClient}>
-          <RootLayoutNav />
-        </QueryClientProvider>
-      </TamaguiProvider>
+      <SafeAreaProvider>
+        <TamaguiProvider
+          config={tamaguiConfig}
+          defaultTheme={colorScheme ?? 'dark'}>
+          <QueryClientProvider client={queryClient}>
+            <RootLayoutNav />
+          </QueryClientProvider>
+        </TamaguiProvider>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 };

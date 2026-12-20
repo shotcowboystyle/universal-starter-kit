@@ -86,7 +86,7 @@ describe('DataTable design-law (intent + recipes)', () => {
     const [expand] = getAllByLabelText(/^Expand row \d+$/u);
     const svg = expand.querySelector('svg');
     expect(svg).not.toBeNull();
-    const expected = sizeRecipeForToken('$4').iconSize;
+    const expected = sizeRecipeForToken('4').iconSize;
     expect(Number(svg?.getAttribute('width'))).toBe(expected);
     expect(Number(svg?.getAttribute('width'))).not.toBe(14);
   });

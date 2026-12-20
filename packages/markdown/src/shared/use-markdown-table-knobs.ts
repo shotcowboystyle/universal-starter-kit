@@ -8,8 +8,7 @@ import type { FontSizeTokens } from 'tamagui';
  */
 export const useMarkdownTableKnobs = () => {
   const { knobProps } = useResolvedKnobs();
-  // SAFETY: KnobProps types sizeToken as a plain string, but resolveKnobs only ever sets it to '$3' | '$4' | '$5', all font size tokens
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
+  // SAFETY: KnobProps types sizeToken as a plain string, but resolveKnobs only ever sets it to '3' | '4' | '5', all font size tokens
   const textSize = knobProps.sizeToken as FontSizeTokens;
   const cellPad = {
     paddingHorizontal: knobProps.gap.gap,
@@ -36,7 +35,7 @@ export const useMarkdownTableKnobs = () => {
     cellPad,
     headRule: {
       borderBottomWidth: knobProps.surface.borderWidth,
-      borderBottomColor: '$borderColor' as const,
+      borderBottomColor: 'borderColor' as const,
     },
   };
 };

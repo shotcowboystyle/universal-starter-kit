@@ -105,49 +105,49 @@ describe(resolveAccentTintedSurface, () => {
 describe(resolveAaSolidFill, () => {
   it('keeps the preferred solid when it already clears the text floor', () => {
     const solids = lightAccent.slice(0, 10).map((value, i) => ({
-      token: `$accent${i + 1}`,
+      token: `accent${i + 1}`,
       value,
     }));
     // Stock light accentBackground is the mid solid (step 3, 6.09:1 on paper).
     expect(
       resolveAaSolidFill({
-        preferred: { token: '$accentBackground', value: lightAccent[2] },
+        preferred: { token: 'accentBackground', value: lightAccent[2] },
         solids,
         paper: lightPaper,
         ink: lightInk,
       }),
-    ).toBe('$accentBackground');
+    ).toBe('accentBackground');
   });
 
   it('walks off the dark mid-solid that tops out at 4.02:1', () => {
     const solids = darkAccent.slice(0, 10).map((value, i) => ({
-      token: `$accent${i + 1}`,
+      token: `accent${i + 1}`,
       value,
     }));
     const token = resolveAaSolidFill({
-      preferred: { token: '$accentBackground', value: darkAccent[9] },
+      preferred: { token: 'accentBackground', value: darkAccent[9] },
       solids,
       paper: darkPaper,
       ink: darkInk,
     });
-    expect(token).not.toBe('$accentBackground');
+    expect(token).not.toBe('accentBackground');
     const picked = solids.find((s) => s.token === token);
     expect(picked?.value).toBeTruthy();
     const fillLum = lum(picked!.value);
     const best = Math.max(contrastRatio(fillLum, lum(darkPaper)), contrastRatio(fillLum, lum(darkInk)));
     expect(best).toBeGreaterThanOrEqual(4.5);
     // Nearest passing solid to the 60% mid is accent9 (57%, 4.60:1).
-    expect(token).toBe('$accent9');
+    expect(token).toBe('accent9');
   });
 
   it('returns the preferred token when anchors cannot be parsed', () => {
     expect(
       resolveAaSolidFill({
-        preferred: { token: '$accentBackground', value: darkAccent[9] },
+        preferred: { token: 'accentBackground', value: darkAccent[9] },
         solids: [],
         ink: darkInk,
       }),
-    ).toBe('$accentBackground');
+    ).toBe('accentBackground');
   });
 });
 

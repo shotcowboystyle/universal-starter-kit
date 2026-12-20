@@ -45,7 +45,7 @@ const HEADING_OPTIONS: HeadingOption[] = [
     description: () => t('Heading 1'),
     command: 'heading1',
     stateKey: 'isHeading1',
-    fontSize: '$5',
+    fontSize: '5',
     fontWeight: '700',
   },
   {
@@ -53,7 +53,7 @@ const HEADING_OPTIONS: HeadingOption[] = [
     description: () => t('Heading 2'),
     command: 'heading2',
     stateKey: 'isHeading2',
-    fontSize: '$4',
+    fontSize: '4',
     fontWeight: '600',
   },
   {
@@ -61,7 +61,7 @@ const HEADING_OPTIONS: HeadingOption[] = [
     description: () => t('Heading 3'),
     command: 'heading3',
     stateKey: 'isHeading3',
-    fontSize: '$3',
+    fontSize: '3',
     fontWeight: '600',
   },
   {
@@ -69,7 +69,7 @@ const HEADING_OPTIONS: HeadingOption[] = [
     description: () => t('Heading 4'),
     command: 'heading4',
     stateKey: 'isHeading4',
-    fontSize: '$2',
+    fontSize: '2',
     fontWeight: '600',
   },
   {
@@ -77,7 +77,7 @@ const HEADING_OPTIONS: HeadingOption[] = [
     description: () => t('Heading 5'),
     command: 'heading5',
     stateKey: 'isHeading5',
-    fontSize: '$1',
+    fontSize: '1',
     fontWeight: '600',
   },
   {
@@ -85,7 +85,7 @@ const HEADING_OPTIONS: HeadingOption[] = [
     description: () => t('Heading 6'),
     command: 'heading6',
     stateKey: 'isHeading6',
-    fontSize: '$1',
+    fontSize: '1',
     fontWeight: '600',
   },
   {
@@ -93,7 +93,7 @@ const HEADING_OPTIONS: HeadingOption[] = [
     description: () => t('Paragraph'),
     command: 'paragraph',
     stateKey: 'isParagraph',
-    fontSize: '$3',
+    fontSize: '3',
     fontWeight: '400',
   },
 ];
@@ -174,7 +174,7 @@ export const HeadingPicker = ({ editorRef, state, disabled }: HeadingPickerProps
             <DropdownMenu.Item
               key={option.command}
               closeOnSelect={false}
-              backgroundColor={state[option.stateKey] ? '$color4' : undefined}
+              backgroundColor={state[option.stateKey] ? 'color4' : undefined}
               aria-label={description}
               onSelect={() => {
                 selectedRef.current = true;
@@ -186,7 +186,7 @@ export const HeadingPicker = ({ editorRef, state, disabled }: HeadingPickerProps
                 fontSize={option.fontSize}>
                 {option.label}
               </Text>
-              <Text color="$color11"> {description}</Text>
+              <Text color="color11"> {description}</Text>
             </DropdownMenu.Item>
           );
         })}

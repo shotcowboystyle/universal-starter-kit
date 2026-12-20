@@ -99,10 +99,10 @@ const BulkDemo = ({ title, initialSelection, actions, maxVisibleActions, showSel
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         {title}
       </Text>
@@ -139,10 +139,10 @@ export const Default = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         Bulk Actions Demo
       </Text>
@@ -155,16 +155,16 @@ export const Default = () => {
         actions={actions}
       />
 
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text
-          fontSize="$3"
+          fontSize="3"
           fontWeight="500">
           Selected Items:
         </Text>
         {selectedItems.map((item) => (
           <Text
             key={item.id}
-            fontSize="$2">
+            fontSize="2">
             {item.title}
           </Text>
         ))}
@@ -280,23 +280,23 @@ export const WithRowSelectionHook = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         With Row Selection Hook
       </Text>
 
       {/* Mock table rows for demonstration */}
-      <YStack gap="$2">
+      <YStack gap="2">
         {sampleTasks.map((task) => (
           <XStack
             key={task.id}
-            gap="$3"
-            padding="$2"
-            backgroundColor={selection.isSelected(task) ? '$blue2' : 'transparent'}
-            borderRadius="$2"
+            gap="3"
+            padding="2"
+            backgroundColor={selection.isSelected(task) ? 'blue2' : 'transparent'}
+            borderRadius="2"
             cursor="pointer"
             onPress={() => {
               selection.toggleItem(task);
@@ -309,8 +309,8 @@ export const WithRowSelectionHook = () => {
             <YStack flex={1}>
               <Text fontWeight="500">{task.title}</Text>
               <Text
-                fontSize="$2"
-                color="$gray11">
+                fontSize="2"
+                color="gray11">
                 {task.assignee} • {task.status}
               </Text>
             </YStack>
@@ -319,7 +319,7 @@ export const WithRowSelectionHook = () => {
       </YStack>
 
       <XStack
-        gap="$3"
+        gap="3"
         alignItems="center">
         <Checkbox
           checked={selection.isAllSelected || selection.isIndeterminate}
@@ -329,8 +329,8 @@ export const WithRowSelectionHook = () => {
           label="Select All"
         />
         <Text
-          fontSize="$2"
-          color="$gray11">
+          fontSize="2"
+          color="gray11">
           ({selection.selectedItems.length} selected)
         </Text>
       </XStack>
@@ -353,17 +353,17 @@ export const EmptyState = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         Empty State (No Selection)
       </Text>
 
       <Text
-        fontSize="$3"
-        color="$gray11">
+        fontSize="3"
+        color="gray11">
         No items selected - component should not render anything
       </Text>
 
@@ -374,8 +374,8 @@ export const EmptyState = () => {
       />
 
       <Text
-        fontSize="$2"
-        color="$green11">
+        fontSize="2"
+        color="green11">
         ✅ Nothing should be visible above this line
       </Text>
     </YStack>

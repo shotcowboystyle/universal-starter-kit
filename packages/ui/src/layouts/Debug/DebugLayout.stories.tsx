@@ -37,8 +37,8 @@ export const Default: Story = {
     <YStack
       minHeight={240}
       width="100%"
-      backgroundColor="$background"
-      padding="$4">
+      backgroundColor="background"
+      padding="4">
       <DebugLayout
         {...args}
         debugView={DebugRows}>
@@ -57,7 +57,7 @@ export const EmptyChildren: Story = {
     <YStack
       minHeight={160}
       width="100%"
-      padding="$4">
+      padding="4">
       <DebugLayout
         {...args}
         debugView={DebugRows}
@@ -71,11 +71,11 @@ export const Nested: Story = {
     <YStack
       minHeight={240}
       width="100%"
-      padding="$4">
+      padding="4">
       <DebugLayout
         {...args}
         debugView={DebugRows}>
-        <YStack gap="$3">
+        <YStack gap="3">
           <Paragraph>Outer layout</Paragraph>
           <Button alignSelf="flex-start">Nested child</Button>
         </YStack>
@@ -89,7 +89,7 @@ export const Disabled: Story = {
   render: (args) => (
     <YStack
       minHeight={160}
-      padding="$4">
+      padding="4">
       <DebugLayout {...args}>
         <Button alignSelf="flex-start">No debug chrome</Button>
       </DebugLayout>
@@ -110,7 +110,7 @@ export const WithHoc: Story = {
   render: () => (
     <YStack
       minHeight={160}
-      padding="$4">
+      padding="4">
       <HocPage />
     </YStack>
   ),

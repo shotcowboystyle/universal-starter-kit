@@ -47,12 +47,12 @@ export const Generic: Story = { args: { layout: 'generic' } };
 export const AllLayouts: Story = {
   render: () => (
     <YStack
-      gap="$6"
-      padding="$4">
+      gap="6"
+      padding="4">
       {LAYOUTS.map((layout) => (
         <YStack
           key={layout}
-          gap="$2">
+          gap="2">
           <AsyncSkeleton layout={layout} />
         </YStack>
       ))}

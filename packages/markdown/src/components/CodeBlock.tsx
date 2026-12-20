@@ -33,7 +33,7 @@ export const CodeBlock = ({ children, lang, theme: themeProp = 'auto' }: CodeBlo
       // Full fragment spread (AGENTS.md knob rule) so the cornerSmoothing
       // class rides along with the outer radius; the fallback keeps the old
       // default when a Preset override drops the fragment.
-      {...(knobProps.borderRadiusNested ?? { borderRadius: '$4' })}
+      {...(knobProps.borderRadiusNested ?? { borderRadius: '4' })}
       backgroundColor={markdownCodeColors.background.base}
       borderWidth={knobProps.borderRadius.borderWidth}
       borderColor={markdownCodeColors.border.base}
@@ -41,7 +41,7 @@ export const CodeBlock = ({ children, lang, theme: themeProp = 'auto' }: CodeBlo
       // the space knob through the complete panelPadding fragment —
       // components-CodeBlock parity.
       {...knobProps.panelPadding}
-      marginVertical="$2"
+      marginVertical="2"
       overflow="hidden">
       <ScrollView
         horizontal
@@ -54,8 +54,7 @@ export const CodeBlock = ({ children, lang, theme: themeProp = 'auto' }: CodeBlo
           fontSize={knobProps.sizeToken}>
           <HighlightedCode
             tokens={tokens}
-            // SAFETY: sizeToken is always a registered size token ($1-$6), which doubles as a font-size token
-            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
+            // SAFETY: sizeToken is always a registered size token (1-6), which doubles as a font-size token
             fontSize={knobProps.sizeToken as FontSizeTokens}>
             {children}
           </HighlightedCode>

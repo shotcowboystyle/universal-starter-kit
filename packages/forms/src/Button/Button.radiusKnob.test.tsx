@@ -5,6 +5,8 @@ import { Preset } from '@repo/theme';
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { paintedDecl } from '../shared/painted-css.test-helper';
+
 import { Button } from './index';
 
 /**
@@ -15,17 +17,18 @@ import { Button } from './index';
  * the inline squaring), and consumer `{...props}` stay the last
  * word (STD-EJECT-LAST).
  *
- * jsdom's getComputedStyle cannot cascade Tamagui's class-based CSS, so the
- * assertions read the atomic border-radius/box-shadow/height classes the
- * knob emits (same technique as the Timeline SB-M-301 spec). `_btlr-*` is
- * the top-left radius atom: `t-radius-0` is the `none` token, `t-radius-12`
- * is `full`, and the tamagui `circular` variant renders a literal
- * `_btlr-100000px`.
+ * Assertions read the border-radius the frame's own rules declare:
+ * `var(--c-radius-0)` is the `none` token, `var(--c-radius-12)` is `full`,
+ * and the `circular` variant paints a literal `100000px`. Elevation lands as
+ * an inline box-shadow.
  */
 
-const frameRadiusClasses = (): string[] => {
+const frameRadius = (): string | undefined =>
+  paintedDecl(screen.getByRole('button'), ['border-top-left-radius', 'border-radius']);
+
+const frameShadow = (): string => {
   const frame = screen.getByRole('button');
-  return frame.className.split(' ').filter((c) => c.startsWith('_btlr-'));
+  return frame.style.boxShadow || (paintedDecl(frame, 'box-shadow') ?? '');
 };
 
 describe('Button KNOB-TOTALITY — borderRadius knob', () => {
@@ -37,7 +40,7 @@ describe('Button KNOB-TOTALITY — borderRadius knob', () => {
         <Button>Save</Button>
       </Preset>,
     );
-    expect(frameRadiusClasses()).toStrictEqual(['_btlr-t-radius-0']);
+    expect(frameRadius()).toBe('var(--c-radius-0)');
     cleanup();
 
     renderWithProviders(
@@ -45,7 +48,7 @@ describe('Button KNOB-TOTALITY — borderRadius knob', () => {
         <Button>Save</Button>
       </Preset>,
     );
-    expect(frameRadiusClasses()).toStrictEqual(['_btlr-t-radius-12']);
+    expect(frameRadius()).toBe('var(--c-radius-12)');
   });
 
   it('outlined variant squares at borderRadius none', () => {
@@ -54,7 +57,7 @@ describe('Button KNOB-TOTALITY — borderRadius knob', () => {
         <Button outlined>Save</Button>
       </Preset>,
     );
-    expect(frameRadiusClasses()).toStrictEqual(['_btlr-t-radius-0']);
+    expect(frameRadius()).toBe('var(--c-radius-0)');
   });
 
   it('circular ignores the radius knob and keeps its circle at none', () => {
@@ -68,7 +71,7 @@ describe('Button KNOB-TOTALITY — borderRadius knob', () => {
       </Preset>,
     );
     const frame = screen.getByRole('button');
-    expect(frameRadiusClasses()).toStrictEqual(['_btlr-100000px']);
+    expect(frameRadius()).toBe('100000px');
     // The old implementation squared circles with an inline style eject —
     // the shape eject must not be re-overridden by the knob channel.
     expect(frame.style.borderRadius).toBe('');
@@ -91,10 +94,10 @@ describe('Button KNOB-TOTALITY — borderRadius knob', () => {
   it('consumer borderRadius prop wins last over the knob fragment', () => {
     renderWithProviders(
       <Preset overrides={{ borderRadius: 'none' }}>
-        <Button borderRadius="$6">Save</Button>
+        <Button borderRadius="6">Save</Button>
       </Preset>,
     );
-    expect(frameRadiusClasses()).toStrictEqual(['_btlr-t-radius-6']);
+    expect(frameRadius()).toBe('var(--c-radius-6)');
   });
 });
 
@@ -124,7 +127,7 @@ describe('Button KNOB-TOTALITY — size and elevation fragments', () => {
         <Button>Save</Button>
       </Preset>,
     );
-    expect(screen.getByRole('button').className).not.toMatch(/_bxsh-/u);
+    expect(frameShadow()).toBe('');
     cleanup();
 
     renderWithProviders(
@@ -132,6 +135,6 @@ describe('Button KNOB-TOTALITY — size and elevation fragments', () => {
         <Button>Save</Button>
       </Preset>,
     );
-    expect(screen.getByRole('button').className).toMatch(/_bxsh-/u);
+    expect(frameShadow()).not.toBe('');
   });
 });

@@ -109,10 +109,10 @@ export const countryCodeToFlag = (countryCode: string): string => {
 };
 
 export const flagSizeForToken = (sizeToken: string | undefined): number =>
-  sizeRecipeForToken(sizeToken ?? '$4').iconSize;
+  sizeRecipeForToken(sizeToken ?? '4').iconSize;
 
 export const caretSizeForToken = (sizeToken: string | undefined): number =>
-  Math.round(sizeRecipeForToken(sizeToken ?? '$4').iconSize * 0.75);
+  Math.round(sizeRecipeForToken(sizeToken ?? '4').iconSize * 0.75);
 
 export const dialOf = (region: string): string => String(dialCodes.get(region) ?? 1);
 

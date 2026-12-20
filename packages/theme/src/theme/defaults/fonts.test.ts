@@ -9,10 +9,11 @@ import type { FontCategory } from '../knobs';
 
 import { defaultBodyFont, defaultFonts, defaultHeadingFont, fontFamilyStacks, interTrackingPx } from './fonts';
 
-/** Unwrap a font table whose values may be tamagui Variables. */
+/** Unwrap a font table whose values may be tamagui Variables or px strings ("23px"). */
 const table = (font: GenericFont, key: 'size' | 'lineHeight' | 'letterSpacing') =>
   Object.fromEntries(
-    Object.entries(font[key] ?? {}).map(([k, v]) => [k.replace(/^\$/u, ''), Number(getVariableValue(v))]),
+    // oxlint-disable-next-line unicorn/prefer-number-coercion -- parseFloat on purpose: Number("23px") is NaN
+    Object.entries(font[key] ?? {}).map(([k, v]) => [k, Number.parseFloat(String(getVariableValue(v)))]),
   );
 
 /** Unwrap a font table whose values are strings (weight). */
@@ -48,9 +49,7 @@ describe('default heading/body fonts — tracking-by-size (Axiom 15 OPTICS)', ()
     });
 
     it('tracking decreases monotonically as size grows', () => {
-      const bySize = Object.entries(size)
-        .filter(([key]) => key !== 'true')
-        .toSorted((a, b) => a[1] - b[1]);
+      const bySize = Object.entries(size).toSorted((a, b) => a[1] - b[1]);
       for (let i = 1; i < bySize.length; i += 1) {
         const [prevKey, prevPx] = bySize[i - 1];
         const [key, px] = bySize[i];
@@ -95,6 +94,8 @@ describe('default heading/body fonts — tracking-by-size (Axiom 15 OPTICS)', ()
     `);
   });
 });
+
+const PX_LENGTH = /^\d+(?:\.\d+)?px$/u;
 
 const fontFamily = (font: GenericFont): string => String(getVariableValue(font.family));
 
@@ -141,14 +142,23 @@ describe('bodyFont category fonts — one ladder, distinct families', () => {
     }
   });
 
-  it('renders 15px/23px at $true and $4 on every stop, body included', () => {
+  // v3 has no `true` font key: `size={true}` reads step `4`.
+  it('renders 15px/23px at 4 (the size={true} step) on every stop, body included', () => {
     for (const name of ['body', ...categories] as const) {
       const size = table(defaultFonts[name as keyof typeof defaultFonts], 'size');
       const lineHeight = table(defaultFonts[name as keyof typeof defaultFonts], 'lineHeight');
-      expect(size.true, `${name}.size.true`).toBe(15);
       expect(size['4'], `${name}.size.4`).toBe(15);
-      expect(lineHeight.true, `${name}.lineHeight.true`).toBe(23);
       expect(lineHeight['4'], `${name}.lineHeight.4`).toBe(23);
+    }
+  });
+
+  // v3 reads a bare-number lineHeight as a ratio of the font size (native),
+  // so a 23 there would render 15 x 23. Leading must stay a px length.
+  it('writes every leading as a px length, never a bare number', () => {
+    for (const font of [...Object.values(defaultFonts), createDefaultFont({ family: 'Georgia, serif' })]) {
+      for (const [key, value] of Object.entries(font.lineHeight ?? {})) {
+        expect(getVariableValue(value), `lineHeight[${key}]`).toMatch(PX_LENGTH);
+      }
     }
   });
 
@@ -199,12 +209,12 @@ describe('bodyFont category fonts — one ladder, distinct families', () => {
 });
 
 describe('createDefaultFont — the era body ramp', () => {
-  it('includes $true at 15/23 so app category fonts do not collapse to normal', () => {
+  it('lands step 4 (the size={true} step) at 15/23 so app category fonts do not collapse to normal', () => {
     const font = createDefaultFont({ family: 'Georgia, serif' });
     const size = table(font, 'size');
     const lineHeight = table(font, 'lineHeight');
-    expect(size.true).toBe(15);
-    expect(lineHeight.true).toBe(23);
+    expect(size['4']).toBe(15);
+    expect(lineHeight['4']).toBe(23);
     expect(fontFamily(font)).toBe('Georgia, serif');
   });
 

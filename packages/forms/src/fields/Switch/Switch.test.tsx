@@ -1,6 +1,6 @@
 import { renderWithProviders } from '@repo/test-utils';
 import { createThemesBuilder, defaultAccentTheme, defaultBaseTheme, defaultBuilderOptions } from '@repo/theme';
-import { configWithoutAnimations } from '@tamagui/config';
+import { defaultConfig as configWithoutAnimations } from '@tamagui/config/v5';
 import { animationsCSS } from '@tamagui/config/v5-css';
 import { useForm } from '@tanstack/react-form';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { Button } from '../../Button';
 import { Form } from '../../Form';
+import { paintedDecl } from '../../shared/painted-css.test-helper';
 
 import { Switch } from './index';
 
@@ -245,7 +246,7 @@ describe(Switch, () => {
       if (!switchElement) {
         return;
       }
-      const thumb = switchElement.querySelector<HTMLElement>('.is_SwitchThumb')!;
+      const thumb = switchElement.querySelector<HTMLElement>(':scope > div')!;
       expect(thumb).toBeTruthy();
 
       await act(async () => {
@@ -446,8 +447,8 @@ describe(Switch, () => {
       const off = switches.find((s) => s.getAttribute('aria-checked') === 'false') as HTMLElement;
       expect(on).toBeTruthy();
       expect(off).toBeTruthy();
-      expect(on.className).toContain('_bg-accentBackg');
-      expect(off.className).not.toContain('_bg-accentBackg');
+      expect(paintedDecl(on, 'background-color')).toBe('var(--accentBackground)');
+      expect(paintedDecl(off, 'background-color')).not.toBe('var(--accentBackground)');
     });
   });
 

@@ -2,16 +2,18 @@ import { renderWithProviders } from '@repo/test-utils';
 import { Preset } from '@repo/theme';
 // Hero-H1 dial: product screens take the moderate page-title step and the
 // 64px display scale is an explicit opt-in. jsdom cannot cascade Tamagui's
-// class-based CSS, so this asserts on the atomic font-size classes the size
-// token emits (same technique as Timeline.radius.test.tsx).
+// class-based CSS, so this asserts on the font-size / line-height the size
+// token paints, read from the injected rules.
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+
+import { paintedAtoms } from '../painted-atoms.test-helper';
 
 import { PageHeader } from './Page';
 
 const titleFontClasses = (): string[] => {
   const title = screen.getByText('Workspace Settings');
-  return title.className.split(' ').filter((c) => c.startsWith('_fos-') || c.startsWith('_lh-'));
+  return paintedAtoms(title, ['_fos-', '_lh-']);
 };
 
 const renderTitle = (node: React.ReactElement): string[] => {

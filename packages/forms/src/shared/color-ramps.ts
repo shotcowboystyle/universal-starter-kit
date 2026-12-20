@@ -1,20 +1,20 @@
 export const formButtonColors = {
   background: {
-    base: '$color5',
-    hover: '$color4',
-    active: '$color6',
+    base: 'color5',
+    hover: 'color4',
+    active: 'color6',
   },
   border: {
-    base: '$color7',
-    hover: '$color6',
-    active: '$color8',
+    base: 'color7',
+    hover: 'color6',
+    active: 'color8',
   },
   // Legibility floor (SB-R-01): low-accent labels clamp to the $color11
   // tier — $color7 measured 1.29:1 on the button surface.
   textLow: {
-    base: '$color11',
-    hover: '$color11',
-    active: '$color12',
+    base: 'color11',
+    hover: 'color11',
+    active: 'color12',
   },
 } as const;
 
@@ -24,21 +24,21 @@ export const formInputColors = {
     // `$background`. The argument in the git history was for ONE input
     // surface across the composer, the editor and form fields — `$background`
     // satisfies that argument and survives a surface sub-theme too.
-    base: '$background',
+    base: 'background',
     // Still the active/selected highlight for option lists (Combobox, Calendar,
     // TimeColumn) -- inputs themselves no longer shift background on focus.
-    focus: '$color4',
+    focus: 'color4',
   },
   border: {
-    base: '$borderColor',
-    hover: '$borderColorHover',
-    focus: '$borderColorFocus',
+    base: 'borderColor',
+    hover: 'borderColorHover',
+    focus: 'borderColorFocus',
   },
 } as const;
 
 export const formControlColors = {
-  background: '$color5',
-  border: '$color7',
+  background: 'color5',
+  border: 'color7',
   /**
    * Control BOUNDARY tier (WCAG 1.4.11): the outline that must carry
    * a control's shape against the page needs ≥3:1 — `border` ($color7)
@@ -47,11 +47,11 @@ export const formControlColors = {
    * color1/2 in both schemes). Radio rings use this; single-border controls
    * that rely on their outline alone should too.
    */
-  boundary: '$color10',
+  boundary: 'color10',
   thumb: {
-    base: '$color10',
-    hover: '$color9',
-    press: '$color11',
+    base: 'color10',
+    hover: 'color9',
+    press: 'color11',
   },
 } as const;
 
@@ -67,7 +67,7 @@ export const formControlColors = {
  * takes `useReadableTextOn` rather than an assumed anchor.
  */
 export const formSelectedColors = {
-  mark: '$accentBackground',
+  mark: 'accentBackground',
 } as const;
 
 // Bento switch polarity: accent track when on, light thumb. Separate from
@@ -77,21 +77,21 @@ export const formSelectedColors = {
 export const formSwitchColors = {
   track: {
     on: formSelectedColors.mark,
-    off: '$color5',
+    off: 'color5',
   },
-  thumb: '$color1',
-  thumbBorder: '$borderColor',
+  thumb: 'color1',
+  thumbBorder: 'borderColor',
 } as const;
 
 export const formCardColors = {
   background: {
-    base: '$color2',
-    active: '$color3',
+    base: 'color2',
+    active: 'color3',
   },
   border: {
-    base: '$color6',
-    hover: '$color7',
-    active: '$color7',
+    base: 'color6',
+    hover: 'color7',
+    active: 'color7',
   },
 } as const;
 
@@ -108,20 +108,20 @@ export const formCardColors = {
  * dark chrome never flashes the light state-layer fills.
  */
 export const formDropzoneColors = {
-  border: '$color9',
+  border: 'color9',
   removeDisc: {
     background: {
-      base: '$color12',
-      hover: '$color11',
-      press: '$color10',
+      base: 'color12',
+      hover: 'color11',
+      press: 'color10',
     },
-    ink: '$color1',
+    ink: 'color1',
   },
   // Attachments / media-01 transfer bar: 11px pill, $color4 track,
   // $color11 fill — the same pair the measured attachments row draws.
   progress: {
-    track: '$color4',
-    fill: '$color11',
+    track: 'color4',
+    fill: 'color11',
   },
 } as const;
 
@@ -131,10 +131,10 @@ export const formCommonColors = {
   // Select/FileUpload/AwesomeBar placeholder-tier text — under the 4.5:1
   // AA floor for normal text. Step 11 is the lowest passing step; the muted
   // tier now differentiates from `text` by weight/size, not color.
-  muted: '$color11',
-  text: '$color11',
+  muted: 'color11',
+  text: 'color11',
   // Same AA reason as componentColors.semantic: $red10 is under 4.5:1 for
   // small error text on color1/2 surfaces.
-  error: '$red11',
-  divider: '$color8',
+  error: 'red11',
+  divider: 'color8',
 } as const;

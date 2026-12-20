@@ -4,9 +4,9 @@ import { Text } from 'tamagui';
 export const FormValueReadout = ({ items }: { items: unknown }) => (
   <Text
     testID="form-value"
-    fontSize="$2"
-    color="$color10"
-    fontFamily="$mono">
+    fontSize="2"
+    color="color10"
+    fontFamily="mono">
     form.lineItems: {JSON.stringify(items)}
   </Text>
 );

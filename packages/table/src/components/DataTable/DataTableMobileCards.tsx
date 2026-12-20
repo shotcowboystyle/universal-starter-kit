@@ -263,7 +263,7 @@ const CardDeleteButton = ({
     <Button
       chromeless
       circular
-      size="$2"
+      size="2"
       icon={TrashIcon}
       disabled={disabled}
       onPress={() => {
@@ -300,13 +300,13 @@ const CardHeader = <TCell extends CardCell, TData, TRow extends CardRow<TData>>(
   return (
     <XStack
       alignItems="center"
-      gap="$2"
+      gap="2"
       {...(hasBody
         ? {
-            paddingBottom: '$2',
-            marginBottom: '$2',
+            paddingBottom: '2',
+            marginBottom: '2',
             ...hairline.bottom,
-            borderBottomColor: '$color6',
+            borderBottomColor: 'color6',
           }
         : {})}>
       {enableRowSelection && (
@@ -327,7 +327,7 @@ const CardHeader = <TCell extends CardCell, TData, TRow extends CardRow<TData>>(
       {showRowNumbers && (
         <Text
           fontSize={knobProps.sizeToken}
-          color="$color10"
+          color="color10"
           fontWeight="600">
           #{index + 1}
         </Text>
@@ -362,13 +362,13 @@ const CardMetaSection = <TCell extends CardCell, TData>({
     <XStack
       flexWrap="wrap"
       alignItems="center"
-      gap="$2"
+      gap="2"
       data-card-slot="meta">
       {cells.map((cell, i) => (
         <XStack
           key={cell.id}
           alignItems="center"
-          gap="$2"
+          gap="2"
           flexShrink={1}
           minWidth={0}>
           <VisuallyHidden>{`${getColumnLabel(cell)}: `}</VisuallyHidden>
@@ -382,7 +382,7 @@ const CardMetaSection = <TCell extends CardCell, TData>({
           {i < cells.length - 1 ? (
             <Text
               fontSize={knobProps.sizeToken}
-              color="$color8"
+              color="color8"
               aria-hidden
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants">
@@ -407,19 +407,19 @@ const CardFiguresSection = <TCell extends CardCell, TData>({
     <XStack
       flexWrap="wrap"
       alignItems="center"
-      gap="$3"
-      paddingTop={hasMeta ? '$1.5' : 0}
+      gap="3"
+      paddingTop={hasMeta ? '1-5' : 0}
       data-card-slot="figure">
       {cells.map((cell) => (
         <XStack
           key={cell.id}
           alignItems="center"
-          gap="$1.5"
+          gap="1-5"
           flexShrink={1}
           minWidth={0}>
           <Text
             fontSize={knobProps.sizeToken}
-            color="$color10"
+            color="color10"
             fontWeight="500">
             {getColumnLabel(cell)}
           </Text>
@@ -443,7 +443,7 @@ const CardControlsSection = <TCell extends CardCell, TData>({
   cells.map((cell) => (
     <View
       key={cell.id}
-      paddingTop="$2"
+      paddingTop="2"
       minWidth={0}
       data-card-slot="control">
       <VisuallyHidden>{`${getColumnLabel(cell)}: `}</VisuallyHidden>
@@ -470,8 +470,8 @@ const CardsSelectAll = ({
   return (
     <XStack
       alignItems="center"
-      gap="$2"
-      paddingBottom="$2">
+      gap="2"
+      paddingBottom="2">
       <Checkbox
         checked={indeterminate ? 'indeterminate' : checked}
         onChange={(next) => {
@@ -488,7 +488,7 @@ const CardsSelectAll = ({
       />
       <Text
         fontSize={knobProps.sizeToken}
-        color="$color10">
+        color="color10">
         {t('Select all')}
       </Text>
     </XStack>
@@ -535,10 +535,9 @@ const renderMobileCard = <TData extends DataTableData, TRow extends CardRow<TDat
       key={`${row.id}-${index}`}
       testID="data-table-card"
       {...knobProps.cardSurface}
-      backgroundColor={restFill}
+      backgroundColor={pressProps.onPress === undefined ? restFill : `${restFill} press:${tablePressFill(restFill)}`}
       data-table-zebra={rowZebraAttr(tableZebraOn, index)}
       {...pressProps}
-      {...(pressProps.onPress === undefined ? {} : { pressStyle: { backgroundColor: tablePressFill(restFill) } })}
       {...rowIntentProps(rowData)}>
       <CardHeader
         {...sectionProps}
@@ -597,7 +596,7 @@ const CardsBody = <TData extends DataTableData, TRow extends CardRow<TData>>({
   return (
     <EmptyState
       compact
-      backgroundColor="$color1"
+      backgroundColor="color1"
       {...knobProps.borderRadius}
       aria-live="polite"
       title={hasActiveFilters ? t('No results found') : t('No data available')}

@@ -6,9 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FieldLayout, useFieldDescribedBy } from './FieldLayout';
 import { __resetDevWarnSeen } from './shared/dev-warn';
+import { paintedDecl } from './shared/painted-css.test-helper';
 
-const classIncludes = (container: HTMLElement, fragment: string): boolean =>
-  [...container.querySelectorAll('[class]')].some((el) => (el.getAttribute('class') ?? '').includes(fragment));
+/** Some element paints `prop: value` (v3 hashes the atomic class that used to spell it). */
+const paints = (container: HTMLElement, prop: string, value: string): boolean =>
+  [...container.querySelectorAll('[class]')].some((el) => paintedDecl(el, prop) === value);
 
 describe('FieldLayout width-by-purpose', () => {
   it('applies maxWidth from purpose', () => {
@@ -20,7 +22,7 @@ describe('FieldLayout width-by-purpose', () => {
         <TamaguiInput id="zip" />
       </FieldLayout>,
     );
-    expect(classIncludes(container, '_maw-12ch')).toBe(true);
+    expect(paints(container, 'max-width', '12ch')).toBe(true);
   });
 
   it('applies maxWidth from autoComplete when purpose omitted', () => {
@@ -32,7 +34,7 @@ describe('FieldLayout width-by-purpose', () => {
         <TamaguiInput id="em" />
       </FieldLayout>,
     );
-    expect(classIncludes(container, '_maw-24ch')).toBe(true);
+    expect(paints(container, 'max-width', '24ch')).toBe(true);
   });
 
   it('stretches description to full width', () => {
@@ -44,10 +46,8 @@ describe('FieldLayout width-by-purpose', () => {
         <TamaguiInput id="desc" />
       </FieldLayout>,
     );
-    // Tamagui atomic classes: width/maxWidth 100% → `_w-100%` / `_maw-100%`
-    // (or a hashed sibling); match the shared `100` token.
-    expect(classIncludes(container, '_w-100')).toBe(true);
-    expect(classIncludes(container, '_maw-100')).toBe(true);
+    expect(paints(container, 'width', '100%')).toBe(true);
+    expect(paints(container, 'max-width', '100%')).toBe(true);
   });
 
   it('lets explicit maxWidth eject purpose defaults', () => {
@@ -60,8 +60,8 @@ describe('FieldLayout width-by-purpose', () => {
         <TamaguiInput id="zip" />
       </FieldLayout>,
     );
-    expect(classIncludes(container, '_maw-12ch')).toBe(false);
-    expect(classIncludes(container, '_maw-200px')).toBe(true);
+    expect(paints(container, 'max-width', '12ch')).toBe(false);
+    expect(paints(container, 'max-width', '200px')).toBe(true);
   });
 });
 
@@ -345,7 +345,7 @@ describe('FieldLayout design-law', () => {
       <FieldLayout
         id="n"
         label="Name"
-        size="$10">
+        size="10">
         <TamaguiInput id="n" />
       </FieldLayout>,
     );
@@ -367,6 +367,6 @@ describe('FieldLayout design-law', () => {
     );
     const row = container.querySelector<HTMLElement>("[data-label-placement='side'][data-gap]");
     expect(row).toBeTruthy();
-    expect(row?.dataset.gap).toBe('$5');
+    expect(row?.dataset.gap).toBe('5');
   });
 });

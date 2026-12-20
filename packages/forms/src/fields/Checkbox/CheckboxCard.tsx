@@ -13,17 +13,14 @@ import { formCardColors, formCommonColors } from '../../shared/color-ramps';
 export const CheckboxCardFrame = styled(View, {
   flexDirection: 'row',
   alignItems: 'flex-start',
-  gap: '$3',
+  gap: '3',
   cursor: 'pointer',
   width: '100%',
-  paddingVertical: '$3',
-  paddingHorizontal: '$3.5',
+  paddingVertical: '3',
+  paddingHorizontal: '3-5',
   backgroundColor: formCardColors.background.base,
-  borderColor: formCardColors.border.base,
+  borderColor: `${formCardColors.border.base} hover:${formCardColors.border.hover}`,
   borderWidth: 1,
-  hoverStyle: {
-    borderColor: formCardColors.border.hover,
-  },
   variants: {
     active: {
       true: {
@@ -39,14 +36,14 @@ export const CheckboxCardContent = styled(View, {
   flexDirection: 'column',
   flex: 1,
   minWidth: 0,
-  gap: '$0.5',
+  gap: '0-5',
 });
 
 /** Bold first line, right of the control. */
 export const CheckboxCardLabel = styled(Paragraph, {
   fontWeight: '600',
-  color: '$color12',
-  lineHeight: 20,
+  color: 'color12',
+  lineHeight: '20px',
 });
 
 /** Muted helper-tier line under the label, sharing its left edge. */
@@ -56,19 +53,19 @@ export const CheckboxCardDescription = styled(Paragraph, {
 
 const helperSizeMap = new Map<string, FontSizeTokens>(
   Object.entries({
-    $1: '$1',
-    $2: '$1',
-    $3: '$2',
-    $4: '$3',
-    $true: '$3',
-    $5: '$4',
-    $6: '$5',
+    '1': '1',
+    '2': '1',
+    '3': '2',
+    '4': '3',
+    true: '3',
+    '5': '4',
+    '6': '5',
   } satisfies Record<string, FontSizeTokens>),
 );
 
 /** T-HELPER tier for the description, one step under the field size. */
-export const getCardDescriptionSize = (size?: SizeTokens): FontSizeTokens =>
-  size === undefined ? '$2' : (helperSizeMap.get(String(size)) ?? '$2');
+export const getCardDescriptionSize = (size?: SizeTokens | number): FontSizeTokens =>
+  size === undefined ? '2' : (helperSizeMap.get(String(size)) ?? '2');
 
 /**
  * Compact card metrics from the space knob (~$3/$3.5 vertical) — deliberately
@@ -83,10 +80,10 @@ export const getCheckboxCardLayout = (
   gap: string;
 } => {
   const layouts = {
-    none: { paddingVertical: '$2.5', paddingHorizontal: '$3', gap: '$2.5' },
-    small: { paddingVertical: '$3', paddingHorizontal: '$3.5', gap: '$3' },
-    medium: { paddingVertical: '$3', paddingHorizontal: '$3.5', gap: '$3' },
-    large: { paddingVertical: '$3.5', paddingHorizontal: '$4', gap: '$3.5' },
+    none: { paddingVertical: '2-5', paddingHorizontal: '3', gap: '2-5' },
+    small: { paddingVertical: '3', paddingHorizontal: '3-5', gap: '3' },
+    medium: { paddingVertical: '3', paddingHorizontal: '3-5', gap: '3' },
+    large: { paddingVertical: '3-5', paddingHorizontal: '4', gap: '3-5' },
   } satisfies Record<string, { paddingVertical: string; paddingHorizontal: string; gap: string }>;
   return new Map(Object.entries(layouts)).get(space) ?? layouts.medium;
 };

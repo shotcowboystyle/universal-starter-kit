@@ -228,13 +228,13 @@ describe('Table Accessibility', () => {
     // 1 header row + 2 body rows
     expect(rows).toHaveLength(3);
 
-    // Verify the table renders with correct Tamagui component names
-    expect(container.querySelector('.is_Table')).not.toBeNull();
-    expect(container.querySelector('.is_TableHead')).not.toBeNull();
-    expect(container.querySelector('.is_TableBody')).not.toBeNull();
-    expect(container.querySelector('.is_TableRow')).not.toBeNull();
-    expect(container.querySelector('.is_TableCell')).not.toBeNull();
-    expect(container.querySelector('.is_TableHeaderCell')).not.toBeNull();
-    expect(container.querySelector('.is_TableCaption')).not.toBeNull();
+    // Verify the table renders the semantic table elements
+    expect(container.querySelector('table')).not.toBeNull();
+    expect(container.querySelector('thead')).not.toBeNull();
+    expect(container.querySelector('tbody')).not.toBeNull();
+    expect(container.querySelector('tr')).not.toBeNull();
+    expect(container.querySelector('td')).not.toBeNull();
+    expect(container.querySelector('th')).not.toBeNull();
+    expect(container.querySelector('caption')).not.toBeNull();
   });
 });

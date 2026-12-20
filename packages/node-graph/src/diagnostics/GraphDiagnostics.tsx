@@ -43,8 +43,8 @@ const faceVerdict = (probe: GraphDiagnosticsRecord['faces'][number]): string => 
 
 const Row = ({ label, value }: { label: string; value: string }) => (
   <SizableText
-    size="$1"
-    fontFamily="$mono">
+    size="1"
+    fontFamily="mono">
     {label}: {value}
   </SizableText>
 );
@@ -62,27 +62,27 @@ export const GraphBootFailure = ({ diagnostics }: { diagnostics: GraphDiagnostic
   }
   return (
     <YStack
-      gap="$1"
-      padding="$3"
-      borderRadius="$4"
-      backgroundColor="$red3"
+      gap="1"
+      padding="3"
+      borderRadius="4"
+      backgroundColor="red3"
       role="alert">
       <SizableText
-        size="$3"
+        size="3"
         fontWeight="600"
-        color="$red11">
+        color="red11">
         boot failed at stage {stage ?? 'none'} · phase {lastError.phase}
       </SizableText>
       <SizableText
-        size="$2"
-        fontFamily="$mono"
-        color="$red11">
+        size="2"
+        fontFamily="mono"
+        color="red11">
         {lastError.message}
       </SizableText>
       <SizableText
-        size="$1"
-        fontFamily="$mono"
-        color="$red11"
+        size="1"
+        fontFamily="mono"
+        color="red11"
         opacity={0.8}>
         {stageTrail(stage)}
       </SizableText>
@@ -116,10 +116,10 @@ export const GraphDiagnostics = ({ diagnostics, show }: GraphDiagnosticsProps): 
   const culled = nodesInDocument - nodesMounted;
   return (
     <YStack
-      gap="$2"
-      padding="$3"
-      borderRadius="$4"
-      backgroundColor="$background"
+      gap="2"
+      padding="3"
+      borderRadius="4"
+      backgroundColor="background"
       data-graph-diagnostics="">
       <GraphBootFailure diagnostics={diagnostics} />
       <Row
@@ -185,8 +185,8 @@ export const GraphDiagnostics = ({ diagnostics, show }: GraphDiagnosticsProps): 
         faces.map((probe) => (
           <SizableText
             key={probe.stack}
-            size="$1"
-            fontFamily="$mono">
+            size="1"
+            fontFamily="mono">
             face: {faceVerdict(probe)} · {probe.widthStack.toFixed(2)}px vs {probe.widthFirstCorrupted.toFixed(2)}px ·{' '}
             {probe.stack}
           </SizableText>

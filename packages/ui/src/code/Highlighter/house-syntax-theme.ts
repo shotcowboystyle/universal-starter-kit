@@ -18,14 +18,14 @@ export interface HouseSyntaxTheme {
   settings: HouseSyntaxThemeSetting[];
 }
 
-const blue = '$syntaxBlue';
-const orange = '$syntaxOrange';
-const green = '$syntaxGreen';
+const blue = 'syntaxBlue';
+const orange = 'syntaxOrange';
+const green = 'syntaxGreen';
 
 const ink = {
-  plain: '$color12',
-  muted: '$color11',
-  keyword: '$syntaxPurple',
+  plain: 'color12',
+  muted: 'color11',
+  keyword: 'syntaxPurple',
   name: blue,
   constant: blue,
   builtin: orange,
@@ -33,15 +33,15 @@ const ink = {
   string: green,
   tag: green,
   inserted: green,
-  deleted: '$syntaxRed',
+  deleted: 'syntaxRed',
 } as const;
 
 export const houseSyntaxTheme: HouseSyntaxTheme = {
   name: 'house',
   fg: ink.plain,
-  bg: '$color3',
+  bg: 'color3',
   settings: [
-    { settings: { foreground: ink.plain, background: '$color3' } },
+    { settings: { foreground: ink.plain, background: 'color3' } },
     {
       scope: ['comment', 'punctuation.definition.comment', 'string.comment'],
       settings: { foreground: ink.muted },

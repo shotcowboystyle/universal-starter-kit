@@ -18,6 +18,7 @@
  *    would stack a second forced-layout storm on the observer's.
  */
 
+import type { ControlStateProps } from '@repo/theme';
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { SizableText, XStack, YStack } from 'tamagui';
@@ -222,6 +223,42 @@ const NodeChildren = ({
     </YStack>
   ) : null;
 
+type StateModifier = 'hover' | 'press' | 'focus-visible';
+type ControlStateKey = keyof ControlStateProps;
+type ControlStateClauses = Partial<Record<ControlStateKey, string>>;
+
+/** The numeric `ControlStateProps` keys; all are lengths, so a flat clause needs the px unit. */
+const LENGTH_KEYS: ReadonlySet<ControlStateKey> = new Set(['borderWidth', 'outlineWidth', 'outlineOffset']);
+
+const clauseValue = (key: ControlStateKey, value: string | number): string =>
+  LENGTH_KEYS.has(key) ? `${value}px` : String(value);
+
+/**
+ * Folds the knob state recipes into Tamagui v3 flat clauses
+ * (`backgroundColor="background hover:backgroundHover"`). A flat-clause prop
+ * replaces the plain one, so each key carries its rest value from `base`.
+ */
+const stateClauses = (
+  base: Partial<Record<ControlStateKey, string | number>>,
+  states: Readonly<Record<StateModifier, ControlStateProps | undefined>>,
+): ControlStateClauses => {
+  const out: ControlStateClauses = {};
+  for (const [modifier, style] of Object.entries(states)) {
+    // SAFETY: Object.keys of a ControlStateProps yields only its declared keys.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
+    for (const key of Object.keys(style ?? {}) as ControlStateKey[]) {
+      const value = style?.[key];
+      if (value === undefined) {
+        continue;
+      }
+      const rest = base[key];
+      const head = out[key] ?? (rest === undefined ? '' : clauseValue(key, rest));
+      out[key] = `${head} ${modifier}:${clauseValue(key, value)}`.trim();
+    }
+  }
+  return out;
+};
+
 export const GraphNode = ({
   id,
   title,
@@ -279,9 +316,14 @@ export const GraphNode = ({
       {...knobProps.panelPadding}
       {...knobProps.gap}
       {...knobProps.elevationChrome}
-      hoverStyle={{ ...control.hoverKnobProps }}
-      pressStyle={{ ...control.pressKnobProps }}
-      focusVisibleStyle={{ ...control.focusVisibleKnobProps }}
+      {...stateClauses(
+        { ...knobProps.surface, ...knobProps.containerRadius, ...knobProps.panelPadding },
+        {
+          hover: control.hoverKnobProps,
+          press: control.pressKnobProps,
+          'focus-visible': control.focusVisibleKnobProps,
+        },
+      )}
       width={width}
       minHeight={minHeight}
       // The containing block for its own ports. React Flow positions every

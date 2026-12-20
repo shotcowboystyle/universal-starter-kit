@@ -85,9 +85,9 @@ export interface DotIndicatorProps {
 // SP-GAP: space knob moves only the inter-item gap;
 // medium keeps the previous $2.
 const dotGapMap = new Map([
-  ['small', '$1'],
-  ['medium', '$2'],
-  ['large', '$3'],
+  ['small', '1'],
+  ['medium', '2'],
+  ['large', '3'],
 ]);
 
 // R-PILL items scale their geometry with the size knob (spec:526-528);
@@ -97,13 +97,13 @@ const dotGapMap = new Map([
 // idiom picks `dot` or `bar`, the size knob picks the row. A host that needs
 // another size pins one (`dotSize`/`activeDotSize`) rather than declaring a
 // second geometry under a variant name.
-const dotGapFor = (space: string) => dotGapMap.get(space) ?? '$2';
+const dotGapFor = (space: string) => dotGapMap.get(space) ?? '2';
 
 const DEFAULT_GEOMETRY = { dot: 8, bar: 6, active: 24 };
 const dotGeometryMap = new Map([
-  ['$3', { dot: 6, bar: 5, active: 18 }],
-  ['$4', DEFAULT_GEOMETRY],
-  ['$5', { dot: 10, bar: 8, active: 30 }],
+  ['3', { dot: 6, bar: 5, active: 18 }],
+  ['4', DEFAULT_GEOMETRY],
+  ['5', { dot: 10, bar: 8, active: 30 }],
 ]);
 
 /**
@@ -209,10 +209,10 @@ const isRtl = (node: Element | null): boolean => {
 // ── Styled components ─────────────────────────────────────────
 
 const DotsContainer = styled(XStack, {
-  name: 'DotIndicator',
+  displayName: 'DotIndicator',
   alignItems: 'center',
   justifyContent: 'center',
-  gap: '$2',
+  gap: '2',
   // Outer +2px focus ring on the painted mark must not clip at the strip edge.
   overflow: 'visible',
   variants: {
@@ -224,10 +224,8 @@ const DotsContainer = styled(XStack, {
     rail: {
       true: {
         backgroundColor: componentColors.interactive.background,
-        // R-PILL: the rail is a capsule at every radius value,
-        // like the dots it holds.
         ...radiusClassProps('R-PILL', 'DotIndicator rail'),
-        borderRadius: '$10',
+        borderRadius: '10',
       },
     },
   } as const,
@@ -240,7 +238,7 @@ const DotsContainer = styled(XStack, {
 // adjacent enlarged targets never overlap (overlapping targets are their own
 // defect — same trade WCAG 2.5.8 makes for dense dot strips).
 const DotTarget = styled(View, {
-  name: 'DotTarget',
+  displayName: 'DotTarget',
   alignItems: 'center',
   justifyContent: 'center',
   backgroundColor: 'transparent',
@@ -249,14 +247,12 @@ const DotTarget = styled(View, {
   // The 44px hit box is not the perceived control (Chip ✕ rule). Rest,
   // mouse-focus, and :focus-visible paint no ring here — the ring rides the
   // painted mark via FOCUS_VISIBLE_RING when wasKeyboardFocus().
-  outlineWidth: 0,
-  outlineStyle: 'none' as const,
-  focusStyle: { outlineWidth: 0, outlineStyle: 'none' as const },
-  focusVisibleStyle: { outlineWidth: 0, outlineStyle: 'none' as const },
+  outlineWidth: '0px focus:0px focus-visible:0px',
+  outlineStyle: 'none focus:none focus-visible:none',
 });
 
 const Dot = styled(View, {
-  name: 'Dot',
+  displayName: 'Dot',
   // R-PILL: an ornamental dot is a circle at every radius
   // value — the knob moves its size, never its shape — so it declares the
   // class the `radius:none` sweep licenses it under.
@@ -265,16 +261,13 @@ const Dot = styled(View, {
   alignItems: 'center',
   justifyContent: 'center',
   borderRadius: 1000,
-  backgroundColor: componentColors.indicator.inactive,
-  hoverStyle: {
-    backgroundColor: componentColors.indicator.hover,
-  },
+  backgroundColor: `${componentColors.indicator.inactive} hover:${componentColors.indicator.hover}`,
   variants: {
     active: {
       true: {
         // The active dot is the selected mark, so it carries the accent
         // (it read $color9 neutral — indistinguishable from idle chrome).
-        backgroundColor: componentColors.indicator.selected,
+        backgroundColor: `${componentColors.indicator.selected} hover:${componentColors.indicator.hover}`,
       },
     },
     // No `variant` geometry here: the mark's width/height are always passed
@@ -375,20 +368,19 @@ const restingDotProps = (isActive: boolean, isCompleted: boolean, rail: boolean)
   }
   const restingFill = restingFillFor(isCompleted, rail);
   return {
-    backgroundColor: restingFill,
     // A completed dot and a rail dot both hold their fill on
     // hover: the neutral hover step is PALER than either, so
     // the page-level hover would read as a dim.
-    ...(isCompleted || rail ? { hoverStyle: { backgroundColor: restingFill } } : undefined),
+    backgroundColor: isCompleted || rail ? `${restingFill} hover:${restingFill}` : restingFill,
   };
 };
 
 const DotCheck = ({ ink }: { ink: DotMarkLayout['onCompleted'] }) => (
   <CheckIcon
     size={8}
-    color={ink ?? '$color1'}
+    color={ink ?? 'color1'}
     weight="bold"
-    data-check-ink={ink ?? '$color1'}
+    data-check-ink={ink ?? 'color1'}
   />
 );
 

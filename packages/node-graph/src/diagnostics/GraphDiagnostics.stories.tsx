@@ -139,18 +139,18 @@ const BootHarness = ({ broken, stopAt }: { broken: boolean; stopAt: BootStage })
 
   return (
     <YStack
-      gap="$3"
-      padding="$4"
+      gap="3"
+      padding="4"
       maxWidth={640}>
       <SizableText
-        size="$2"
+        size="2"
         opacity={0.6}>
         {broken
           ? 'Break ON — the dynamic import resolves to a module that throws on evaluation'
           : 'Break OFF — boot runs through to ready'}
       </SizableText>
       <SizableText
-        size="$1"
+        size="1"
         opacity={0.5}>
         {loaded ? 'boot reached ready' : 'boot has not reached ready'} · no canvas is mounted here, so the node counts
         are zero. `Live` is the story that measures them.

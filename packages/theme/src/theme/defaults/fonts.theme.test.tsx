@@ -20,7 +20,7 @@
 
 import { cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
-import { TamaguiProvider, Text } from 'tamagui';
+import { SizableText, TamaguiProvider } from 'tamagui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createDefaultThemeConfig } from '../create-default-theme-config';
@@ -40,7 +40,7 @@ const BODY_STOPS = [
   { stop: 'rounded', token: 'rounded', firstFamily: 'Nunito' },
 ] as const;
 
-/** One ladder for every stop: `$true` is the era's body step. */
+/** One ladder for every stop: `size={true}` is the era's body step `4`. */
 const LABEL_SIZE_PX = 15;
 const LABEL_LEADING_PX = 23;
 
@@ -75,7 +75,10 @@ const measureLabel = (bodyFont: (typeof BODY_STOPS)[number]['stop'], scheme: 'li
     createElement(
       TamaguiProvider,
       { config: themeConfig.tamagui, defaultTheme: scheme },
-      createElement(Text, { ...knobs.knobProps.body, fontSize: '$true' }, label),
+      // v3 dropped the `true` font key and plain Text no longer derives
+      // leading from fontSize; `size={true}` on SizableText is the sized
+      // label (fontSize + lineHeight + letterSpacing from the font's `4`).
+      createElement(SizableText, { ...knobs.knobProps.body, size: true }, label),
     ),
   );
   const host = textNodeHost(container, label);
@@ -104,7 +107,7 @@ describe('bodyFont text-node family, size and leading', () => {
       `$stop: text node is $firstFamily ${LABEL_SIZE_PX}px/${LABEL_LEADING_PX}px`,
       ({ stop, token, firstFamily }) => {
         const m = measureLabel(stop, scheme);
-        expect(m.knobs.knobProps.body.fontFamily).toBe(`$${token}`);
+        expect(m.knobs.knobProps.body.fontFamily).toBe(token);
 
         // Trap: a wrapping frame stays Inter. We measured the text node.
         expect([...m.host.childNodes].some((n) => n.nodeType === Node.TEXT_NODE)).toBe(true);

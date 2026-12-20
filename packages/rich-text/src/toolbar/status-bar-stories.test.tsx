@@ -61,18 +61,18 @@ describe('StatusBar stories', () => {
 
   it('MarkdownMode marks the markdown label, not the rich-text one', () => {
     const { getByText } = mount(MarkdownMode);
-    const classesOf = (label: string) => getByText(label).className;
-    expect(classesOf('Markdown')).toContain('_fow-600');
-    expect(classesOf('Rich text')).toContain('_fow-400');
+    const weightOf = (label: string) => getComputedStyle(getByText(label)).fontWeight;
+    expect(weightOf('Markdown')).toBe('600');
+    expect(weightOf('Rich text')).toBe('400');
   });
 
   it('pressing the idle label swaps the marking, so the toggle is live in the story', () => {
     const { getByText } = mount(Main);
-    const classesOf = (label: string) => getByText(label).className;
-    expect(classesOf('Rich text')).toContain('_fow-600');
+    const weightOf = (label: string) => getComputedStyle(getByText(label)).fontWeight;
+    expect(weightOf('Rich text')).toBe('600');
     fireEvent.click(getByText('Markdown'));
-    expect(classesOf('Markdown')).toContain('_fow-600');
-    expect(classesOf('Rich text')).toContain('_fow-400');
+    expect(weightOf('Markdown')).toBe('600');
+    expect(weightOf('Rich text')).toBe('400');
   });
 
   it('InFrame puts the footer under stand-in body copy inside an EditorFrame', () => {

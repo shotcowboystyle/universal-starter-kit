@@ -5,32 +5,32 @@
 
 export const markdownCodeColors = {
   background: {
-    base: '$color3',
+    base: 'color3',
   },
   border: {
-    base: '$color6',
+    base: 'color6',
   },
   text: {
-    base: '$color12',
-    muted: '$color11',
+    base: 'color12',
+    muted: 'color11',
   },
 } as const;
 
 export const markdownBlockquoteColors = {
   background: {
-    base: '$color2',
+    base: 'color2',
   },
   border: {
-    base: '$color8',
+    base: 'color8',
   },
   text: {
-    base: '$color11',
+    base: 'color11',
   },
 } as const;
 
 export const markdownLinkColors = {
   text: {
-    base: '$blue10',
-    hover: '$blue11',
+    base: 'blue10',
+    hover: 'blue11',
   },
 } as const;

@@ -1,4 +1,5 @@
 import { ImageIcon } from '@phosphor-icons/react';
+import { flattenStateStyles } from '@repo/forms/shared/flat-states';
 import {
   MIN_PRESS_TARGET,
   pressTargetHitSlop,
@@ -19,7 +20,7 @@ import type { ImagePlaceholder, ImageProps, ImageStatus } from './types';
 
 export type { ImageStatus } from './types';
 
-export type ImageFrameProps = Omit<ViewProps, 'children' | 'onPress' | 'disabled'> & {
+export type ImageFrameProps = Omit<ViewProps, 'children' | 'onPress' | 'disabled' | 'fill'> & {
   children?: ReactNode;
   alt: string;
   fill?: boolean;
@@ -54,7 +55,7 @@ const DefaultFallback = ({ px }: { px: number }) => {
       minHeight={px}
       alignItems="center"
       justifyContent="center"
-      backgroundColor="$color3">
+      backgroundColor="color3">
       <ImageIcon
         size={glyphSize(px)}
         color={knobProps.textAccentColor}
@@ -203,11 +204,12 @@ const pressChromeProps = (opts: {
   minTarget: ReturnType<typeof pressTargetStyle> | undefined;
 }) => {
   const { interactive, framed, control } = opts;
-  const stateStyle = (framedStyle: ViewProps['hoverStyle'], plainStyle: ViewProps['hoverStyle']) => {
+  const stateStyle = (framedStyle: KnobControl['hoverKnobProps'], plainStyle: { opacity: number }) => {
     const style = framed ? framedStyle : plainStyle;
     return interactive ? style : undefined;
   };
-  return {
+  // v3 has no pseudo-style objects: fold the state fragments into clauses.
+  return flattenStateStyles({
     cursor: opts.disabled ? 'not-allowed' : 'pointer',
     outlineWidth: 0,
     hoverStyle: stateStyle(control.hoverKnobProps, { opacity: 0.92 }),
@@ -219,7 +221,7 @@ const pressChromeProps = (opts: {
     onPress: interactive ? (opts.onPress as ViewProps['onPress']) : undefined,
     ...(opts.hitSlopPx === undefined ? null : { hitSlop: pressTargetHitSlop(opts.hitSlopPx) }),
     ...opts.minTarget,
-  } as const;
+  } as const);
 };
 
 const activateFromKey = (e: FrameKeyEvent, onPress: ((...args: never[]) => void) | null | undefined) => {

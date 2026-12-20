@@ -25,7 +25,7 @@ const FormExample = () => {
 
   return (
     <Form form={form}>
-      <YStack gap="$4">
+      <YStack gap="4">
         <FileUpload
           {...({
             label: 'Profile Picture',
@@ -61,7 +61,7 @@ const InteractiveExample = () => {
   const [file, setFile] = useState<File | null>(null);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <FileUpload
         label={UPLOAD_FILE_LABEL}
@@ -93,7 +93,7 @@ const meta: Meta<typeof FileUpload> = {
     error: { control: 'text', description: 'Error message' },
     required: { control: 'boolean', description: 'Mark field as required' },
     disabled: { control: 'boolean', description: 'Disable file upload' },
-    size: { control: 'select', options: ['$2', '$3', '$4'], description: 'Field size' },
+    size: { control: 'select', options: ['2', '3', '4'], description: 'Field size' },
     accept: { control: 'text', description: 'Accepted file types' },
     maxSize: { control: 'number', description: 'Maximum file size in bytes' },
     multiple: { control: 'boolean', description: 'Allow multiple file selection' },
@@ -158,21 +158,21 @@ export const WithError: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <FileUpload
         label="Small"
-        size="$2"
+        size="2"
         placeholder="Upload a file"
       />
       <FileUpload
         label="Medium (default)"
-        size="$3"
+        size="3"
         placeholder="Upload a file"
       />
       <FileUpload
         label="Large"
-        size="$4"
+        size="4"
         placeholder="Upload a file"
       />
     </YStack>

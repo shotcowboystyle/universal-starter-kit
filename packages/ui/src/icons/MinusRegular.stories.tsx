@@ -40,15 +40,15 @@ export const Default: Story = {
 
 export const ColorModes: Story = {
   render: () => (
-    <YStack gap="$3">
+    <YStack gap="3">
       <XStack
-        gap="$4"
+        gap="4"
         alignItems="center">
         <Paragraph width={160}>default (theme color)</Paragraph>
         <MinusRegular size={24} />
       </XStack>
       <XStack
-        gap="$4"
+        gap="4"
         alignItems="center">
         <Paragraph width={160}>theme key color10</Paragraph>
         <MinusRegular
@@ -57,7 +57,7 @@ export const ColorModes: Story = {
         />
       </XStack>
       <XStack
-        gap="$4"
+        gap="4"
         alignItems="center">
         <Paragraph width={160}>theme key color11</Paragraph>
         <MinusRegular
@@ -66,7 +66,7 @@ export const ColorModes: Story = {
         />
       </XStack>
       <XStack
-        gap="$4"
+        gap="4"
         alignItems="center">
         <Paragraph width={160}>green Theme wrapper</Paragraph>
         <Theme name="green">
@@ -80,7 +80,7 @@ export const ColorModes: Story = {
 export const IndeterminateSizes: Story = {
   render: () => (
     <XStack
-      gap="$4"
+      gap="4"
       alignItems="center">
       {[12, 16, 20, 24, 32, 48].map((size) => (
         <YStack
@@ -90,9 +90,9 @@ export const IndeterminateSizes: Story = {
           alignItems="center"
           justifyContent="center"
           borderWidth={1}
-          borderColor="$color8"
-          borderRadius="$2"
-          backgroundColor="$color3">
+          borderColor="color8"
+          borderRadius="2"
+          backgroundColor="color3">
           <MinusRegular size={size} />
         </YStack>
       ))}

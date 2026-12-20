@@ -73,7 +73,7 @@ const meta: Meta<ToolbarGroupStoryArgs> = {
   decorators: [
     (Story) => (
       <RichEditorContext.Provider
-        size="$true"
+        size
         compact={false}
         disabled={false}>
         <Story />
@@ -86,8 +86,8 @@ const meta: Meta<ToolbarGroupStoryArgs> = {
     <ToolbarFrame maxWidth={420}>
       <XStack
         alignItems="center"
-        gap="$1"
-        paddingHorizontal="$2">
+        gap="1"
+        paddingHorizontal="2">
         <ToolbarGroup
           visible={args.visible}
           showSeparator={args.showSeparator}>
@@ -141,8 +141,8 @@ export const TwoGroups: Story = {
     <ToolbarFrame maxWidth={420}>
       <XStack
         alignItems="center"
-        gap="$1"
-        paddingHorizontal="$2">
+        gap="1"
+        paddingHorizontal="2">
         <ToolbarGroup>
           <HistoryButtons />
         </ToolbarGroup>

@@ -8,6 +8,7 @@ import { Text } from 'tamagui';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Button } from '../Button';
+import { paintedDecl } from '../shared/painted-css.test-helper';
 
 import { FloatingPanel, panelViewportPadding } from './index';
 
@@ -485,7 +486,10 @@ describe('FloatingPanel nesting', () => {
     await waitFor(() => {
       expect(viewport.style.opacity).toBe('1');
     });
-    expect(viewport.style.transform).toBe('none');
+    // v2's driver wrote an explicit `transform: none`; v3 writes no transform at
+    // all. Either way no transform (inline or from a class) may be painted.
+    expect(['', 'none']).toContain(viewport.style.transform);
+    expect(['none', undefined]).toContain(paintedDecl(viewport, 'transform'));
     expect(viewport.style.position).toBe('fixed');
   });
 

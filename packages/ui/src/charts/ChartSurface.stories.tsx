@@ -115,13 +115,13 @@ export const Responsive: Story = {
     },
   },
   render: () => (
-    <YStack gap="$4">
+    <YStack gap="4">
       {[520, 320, 200].map((width) => (
         <Card
           key={width}
           width={width}>
-          <YStack gap="$2">
-            <Paragraph size="$2">{`${width}px container`}</Paragraph>
+          <YStack gap="2">
+            <Paragraph size="2">{`${width}px container`}</Paragraph>
             <ChartSurface
               label={`Sessions per weekday at ${width}px`}
               height={140}>

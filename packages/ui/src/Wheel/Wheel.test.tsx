@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { Preset } from '@repo/theme';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
@@ -322,9 +323,7 @@ describe('Wheel design-law', () => {
     const selected = screen.getByTestId('wheel').querySelector('[data-testid="wheel-item"][data-selected="true"]')!;
     expect(selected).toBeTruthy();
     const text = selected.querySelector('[class]')!;
-    expect(text.className).toMatch(/_fow-(?<weight>400|700|bold)\b/u);
-    expect(text.className).not.toMatch(/_fow-600\b/u);
-    expect(text.className).not.toMatch(/_fow-500\b/u);
+    expect(paintedDecl(text, 'font-weight')).toMatch(/^(?:400|700|bold)$/u);
   });
 
   it('viewport is R-NONE — no knob radius atom on the clip frame', () => {

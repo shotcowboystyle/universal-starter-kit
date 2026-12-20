@@ -1,0 +1,17 @@
+export { Activity } from './Activity';
+export { Airplay } from './Airplay';
+export { Check } from './Check';
+export { ChevronLeft } from './ChevronLeft';
+export { ChevronRight } from './ChevronRight';
+export { Download } from './Download';
+export { Eye } from './Eye';
+export { EyeOff } from './EyeOff';
+export { Github } from './Github';
+export { Info } from './Info';
+export { Mail } from './Mail';
+export { Menu } from './Menu';
+export { Palette } from './Palette';
+export { Pencil } from './Pencil';
+export { Pipette } from './Pipette';
+export { Trash } from './Trash';
+export { X } from './X';

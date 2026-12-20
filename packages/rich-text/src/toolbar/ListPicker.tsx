@@ -113,7 +113,7 @@ export const ListPicker = ({ editorRef, state, disabled }: ListPickerProps) => {
               key={option.command}
               icon={<Icon />}
               closeOnSelect={false}
-              backgroundColor={state[option.stateKey] ? '$color4' : undefined}
+              backgroundColor={state[option.stateKey] ? 'color4' : undefined}
               aria-label={label}
               onSelect={() => {
                 selectedRef.current = true;

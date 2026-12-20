@@ -5,6 +5,10 @@ import { styled } from 'tamagui';
 import type { TamaguiComponent } from 'tamagui';
 
 export const SvgUri: TamaguiComponent<TamaDefer, unknown, TamaguiComponentPropsBaseBase & UriProps, StackStyleBase> =
-  styled(RNSvgUri, { name: 'SvgUri', uri: null, color: '$color' });
+  styled(RNSvgUri, {
+    displayName: 'SvgUri',
+    uri: null,
+    color: 'color',
+  });
 
 export type SvgUriProps = React.ComponentProps<typeof SvgUri>;

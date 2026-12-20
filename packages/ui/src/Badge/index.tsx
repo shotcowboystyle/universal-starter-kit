@@ -48,11 +48,11 @@ export interface BadgeProps {
 // $color1 flips with the scheme (near-white in light, near-black in dark),
 // pairing with the step-11 badge surfaces for >=4.5:1 count text (SB-R-02).
 const colorMap: Record<BadgeColor, { bg: ColorTokens; text: ColorTokens }> = {
-  red: { bg: componentColors.badge.red, text: '$color1' },
-  blue: { bg: componentColors.badge.blue, text: '$color1' },
-  green: { bg: componentColors.badge.green, text: '$color1' },
-  orange: { bg: componentColors.badge.orange, text: '$color1' },
-  gray: { bg: componentColors.badge.gray, text: '$color1' },
+  red: { bg: componentColors.badge.red, text: 'color1' },
+  blue: { bg: componentColors.badge.blue, text: 'color1' },
+  green: { bg: componentColors.badge.green, text: 'color1' },
+  orange: { bg: componentColors.badge.orange, text: 'color1' },
+  gray: { bg: componentColors.badge.gray, text: 'color1' },
 };
 
 // ── Size mappings ─────────────────────────────────────────────
@@ -68,12 +68,12 @@ interface BadgeGeometry {
   dot: number;
 }
 
-const DEFAULT_GEOMETRY: BadgeGeometry = { capsule: 18, font: '$1', pad: 5, dot: 8 };
+const DEFAULT_GEOMETRY: BadgeGeometry = { capsule: 18, font: '1', pad: 5, dot: 8 };
 
 const badgeGeometryMap = new Map<string, BadgeGeometry>([
-  ['$3', { capsule: 16, font: '$1', pad: 4, dot: 6 }],
-  ['$4', DEFAULT_GEOMETRY],
-  ['$5', { capsule: 22, font: '$2', pad: 6, dot: 10 }],
+  ['3', { capsule: 16, font: '1', pad: 4, dot: 6 }],
+  ['4', DEFAULT_GEOMETRY],
+  ['5', { capsule: 22, font: '2', pad: 6, dot: 10 }],
 ]);
 
 const NO_OFFSET: [number, number] = [0, 0];
@@ -84,7 +84,7 @@ const CONTRAST_RING = 2;
 // ── Styled components ─────────────────────────────────────────
 
 const BadgeWrapper = styled(View, {
-  name: 'BadgeWrapper',
+  displayName: 'BadgeWrapper',
   position: 'relative',
   display: 'inline-flex',
   alignSelf: 'flex-start',
@@ -92,15 +92,13 @@ const BadgeWrapper = styled(View, {
 });
 
 const BadgeIndicator = styled(View, {
-  name: 'BadgeIndicator',
-  // R-PILL: the count/dot is a pill at every radius value;
-  // the knob moves its size and padding, never its shape.
+  displayName: 'BadgeIndicator',
   ...radiusClassProps('R-PILL', 'Badge count/dot'),
   alignItems: 'center',
   justifyContent: 'center',
   borderRadius: 1000,
   borderWidth: CONTRAST_RING,
-  borderColor: '$color1',
+  borderColor: 'color1',
   borderStyle: 'solid',
   zIndex: 1,
   // Orbit/Primer: badges are not actionable — clicks hit the host.
@@ -108,7 +106,7 @@ const BadgeIndicator = styled(View, {
 });
 
 const BadgeText = styled(Text, {
-  name: 'BadgeText',
+  displayName: 'BadgeText',
   // SB-M-101: Badge owns weight 600. bodyFont may restyle family; fontWeight
   // is re-pinned after `{...knobProps.body}` so the knob cannot leak.
   fontWeight: '600',
@@ -224,7 +222,7 @@ const BadgeIndicatorNode = ({
       {!dot && displayValue !== undefined && (
         <BadgeText
           fontSize={geometry.font}
-          lineHeight={Math.max(1, painted - CONTRAST_RING * 2)}
+          lineHeight={`${Math.max(1, painted - CONTRAST_RING * 2)}px`}
           {...knobProps.body}
           fontWeight="600"
           color={colors.text}

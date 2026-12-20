@@ -41,9 +41,9 @@ import { useKeyboardFocusEntry } from './use-keyboard-focus-entry';
 
 export type { GroupByConfig, ReportColumn, ReportRow } from './report-data';
 
-const ACCENT_BACKGROUND = '$accentBackground';
+const ACCENT_BACKGROUND = 'accentBackground';
 
-export interface ReportBuilderProps extends Omit<YStackProps, 'children'> {
+export interface ReportBuilderProps extends Omit<YStackProps, 'children' | 'columns'> {
   columns: ReportColumn[];
   data: ReportRow[];
   groupBy?: GroupByConfig;
@@ -133,10 +133,10 @@ const ReportHeaderRow = ({ columns, sort, onSort }: ReportHeaderRowProps) => {
             onPress={() => {
               onSort(col.fieldname);
             }}
-            hoverStyle={{ backgroundColor: componentColors.interactive.background }}>
+            backgroundColor={`hover:${componentColors.interactive.background}`}>
             <Text
               {...knobProps.label}
-              color="$color"
+              color="color"
               numberOfLines={1}
               textAlign={cellAlign(col)}>
               {col.label}
@@ -178,11 +178,8 @@ const ReportDataRow = ({ row, rowId, columns, isFocused, isLast, isGrouped, onPr
       data-focused={isFocused ? true : undefined}
       minHeight={nestedPx}
       alignItems="center"
-      backgroundColor={isFocused ? ACCENT_BACKGROUND : 'transparent'}
+      backgroundColor={`${isFocused ? ACCENT_BACKGROUND : 'transparent'} hover:${isFocused ? ACCENT_BACKGROUND : componentColors.interactive.background}`}
       {...rowRing(isFocused)}
-      hoverStyle={{
-        backgroundColor: isFocused ? ACCENT_BACKGROUND : componentColors.interactive.background,
-      }}
       {...(isLast ? {} : hairline.bottom)}
       {...(isGrouped ? { paddingInlineStart: knobProps.panelPadding.padding } : {})}
       {...(onPress
@@ -201,7 +198,7 @@ const ReportDataRow = ({ row, rowId, columns, isFocused, isLast, isGrouped, onPr
           minWidth={0}
           {...knobProps.body}
           {...knobProps.controlType}
-          color="$color"
+          color="color"
           paddingHorizontal={edgePad}
           numberOfLines={1}
           textAlign={cellAlign(col)}>
@@ -256,23 +253,20 @@ const ReportGroupHeader = (props: ReportGroupHeaderProps) => {
       minHeight={knobProps.nestedControl.px}
       hitSlop={knobProps.nestedControl.hitSlop}
       paddingHorizontal={knobProps.panelPadding.padding}
-      backgroundColor={isFocused ? ACCENT_BACKGROUND : componentColors.interactive.background}
+      backgroundColor={`${isFocused ? ACCENT_BACKGROUND : componentColors.interactive.background} hover:${isFocused ? ACCENT_BACKGROUND : componentColors.interactive.hover}`}
       {...(isLast && isCollapsed ? {} : hairline.bottom)}
       alignItems="center"
       {...knobProps.gap}
       cursor="pointer"
       {...rowRing(isFocused)}
-      onPress={onPress}
-      hoverStyle={{
-        backgroundColor: isFocused ? ACCENT_BACKGROUND : componentColors.interactive.hover,
-      }}>
+      onPress={onPress}>
       <GroupCaret
         isCollapsed={isCollapsed}
         size={knobProps.controlIcon.width}
       />
       <Text
         {...knobProps.label}
-        color="$accentColor"
+        color="accent-color"
         numberOfLines={1}>
         {groupByCol?.label ?? groupBy.field}: {groupKey}
       </Text>
@@ -284,7 +278,7 @@ const ReportGroupHeader = (props: ReportGroupHeaderProps) => {
       <XStack flex={1} />
       <Text
         {...knobProps.label}
-        color="$accentColor"
+        color="accent-color"
         numberOfLines={1}>
         {groupAggregationLabel(groupBy, columns, aggregationLabel, group.aggregationValue)}
       </Text>
@@ -320,7 +314,7 @@ const ReportTotalsRow = ({ totals, rowCount }: ReportTotalsRowProps) => {
         <Text
           key={col.fieldname}
           {...knobProps.label}
-          color="$color">
+          color="color">
           {col.label}: <Text {...knobProps.label}>{formatCellValue(value, col.fieldtype)}</Text>
         </Text>
       ))}

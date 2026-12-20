@@ -38,7 +38,7 @@ export const Default = () => {
     <XStack
       height={320}
       borderWidth={1}
-      borderColor="$borderColor"
+      borderColor="border-color"
       {...knobProps.borderRadiusNested}
       overflow="hidden">
       <Sidebar
@@ -64,10 +64,10 @@ export const Default = () => {
       />
       <YStack
         flex={1}
-        padding="$4"
+        padding="4"
         justifyContent="center"
         alignItems="center">
-        <Paragraph color="$color10">Main content area</Paragraph>
+        <Paragraph color="color10">Main content area</Paragraph>
       </YStack>
     </XStack>
   );

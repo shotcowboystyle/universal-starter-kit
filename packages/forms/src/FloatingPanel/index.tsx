@@ -4,6 +4,7 @@ import type { ComponentProps, ReactNode, RefObject } from 'react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ScrollViewProps } from 'react-native';
 import { isWeb, Sheet, View } from 'tamagui';
+import type { TamaguiElement } from 'tamagui';
 
 import { useReturnFocusOnClose, useSheetModalFocus } from '../shared/focus-management';
 import { useSheetEscapeDismiss } from '../shared/use-sheet-escape-dismiss';
@@ -386,7 +387,13 @@ const SheetPanel = ({
 }: SheetPanelProps) => {
   const { knobProps } = useResolvedKnobs();
   const unpadded = contentPadding === 'none';
-  const sheetFrameDomProps = { ref: frameRef, tabIndex: -1 };
+  const sheetFrameDomProps = {
+    // Web file: the frame host is a DOM node.
+    ref: (node: TamaguiElement | null) => {
+      frameRef.current = node instanceof HTMLElement ? node : null;
+    },
+    tabIndex: -1,
+  };
   return (
     <Sheet
       modal
@@ -401,22 +408,22 @@ const SheetPanel = ({
       transition={transition}>
       <Sheet.Overlay
         transition={transition}
-        backgroundColor="$shadow6"
-        enterStyle={{ opacity: 0 }}
-        exitStyle={{ opacity: 0 }}
+        backgroundColor="shadow6"
+        opacity="enter:0 exit:0"
       />
       <Sheet.Handle />
-      <Sheet.Frame
-        // Sheet.Frame forwards its ref at runtime; the styled prop type
-        // just omits `ref`, hence the cast. tabIndex -1 makes the frame a
-        // programmatic focus target without joining the tab order.
+      <Sheet.Container
+        // tabIndex -1 makes the frame a programmatic focus target
+        // without joining the tab order.
         {...sheetFrameDomProps}
         {...knobProps.elevatedSurface}
-        borderBottomLeftRadius={0}
-        borderBottomRightRadius={0}
         {...panelChromeFocus}
-        padding={unpadded ? '$0' : knobProps.panelPadding.padding}
+        padding={unpadded ? '0' : knobProps.panelPadding.padding}
         gap={unpadded ? undefined : knobProps.gapLg.gap}>
+        <Sheet.Background
+          borderBottomLeftRadius={0}
+          borderBottomRightRadius={0}
+        />
         {header}
         {scrollable ? (
           <SheetScroll
@@ -427,7 +434,7 @@ const SheetPanel = ({
         ) : (
           children
         )}
-      </Sheet.Frame>
+      </Sheet.Container>
     </Sheet>
   );
 };

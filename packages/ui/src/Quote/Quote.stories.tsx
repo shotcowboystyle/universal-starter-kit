@@ -42,7 +42,7 @@ export const WithoutCite: Story = {
 export const Compact: Story = {
   render: () => (
     <YStack
-      gap="$3"
+      gap="3"
       maxWidth={480}>
       <Quote
         compact

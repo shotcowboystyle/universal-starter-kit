@@ -20,7 +20,7 @@ import { useCallback, useEffect, useRef, useState, memo } from 'react';
 // oxlint-disable-next-line sonarjs/no-wildcard-import -- the namespace import is deliberate: a named ActionSheetIOS import is a hard SyntaxError under react-native-web
 import * as ReactNative from 'react-native';
 import { Platform, Pressable as RNPressable } from 'react-native';
-import type { TamaguiElement } from 'tamagui';
+import type { TamaguiElement, SizeTokens } from 'tamagui';
 import { Paragraph, Text, View, YStack, isWeb, styled, useTheme } from 'tamagui';
 
 import type { BaseFieldProps } from '../../BoundFieldLayout';
@@ -33,6 +33,7 @@ import { PanelPortal } from '../../FloatingPanel/PanelPortal';
 import { Input as InputParts, FocusContext } from '../../InputParts';
 import { formCommonColors, formInputColors, formSelectedColors } from '../../shared/color-ramps';
 import { warnSelectTooFewOptions } from '../../shared/dev-warn';
+import { flattenStateStyles } from '../../shared/flat-states';
 import { ScrollArrow } from '../../shared/floating-list';
 import { pickerTriggerContract } from '../../shared/picker-trigger-contract';
 import { t } from '../../shared/t';
@@ -132,40 +133,44 @@ const selectRowOutlineRest = {
   borderRadius: 0,
 };
 
+// A variant fill replaces the frame's whole `backgroundColor` in v3, hover
+// clause included, so each fill restates the row hover.
+const ROW_HOVER = `hover:${formInputColors.background.focus}`;
+
 const SelectRow = styled(View, {
   name: 'SelectRow',
-  ...menuRowFrame,
-  ...selectRowOutlineRest,
-  gap: '$2',
-  cursor: 'default',
-  hoverStyle: {
-    backgroundColor: formInputColors.background.focus,
-    borderRadius: 0,
-  },
+  ...flattenStateStyles({
+    ...menuRowFrame,
+    ...selectRowOutlineRest,
+    gap: '2',
+    cursor: 'default',
+    hoverStyle: {
+      backgroundColor: formInputColors.background.focus,
+      borderRadius: 0,
+    },
+  }),
   // Do not put outlineWidth here — Tamagui maps these onto mouse :focus and
   // they beat instance ring props. Rows paint the ring via selectItemRingProps.
   variants: {
     selected: {
-      true: { backgroundColor: formInputColors.background.base, borderRadius: 0 },
-      false: { backgroundColor: 'transparent' },
+      true: { backgroundColor: `${formInputColors.background.base} ${ROW_HOVER}`, borderRadius: 0 },
+      false: { backgroundColor: `transparent ${ROW_HOVER}` },
     },
     active: {
-      true: { backgroundColor: formInputColors.background.focus, borderRadius: 0 },
+      true: { backgroundColor: `${formInputColors.background.focus} ${ROW_HOVER}`, borderRadius: 0 },
       false: {},
     },
-    size: {
-      '...size': (val: number | string) => ({ height: val }),
-    },
+    size: styled.dynamic<SizeTokens>((val) => ({ height: val })),
   } as const,
 });
 
 const GroupHeader = styled(Text, {
   name: 'SelectGroupHeader',
-  paddingHorizontal: '$3',
-  paddingVertical: '$2',
-  paddingTop: '$3',
+  paddingHorizontal: '3',
+  paddingBottom: '2',
+  paddingTop: '3',
   fontWeight: '600',
-  fontSize: '$2',
+  fontSize: '2',
   opacity: 0.6,
   numberOfLines: 1,
   userSelect: 'none',
@@ -187,17 +192,17 @@ type DomAttributeBag = Record<string, unknown>;
 /** Selected-value chips sit one step below the control height they live in. */
 const chipSizeForControl = (sizeToken: string): ChipProps['size'] => {
   switch (sizeToken) {
-    case '$3': {
-      return '$2';
+    case '3': {
+      return '2';
     }
-    case '$4': {
-      return '$3';
+    case '4': {
+      return '3';
     }
-    case '$5': {
-      return '$4';
+    case '5': {
+      return '4';
     }
     default: {
-      return '$3';
+      return '3';
     }
   }
 };
@@ -270,9 +275,9 @@ const selectItemRingProps = (isActive: boolean, kbNav: boolean) => {
 /**
  * Resolve the selected-mark token to a real paint.
  *
- * An earlier change put `formSelectedColors.mark` ("$accentBackground") on the tick, but a
+ * An earlier change put `formSelectedColors.mark` ("accentBackground") on the tick, but a
  * phosphor glyph is NOT a Tamagui styled component: its IconBase writes the
- * prop straight into `<svg fill>`. On web "$accentBackground" is not a valid
+ * prop straight into `<svg fill>`. On web "accentBackground" is not a valid
  * paint, so the declaration is dropped and `fill` falls back to its initial
  * value — an opaque BLACK tick, measured 1.19:1 against the `$color2` selected
  * row. On native the shim can only resolve a token the theme in scope actually
@@ -284,7 +289,7 @@ const selectItemRingProps = (isActive: boolean, kbNav: boolean) => {
  */
 const useSelectedMarkColor = (): string => {
   const theme = useThemeTokens();
-  const entry = theme[formSelectedColors.mark.slice(1)];
+  const entry = theme[formSelectedColors.mark];
   return entry?.val ?? theme.color?.val ?? 'currentColor';
 };
 
@@ -401,17 +406,19 @@ const SelectItem = memo(function SelectItem({
       onMouseEnter={() => {
         setActiveIndex(index);
       }}
-      {...(suppressHover
-        ? {
-            hoverStyle: {
-              backgroundColor: rowBackground(isActive === true, isSelected),
+      {...flattenStateStyles(
+        suppressHover
+          ? {
+              hoverStyle: {
+                backgroundColor: rowBackground(isActive === true, isSelected),
+              },
+            }
+          : {
+              hoverStyle: {
+                backgroundColor: hoverBackground(isSelected),
+              },
             },
-          }
-        : {
-            hoverStyle: {
-              backgroundColor: hoverBackground(isSelected),
-            },
-          })}
+      )}
       {...transitionProps(ctx.knobProps.transition)}>
       <Text
         fontFamily={ctx.knobProps.body.fontFamily}
@@ -459,16 +466,15 @@ const SelectValueSlot = ({
   return (
     <View
       flex={1}
-      // The Box owns the same horizontal inset as the option rows.
       minWidth={0}
-      paddingVertical="$2"
+      paddingVertical="2"
       justifyContent={chipAlign}
       alignItems={chipAlign}>
       {hasChips ? (
         <View
           flexDirection="row"
           flexWrap="nowrap"
-          gap="$1.5"
+          gap="1-5"
           alignItems="center"
           maxHeight={getFieldHeight(knobProps.sizeToken, 1, hydrationTouch) * 0.75}
           overflow="hidden"
@@ -766,12 +772,12 @@ const FloatingSelectDropdown = ({
             },
             onScroll: s.handleScroll,
           })}
-          backgroundColor="$background"
+          backgroundColor="background"
           borderRadius={panel.dropdownRadius}
           borderWidth={panel.hasBorder ? knobProps.borderRadius.borderWidth : 0}
           borderColor={panel.hasBorder ? formInputColors.border.focus : 'transparent'}
-          data-testid="select-dropdown"
-          paddingVertical={0}>
+          paddingVertical={0}
+          data-testid="select-dropdown">
           <ScrollArrow
             direction="up"
             scrollRef={panel.refs.floating}
@@ -879,11 +885,13 @@ const NativeOptionRow = ({ props, n, kb, option, index, optionId, markColor }: N
           : undefined
       }
       {...(isWeb ? selectItemRingProps(active, kb.kbNav) : undefined)}
-      hoverStyle={{
-        backgroundColor: n.activeIndex == null ? hoverBackground(selected) : rowBackground(active, selected),
-      }}
-      backgroundColor={rowBackground(active, selected)}
-      pressStyle={{ backgroundColor: formInputColors.background.focus }}
+      {...flattenStateStyles({
+        hoverStyle: {
+          backgroundColor: n.activeIndex == null ? hoverBackground(selected) : rowBackground(active, selected),
+        },
+        backgroundColor: rowBackground(active, selected),
+        pressStyle: { backgroundColor: formInputColors.background.focus },
+      })}
       // Native: parent RNPressable owns the hit; disable child stealing.
       pointerEvents={isWeb ? undefined : 'none'}>
       <Text
@@ -958,7 +966,7 @@ const NativeListContent = ({ props, n, kb, listboxId }: NativeListProps) => {
       {hasText(groupLabel) && (
         <Text
           paddingHorizontal={knobProps.panelPadding.padding}
-          paddingVertical="$2"
+          paddingVertical="2"
           fontFamily={knobProps.body.fontFamily}
           fontWeight="700"
           color={knobProps.textAccentColor}
@@ -1018,7 +1026,7 @@ const IosActionSheetSelect = ({ props, n }: NativeViewProps) => {
         <View
           flex={1}
           minWidth={0}
-          paddingVertical="$2"
+          paddingVertical="2"
           justifyContent="flex-start"
           alignItems="flex-start">
           <Text
@@ -1186,11 +1194,10 @@ const ReadOnlySelect = ({ knobProps, text, multi }: { knobProps: SelectKnobProps
   <Paragraph
     fontSize={knobProps.sizeToken}
     color={knobProps.textAccentColor}
-    paddingVertical="$2"
+    paddingVertical="2"
     paddingHorizontal={knobProps.panelPadding.padding}
     fontFamily={knobProps.body.fontFamily}
     fontWeight={knobProps.body.fontWeight}
-    // A multi-value readout is plain text; a single value keeps the field's border and fill.
     {...(multi
       ? undefined
       : {

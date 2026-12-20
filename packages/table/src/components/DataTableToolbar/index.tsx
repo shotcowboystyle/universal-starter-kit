@@ -52,10 +52,10 @@ export interface DataTableToolbarProps {
 const noop = (): void => undefined;
 
 const searchMaxWidthForToken = (token: string): number => {
-  if (token === '$3') {
+  if (token === '3') {
     return 280;
   }
-  if (token === '$5') {
+  if (token === '5') {
     return 400;
   }
   return 320;
@@ -108,9 +108,7 @@ const ToolbarViewPicker = ({
       closeOnSelect
       placement="bottom-end">
       <DropdownMenu.Trigger asChild>
-        <RovingFocusGroup.Item
-          focusable
-          asChild>
+        <RovingFocusGroup.Item asChild>
           <Button
             chromeless
             size={controlSize}
@@ -178,9 +176,7 @@ const ToolbarSaveView = ({ onSaveView, controlSize, iconPx, compact, knobProps }
       triggerSizing="content"
       widthMode="fit-content"
       trigger={
-        <RovingFocusGroup.Item
-          focusable
-          asChild>
+        <RovingFocusGroup.Item asChild>
           <Button
             chromeless
             size={controlSize}
@@ -489,12 +485,11 @@ const ToolbarLayout = ({ cardLayout = false, ...props }: DataTableToolbarProps &
   return (
     <XStack
       {...toolbarFrameProps(cardLayout)}
-      // LC-39: flush band — no painted panel, so no horizontal inset.
       paddingVertical={knobProps.panelPadding.padding}
       paddingHorizontal={0}
       {...knobProps.gap}
       {...hairline.bottom}
-      borderColor="$borderColor"
+      borderColor="border-color"
       flexWrap="nowrap"
       justifyContent={enableGlobalSearch && hasTrailing ? 'space-between' : 'flex-start'}
       role="toolbar"

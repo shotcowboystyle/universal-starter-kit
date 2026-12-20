@@ -33,6 +33,7 @@ import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { H1, H3, Heading } from './Heading';
+import { paintedAtoms } from './painted-atoms.test-helper';
 
 vi.mock(import('@repo/platform'), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -42,11 +43,8 @@ vi.mock(import('@repo/platform'), async (importOriginal) => ({
 
 const TITLE = 'Workspace Settings';
 
-const classesByPrefix = (el: Element, prefixes: string[]): string[] =>
-  (el as HTMLElement).className
-    .split(' ')
-    .filter((c) => prefixes.some((p) => c.startsWith(p)))
-    .toSorted();
+/** The text node's painted atoms (v2 spelling: `_fow-400`, `_col-color11`). */
+const classesByPrefix = paintedAtoms;
 
 /** Render, guard the text node's tag, read its prefixed classes, clean up. */
 const renderHeadingClasses = (node: React.ReactElement, prefixes: string[], expectedTag?: string): string[] => {
@@ -106,8 +104,8 @@ describe('house Heading — NATIVE environment (isWeb false)', () => {
       ['_fos-', '_lh-'],
       'H1',
     );
-    const explicit8 = renderHeadingClasses(<H1 size="$8">{TITLE}</H1>, ['_fos-', '_lh-'], 'H1');
-    const explicit10 = renderHeadingClasses(<H1 size="$10">{TITLE}</H1>, ['_fos-', '_lh-'], 'H1');
+    const explicit8 = renderHeadingClasses(<H1 size="8">{TITLE}</H1>, ['_fos-', '_lh-'], 'H1');
+    const explicit10 = renderHeadingClasses(<H1 size="10">{TITLE}</H1>, ['_fos-', '_lh-'], 'H1');
     expect(moderate).not.toHaveLength(0);
     expect(moderate).not.toStrictEqual(display);
     expect(moderate).toStrictEqual(explicit8);

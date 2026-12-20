@@ -28,7 +28,7 @@ const AlertDialogHarness = ({ startOpen = true }: { startOpen?: boolean }) => {
             <AlertDialog.Description>This removes the customer record. This cannot be undone.</AlertDialog.Description>
             <XStack
               justifyContent="flex-end"
-              gap="$2">
+              gap="2">
               <AlertDialog.Cancel asChild>
                 <Button chromeless>Cancel</Button>
               </AlertDialog.Cancel>

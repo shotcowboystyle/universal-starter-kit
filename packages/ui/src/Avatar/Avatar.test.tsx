@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { Preset } from '@repo/theme';
 import { cleanup, fireEvent } from '@testing-library/react';
@@ -65,7 +66,7 @@ describe(Avatar, () => {
 
   it('supports compound Fallback children', () => {
     const { container } = renderWithProviders(
-      <Avatar size="$3">
+      <Avatar size="3">
         <Avatar.Fallback>
           <span>OK</span>
         </Avatar.Fallback>
@@ -101,7 +102,7 @@ describe(Avatar, () => {
     const { container } = renderWithProviders(
       <Avatar
         name="Ada Lovelace"
-        size="$5"
+        size="5"
       />,
     );
     expect(pxOf(container)).toBe(52);
@@ -169,7 +170,7 @@ describe('Avatar identity-shape declaration', () => {
 
   it('declares on the compound branch too', () => {
     const { container } = renderWithProviders(
-      <Avatar size="$3">
+      <Avatar size="3">
         <Avatar.Fallback>
           <span>OK</span>
         </Avatar.Fallback>
@@ -190,20 +191,16 @@ describe('Avatar identity-shape declaration', () => {
 });
 
 // happy-dom cannot cascade Tamagui's class CSS, so the resolved radius is
-// read off the atomic `_btlr-*` class the face emits — same technique as
-// Button.test.tsx. CIRCULAR-AT-FULL writes a px number, not a `$12` token.
-const squareFaceRadiusPx = (container: HTMLElement): number | undefined => {
+// read off the rule the face's own classes paint (paintedDecl).
+// CIRCULAR-AT-FULL writes a px number, not a `$12` token.
+const faceRadius = (container: HTMLElement): string | undefined => {
   const el = container.querySelector('[data-avatar-px]');
-  const token = (el?.getAttribute('class') ?? '').split(' ').find((c) => c.startsWith('_btlr-'));
-  if (token === undefined) {
-    return undefined;
-  }
-  const px = /^_btlr-(?<value>\d+(?:\.\d+)?)px$/u.exec(token)?.groups?.value;
-  if (px !== undefined) {
-    return Number(px);
-  }
-  const bare = /^_btlr-(?<value>\d+(?:\.\d+)?)$/u.exec(token)?.groups?.value;
-  return bare === undefined ? undefined : Number(bare);
+  return el ? paintedDecl(el, ['border-radius', 'border-top-left-radius']) : undefined;
+};
+
+const squareFaceRadiusPx = (container: HTMLElement): number | undefined => {
+  const px = /^(?<value>\d+(?:\.\d+)?)px$/u.exec(faceRadius(container) ?? '')?.groups?.value;
+  return px === undefined ? undefined : Number(px);
 };
 
 describe('Avatar square face radius (CIRCULAR-AT-FULL)', () => {
@@ -232,7 +229,7 @@ describe('Avatar square face radius (CIRCULAR-AT-FULL)', () => {
     const radius = squareFaceRadiusPx(container);
     expect(radius).toBe(FACE / 2);
     expect(radius).not.toBe(50);
-    expect(face.className).not.toMatch(/_btlr-t-radius-12/u);
+    expect(faceRadius(container)).not.toBe('var(--c-radius-12)');
     expect(container.querySelector('[data-radius-class]')).toBeNull();
   });
 
@@ -264,6 +261,6 @@ describe('Avatar square face radius (CIRCULAR-AT-FULL)', () => {
     const face = container.querySelector<HTMLElement>('[data-avatar-px]')!;
     expect(face.dataset.radiusClass).toBe('R-IDENTITY');
     expect(squareFaceRadiusPx(container)).not.toBe(FACE / 2);
-    expect(face.className).toMatch(/_btlr-100000px/u);
+    expect(faceRadius(container)).toBe('100000px');
   });
 });

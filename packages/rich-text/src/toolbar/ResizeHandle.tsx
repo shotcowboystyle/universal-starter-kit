@@ -93,8 +93,7 @@ export const ResizeHandle = ({ containerRef, minHeight = 150, maxHeight }: Resiz
       cursor="ns-resize"
       alignItems="center"
       justifyContent="center"
-      opacity={0.6}
-      hoverStyle={{ opacity: 1 }}
+      opacity="0.6 hover:1"
       onMouseDown={onMouseDown}
       aria-label="Resize editor"
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a draggable splitter rendered by a tamagui View; an <hr> cannot host the drag handler or grip icon

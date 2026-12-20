@@ -11,7 +11,7 @@ const LoginError = ({ error }: { error: Error | null }) =>
   error === null ? null : (
     <Text
       textAlign="center"
-      color="$destructive">
+      color="destructive">
       {error.message}
     </Text>
   );
@@ -39,17 +39,17 @@ const LoginScreen = () => {
         alignItems="center"
         justifyContent="center"
         gap={24}
-        backgroundColor="$background"
+        backgroundColor="background"
         padding={32}>
         <Text
           fontSize={30}
           fontWeight="700"
-          color="$color">
+          color="color">
           {t('login.title')}
         </Text>
         <Text
           textAlign="center"
-          color="$mutedForeground">
+          color="mutedForeground">
           {t('login.formHint')}
         </Text>
 
@@ -95,7 +95,7 @@ const LoginScreen = () => {
           ) : null}
           <Text
             fontWeight="600"
-            color="$primaryForeground">
+            color="primaryForeground">
             {t('login.continueButton')}
           </Text>
         </Pressable>

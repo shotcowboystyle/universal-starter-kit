@@ -120,8 +120,8 @@ export const BarcodeScanner = ({
   if (denied) {
     body = (
       <YStack
-        padding="$4"
-        gap="$3"
+        padding="4"
+        gap="3"
         alignItems="center"
         minHeight={120}
         justifyContent="center">
@@ -131,7 +131,7 @@ export const BarcodeScanner = ({
           textAlign="center">
           {t('Camera permission denied. Please allow camera access.')}
         </Text>
-        <XStack gap="$2">
+        <XStack gap="2">
           <Button
             size={knobProps.sizeToken}
             onPress={() => {
@@ -175,7 +175,7 @@ export const BarcodeScanner = ({
     body = (
       <Text
         {...knobProps.body}
-        padding="$3"
+        padding="3"
         textAlign="center"
         opacity={0.7}>
         {t('Requesting camera…')}

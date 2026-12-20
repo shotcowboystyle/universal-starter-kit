@@ -23,8 +23,8 @@ const useLastPressed = () => {
     },
     readout: (
       <Paragraph
-        size="$2"
-        color="$color11">
+        size="2"
+        color="color11">
         {last === null ? 'No action pressed yet.' : `Last pressed: ${last}`}
       </Paragraph>
     ),
@@ -56,7 +56,7 @@ const Basic = (args: Partial<ActionBarProps>) => {
   const { press, readout } = useLastPressed();
   return (
     <Card maxWidth={480}>
-      <YStack gap="$3">
+      <YStack gap="3">
         {readout}
         <ActionBar
           {...args}
@@ -84,7 +84,7 @@ const FullRow = () => {
   const { press, readout } = useLastPressed();
   return (
     <Card maxWidth={520}>
-      <YStack gap="$3">
+      <YStack gap="3">
         {readout}
         <ActionBar
           cancel={
@@ -133,12 +133,12 @@ export const WithSecondary: Story = {
 export const Alignments: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={520}>
       {(['start', 'end', 'between'] as const).map((align) => (
         <Card key={align}>
-          <YStack gap="$2">
-            <Paragraph size="$2">{`align="${align}"`}</Paragraph>
+          <YStack gap="2">
+            <Paragraph size="2">{`align="${align}"`}</Paragraph>
             <ActionBar
               align={align}
               cancel={<Button chromeless>Cancel</Button>}

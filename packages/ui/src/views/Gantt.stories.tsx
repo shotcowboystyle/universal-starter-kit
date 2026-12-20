@@ -106,10 +106,10 @@ const BarDragDemo = () => {
   const [dragTasks, setDragTasks] = useState<GanttTask[]>(tasks);
   const [lastMove, setLastMove] = useState<string | null>(null);
   return (
-    <YStack gap="$2">
+    <YStack gap="2">
       <Text
-        {...{ 'data-testid': 'last-move' }}
-        fontSize="$2">
+        data-testid="last-move"
+        fontSize="2">
         {lastMove ??
           'Drag a bar (or its edges) to reschedule it; focused bars step with ArrowLeft/ArrowRight (Shift = 7 days)'}
       </Text>
@@ -227,10 +227,10 @@ const TrackViewDemo = () => {
     { id: 'audit', title: 'Audit window', start: day(-3), end: day(9), color: blue, progress: 40 },
   ]);
   return (
-    <YStack gap="$2">
+    <YStack gap="2">
       <Text
-        {...{ 'data-testid': 'as-of' }}
-        fontSize="$2">
+        data-testid="as-of"
+        fontSize="2">
         {`As of ${formatAbsoluteDate(asOf)} — drag the handle on the time axis to scrub it`}
       </Text>
       <GanttView
@@ -290,7 +290,7 @@ export const Empty = {
 
 export const States = {
   render: () => (
-    <YStack gap="$4">
+    <YStack gap="4">
       <GanttView
         tasks={[]}
         isLoading

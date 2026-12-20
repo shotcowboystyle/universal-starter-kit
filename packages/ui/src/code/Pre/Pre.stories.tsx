@@ -24,8 +24,8 @@ export const Basic: Story = {
   name: 'Main',
   render: () => (
     <Pre>
-      <Text fontFamily="$mono">const greeting = &quot;Hello, World!&quot;;</Text>
-      <Text fontFamily="$mono">console.log(greeting);</Text>
+      <Text fontFamily="mono">const greeting = &quot;Hello, World!&quot;;</Text>
+      <Text fontFamily="mono">console.log(greeting);</Text>
     </Pre>
   ),
 };
@@ -33,10 +33,10 @@ export const Basic: Story = {
 export const MultilineCode: Story = {
   render: () => (
     <Pre>
-      <Text fontFamily="$mono">function fibonacci(n) {'{'}</Text>
-      <Text fontFamily="$mono"> if (n {'<='} 1) return n;</Text>
-      <Text fontFamily="$mono"> return fibonacci(n - 1) + fibonacci(n - 2);</Text>
-      <Text fontFamily="$mono">{'}'}</Text>
+      <Text fontFamily="mono">function fibonacci(n) {'{'}</Text>
+      <Text fontFamily="mono"> if (n {'<='} 1) return n;</Text>
+      <Text fontFamily="mono"> return fibonacci(n - 1) + fibonacci(n - 2);</Text>
+      <Text fontFamily="mono">{'}'}</Text>
     </Pre>
   ),
 };
@@ -44,7 +44,7 @@ export const MultilineCode: Story = {
 export const JSONExample: Story = {
   render: () => (
     <Pre>
-      <Text fontFamily="$mono">{`{
+      <Text fontFamily="mono">{`{
   "name": "universal-starter-kit",
   "version": "1.0.0",
   "description": "Cross-platform components",
@@ -57,7 +57,7 @@ export const JSONExample: Story = {
 export const LongCode: Story = {
   render: () => (
     <Pre>
-      <Text fontFamily="$mono">{`import React from 'react';
+      <Text fontFamily="mono">{`import React from 'react';
 import { View, Text } from 'react-native';
 
 export function MyComponent() {
@@ -78,21 +78,21 @@ export function MyComponent() {
 
 export const CustomStyling: Story = {
   render: () => (
-    <YStack gap="$4">
+    <YStack gap="4">
       <Pre
-        backgroundColor="$gray2"
-        borderRadius="$2"
-        padding="$2">
-        <Text fontFamily="$mono">Light background</Text>
+        backgroundColor="gray2"
+        borderRadius="2"
+        padding="2">
+        <Text fontFamily="mono">Light background</Text>
       </Pre>
 
       <Pre
-        backgroundColor="$gray10"
-        borderRadius="$6"
-        padding="$6">
+        backgroundColor="gray10"
+        borderRadius="6"
+        padding="6">
         <Text
-          fontFamily="$mono"
-          color="$gray1">
+          fontFamily="mono"
+          color="gray1">
           Dark background with custom padding
         </Text>
       </Pre>

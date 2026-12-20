@@ -93,13 +93,13 @@ const FilterBuilder = ({ availableColumns, editingFilter, onCommit, onCancel, ca
   return (
     <YStack
       {...knobProps.panelPadding}
-      gap="$3"
+      gap="3"
       minWidth={280}
       maxWidth={360}>
       <Text
-        fontSize="$3"
+        fontSize="3"
         fontWeight="400"
-        color="$color12">
+        color="color12">
         {editingFilter ? t('Edit filter') : t('Add filter')}
       </Text>
 
@@ -117,7 +117,7 @@ const FilterBuilder = ({ availableColumns, editingFilter, onCommit, onCancel, ca
         }}
         options={columnOptions}
         placeholder={t('Select column')}
-        size="$3"
+        size="3"
         compact
       />
 
@@ -133,16 +133,16 @@ const FilterBuilder = ({ availableColumns, editingFilter, onCommit, onCancel, ca
       ) : null}
 
       <XStack
-        gap="$2"
+        gap="2"
         justifyContent="flex-end">
         <Button
-          size="$3"
+          size="3"
           compact
           onPress={onCancel}>
           {t('Cancel')}
         </Button>
         <Button
-          size="$3"
+          size="3"
           compact
           accent
           onPress={handleCommit}
@@ -183,7 +183,7 @@ const FilterTrigger = ({
   expanded: boolean;
 }) => (
   <Button
-    size="$3"
+    size="3"
     compact
     {...(count > 0 ? { accent: true } : { variant: 'outlined' as const })}
     icon={
@@ -239,7 +239,7 @@ const ClearFiltersButton = ({ compact, count, onClear }: { compact?: boolean; co
   }
   return (
     <Button
-      size="$2"
+      size="2"
       chromeless
       compact
       onPress={onClear}

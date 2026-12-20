@@ -17,11 +17,11 @@ export const HorizontalRule = (_props: HorizontalRuleProps) => {
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- cross-platform Tamagui View (no <hr> on native); the role gives separator semantics on web
       role="separator"
       height={1}
-      backgroundColor="$borderColor"
+      backgroundColor="border-color"
       alignSelf="stretch"
       flexGrow={0}
       flexShrink={0}
-      marginVertical="$4"
+      marginVertical="4"
     />
   );
 };

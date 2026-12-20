@@ -166,7 +166,7 @@ export const TrendSentiment = {
     <YStack
       width="100%"
       maxWidth={360}
-      gap="$3">
+      gap="3">
       <KPICard
         config={{
           id: 'improving',

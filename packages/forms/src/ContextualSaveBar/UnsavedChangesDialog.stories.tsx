@@ -73,9 +73,9 @@ export const ManyFields: Story = {
 export const Closed: Story = {
   render: () => (
     <YStack
-      gap="$3"
+      gap="3"
       maxWidth={420}>
-      <Paragraph size="$3">Nothing should paint below this line.</Paragraph>
+      <Paragraph size="3">Nothing should paint below this line.</Paragraph>
       <UnsavedChangesDialog
         open={false}
         fieldCount={3}
@@ -91,7 +91,7 @@ const InteractiveExample = () => {
   const [outcome, setOutcome] = useState<string>('nothing yet');
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={420}
       alignItems="flex-start">
       <Button
@@ -100,7 +100,7 @@ const InteractiveExample = () => {
         }}>
         Leave the page
       </Button>
-      <Paragraph size="$3">last outcome: {outcome}</Paragraph>
+      <Paragraph size="3">last outcome: {outcome}</Paragraph>
       <UnsavedChangesDialog
         open={open}
         fieldCount={3}

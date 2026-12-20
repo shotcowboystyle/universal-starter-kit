@@ -377,9 +377,9 @@ const renderRangeSummary = <TData extends DataTableData>(g: GridModel<TData>, v:
   return (
     <Text
       fontSize={g.knobProps.sizeToken}
-      color="$color11"
-      aria-live="polite"
-      {...{ 'data-table-range': 'true' }}>
+      color="color11"
+      data-table-range="true"
+      aria-live="polite">
       {/* Bidi-isolated: an RTL paragraph would otherwise reorder
           the latin/numeric runs ("1–5 of 5" → "of 5 5–1"). */}
       {bidiIsolate(withInterp(g.t('{{start}}–{{end}} of {{total}}', { start, end, total }), { start, end, total }))}
@@ -390,7 +390,7 @@ const renderRangeSummary = <TData extends DataTableData>(g: GridModel<TData>, v:
 /** Pagination footer (pages mode only; infinite replaces it with the tail status). */
 const renderPaginationFooter = <TData extends DataTableData>(g: GridModel<TData>, v: ViewModel<TData>) => (
   <View
-    paddingTop="$3"
+    paddingTop="3"
     flexDirection="row"
     alignItems="center"
     justifyContent="space-between"

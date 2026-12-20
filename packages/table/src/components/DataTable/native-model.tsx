@@ -22,7 +22,7 @@ import { useDataTableRootChrome, useDataTableRootTable, useDisplayRows, useExpan
 import { useDataTableRowActions } from './use-data-table-row-actions';
 import { useRowLabels, useSelectAll } from './use-root-state';
 
-const CELL_HEIGHT_BY_SIZE = { sm: '$6', md: '$8', lg: '$10' } as const;
+const CELL_HEIGHT_BY_SIZE = { sm: '6', md: '8', lg: '10' } as const;
 
 /** Props the native root consumes itself; everything else is forwarded to the host element. */
 export const NATIVE_CONSUMED_KEYS = [

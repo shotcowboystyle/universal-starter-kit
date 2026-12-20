@@ -15,11 +15,15 @@ import { FloatingPanel, floatingPanelActionProps, isNestedPanelAction } from '..
 import type { PanelActionEvent } from '../../FloatingPanel/nested-action';
 import { Input as InputParts } from '../../InputParts';
 import { formCommonColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
 import { splitNestedControl } from '../../shared/split-nested-control';
 import { t } from '../../shared/t';
 
 import { arrowKeyDelta } from './grid-keys';
 import { dispatchTriggerKey } from './trigger-keys';
+
+/** Focus paints no outline of its own; focus-visible adds the house ring. */
+const NO_FOCUS_OUTLINE = '0px focus:0px';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -85,10 +89,11 @@ export const useDateAnimation = (current: string | number) => {
   }
 
   const animation = useMemo(
-    () => ({
-      enterStyle: { opacity: 0, x: direction * 15 },
-      exitStyle: { opacity: 0, x: direction * -15 },
-    }),
+    () =>
+      flattenStateStyles({
+        enterStyle: { opacity: 0, x: direction * 15 },
+        exitStyle: { opacity: 0, x: direction * -15 },
+      }),
     [direction],
   );
 
@@ -231,19 +236,19 @@ export const CalendarChromeButton = ({
   const { hitSlop, box } = splitNestedControl(knobProps.nestedControl);
   return (
     <View
-      {...box}
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View is the cross-platform primitive (no native <button> on RN); role supplies the accessibility semantics
-      role="button"
-      aria-label={label}
-      cursor="pointer"
-      alignItems="center"
-      justifyContent="center"
-      onPress={onPress}
-      outlineWidth={0}
-      focusStyle={{ outlineWidth: 0 }}
-      focusVisibleStyle={ensureFocusVisibleRing()}
-      {...(isWeb ? {} : { hitSlop })}
-      {...(isWeb ? { tabIndex: 0, onKeyDown: calendarKeyHandler(onPress) } : { accessible: true })}>
+      {...flattenStateStyles({
+        ...box,
+        cursor: 'pointer',
+        alignItems: 'center',
+        justifyContent: 'center',
+        outlineWidth: NO_FOCUS_OUTLINE,
+        focusVisibleStyle: ensureFocusVisibleRing(),
+        ...(isWeb ? undefined : { hitSlop }),
+        ...(isWeb ? { tabIndex: 0, onKeyDown: calendarKeyHandler(onPress) } : { accessible: true }),
+        role: 'button',
+        'aria-label': label,
+        onPress,
+      })}>
       {children}
     </View>
   );
@@ -251,16 +256,16 @@ export const CalendarChromeButton = ({
 
 export const CalendarTextButton = ({ onPress, children }: { onPress: () => void; children: ReactNode }) => (
   <View
-    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View is the cross-platform primitive (no native <button> on RN); role supplies the accessibility semantics
-    role="button"
-    cursor="pointer"
-    paddingVertical={2}
-    paddingHorizontal={4}
-    onPress={onPress}
-    outlineWidth={0}
-    focusStyle={{ outlineWidth: 0 }}
-    focusVisibleStyle={ensureFocusVisibleRing()}
-    {...(isWeb ? { tabIndex: 0, onKeyDown: calendarKeyHandler(onPress) } : { accessible: true })}>
+    {...flattenStateStyles({
+      role: 'button',
+      cursor: 'pointer',
+      paddingVertical: 2,
+      paddingHorizontal: 4,
+      outlineWidth: NO_FOCUS_OUTLINE,
+      focusVisibleStyle: ensureFocusVisibleRing(),
+      ...(isWeb ? { tabIndex: 0, onKeyDown: calendarKeyHandler(onPress) } : { accessible: true }),
+      onPress,
+    })}>
     {children}
   </View>
 );
@@ -294,7 +299,7 @@ export const CalendarWeekRow = ({ children }: { children: ReactNode }) => {
 
 const TRANSPARENT = 'transparent';
 const POINTER_NONE = 'none';
-const BACKGROUND_TOKEN = '$background';
+const BACKGROUND_TOKEN = 'background';
 
 const dayCellOpacity = (disabled = false, dimmed = false): number => {
   if (disabled) {
@@ -403,27 +408,27 @@ export const CalendarDayCell = ({
 
   return (
     <View
-      {...box}
-      {...dayCellRadius(knobProps)}
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View is the cross-platform primitive (no native <button> on RN); role supplies the accessibility semantics
-      role="button"
-      aria-label={String(day.getDate())}
-      {...dayCellA11yProps(flags)}
-      alignItems="center"
-      justifyContent="center"
-      onPress={() => {
-        if (!disabled) {
-          onPress();
-        }
-      }}
-      {...dayCellSurfaceProps(flags, selectedBackground, accentText)}
-      zIndex={1}
-      outlineWidth={0}
-      focusStyle={{ outlineWidth: 0 }}
-      focusVisibleStyle={ensureFocusVisibleRing({ outlineOffset: -2 })}
-      data-nested-px={px}
-      data-calendar-day={`${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`}
-      {...dayCellPlatformProps({ disabled, tabIndex, hitSlop, onPress, onKeyDown })}>
+      {...flattenStateStyles({
+        ...box,
+        ...dayCellRadius(knobProps),
+        ...dayCellA11yProps(flags),
+        alignItems: 'center',
+        justifyContent: 'center',
+        ...dayCellSurfaceProps(flags, selectedBackground, accentText),
+        zIndex: 1,
+        outlineWidth: NO_FOCUS_OUTLINE,
+        focusVisibleStyle: ensureFocusVisibleRing({ outlineOffset: -2 }),
+        ...dayCellPlatformProps({ disabled, tabIndex, hitSlop, onPress, onKeyDown }),
+        role: 'button',
+        'aria-label': String(day.getDate()),
+        onPress: () => {
+          if (!disabled) {
+            onPress();
+          }
+        },
+        'data-nested-px': px,
+        'data-calendar-day': `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`,
+      })}>
       <Text
         {...knobProps.label}
         {...knobProps.textWeight}
@@ -619,7 +624,7 @@ export const CalendarDays = (props: CalendarDaysProps) => {
         transition={knobProps.transition}
         {...animation}
         alignSelf="center"
-        gap="$1"
+        gap="1"
         width={px * 7}
         role="grid"
         aria-label={t('Calendar')}>
@@ -630,7 +635,7 @@ export const CalendarDays = (props: CalendarDaysProps) => {
             return (
               <View
                 key={week[0].toISOString()}
-                height="$3"
+                height="3"
               />
             );
           }
@@ -729,7 +734,7 @@ export const CalendarHeader = ({
         {...knobProps.gap}>
         <CalendarTextButton onPress={onMonthPress}>
           <Text
-            color="$color"
+            color="color"
             {...knobProps.label}
             {...knobProps.textWeight}
             fontWeight="600">
@@ -795,40 +800,40 @@ export const MonthGrid = ({ currentYear, selectedMonth, onSelectMonth }: MonthGr
           return (
             <View
               key={name}
-              {...box}
-              width={cellW}
-              maxWidth={cellW}
-              minWidth={cellW}
-              height={px}
-              minHeight={px}
-              maxHeight={px}
-              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View is the cross-platform primitive (no native <button> on RN); role supplies the accessibility semantics
-              role="button"
-              aria-pressed={isSelected ? true : undefined}
-              cursor="pointer"
-              alignItems="center"
-              justifyContent="center"
-              theme={isSelected ? 'accent' : undefined}
-              backgroundColor={isSelected ? BACKGROUND_TOKEN : TRANSPARENT}
-              onPress={() => {
-                onSelectMonth(index);
-              }}
-              outlineWidth={0}
-              focusStyle={{ outlineWidth: 0 }}
-              focusVisibleStyle={ensureFocusVisibleRing({ outlineOffset: -2 })}
-              data-nested-px={px}
-              {...(isWeb ? {} : { hitSlop })}
-              {...(isWeb
-                ? {
-                    tabIndex: 0,
-                    onKeyDown: calendarKeyHandler(() => {
-                      onSelectMonth(index);
-                    }),
-                  }
-                : { accessible: true })}>
+              {...flattenStateStyles({
+                ...box,
+                width: cellW,
+                maxWidth: cellW,
+                minWidth: cellW,
+                height: px,
+                minHeight: px,
+                maxHeight: px,
+                cursor: 'pointer',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: isSelected ? BACKGROUND_TOKEN : TRANSPARENT,
+                outlineWidth: NO_FOCUS_OUTLINE,
+                focusVisibleStyle: ensureFocusVisibleRing({ outlineOffset: -2 }),
+                ...(isWeb ? undefined : { hitSlop }),
+                ...(isWeb
+                  ? {
+                      tabIndex: 0,
+                      onKeyDown: calendarKeyHandler(() => {
+                        onSelectMonth(index);
+                      }),
+                    }
+                  : { accessible: true }),
+                role: 'button',
+                'aria-pressed': isSelected ? true : undefined,
+                theme: isSelected ? 'accent' : undefined,
+                onPress: () => {
+                  onSelectMonth(index);
+                },
+                'data-nested-px': px,
+              })}>
               <Text
                 {...knobProps.label}
-                color={isSelected ? '$color' : formCommonColors.text}
+                color={isSelected ? 'color' : formCommonColors.text}
                 fontWeight={isSelected ? 'bold' : '400'}>
                 {t(name.slice(0, 3))}
               </Text>
@@ -906,40 +911,40 @@ export const YearGrid = ({ yearPageStart, selectedYear, onSelectYear, onPrevPage
             return (
               <View
                 key={year}
-                {...box}
-                width={cellW}
-                maxWidth={cellW}
-                minWidth={cellW}
-                height={px}
-                minHeight={px}
-                maxHeight={px}
-                // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View is the cross-platform primitive (no native <button> on RN); role supplies the accessibility semantics
-                role="button"
-                aria-pressed={isSelected ? true : undefined}
-                cursor="pointer"
-                alignItems="center"
-                justifyContent="center"
-                theme={isSelected ? 'accent' : undefined}
-                backgroundColor={isSelected ? BACKGROUND_TOKEN : TRANSPARENT}
-                onPress={() => {
-                  onSelectYear(year);
-                }}
-                outlineWidth={0}
-                focusStyle={{ outlineWidth: 0 }}
-                focusVisibleStyle={ensureFocusVisibleRing({ outlineOffset: -2 })}
-                data-nested-px={px}
-                {...(isWeb ? {} : { hitSlop })}
-                {...(isWeb
-                  ? {
-                      tabIndex: 0,
-                      onKeyDown: calendarKeyHandler(() => {
-                        onSelectYear(year);
-                      }),
-                    }
-                  : { accessible: true })}>
+                {...flattenStateStyles({
+                  ...box,
+                  width: cellW,
+                  maxWidth: cellW,
+                  minWidth: cellW,
+                  height: px,
+                  minHeight: px,
+                  maxHeight: px,
+                  cursor: 'pointer',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: isSelected ? BACKGROUND_TOKEN : TRANSPARENT,
+                  outlineWidth: NO_FOCUS_OUTLINE,
+                  focusVisibleStyle: ensureFocusVisibleRing({ outlineOffset: -2 }),
+                  ...(isWeb ? undefined : { hitSlop }),
+                  ...(isWeb
+                    ? {
+                        tabIndex: 0,
+                        onKeyDown: calendarKeyHandler(() => {
+                          onSelectYear(year);
+                        }),
+                      }
+                    : { accessible: true }),
+                  role: 'button',
+                  'aria-pressed': isSelected ? true : undefined,
+                  theme: isSelected ? 'accent' : undefined,
+                  onPress: () => {
+                    onSelectYear(year);
+                  },
+                  'data-nested-px': px,
+                })}>
                 <Text
                   {...knobProps.label}
-                  color={isSelected ? '$color' : formCommonColors.text}
+                  color={isSelected ? 'color' : formCommonColors.text}
                   fontWeight={isSelected ? 'bold' : '400'}>
                   {year}
                 </Text>
@@ -1003,7 +1008,11 @@ type TriggerAriaProps = Pick<
   'aria-label' | 'aria-labelledby' | 'aria-describedby' | 'aria-required' | 'aria-invalid'
 >;
 
-/** Web: combobox semantics + keyboard handling; native: flex sizing for the row child. */
+/**
+ * Web: combobox semantics + keyboard handling; native: flex sizing for the row
+ * child. Native spells Yoga's `flex: 1` as its longhand properties: v3 emits the `flex`
+ * shorthand, which happy-dom (and the native spec) cannot read back.
+ */
 const triggerPlatformProps = (
   aria: TriggerAriaProps,
   { disabled, open, onKeyDown }: { disabled?: boolean; open?: boolean; onKeyDown: (e: TriggerKeyEvent) => void },
@@ -1017,7 +1026,7 @@ const triggerPlatformProps = (
         tabIndex: disabled ? -1 : 0,
         onKeyDown,
       }
-    : { flex: 1, minWidth: 0 };
+    : { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 };
 
 type TriggerKeyEvent = PanelActionEvent & KeyEventLike & { code?: string };
 
@@ -1061,9 +1070,6 @@ export const DatePickerInputTrigger = (props: DatePickerInputTriggerProps) => {
       pointerEvents={isWeb ? undefined : POINTER_NONE}>
       <InputParts.Box
         theme={error ? 'error' : undefined}
-        // Elevation is an overlay recipe: it belongs on the open panel, never
-        // on the closed text-field trigger.
-        elevation={undefined}
         data-testid="date-picker-trigger"
         id={id}
         onPress={isWeb && !disabled ? onButtonPress : undefined}

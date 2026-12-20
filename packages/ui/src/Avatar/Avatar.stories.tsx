@@ -51,8 +51,8 @@ type Story = StoryObj<typeof Avatar>;
 
 const Caption = ({ children }: { children: string }) => (
   <SizableText
-    size="$1"
-    color="$color11">
+    size="1"
+    color="color11">
     {children}
   </SizableText>
 );
@@ -61,10 +61,10 @@ export const Default: Story = {
   name: 'Main',
   render: () => (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <XStack
-        gap="$3"
+        gap="3"
         alignItems="center">
         <Avatar name="Ada Lovelace" />
         <Avatar name="Grace Hopper" />
@@ -74,13 +74,13 @@ export const Default: Story = {
         <Avatar />
       </XStack>
       <XStack
-        gap="$3"
+        gap="3"
         alignItems="flex-end">
-        {(['$1.5', '$2', '$3', '$4', '$6'] as const).map((size) => (
+        {(['1-5', '2', '3', '4', '6'] as const).map((size) => (
           <YStack
             key={size}
             alignItems="center"
-            gap="$1">
+            gap="1">
             <Avatar
               name="Ada Lovelace"
               size={size}
@@ -90,17 +90,17 @@ export const Default: Story = {
         ))}
       </XStack>
       <XStack
-        gap="$4"
+        gap="4"
         alignItems="flex-end">
         <YStack
           alignItems="center"
-          gap="$1">
+          gap="1">
           <Avatar name="Ada Lovelace" />
           <Caption>page</Caption>
         </YStack>
         <YStack
           alignItems="center"
-          gap="$1">
+          gap="1">
           <Avatar
             name="Ada Lovelace"
             nested
@@ -109,7 +109,7 @@ export const Default: Story = {
         </YStack>
         <YStack
           alignItems="center"
-          gap="$1">
+          gap="1">
           <Avatar
             name="Ada Lovelace"
             compact
@@ -130,7 +130,7 @@ export const Default: Story = {
         />
       </XStack>
       <XStack
-        gap="$4"
+        gap="4"
         alignItems="center">
         <AvatarGroups />
       </XStack>
@@ -142,7 +142,7 @@ export const WithImage: Story = {
   args: {
     name: 'Grace Hopper',
     src: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&dpr=2&q=80',
-    size: '$5',
+    size: '5',
     status: 'online',
   },
 };
@@ -150,20 +150,20 @@ export const WithImage: Story = {
 export const Sizes: Story = {
   render: () => (
     <XStack
-      gap="$3"
+      gap="3"
       alignItems="center">
-      {(['$1.5', '$2', '$3', '$4', '$6'] as const).map((size) => (
+      {(['1-5', '2', '3', '4', '6'] as const).map((size) => (
         <YStack
           key={size}
           alignItems="center"
-          gap="$1">
+          gap="1">
           <Avatar
             name="Ada Lovelace"
             size={size}
           />
           <SizableText
-            size="$1"
-            color="$color11">
+            size="1"
+            color="color11">
             {size}
           </SizableText>
         </YStack>
@@ -175,7 +175,7 @@ export const Sizes: Story = {
 export const InitialsFallback: Story = {
   render: () => (
     <XStack
-      gap="$3"
+      gap="3"
       alignItems="center">
       <Avatar name="Ada Lovelace" />
       <Avatar name="grace.hopper@navy.mil" />
@@ -191,41 +191,41 @@ export const InitialsFallback: Story = {
 export const Nested: Story = {
   render: () => (
     <XStack
-      gap="$4"
+      gap="4"
       alignItems="flex-end">
       <YStack
         alignItems="center"
-        gap="$1">
+        gap="1">
         <Avatar name="Ada Lovelace" />
         <SizableText
-          size="$1"
-          color="$color11">
+          size="1"
+          color="color11">
           page
         </SizableText>
       </YStack>
       <YStack
         alignItems="center"
-        gap="$1">
+        gap="1">
         <Avatar
           name="Ada Lovelace"
           nested
         />
         <SizableText
-          size="$1"
-          color="$color11">
+          size="1"
+          color="color11">
           nested
         </SizableText>
       </YStack>
       <YStack
         alignItems="center"
-        gap="$1">
+        gap="1">
         <Avatar
           name="Ada Lovelace"
           compact
         />
         <SizableText
-          size="$1"
-          color="$color11">
+          size="1"
+          color="color11">
           compact
         </SizableText>
       </YStack>
@@ -235,7 +235,7 @@ export const Nested: Story = {
 
 export const Group: Story = {
   render: () => (
-    <YStack gap="$4">
+    <YStack gap="4">
       <AvatarGroups />
     </YStack>
   ),
@@ -245,15 +245,15 @@ export const Compound: Story = {
   render: () => (
     <Avatar
       circular
-      size="$5"
-      backgroundColor="$blue4">
+      size="5"
+      backgroundColor="blue4">
       <Avatar.Fallback
-        backgroundColor="$blue4"
+        backgroundColor="blue4"
         alignItems="center"
         justifyContent="center">
         <SizableText
-          fontSize="$3"
-          color="$blue11"
+          fontSize="3"
+          color="blue11"
           fontWeight="600">
           CH
         </SizableText>

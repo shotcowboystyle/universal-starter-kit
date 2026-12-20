@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { __resetDevWarnSeen } from '@repo/theme';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
@@ -48,8 +49,8 @@ describe(ConfirmDialog, () => {
     const button = buttonByLabel('Delete');
     const label = [...button.querySelectorAll('span')].find((node) => node.textContent === 'Delete');
     expect(label).toBeTruthy();
-    expect(label?.className).toContain('_col-color12');
-    expect(label?.className).toContain('_fow-400');
+    expect(paintedDecl(label!, 'color')).toBe('var(--color12)');
+    expect(paintedDecl(label!, 'font-weight')).toBe('400');
   });
 
   it('renders title, body, confirm, and cancel', () => {
@@ -435,13 +436,8 @@ describe('notify() blocking → ConfirmDialog', () => {
   });
 });
 
-const atoms = (el: HTMLElement, prefixes: string[]): string[] =>
-  el.className
-    .split(' ')
-    .filter((c) => prefixes.some((p) => c.startsWith(p)))
-    .toSorted();
-
-const weightAtoms = (el: HTMLElement): string[] => atoms(el, ['_fow-']);
+/** The font-weight the node's own atomic rules paint (`[]` when it paints none). */
+const weightAtoms = (el: HTMLElement): string[] => [paintedDecl(el, 'font-weight')].filter((w) => w !== undefined);
 
 describe('ConfirmDialog action labels — weight 400 on the TEXT NODE', () => {
   afterEach(() => {

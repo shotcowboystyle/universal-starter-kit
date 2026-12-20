@@ -97,9 +97,9 @@ describe('TimeRangeScrubber geometry', () => {
     expect(getScrubberGripRenderSize('small')).toBe(16);
     expect(getScrubberGripRenderSize('medium')).toBe(20);
     expect(getScrubberGripRenderSize('large')).toBe(26);
-    expect(getScrubberGripRenderSize('$2')).toBe(16);
-    expect(getScrubberGripRenderSize('$4')).toBe(20);
-    expect(getScrubberGripRenderSize('$5')).toBe(26);
+    expect(getScrubberGripRenderSize('2')).toBe(16);
+    expect(getScrubberGripRenderSize('4')).toBe(20);
+    expect(getScrubberGripRenderSize('5')).toBe(26);
   });
 
   it('maps time linearly so a gap in time is a gap in fraction', () => {

@@ -38,7 +38,7 @@ const LoginForm = () => {
         purpose="email"
         disabled={login.isPending}
       />
-      {login.error ? <Paragraph color="$red10">{login.error.message}</Paragraph> : null}
+      {login.error ? <Paragraph color="red10">{login.error.message}</Paragraph> : null}
       <Button
         accent
         action="submit"
@@ -56,10 +56,10 @@ const RecentTasks = ({ projectId }: { projectId: string }) => {
   }
   const recent = (tasks ?? []).toReversed().slice(0, RECENT_TASK_LIMIT);
   if (recent.length === 0) {
-    return <Paragraph color="$color10">No tasks yet.</Paragraph>;
+    return <Paragraph color="color10">No tasks yet.</Paragraph>;
   }
   return (
-    <YStack gap="$1">
+    <YStack gap="1">
       {recent.map((task) => (
         <Text key={task._id}>• {task.title}</Text>
       ))}
@@ -95,7 +95,7 @@ const AddTaskForm = ({ boardId, projectId }: { boardId: string; projectId: strin
         disabled={createTask.isPending}
         validators={{ onChange: requireTitle }}
       />
-      {createTask.error ? <Paragraph color="$red10">{createTask.error.message}</Paragraph> : null}
+      {createTask.error ? <Paragraph color="red10">{createTask.error.message}</Paragraph> : null}
       <Button
         accent
         action="submit"
@@ -115,7 +115,7 @@ const CaptureForm = ({ boards }: { boards: Board[] }) => {
   const board = boards.find((candidate) => candidate._id === boardId);
 
   return (
-    <YStack gap="$3">
+    <YStack gap="3">
       <Select
         label="Board"
         placeholder="Choose a board"
@@ -143,7 +143,7 @@ const CaptureForm = ({ boards }: { boards: Board[] }) => {
             boardId={boardId}
             projectId={projectId}
           />
-          <H3 size="$5">Recent</H3>
+          <H3 size="5">Recent</H3>
           <RecentTasks projectId={projectId} />
         </>
       )}
@@ -154,7 +154,7 @@ const CaptureForm = ({ boards }: { boards: Board[] }) => {
 const BoardsLoader = () => {
   const boards = useQuery({ queryKey: ['extension', 'boards'], queryFn: api.getBoards });
   if (boards.error) {
-    return <Paragraph color="$red10">{boards.error.message}</Paragraph>;
+    return <Paragraph color="red10">{boards.error.message}</Paragraph>;
   }
   return boards.data ? <CaptureForm boards={boards.data} /> : <Spinner />;
 };
@@ -166,17 +166,17 @@ export const Popup = () => {
   return (
     <ScrollView
       flex={1}
-      backgroundColor="$background">
+      backgroundColor="background">
       <YStack
-        padding="$4"
-        gap="$3">
+        padding="4"
+        gap="3">
         <XStack
           justifyContent="space-between"
           alignItems="center">
           <H3>Quick Capture</H3>
           {session ? (
             <Button
-              size="$2"
+              size="2"
               onPress={clear}>
               Sign out
             </Button>

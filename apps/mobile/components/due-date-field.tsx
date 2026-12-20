@@ -25,7 +25,7 @@ const IosDatePicker = ({ value, minimumDate, onChange, onDone }: DatePickerPanel
   <View
     marginTop={8}
     borderRadius={8}
-    backgroundColor="$card"
+    backgroundColor="card"
     padding={8}>
     <DateTimePicker
       value={value}
@@ -43,7 +43,7 @@ const IosDatePicker = ({ value, minimumDate, onChange, onDone }: DatePickerPanel
       style={{ alignItems: 'center', padding: 8 }}>
       <Text
         fontWeight="500"
-        color="$primary">
+        color="primary">
         Done
       </Text>
     </Pressable>

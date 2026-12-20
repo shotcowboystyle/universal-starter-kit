@@ -25,9 +25,9 @@ const SWIPE_THRESHOLD = 60;
 const STATUS_ORDER: TaskStatus[] = [TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.DONE];
 
 const STATUS_BADGES = {
-  [TaskStatus.TODO]: { bgColor: '$gray500', labelKey: 'kanban.task.statusTodo', fallback: 'Todo' },
-  [TaskStatus.IN_PROGRESS]: { bgColor: '$blue500', labelKey: 'kanban.task.statusInProgress', fallback: 'In Progress' },
-  [TaskStatus.DONE]: { bgColor: '$green500', labelKey: 'kanban.task.statusDone', fallback: 'Done' },
+  [TaskStatus.TODO]: { bgColor: 'gray500', labelKey: 'kanban.task.statusTodo', fallback: 'Todo' },
+  [TaskStatus.IN_PROGRESS]: { bgColor: 'blue500', labelKey: 'kanban.task.statusInProgress', fallback: 'In Progress' },
+  [TaskStatus.DONE]: { bgColor: 'green500', labelKey: 'kanban.task.statusDone', fallback: 'Done' },
 } as const satisfies Record<TaskStatus, { bgColor: string; labelKey: string; fallback: string }>;
 
 const getCardStyle = (backgroundColor: string) =>
@@ -57,7 +57,7 @@ const StatusBadge = ({ status }: { status: TaskStatus | undefined }) => {
       <Text
         fontSize={12}
         fontWeight="500"
-        color="$white">
+        color="white">
         {label}
       </Text>
     </View>
@@ -76,7 +76,7 @@ const TaskCardMeta = ({ task }: { task: Task }) => (
       {task.assignee && (
         <Text
           fontSize={12}
-          color="$mutedForeground">
+          color="mutedForeground">
           {task.assignee.name || task.assignee.email}
         </Text>
       )}
@@ -84,7 +84,7 @@ const TaskCardMeta = ({ task }: { task: Task }) => (
     {task.dueDate && (
       <Text
         fontSize={12}
-        color="$mutedForeground">
+        color="mutedForeground">
         {format(new Date(task.dueDate), 'MMM d')}
       </Text>
     )}
@@ -158,7 +158,7 @@ export const TaskCard = ({ task, onMoveToProject }: TaskCardProps) => {
                   marginRight={8}
                   fontSize={16}
                   fontWeight="500"
-                  color="$color"
+                  color="color"
                   numberOfLines={2}>
                   {task.title}
                 </Text>

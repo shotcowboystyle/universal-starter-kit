@@ -37,7 +37,7 @@ export const Default: Story = {
   render: (args) => (
     <YStack
       minHeight={340}
-      paddingTop="$4"
+      paddingTop="4"
       alignItems="center">
       <ContextMenu
         {...args}
@@ -53,7 +53,7 @@ export const IconsAndShortcuts: Story = {
   render: (args) => (
     <YStack
       minHeight={380}
-      paddingTop="$4"
+      paddingTop="4"
       alignItems="center">
       <ContextMenu {...args}>
         <ContextMenu.Trigger>
@@ -89,7 +89,7 @@ const CheckableStory = (args: ContextMenuProps) => {
   return (
     <YStack
       minHeight={340}
-      paddingTop="$4"
+      paddingTop="4"
       alignItems="center">
       <ContextMenu {...args}>
         <ContextMenu.Trigger>
@@ -127,11 +127,11 @@ export const AtThePointer: Story = {
         width="100%"
         alignItems="center"
         justifyContent="center"
-        backgroundColor="$color2"
+        backgroundColor="color2"
         data-testid="context-surface">
         <Text
-          color="$color11"
-          fontSize="$2">
+          color="color11"
+          fontSize="2">
           Right-click anywhere. The menu opens at the pointer and flips at the edges.
         </Text>
       </YStack>
@@ -143,15 +143,15 @@ export const Closed: Story = {
   render: () => (
     <YStack
       minHeight={200}
-      paddingTop="$4"
+      paddingTop="4"
       alignItems="center"
-      gap="$3">
+      gap="3">
       <ContextMenu items={basicItems}>
         <Button>Right-click me</Button>
       </ContextMenu>
       <Text
-        color="$color11"
-        fontSize="$2">
+        color="color11"
+        fontSize="2">
         Web: right-click. Native: long-press. Same menu.
       </Text>
     </YStack>

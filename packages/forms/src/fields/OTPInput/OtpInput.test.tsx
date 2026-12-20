@@ -842,7 +842,7 @@ describe(OTPInput, () => {
       // the cell's own painted edge — `height={cellSize}` is the `$size` token,
       // so the circle is that token halved. Reading the recipe here instead would
       // pass on a desktop run and lie on a touch one (recipe $4 = 48 vs token 44).
-      const heightPx = Number(getVariableValue(getSize('$4')));
+      const heightPx = Number(getVariableValue(getSize('4')));
       for (const stop of RADIUS_STOPS) {
         const result = renderWithProviders(
           <Preset overrides={{ borderRadius: stop }}>
@@ -860,7 +860,7 @@ describe(OTPInput, () => {
     });
 
     it("halves the cell's painted token, not the touch-floored recipe height", () => {
-      for (const token of ['$2', '$3', '$4', '$6'] as const) {
+      for (const token of ['2', '3', '4', '6'] as const) {
         const painted = Number(getVariableValue(getSize(token)));
         expect(otpCellHeightPx(token), `painted height @ ${token}`).toBe(painted);
         // The recipe's touch column is a different number at EVERY step (44/44/48/68

@@ -25,7 +25,7 @@ export const MDXTabs = ({ items, children, defaultValue }: MDXTabsProps) => {
   const defaultIndex = defaultValue === undefined ? 0 : Math.max(items.indexOf(defaultValue), 0);
 
   return (
-    <YStack marginVertical="$4">
+    <YStack marginVertical="4">
       <Tabs
         items={items.map((label, index) => ({
           value: values[index],

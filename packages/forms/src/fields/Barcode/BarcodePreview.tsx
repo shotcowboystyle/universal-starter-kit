@@ -79,10 +79,10 @@ export interface BarcodePreviewProps {
  * unencodable values and the optional human-readable line under the symbol. */
 const MonoValue = ({ value }: { value: string }) => (
   <Text
-    fontFamily="$mono"
-    fontSize="$2"
+    fontFamily="mono"
+    fontSize="2"
     numberOfLines={1}
-    color="$color"
+    color="color"
     flexShrink={1}>
     {value}
   </Text>
@@ -144,7 +144,7 @@ const QrPreview = ({
           width={edge}
           height={edge}
           padding={quietZone}
-          backgroundColor="$background"
+          backgroundColor="background"
           aria-hidden>
           {rows.map((runs, rowIndex) => (
             <XStack
@@ -155,7 +155,7 @@ const QrPreview = ({
                   key={runIndex}
                   width={run.modules * cell}
                   height="100%"
-                  backgroundColor={run.dark ? '$color' : 'transparent'}
+                  backgroundColor={run.dark ? 'color' : 'transparent'}
                 />
               ))}
             </XStack>
@@ -213,7 +213,7 @@ export const BarcodePreview = ({
         flexShrink={1}
         overflow="hidden"
         paddingHorizontal={quietZone}
-        backgroundColor="$background"
+        backgroundColor="background"
         aria-hidden>
         {runs.map((run, index) => (
           <View
@@ -221,7 +221,7 @@ export const BarcodePreview = ({
             width={run.modules * moduleWidth}
             height="100%"
             flexShrink={1}
-            backgroundColor={run.bar ? '$color' : 'transparent'}
+            backgroundColor={run.bar ? 'color' : 'transparent'}
           />
         ))}
       </XStack>

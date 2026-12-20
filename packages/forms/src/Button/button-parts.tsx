@@ -12,7 +12,6 @@ import type { SizeTokens } from '@tamagui/web';
 import { Store, useSelector } from '@tanstack/react-store';
 import { createElement, isValidElement, useCallback, useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
-import type { GestureResponderEvent } from 'react-native';
 import { SizableText, View, XStack, YStack, isWeb } from 'tamagui';
 import type { ButtonProps as TamaguiButtonProps } from 'tamagui';
 
@@ -21,6 +20,8 @@ import { formButtonColors, formCommonColors } from '../shared/color-ramps';
 import { pressSlopProps } from '../shared/press-slop-props';
 import { useFormField } from '../shared/utils';
 import type { AnyFormApi } from '../types';
+
+type GestureResponderEvent = Parameters<NonNullable<TamaguiButtonProps['onPress']>>[0];
 
 export const isNumber = <T,>(value: T): value is T & number => typeof value === 'number';
 
@@ -44,9 +45,9 @@ interface ThemeToken {
 
 export type ThemeTokens = Readonly<Record<string, ThemeToken | undefined>>;
 
-export const BACKGROUND_TOKEN = '$background';
-export const BACKGROUND_HOVER_TOKEN = '$backgroundHover';
-export const BACKGROUND_PRESS_TOKEN = '$backgroundPress';
+export const BACKGROUND_TOKEN = 'background';
+export const BACKGROUND_HOVER_TOKEN = 'backgroundHover';
+export const BACKGROUND_PRESS_TOKEN = 'backgroundPress';
 
 const textAccentLow = {
   default: formButtonColors.textLow.base,
@@ -84,6 +85,19 @@ export const renderButtonIcons = (icon: IconLike | undefined, iconAfter: IconLik
     iconAfterElement: hasIconEnd ? <View flexShrink={0}>{normalizeButtonIcon(iconAfter, iconSize)}</View> : null,
   };
 };
+
+/** The v2 `themeableVariants.circular` box: a circle the size token wide, no padding. */
+const CIRCULAR_RADIUS = 100_000;
+export const circularGeometry = (px: number) => ({
+  borderRadius: CIRCULAR_RADIUS,
+  padding: 0,
+  width: px,
+  height: px,
+  maxWidth: px,
+  maxHeight: px,
+  minWidth: px,
+  minHeight: px,
+});
 
 /** Circular tokens below 44 need an explicit box floor; hitSlop covers native/touch leftovers. */
 const circularFloorFor = (tokenPx: number) =>
@@ -241,10 +255,7 @@ export const hostScopedWith =
     // SAFETY: only string values that name a `$token` are swapped for their resolved paint; every key is kept, so the result has the same shape as the input.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- fromEntries erases the key types of the mapped fragment
     Object.fromEntries(
-      Object.entries(fragment).map(([key, value]) => [
-        key,
-        isString(value) && value.startsWith('$') ? (theme[value.slice(1)]?.val ?? value) : value,
-      ]),
+      Object.entries(fragment).map(([key, value]) => [key, isString(value) ? (theme[value]?.val ?? value) : value]),
     ) as T;
 
 /**
@@ -267,7 +278,7 @@ export const resolveDisabledPaint = ({
   const { surfaceKnobProps, textKnobProps } = disabledState;
   const washOnHost = isDisabled && themeKey !== undefined && solidPaletteThemes.has(themeKey);
   const solidIntentInk = themeKey !== undefined && solidButtonIntents.has(themeKey) && Boolean(textKnobProps.color);
-  const solidIntentDisabledText = solidIntentInk ? { ...textKnobProps, color: '$color12' } : undefined;
+  const solidIntentDisabledText = solidIntentInk ? { ...textKnobProps, color: 'color12' } : undefined;
   return {
     disabledSurface: washOnHost ? hostScoped(surfaceKnobProps) : surfaceKnobProps,
     disabledText: washOnHost ? hostScoped(textKnobProps) : (solidIntentDisabledText ?? textKnobProps),
@@ -301,7 +312,7 @@ export const resolveLabelInk = ({
   const textColor = isLow ? lowAccentInk(pressing, hovering) : mediumInk;
   const outlinedIntentInk = outlined && themeKey !== undefined && solidButtonIntents.has(themeKey);
   const outlinedOnHost = outlined && themeKey !== undefined && solidPaletteThemes.has(themeKey);
-  const intentInk = outlinedIntentInk ? '$color11' : undefined;
+  const intentInk = outlinedIntentInk ? 'color11' : undefined;
   const outlinedInk = outlinedOnHost ? hostAccentInk : intentInk;
   const textColorFragment = outlinedOnHost ? hostScoped({ color: textColor }) : { color: textColor };
   const outlinedInkFragment = hasText(outlinedInk) ? { color: outlinedInk } : undefined;
@@ -411,6 +422,8 @@ export interface FrameContext {
   gap: number | string | undefined;
   nested: boolean;
   isCircular: boolean;
+  /** px of the size token a page circle is drawn at. */
+  circularTokenPx: number;
   grouped: boolean;
   outlined: boolean;
   isLow: boolean;
@@ -418,7 +431,7 @@ export interface FrameContext {
   explainedDisable: boolean;
   selectedFill: boolean;
   densityTight: boolean;
-  chromeless: TamaguiButtonProps['chromeless'];
+  chromeless: boolean | 'all' | undefined;
   disabledSurface: object;
   disabledText: object;
   outlinedInkFragment: { color: string } | undefined;
@@ -461,7 +474,7 @@ const frameSkin = (ctx: FrameContext) => {
     // bordered chrome, but a filled Button's edge is transparent by contract
     // (reference §6.1) — same-width invisible border keeps filled and
     // outlined boxes identical without the filled one showing a ring.
-    borderColor: outlined ? '$borderColor' : 'transparent',
+    borderColor: outlined ? 'borderColor' : 'transparent',
     ...(ctx.chromeless === undefined || ctx.chromeless === false ? knobProps.elevationChrome : undefined),
     elevation: knobProps.elevation,
     // The frame's `outlined` variant declares only a `true` branch, so a
@@ -469,6 +482,10 @@ const frameSkin = (ctx: FrameContext) => {
     // attribute ("Received `false` for a non-boolean attribute").
     outlined: outlined ? true : undefined,
     circular: !nested && isCircular ? true : undefined,
+    // v3 call-site props beat the frame's circular resolver, so the knob
+    // radius above would square the circle off; paint the circle here, where
+    // the v2 variant expanded.
+    ...(!nested && isCircular ? circularGeometry(ctx.circularTokenPx) : undefined),
     chromeless: selectedFill ? false : ctx.chromeless,
     selected: selectedFill || undefined,
     ...(hasText(ctx.fills.restFill) ? { backgroundColor: ctx.fills.restFill } : undefined),
@@ -479,7 +496,7 @@ const frameSkin = (ctx: FrameContext) => {
 const frameSizing = (ctx: FrameContext) =>
   !ctx.isCircular || ctx.nested
     ? {
-        // A nested circle skips the tamagui `circular` variant, which is
+        // A nested circle skips the circular geometry, which is
         // what zeroes a page circle's padding; padX inside its fixed
         // nestedControl box leaves the label 0px and widens the circle
         // into a pill.
@@ -516,8 +533,8 @@ const frameInteraction = (ctx: FrameContext) => {
       ? { ...ctx.disabledSurface, ...ctx.disabledText, ...ctx.disabledState.assemblyKnobProps }
       : undefined),
     ...(ctx.isLow ? ctx.lowHandlers : undefined),
-    hoverStyle: interactionStyle(ctx, fills.hoverFill, '$borderColorHover', hoverKnobs(ctx), selectedFill),
-    pressStyle: interactionStyle(ctx, fills.pressFill, '$borderColorPress', pressKnobs(ctx), selectedFill),
+    hoverStyle: interactionStyle(ctx, fills.hoverFill, 'borderColorHover', hoverKnobs(ctx), selectedFill),
+    pressStyle: interactionStyle(ctx, fills.pressFill, 'borderColorPress', pressKnobs(ctx), selectedFill),
     focusStyle: { outlineWidth: 0 },
     // House keyboard ring (≥2px `$outlineColor`) on the whole painted frame.
     // Parent-scope `$outlineColor` literal: intent buttons re-theme the frame,
@@ -633,7 +650,7 @@ export const ButtonDisabledReason = ({
   const reasonText = (
     <SizableText
       id={reasonId}
-      size="$2"
+      size="2"
       color={formCommonColors.muted}
       flexShrink={1}
       data-mp-disabled-reason="true">
@@ -642,7 +659,7 @@ export const ButtonDisabledReason = ({
   );
   return placement === 'inline' ? (
     <XStack
-      gap="$2"
+      gap="2"
       alignItems="center"
       flexShrink={1}
       data-mp-disabled-reason-wrapper="true">
@@ -651,7 +668,7 @@ export const ButtonDisabledReason = ({
     </XStack>
   ) : (
     <YStack
-      gap="$1"
+      gap="1"
       flexShrink={1}
       data-mp-disabled-reason-wrapper="true">
       {children}

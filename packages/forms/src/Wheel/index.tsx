@@ -9,7 +9,7 @@ import type {
 } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder } from 'react-native';
-import type { GestureResponderEvent } from 'react-native';
+import type { GestureResponderEvent, GestureResponderHandlers } from 'react-native';
 import type { GetProps, SizeTokens } from 'tamagui';
 import { View, getTokens, getVariableValue, isWeb, styled, Text } from 'tamagui';
 
@@ -98,9 +98,9 @@ const defaultColumnWidth = 88;
 
 /** Type scale for wheel numerals — iOS UIPickerView is ~21pt at default size. */
 const wheelFontBySize = {
-  small: '$6',
-  medium: '$8',
-  large: '$9',
+  small: '6',
+  medium: '8',
+  large: '9',
 } as const satisfies Record<'small' | 'medium' | 'large', SizeTokens>;
 
 /** Durations for discrete snaps (mirrors theme animationConfig). */
@@ -303,7 +303,7 @@ const tokenPx = (token: string, scale: 'radius' | 'space'): number => {
 
 const highlightBandStyle = (edges: WheelHighlightEdges, radiusToken: string, pointy: boolean): CSSProperties => {
   const r = pointy ? 0 : tokenPx(radiusToken, 'radius');
-  const inset = tokenPx('$2', 'space');
+  const inset = tokenPx('2', 'space');
   const capStart = edges === 'all' || edges === 'start';
   const capEnd = edges === 'all' || edges === 'end';
   return {
@@ -316,11 +316,11 @@ const highlightBandStyle = (edges: WheelHighlightEdges, radiusToken: string, poi
   };
 };
 
-const itemColor = (disabled: boolean, isSelected: boolean): '$color10' | '$color11' | '$color12' => {
+const itemColor = (disabled: boolean, isSelected: boolean): 'color10' | 'color11' | 'color12' => {
   if (disabled) {
-    return '$color10';
+    return 'color10';
   }
-  return isSelected ? '$color12' : '$color11';
+  return isSelected ? 'color12' : 'color11';
 };
 
 /** Nothing to tear down when an effect has no listener to remove. */
@@ -1336,7 +1336,7 @@ const DefaultWheelItem = ({
 }: {
   label: string;
   size: SizeTokens;
-  color: '$color10' | '$color11' | '$color12';
+  color: 'color10' | 'color11' | 'color12';
   knobProps: KnobProps;
 }) => (
   <Text
@@ -1344,9 +1344,9 @@ const DefaultWheelItem = ({
     fontSize={size}
     color={color}
     numberOfLines={1}
-    ellipsizeMode="tail"
     maxWidth="100%"
-    paddingHorizontal="$2">
+    paddingHorizontal="2"
+    ellipsizeMode="tail">
     {label}
   </Text>
 );
@@ -1561,7 +1561,10 @@ const NativeWheelSurface = ({
     data-testid="wheel-wrapper"
     data-disabled={disabledAttr}
     aria-disabled={disabledAttr}
-    {...panHandlers}>
+    // SAFETY: RN PanResponder handlers receive the same native responder event Tamagui
+    // forwards; v3 only re-declares that event type (readonly touch arrays).
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
+    {...(panHandlers as Pick<GetProps<typeof View>, keyof GestureResponderHandlers>)}>
     <NativeWheelRows
       rows={rows}
       itemHeight={itemHeight}
@@ -1635,7 +1638,7 @@ export const Wheel = <T = string | number,>(props: WheelProps<T>) => {
       {/* iOS 14+ selection fill — selected=fill, never hairline borders */}
       <SelectionIndicator
         className={knobProps.borderRadius.className}
-        backgroundColor="$color4"
+        backgroundColor="color4"
         top={paddingItems * itemHeight}
         height={itemHeight}
         style={highlightStyle}

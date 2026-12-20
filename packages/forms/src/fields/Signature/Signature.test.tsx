@@ -4,6 +4,7 @@ import { cleanup, fireEvent } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { Form } from '../../Form';
+import { paintedDecl } from '../../shared/painted-css.test-helper';
 
 import { Signature, signatureValueToSvg } from './index';
 
@@ -31,6 +32,10 @@ const getPad = (container: HTMLElement): HTMLElement => {
   }
   return pad;
 };
+
+/** Painted box-shadow: an atomic rule or the inline style the driver writes. */
+const shadowOf = (el: Element & ElementCSSInlineStyle): string | undefined =>
+  paintedDecl(el, 'box-shadow') ?? (el.style.boxShadow === '' ? undefined : el.style.boxShadow);
 
 describe('Signature field', () => {
   beforeAll(() => {
@@ -259,7 +264,7 @@ describe('Signature field', () => {
           />
         </Preset>,
       );
-      expect(getPad(none.container).className).not.toMatch(/_bxsh-/u);
+      expect(shadowOf(getPad(none.container))).toBeUndefined();
       cleanup();
 
       const large = renderWithProviders(
@@ -271,7 +276,7 @@ describe('Signature field', () => {
           />
         </Preset>,
       );
-      expect(getPad(large.container).className).toMatch(/_bxsh-/u);
+      expect(shadowOf(getPad(large.container))).toBeDefined();
     });
 
     it('derives pad minHeight from the size token, not a 200px canvas', () => {
@@ -279,7 +284,7 @@ describe('Signature field', () => {
         <Signature
           label="Small"
           name="s"
-          size="$2"
+          size="2"
           clearIcon={clearIcon}
         />,
       );
@@ -287,7 +292,7 @@ describe('Signature field', () => {
         <Signature
           label="Large"
           name="l"
-          size="$4"
+          size="4"
           clearIcon={clearIcon}
         />,
       );

@@ -17,6 +17,7 @@ import type { BorderRadius, KnobProps, RadiusResolutionDeclaration } from '@repo
 import type { ComponentProps, ReactNode } from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
+  createStyledHOC,
   SwitchStyledContext,
   Label,
   View,
@@ -39,7 +40,9 @@ import { commitImmediateField } from '../../ContextualSaveBar/commit-immediate-f
 import { Field, FieldLayout } from '../../FieldLayout';
 import { useFormSaveMode } from '../../Form';
 import { formCommonColors, formControlColors, formSwitchColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
 import { pressSlopProps } from '../../shared/press-slop-props';
+import type { StyledHOCProps } from '../../shared/styled-hoc-props';
 import { useIsInTableCell } from '../../shared/table-cell-context';
 import {
   clampRadiusInStateProps,
@@ -64,8 +67,8 @@ const SWITCH_CELL_TARGET_HEIGHT = 44;
 
 type AnyHandler = NonNullable<ComponentProps<typeof FieldLayout>['onBlur']>;
 
-/** A hover/press/focus style bag, as the switch frame accepts it. */
-type SwitchStateStyle = NonNullable<TamaguiSwitchProps['hoverStyle']>;
+/** A hover/press/focus style bag; folded into v3 state clauses where it reaches an element. */
+type SwitchStateStyle = NonNullable<Parameters<typeof clampRadiusInStateProps>[0]>;
 
 /** The `borderRadius` a consumer may set through `switchProps`: a px number or a radius token. */
 type SwitchRadiusProp = TamaguiSwitchProps['borderRadius'];
@@ -188,7 +191,6 @@ const SwitchThumbStyled = styled(View, {
   variants: {
     unstyled: {
       false: {
-        size: '$true',
         backgroundColor: formSwitchColors.thumb,
         // The thumb is a solid physical handle — it gets its definition from a
         // subtle drop shadow (iOS/Material convention), NOT a flat gray ring.
@@ -206,7 +208,7 @@ const SwitchThumbStyled = styled(View, {
               shadowOffset: { width: 0, height: 1 },
               shadowOpacity: 0.15,
               shadowRadius: 2,
-              elevation: 2,
+              elevationAndroid: 2,
             }),
       },
     },
@@ -215,12 +217,10 @@ const SwitchThumbStyled = styled(View, {
       true: {},
     },
 
-    size: {
-      '...size': (val) => {
-        const { thumbSize } = switchFootprint(String(val), SWITCH_TRACK_BORDER_FALLBACK);
-        return { height: thumbSize, width: thumbSize };
-      },
-    },
+    size: styled.dynamic<SizeTokens>((val) => {
+      const { thumbSize } = switchFootprint(String(val), SWITCH_TRACK_BORDER_FALLBACK);
+      return { height: thumbSize, width: thumbSize };
+    }),
   } as const,
 
   defaultVariants: {
@@ -242,11 +242,9 @@ const SwitchFrameStyled = styled(View, {
         // Off track: muted fill + ≥3:1 boundary (M3 unselected outline).
         // On track is fill — see `checked` / `activeStyle`.
         borderColor: formControlColors.boundary,
-        outlineWidth: 0,
-        focusStyle: { outlineWidth: 0 },
         // Ring is painted from keyboard modality on the track, never
         // via :focus-visible (mouse click on a <button> can still ring).
-        focusVisibleStyle: { outlineWidth: 0 },
+        outlineWidth: '0px focus:0px focus-visible:0px',
       },
     },
 
@@ -261,12 +259,10 @@ const SwitchFrameStyled = styled(View, {
       },
     },
 
-    size: {
-      '...size': (val) => {
-        const { trackHeight, trackWidth } = switchFootprint(String(val), SWITCH_TRACK_BORDER_FALLBACK);
-        return { height: trackHeight, minHeight: trackHeight, width: trackWidth };
-      },
-    },
+    size: styled.dynamic<SizeTokens>((val) => {
+      const { trackHeight, trackWidth } = switchFootprint(String(val), SWITCH_TRACK_BORDER_FALLBACK);
+      return { height: trackHeight, minHeight: trackHeight, width: trackWidth };
+    }),
   } as const,
 
   defaultVariants: {
@@ -289,47 +285,53 @@ const SwitchIconFrame = styled(View, {
   justifyContent: 'center',
   alignItems: 'center',
   variants: {
-    placement: {
-      right: (_, { props, tokens }) => ({
-        right: iconInset(tokens.space, 'size' in props && isSizeToken(props.size) ? props.size : undefined),
-      }),
-      left: (_, { props, tokens }) => ({
-        left: iconInset(tokens.space, 'size' in props && isSizeToken(props.size) ? props.size : undefined),
-      }),
-    },
-    size: { '...size': () => ({}) },
+    // Given style by the resolver below: the inset reads the `size` prop.
+    placement: { right: {}, left: {} },
+    size: styled.dynamic<SizeTokens | number | false>(),
   } as const,
   defaultVariants: { placement: 'right' },
+}).resolve((props, { tokens }) => {
+  const inset = iconInset(tokens.space, isSizeToken(props.size) ? props.size : undefined);
+  return props.placement === 'left' ? { left: inset } : { right: inset };
 });
 
 const getIconSize = (size: FontSizeTokens, scale: number) => (isNumber(size) ? size * 0.5 : getFontSize(size)) * scale;
 
-const SwitchIcon = SwitchIconFrame.styleable<{
-  scaleIcon?: number;
-  color?: string;
-  placement?: 'left' | 'right';
-}>((iconProps, ref) => {
-  const { color: colorProp, scaleIcon = 1.2, ...props } = iconProps;
-  const { size } = SwitchStyledContext.useStyledContext();
+const SwitchIcon = createStyledHOC(
+  SwitchIconFrame,
+  (
+    iconProps: StyledHOCProps<
+      typeof SwitchIconFrame,
+      {
+        scaleIcon?: number;
+        color?: string;
+        placement?: 'left' | 'right';
+      }
+    >,
+    ref,
+  ) => {
+    const { color: colorProp, scaleIcon = 1.2, ...props } = iconProps;
+    const { size } = SwitchStyledContext.useStyledContext();
 
-  const theme = useTheme();
-  const resolvedColor: unknown = getVariable(
-    colorProp !== undefined && colorProp !== '' ? colorProp : theme.color10?.get('web'),
-  );
-  const color = isString(resolvedColor) ? resolvedColor : undefined;
-  // SAFETY: the switch context carries a size token, and size tokens share the `$n` scale of the font-size tokens.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SizeTokens and FontSizeTokens are distinct generated unions over the same scale
-  const iconSize = getIconSize(size as FontSizeTokens, scaleIcon);
+    const theme = useTheme();
+    const resolvedColor: unknown = getVariable(
+      colorProp !== undefined && colorProp !== '' ? colorProp : theme.color10?.get('web'),
+    );
+    const color = isString(resolvedColor) ? resolvedColor : undefined;
+    // SAFETY: the switch context carries a size token, and size tokens share the `$n` scale of the font-size tokens.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SizeTokens and FontSizeTokens are distinct generated unions over the same scale
+    const iconSize = getIconSize(size as FontSizeTokens, scaleIcon);
 
-  const getThemedIcon = useGetThemedIcon({ size: iconSize, color });
-  return (
-    <SwitchIconFrame
-      ref={ref}
-      {...props}>
-      {getThemedIcon(props.children)}
-    </SwitchIconFrame>
-  );
-});
+    const getThemedIcon = useGetThemedIcon({ size: iconSize, color });
+    return (
+      <SwitchIconFrame
+        ref={ref}
+        {...props}>
+        {getThemedIcon(props.children)}
+      </SwitchIconFrame>
+    );
+  },
+);
 
 const SwitchComp = createSwitch({
   Frame: SwitchFrameStyled,
@@ -522,7 +524,7 @@ const useKeyboardRing = (id: string, kbFocus: boolean, cellTrack: SwitchCellTrac
  */
 const useLuminanceThumbColor = (displayChecked: boolean): string | undefined => {
   const theme = useTheme();
-  const trackToken = (displayChecked ? formSwitchColors.track.on : formSwitchColors.track.off).slice(1);
+  const trackToken = displayChecked ? formSwitchColors.track.on : formSwitchColors.track.off;
   const trackRaw = themeTokenValue(theme, trackToken) ?? '';
   const paperRaw = String(theme.color1?.val ?? '');
   const inkRaw = String(theme.color12?.val ?? '');
@@ -698,14 +700,16 @@ const CellTrackOverlay = (props: {
       top="50%"
       y={-cellTrack.height / 2}
       height={cellTrack.height}
-      borderRadius={cellTrack.borderRadius}
       {...radiusResolution}
       borderWidth={cellTrack.borderWidth}
-      {...trackPaint(displayChecked, trackOffFill)}
       transition={motion}
       pointerEvents="none"
-      {...cellTrackFocusProps(kbFocus)}
-      {...pickDefined(cellTrack, ['hoverStyle', 'pressStyle', 'focusStyle'])}
+      {...flattenStateStyles({
+        borderRadius: cellTrack.borderRadius,
+        ...trackPaint(displayChecked, trackOffFill),
+        ...cellTrackFocusProps(kbFocus),
+        ...pickDefined(cellTrack, ['hoverStyle', 'pressStyle', 'focusStyle']),
+      })}
     />
   );
 };
@@ -857,7 +861,6 @@ const SwitchThumb = (props: SwitchThumbProps) => {
   const { thumbHoverStyle, thumbPressStyle, thumbFocusStyle } = props;
   return (
     <StyledSwitch.Thumb
-      borderRadius={thumbRadius}
       {...radiusResolution}
       width={thumbSize}
       height={thumbSize}
@@ -865,7 +868,10 @@ const SwitchThumb = (props: SwitchThumbProps) => {
       alignSelf="flex-start"
       {...(hasText(handleColor) ? { backgroundColor: handleColor } : undefined)}
       transition={motion}
-      {...thumbStateProps({ thumbHoverStyle, thumbPressStyle, thumbFocusStyle })}
+      {...flattenStateStyles({
+        borderRadius: thumbRadius,
+        ...thumbStateProps({ thumbHoverStyle, thumbPressStyle, thumbFocusStyle }),
+      })}
     />
   );
 };
@@ -934,29 +940,20 @@ const SwitchControl = (props: SwitchControlProps) => {
 
   return (
     <StyledSwitch
-      {...inputSurface}
-      transition={motion}
-      size={sizeToken}
-      {...frameStateProps({ hoverStyle, pressStyle, focusStyle })}
-      focusVisibleStyle={{ outlineWidth: 0 }}
-      // createSwitch applies `activeStyle` last when checked — that is the
-      // ON=fill channel, not CSS :active.
-      activeStyle={{
-        backgroundColor: formSwitchColors.track.on,
-        borderColor: formSwitchColors.track.on,
-      }}
-      // Disabled-visible: the track is text-free control
-      // chrome — under `keepLabel` it opacity-dims via the resolved recipe
-      // while the sibling label/helper stay readable; `dimWhole` leaves the
-      // single dim to the FieldLayout assembly.
-      {...(disabled ? disabledState.chromeKnobProps : undefined)}
-      {...frameProps}
-      {...restSwitchProps}
-      disabled={disabled}
-      id={id}
-      checked={checked}
-      {...(cellTrack ? undefined : trackPaint(displayChecked, trackOffFill))}
-      {...keyboardFrameProps({ kbFocus, cellTrack, switchClassName: switchProps?.className })}
+      // Merged first (a later state bag replaces an earlier one whole), then
+      // folded into v3 state clauses.
+      {...flattenStateStyles({
+        ...inputSurface,
+        transition: motion,
+        size: sizeToken,
+        ...frameStateProps({ hoverStyle, pressStyle, focusStyle }),
+        focusVisibleStyle: { outlineWidth: 0 },
+        ...(disabled ? disabledState.chromeKnobProps : undefined),
+        ...frameProps,
+        ...restSwitchProps,
+        ...(cellTrack ? undefined : trackPaint(displayChecked, trackOffFill)),
+        ...keyboardFrameProps({ kbFocus, cellTrack, switchClassName: switchProps?.className }),
+      })}
       {...nativeAccessibilityProps({
         disabled,
         checked,
@@ -964,7 +961,14 @@ const SwitchControl = (props: SwitchControlProps) => {
         hint: accessibilityHint,
       })}
       {...frameAriaProps({ ariaLabel, ariaLabelledBy, required, hasError, readOnly })}
-      {...eventProps}>
+      {...eventProps}
+      activeStyle={{
+        backgroundColor: formSwitchColors.track.on,
+        borderColor: formSwitchColors.track.on,
+      }}
+      disabled={disabled}
+      id={id}
+      checked={checked}>
       {cellTrack ? (
         <CellTrackOverlay
           cellTrack={cellTrack}
@@ -1065,13 +1069,15 @@ const isErrorValue = (value?: string | boolean): boolean => value !== undefined 
 
 /** Keeps a state bag's radius only as a px number: the grown-target cell track paints its own corners. */
 const cellTrackRadiusStyle = (state?: SwitchStateStyle): CellTrackRadiusStyle | undefined => {
-  const radius = state?.borderRadius;
+  const radius: unknown = state?.borderRadius;
   return isNumber(radius) ? { borderRadius: radius } : undefined;
 };
 
 /** Just the radius of a state bag, for the thumb. */
-const radiusOnly = (state: SwitchStateStyle | undefined): SwitchStateStyle | undefined =>
-  state?.borderRadius == null ? undefined : { borderRadius: state.borderRadius };
+const radiusOnly = (state: SwitchStateStyle | undefined): SwitchStateStyle | undefined => {
+  const radius: unknown = state?.borderRadius;
+  return radius == null ? undefined : { borderRadius: radius };
+};
 
 /**
  * Hover/press/focus bags for the track and thumb. Without a radius override the
@@ -1212,20 +1218,18 @@ const SwitchLabel = ({
 }) => (
   <Label
     htmlFor={id}
-    // SAFETY: a size token doubles as the label's font-size token; both are `$n` steps of one scale.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SizeTokens and FontSizeTokens are distinct generated unions over the same scale
-    size={(size ?? '$true') as FontSizeTokens}
+    // SAFETY: a size token doubles as the label's font-size token; both are steps of one scale.
+    size={(size ?? true) as FontSizeTokens}
     {...knobProps.textWeight}
-    color={color}
-    hoverStyle={{ color: stateColor, ...text.hoverKnobProps }}
-    pressStyle={{ color: stateColor, ...text.pressKnobProps }}
-    focusStyle={{ color: stateColor, ...text.focusKnobProps }}
-    focusVisibleStyle={{
-      color: stateColor,
-      ...text.focusVisibleKnobProps,
-    }}
-    paddingInlineEnd="$1"
-    {...labelProps}>
+    {...flattenStateStyles({
+      color,
+      hoverStyle: { color: stateColor, ...text.hoverKnobProps },
+      pressStyle: { color: stateColor, ...text.pressKnobProps },
+      focusStyle: { color: stateColor, ...text.focusKnobProps },
+      focusVisibleStyle: { color: stateColor, ...text.focusVisibleKnobProps },
+      paddingInlineEnd: '1',
+      ...labelProps,
+    })}>
     {label}
     {required && ' *'}
   </Label>

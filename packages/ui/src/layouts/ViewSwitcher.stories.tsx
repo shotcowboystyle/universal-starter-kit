@@ -14,7 +14,7 @@ const views: ViewOption[] = [
 const ListIcon = ({ size = 16 }: { size?: number }) => (
   <Text
     fontSize={size}
-    lineHeight={size}
+    lineHeight={`${size}px`}
     aria-hidden>
     ≡
   </Text>
@@ -23,7 +23,7 @@ const ListIcon = ({ size = 16 }: { size?: number }) => (
 const GridIcon = ({ size = 16 }: { size?: number }) => (
   <Text
     fontSize={size}
-    lineHeight={size}
+    lineHeight={`${size}px`}
     aria-hidden>
     ▦
   </Text>
@@ -32,7 +32,7 @@ const GridIcon = ({ size = 16 }: { size?: number }) => (
 const KanbanIcon = ({ size = 16 }: { size?: number }) => (
   <Text
     fontSize={size}
-    lineHeight={size}
+    lineHeight={`${size}px`}
     aria-hidden>
     ▯
   </Text>
@@ -54,8 +54,8 @@ const ViewSwitcherExample = ({ options = views }: { options?: ViewOption[] }) =>
   const [current, setCurrent] = useState(options[0]?.type ?? 'list');
   return (
     <YStack
-      gap="$4"
-      padding="$4"
+      gap="4"
+      padding="4"
       alignItems="flex-start">
       <ViewSwitcher
         views={options}

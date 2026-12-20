@@ -106,13 +106,14 @@ interface DataTableColumnPinningProps<TData> {
 }
 
 const StickyColumn = styled(View, {
-  name: 'DataTableStickyColumnFrame',
-  backgroundColor: '$background',
+  displayName: 'DataTableStickyColumnFrame',
+  backgroundColor: 'background',
   zIndex: 1,
   variants: {
     // Pin buckets are named left/right (TanStack state) but anchor to the
-    // reading start/end so RTL mirrors (RTL backlog B3).
-    position: {
+    // reading start/end so RTL mirrors (RTL backlog B3). Named `side`: a
+    // `position` variant would shadow the `position` style prop.
+    side: {
       left: {
         insetInlineStart: 0,
       },
@@ -127,14 +128,14 @@ const StickyColumn = styled(View, {
 });
 
 const PinnedIndicator = styled(View, {
-  name: 'DataTablePinnedIndicatorFrame',
+  displayName: 'DataTablePinnedIndicatorFrame',
   position: 'absolute',
   top: 0,
   bottom: 0,
   width: 3,
-  backgroundColor: '$accentBackground',
+  backgroundColor: 'accent-background',
   variants: {
-    position: {
+    side: {
       left: {
         insetInlineStart: 0,
       },
@@ -152,10 +153,10 @@ export type PinnedIndicatorProps = React.ComponentProps<typeof PinnedIndicator>;
 // strength; the idle affordance rests dimmed. An inert trigger (LC-40: table
 // disabled / both sides maxed) keeps its dim in every state — feedback would
 // promise an action it won't take.
-const pinTriggerOpacity = (inert: boolean, pinned: boolean) =>
-  inert
-    ? { opacity: 0.4, hoverStyle: { opacity: 0.4 }, pressStyle: { opacity: 0.4 } }
-    : { opacity: pinned ? 1 : 0.7, hoverStyle: { opacity: 1 }, pressStyle: { opacity: 0.9 } };
+const pinTriggerOpacity = (inert: boolean, pinned: boolean) => {
+  const restOpacity = pinned ? 1 : 0.7;
+  return { opacity: inert ? 0.4 : `${restOpacity} hover:1 press:0.9` };
+};
 
 const PinButtonView = ({
   inert,
@@ -199,13 +200,13 @@ const PinButtonView = ({
       aria-label={label}
       aria-disabled={inert || undefined}>
       <View
-        padding="$1"
-        borderRadius="$2"
+        padding="1"
+        borderRadius="2"
         flexDirection="row"
         alignItems="center"
         justifyContent="center"
         gap={knobProps.gap.gap}
-        {...(inert ? undefined : { hoverStyle: { backgroundColor: '$color4' } })}>
+        backgroundColor={inert ? undefined : 'hover:color4'}>
         <PushPinIcon
           size={iconPx}
           color={pinned ? 'var(--accentColor)' : 'var(--color10)'}
@@ -215,7 +216,7 @@ const PinButtonView = ({
           <Text
             {...knobProps.label}
             fontWeight="400"
-            color="$color10">
+            color="color10">
             {currentPosition === 'left' ? 'L' : 'R'}
           </Text>
         ) : null}

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Image as TamaguiImage, useStyle } from 'tamagui';
-import type { ViewProps } from 'tamagui';
+import type { StylePiece, ViewProps } from 'tamagui';
 
 import { SvgUri } from '../SvgUri';
 
@@ -9,6 +9,7 @@ import {
   hasThumbnailSize,
   isEmptyImage,
   hasImageSource,
+  isSourceList,
   isNumber,
   isString,
   resolveObjectFit,
@@ -23,7 +24,9 @@ import type { ImageProps } from './types';
 
 export type { ImageProps } from './types';
 
-type Dimension = ViewProps['width'];
+// Style dimensions arrive as numbers, px strings, Animated nodes or v3 flat values.
+// oxlint-disable-next-line anti-slop/no-unknown-type-aliases, sonarjs/redundant-type-aliases -- names the parse-boundary input the helpers below narrow
+type Dimension = unknown;
 
 // oxlint-disable-next-line unicorn/prefer-number-coercion -- "44px" carries a unit suffix; Number() would return NaN
 const parsePx = (value: string): number => Math.max(0, Number.parseInt(value, 10));
@@ -35,15 +38,14 @@ const primitiveDimension = (value: Dimension): number | undefined => {
   return isString(value) && value.endsWith('px') ? parsePx(value) : undefined;
 };
 
-const hasVal = (value: Dimension): value is Dimension & { val: unknown } =>
-  value != null && !isNumber(value) && !isString(value) && 'val' in value;
+const hasVal = (value: Dimension): value is { val: unknown } =>
+  typeof value === 'object' && value !== null && 'val' in value;
 
 const getDimensionFromStyle = (styleDimension: Dimension): number | undefined => {
   const direct = primitiveDimension(styleDimension);
   if (direct !== undefined) {
     return direct;
   }
-  // oxlint-disable-next-line typescript/no-unsafe-argument -- Animated nodes type `val` as any; primitiveDimension only accepts numbers and px strings
   return hasVal(styleDimension) ? primitiveDimension(styleDimension.val) : undefined;
 };
 
@@ -57,7 +59,7 @@ const parseAspectRatioString = (value: string): number => {
 };
 
 const ratioFromSource = (imageUriSource: ReturnType<typeof useResolvedImageSource>['imageUriSource']) => {
-  const dims = imageUriSource == null || Array.isArray(imageUriSource) ? undefined : imageUriSource;
+  const dims = imageUriSource == null || isSourceList(imageUriSource) ? undefined : imageUriSource;
   return isNumber(dims?.width) && isNumber(dims.height) && dims.height > 0 ? dims.width / dims.height : undefined;
 };
 
@@ -73,7 +75,7 @@ const useAspectRatio = (
     let ratio: number | undefined;
     if (isString(styleAspectRatio)) {
       ratio = parseAspectRatioString(styleAspectRatio);
-    } else if (styleAspectRatio !== undefined && styleAspectRatio !== 0) {
+    } else if (isNumber(styleAspectRatio) && styleAspectRatio !== 0) {
       ratio = styleAspectRatio;
     } else {
       ratio = ratioFromSource(imageUriSource);
@@ -97,7 +99,7 @@ const scaledDimension = (
 };
 
 const useCalculatedSize = (
-  style: Pick<ViewProps, 'width' | 'height' | 'aspectRatio'>,
+  style: { width?: Dimension; height?: Dimension },
   width: Dimension,
   height: Dimension,
   aspectRatio: number | undefined,
@@ -199,7 +201,7 @@ const NativeMedia = ({
 
 /** The URI to hand the SVG renderer: only a single (non-array) source of an SVG image qualifies. */
 const svgUriOf = (isSvg: boolean, imageUriSource: ReturnType<typeof useResolvedImageSource>['imageUriSource']) =>
-  isSvg && !Array.isArray(imageUriSource) ? imageUriSource?.uri : undefined;
+  isSvg && imageUriSource != null && !isSourceList(imageUriSource) ? imageUriSource.uri : undefined;
 
 /** Web-only props React Native's Image has no use for. */
 const withoutWebOnly = ({
@@ -261,7 +263,8 @@ export const Image = (allProps: ImageProps) => {
   const fillsFrame = fill || thumbnail;
   const objectFit = resolveObjectFit(objectFitProp, fillsFrame);
   // SAFETY: only ViewProps-compatible style keys (width/height/aspectRatio and the rest-props) are read back via `style`.
-  const style = useStyle({ width, height, aspectRatio: aspectRatioProp, ...props } as ViewProps);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
+  const style = useStyle({ width, height, aspectRatio: aspectRatioProp, ...props } as StylePiece) ?? {};
 
   const { status, handleLoad, handleError } = useImageStatus(hasSource, resolvedSrc, { onLoad, onError });
 

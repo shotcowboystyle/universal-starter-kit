@@ -5,16 +5,16 @@ exports[`resolveKnobs > matches snapshot for defaultKnobs 1`] = `
   "control": {
     "focusKnobProps": undefined,
     "focusVisibleKnobProps": {
-      "outlineColor": "$outlineColor",
+      "outlineColor": "outlineColor",
       "outlineOffset": 0,
       "outlineStyle": "solid",
       "outlineWidth": 2,
     },
     "hoverKnobProps": {
-      "backgroundColor": "$backgroundHover",
+      "backgroundColor": "backgroundHover",
     },
     "pressKnobProps": {
-      "backgroundColor": "$backgroundPress",
+      "backgroundColor": "backgroundPress",
     },
   },
   "disabledState": {
@@ -24,18 +24,18 @@ exports[`resolveKnobs > matches snapshot for defaultKnobs 1`] = `
       "opacity": 0.5,
     },
     "selectedSurfaceKnobProps": {
-      "backgroundColor": "$color5",
-      "borderColor": "$color8",
+      "backgroundColor": "color5",
+      "borderColor": "color8",
       "cursor": "not-allowed",
     },
     "style": "keepLabel",
     "surfaceKnobProps": {
-      "backgroundColor": "$color3",
-      "borderColor": "$color6",
+      "backgroundColor": "color3",
+      "borderColor": "color6",
       "cursor": "not-allowed",
     },
     "textKnobProps": {
-      "color": "$color11",
+      "color": "color11",
     },
   },
   "elevation": {
@@ -46,28 +46,28 @@ exports[`resolveKnobs > matches snapshot for defaultKnobs 1`] = `
   },
   "knobProps": {
     "body": {
-      "fontFamily": "$body",
+      "fontFamily": "body",
       "fontWeight": "400",
     },
     "borderRadius": {
-      "borderColor": "$borderColor",
-      "borderRadius": "$4",
+      "borderColor": "borderColor",
+      "borderRadius": "4",
       "borderWidth": 1,
     },
     "borderRadiusNested": {
-      "borderRadius": "$3",
+      "borderRadius": "3",
     },
     "borderRadiusOuter": {
-      "borderRadius": "$3",
+      "borderRadius": "3",
     },
     "bulkBarPlacement": "top",
     "cardSurface": {
-      "backgroundColor": "$background",
-      "borderRadius": "$4",
-      "padding": "$4",
+      "backgroundColor": "background",
+      "borderRadius": "4",
+      "padding": "4",
     },
     "containerRadius": {
-      "borderRadius": "$4",
+      "borderRadius": "4",
     },
     "control": {
       "gap": 9,
@@ -79,7 +79,7 @@ exports[`resolveKnobs > matches snapshot for defaultKnobs 1`] = `
       "borderWidth": 1,
     },
     "controlBorderOutlined": {
-      "borderColor": "$borderColor",
+      "borderColor": "borderColor",
       "borderWidth": 1,
     },
     "controlIcon": {
@@ -92,11 +92,11 @@ exports[`resolveKnobs > matches snapshot for defaultKnobs 1`] = `
     "density": "comfortable",
     "disabledStyle": "keepLabel",
     "elevatedSurface": {
-      "backgroundColor": "$background",
-      "borderColor": "$borderColor",
-      "borderRadius": "$4",
+      "backgroundColor": "background",
+      "borderColor": "borderColor",
+      "borderRadius": "4",
       "borderWidth": 1,
-      "elevation": "$2",
+      "elevation": "2",
       "shadowColor": "#000",
       "shadowOffset": {
         "height": 3,
@@ -111,9 +111,9 @@ exports[`resolveKnobs > matches snapshot for defaultKnobs 1`] = `
     "elevation": undefined,
     "elevationChrome": {},
     "featureSurface": {
-      "backgroundColor": "$background",
-      "borderRadius": "$10",
-      "padding": "$6",
+      "backgroundColor": "background",
+      "borderRadius": "10",
+      "padding": "6",
       "shadowColor": "rgba(0,0,0,0.02)",
       "shadowOffset": {
         "height": 9,
@@ -125,22 +125,22 @@ exports[`resolveKnobs > matches snapshot for defaultKnobs 1`] = `
     "fieldLabelPlacement": "top",
     "formAutofocus": "off",
     "gap": {
-      "gap": "$4",
+      "gap": "4",
     },
     "gapLg": {
-      "gap": "$5",
+      "gap": "5",
     },
     "heading": {
-      "fontFamily": "$heading",
+      "fontFamily": "heading",
       "fontWeight": "400",
     },
-    "inputBackground": "$background",
+    "inputBackground": "background",
     "inputSurface": {
       "borderWidth": 1,
     },
     "label": {
-      "fontFamily": "$body",
-      "fontSize": "$3",
+      "fontFamily": "body",
+      "fontSize": "3",
       "fontWeight": "400",
     },
     "nestedControl": {
@@ -159,28 +159,28 @@ exports[`resolveKnobs > matches snapshot for defaultKnobs 1`] = `
       "width": 32,
     },
     "outlined": false,
-    "overlayElevation": "$2",
+    "overlayElevation": "2",
     "pageTitle": {
-      "size": "$8",
+      "size": "8",
     },
     "panelPadding": {
-      "padding": "$4",
+      "padding": "4",
     },
     "pointy": false,
     "requiredMarking": "minority",
     "scheme": "light",
     "selectAllScope": "page",
     "size": "medium",
-    "sizeToken": "$4",
+    "sizeToken": "4",
     "space": "medium",
     "surface": {
-      "backgroundColor": "$background",
-      "borderColor": "$borderColor",
+      "backgroundColor": "background",
+      "borderColor": "borderColor",
       "borderWidth": 1,
     },
     "tableZebra": "off",
     "textAccent": "high",
-    "textAccentColor": "$color",
+    "textAccentColor": "color",
     "textWeight": {
       "fontWeight": "400",
     },

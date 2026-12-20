@@ -25,7 +25,7 @@ const FormExample = () => {
   });
   return (
     <Form form={form}>
-      <YStack gap="$4">
+      <YStack gap="4">
         <Stepper
           label="Quantity"
           name="quantity"
@@ -57,7 +57,7 @@ const InteractiveExample = () => {
   const [value, setValue] = useState<number | null>(0);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Stepper
         label="Quantity"
@@ -70,7 +70,7 @@ const InteractiveExample = () => {
         max={100}
         step={1}
       />
-      <Paragraph size="$2">Current value: {value ?? 'empty'}</Paragraph>
+      <Paragraph size="2">Current value: {value ?? 'empty'}</Paragraph>
     </YStack>
   );
 };
@@ -86,7 +86,7 @@ const meta: Meta<typeof Stepper> = {
     error: { control: 'text' },
     required: { control: 'boolean' },
     disabled: { control: 'boolean' },
-    size: { control: 'select', options: ['$2', '$3', '$4'] },
+    size: { control: 'select', options: ['2', '3', '4'] },
     min: { control: 'number' },
     max: { control: 'number' },
     step: { control: 'number' },
@@ -115,7 +115,7 @@ export const Standalone: Story = {
     helperText: 'Enter a number',
     disabled: false,
     required: false,
-    size: '$3',
+    size: '3',
     min: 0,
     max: 100,
     step: 1,
@@ -162,21 +162,21 @@ export const WithError: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Stepper
         label="Small"
-        size="$2"
+        size="2"
         placeholder="Small input"
       />
       <Stepper
         label="Medium (default)"
-        size="$3"
+        size="3"
         placeholder="Medium input"
       />
       <Stepper
         label="Large"
-        size="$4"
+        size="4"
         placeholder="Large input"
       />
     </YStack>

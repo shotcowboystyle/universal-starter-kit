@@ -18,6 +18,7 @@ import { renderWithProviders } from '@repo/test-utils';
 import { fireEvent, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { atomicClassName } from '../../shared/atomic-classes';
 import type { DataTableColumn, DataTableState } from '../../types';
 
 import { DataTable } from './index';
@@ -59,7 +60,7 @@ const renderPinned = (extraProps: Partial<DataTableRootProps<Person>> = {}) =>
  * on web; consumer `style={{…}}` objects stay inline. Accept either channel.
  */
 const hasStyle = (el: HTMLElement, inlineKey: keyof CSSStyleDeclaration, value: string, atomicToken: string): boolean =>
-  el.style[inlineKey] === value || el.className.includes(atomicToken);
+  el.style[inlineKey] === value || atomicClassName(el).includes(atomicToken);
 
 const pinIdColumn = async (utils: ReturnType<typeof renderPinned>) => {
   fireEvent.click(utils.getByLabelText('Pin ID column left'));
@@ -80,11 +81,11 @@ describe('column pinning geometry', () => {
     expect(table.style.minWidth).toBe('max-content');
     // overflow visible replaces the scroll-container-creating hidden base.
     expect(hasStyle(table, 'overflow', 'visible', '_ox-visible')).toBe(true);
-    expect(table.className).not.toContain('_ox-hidden');
+    expect(atomicClassName(table)).not.toContain('_ox-hidden');
 
     const body = container.querySelector<HTMLElement>('[aria-label="Table data"]')!;
     expect(hasStyle(body, 'overflowY', 'visible', '_oy-visible')).toBe(true);
-    expect(body.className).not.toContain('_oy-auto');
+    expect(atomicClassName(body)).not.toContain('_oy-auto');
   });
 
   it('without pinning, the equal layout keeps its original geometry', () => {
@@ -109,13 +110,13 @@ describe('column pinning geometry', () => {
 
     const headerCell = container.querySelector<HTMLElement>('#id-header')!;
     expect(headerCell.style.position).toBe('sticky');
-    expect(headerCell.style.insetInlineStart).toBe('0px');
+    expect(headerCell.style.insetInlineStart).toBe('0');
     expect(headerCell.style.zIndex).toBe('2');
 
     const row1 = container.querySelector('[role="row"][aria-label="Row 1"]')!;
     const firstCell = row1.querySelector<HTMLElement>('[role="cell"], td')!;
     expect(firstCell.style.position).toBe('sticky');
-    expect(firstCell.style.insetInlineStart).toBe('0px');
+    expect(firstCell.style.insetInlineStart).toBe('0');
     expect(firstCell.style.zIndex).toBe('2');
   });
 
@@ -204,7 +205,7 @@ describe('column pinning geometry by direction', () => {
       const last = utils.container.querySelector<HTMLElement>('#age-header')!;
       const previous = utils.container.querySelector<HTMLElement>('#lastName-header')!;
       expect(hasStyle(last, 'width', '76px', '_w-76px')).toBe(true);
-      expect(last.style.insetInlineEnd).toBe('0px');
+      expect(last.style.insetInlineEnd).toBe('0');
       expect(previous.style.insetInlineEnd).toBe('76px');
       const body = utils.container.querySelector('[role="row"][aria-label="Row 1"]')!;
       const cells = body.querySelectorAll('[role="cell"]');

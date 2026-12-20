@@ -5,9 +5,9 @@ export const LI = styled(Paragraph, {
   // SAFETY: web-only CSS display value; React Native's display type omits 'list-item'.
   // oxlint-disable-next-line typescript/no-explicit-any, typescript/no-unsafe-assignment, typescript/no-unsafe-type-assertion -- see SAFETY above
   display: 'list-item' as any,
+  size: '5',
+  paddingBottom: '1',
   render: 'li',
-  size: '$5',
-  paddingBottom: '$1',
   style: {
     listStyleType: 'disc',
   },

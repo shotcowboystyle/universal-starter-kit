@@ -21,7 +21,7 @@ vi.mock(import('@repo/theme'), async (importOriginal) => {
   return { ...actual, isTouchSurface: () => true };
 });
 
-const tokens = ['$2', '$3', '$4', '$6'] as const satisfies readonly SizeTokens[];
+const tokens = ['2', '3', '4', '6'] as const satisfies readonly SizeTokens[];
 
 describe('OTP cell geometry on a touch surface', () => {
   it('the two ladders really do separate, or this file proves nothing', () => {

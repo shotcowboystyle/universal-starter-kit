@@ -128,9 +128,9 @@ describe(removeMentionEdit, () => {
 
 describe(menuDimensionByToken, () => {
   it('maps the compact and roomy tokens and defaults the rest', () => {
-    expect(menuDimensionByToken('$3', 1, 2)).toBe(1);
-    expect(menuDimensionByToken('$5', 1, 2)).toBe(2);
-    expect(menuDimensionByToken('$4', 1, 2)).toBe(200);
+    expect(menuDimensionByToken('3', 1, 2)).toBe(1);
+    expect(menuDimensionByToken('5', 1, 2)).toBe(2);
+    expect(menuDimensionByToken('4', 1, 2)).toBe(200);
   });
 });
 

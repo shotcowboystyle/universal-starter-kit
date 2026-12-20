@@ -7,6 +7,7 @@ import {
   defaultAccentTheme,
   defaultBaseTheme,
   defaultBuilderOptions,
+  elevationShadow,
   measureContrast,
   normalizeToHex,
   Preset,
@@ -600,7 +601,7 @@ const ContrastScheme = ({ scheme, children }: { scheme: (typeof CONTRAST_SCHEMES
     config={houseConfig.tamagui}
     defaultTheme={scheme}
     disableInjectCSS>
-    <YStack backgroundColor="$background">{children}</YStack>
+    <YStack backgroundColor="background">{children}</YStack>
   </TamaguiProvider>
 );
 
@@ -673,7 +674,7 @@ describe('Toast overlay shadow (standalone === viewport)', () => {
   it('paints the SAME overlay shadow on both paths, not the $1 control token', () => {
     renderWithProviders(
       <YStack
-        elevation={'$1' as never}
+        {...elevationShadow('1')}
         data-testid="control-elev">
         control
       </YStack>,
@@ -683,7 +684,7 @@ describe('Toast overlay shadow (standalone === viewport)', () => {
 
     renderWithProviders(
       <YStack
-        elevation={'$2' as never}
+        {...elevationShadow('2')}
         data-testid="overlay-elev">
         overlay
       </YStack>,

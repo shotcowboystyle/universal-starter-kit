@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { useChartPalette } from '@repo/theme';
 import type { ChartPalette } from '@repo/theme';
@@ -64,11 +65,11 @@ vi.mock('@tanstack/react-virtual', () => ({
   },
 }));
 
-const atoms = (el: Element, prefixes: string[]): string[] =>
-  el.className
-    .split(' ')
-    .filter((c) => prefixes.some((p) => c.startsWith(p)))
-    .toSorted();
+/** The declaration the node's own classes paint for `prop`, as a 0/1-item list. */
+const painted = (el: Element, prop: string): string[] => {
+  const value = paintedDecl(el, prop);
+  return value === undefined ? [] : [value];
+};
 
 interface PaletteCapture {
   current?: ChartPalette;
@@ -556,9 +557,9 @@ describe('views suite', () => {
     it('a colorless event chip takes the ink resolved for the accent fill', () => {
       expect(eventChipTextColor(undefined, '#ffffff')).toBe('#ffffff');
       expect(eventChipTextColor('', '#f0eff1')).toBe('#f0eff1');
-      expect(eventChipTextColor()).toBe('$accentColor');
+      expect(eventChipTextColor()).toBe('accentColor');
       expect(eventChipTextColor('#10b981', '#ffffff')).toBe('#000000');
-      expect(eventChipTextColor('$green9', '#ffffff')).toBe('$accentColor');
+      expect(eventChipTextColor('green9', '#ffffff')).toBe('accentColor');
     });
   });
 
@@ -796,7 +797,7 @@ describe('views suite', () => {
     const { success } = componentColors.semantic;
     const { error } = componentColors.semantic;
     // The neutral ink is the resolver's, handed in by the caller.
-    const neutral = '$color11';
+    const neutral = 'color11';
 
     it('renders neutral when goodDirection is undeclared — direction alone never picks a verdict color', () => {
       expect(resolveTrendColor('up', undefined, neutral)).toBe(neutral);
@@ -862,7 +863,7 @@ describe('views suite', () => {
       const header = screen.getByText('Name');
       const totals = screen.getByText('Totals');
       for (const node of [header, totals]) {
-        const weight = atoms(node, ['_fow-']);
+        const weight = painted(node, 'font-weight');
         expect(weight.length).toBeGreaterThan(0);
         expect(weight.join(' ')).not.toMatch(/500|600|weight-5|weight-6|fow-5|fow-6/u);
       }

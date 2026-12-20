@@ -15,6 +15,7 @@ import { renderWithProviders } from '@repo/test-utils';
 import { fireEvent, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { atomicClassName } from '../../shared/atomic-classes';
 import { __resetTableDevWarnSeen, warnColumnWidthIgnored } from '../../shared/dev-warn';
 import type { DataTableColumn } from '../../types';
 
@@ -219,7 +220,7 @@ describe('DataTable columnLayout=equal with per-column widths', () => {
 });
 
 const hasSizingStyle = (element: HTMLElement, property: string, value: string, token: string) =>
-  element.style.getPropertyValue(property) === value || element.className.includes(token);
+  element.style.getPropertyValue(property) === value || atomicClassName(element).includes(token);
 
 const expectCellWidth = (element: HTMLElement | null, width: number) => {
   expect(element).not.toBeNull();

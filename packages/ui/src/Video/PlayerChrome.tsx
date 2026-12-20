@@ -6,6 +6,7 @@ import {
   SpeakerHighIcon,
   SpeakerSlashIcon,
 } from '@phosphor-icons/react';
+import { flattenStateStyles } from '@repo/forms/shared/flat-states';
 import { MIN_PRESS_TARGET, ensureKeyboardModalityTracking, useResolvedKnobs, transitionProps } from '@repo/theme';
 import { useCallback, useEffect, useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
@@ -50,7 +51,7 @@ export const formatPlayerTime = (seconds: number): string => {
 };
 
 /** House ink for glyphs painted with `currentColor`; Tamagui forwards `color` on stacks at runtime. */
-const INHERIT_INK = { color: '$color12' } as const;
+const INHERIT_INK = { color: 'color12' } as const;
 
 /** Tabular digits keep the clock from jittering as it ticks (web `style` passthrough). */
 const TABULAR_NUMS = { style: { fontVariantNumeric: 'tabular-nums' } };
@@ -111,21 +112,19 @@ const ChromeButton = ({
       cursor="pointer"
       {...INHERIT_INK}
       borderRadius={radius}
-      hoverStyle={{ backgroundColor: '$color4' }}
-      pressStyle={{ opacity: 0.85 }}
-      focusVisibleStyle={{ ...control.focusVisibleKnobProps }}
+      backgroundColor="hover:color4"
+      opacity="press:0.85"
+      {...flattenStateStyles({ focusVisibleStyle: control.focusVisibleKnobProps })}
       {...transitionProps(knobProps.transition)}
+      onKeyDown={(e: KeyEventLike) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.stopPropagation?.();
+        }
+        activateOnKey(e, onPress);
+      }}
       onPress={(e: { stopPropagation?: () => void }) => {
         e.stopPropagation?.();
         onPress();
-      }}
-      {...{
-        onKeyDown: (e: KeyEventLike) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.stopPropagation?.();
-          }
-          activateOnKey(e, onPress);
-        },
       }}>
       {children}
     </View>
@@ -224,7 +223,7 @@ const SeekBar = ({
       tabIndex={0}
       cursor="pointer"
       direction="ltr"
-      focusVisibleStyle={{ ...control.focusVisibleKnobProps }}
+      {...flattenStateStyles({ focusVisibleStyle: control.focusVisibleKnobProps })}
       {...{
         onHoverIn: () => {
           setHot(true);
@@ -251,7 +250,7 @@ const SeekBar = ({
         <YStack
           height="100%"
           width="100%"
-          backgroundColor="$color8"
+          backgroundColor="color8"
           borderRadius={radius}
           overflow="hidden"
           {...transitionProps(knobProps.transition)}>
@@ -269,7 +268,7 @@ const SeekBar = ({
           height={thumb.size}
           x={thumb.offset}
           y={thumb.offset}
-          backgroundColor="$color12"
+          backgroundColor="color12"
           borderRadius={radius}
           pointerEvents="none"
         />
@@ -329,7 +328,7 @@ const StateChromeButton = ({
 const chromeMetrics = (knobProps: ReturnType<typeof useResolvedKnobs>['knobProps']) => {
   const sizePx = sizePxOf(knobProps.sizeToken) ?? MIN_PRESS_TARGET;
   const target = Math.max(sizePx, MIN_PRESS_TARGET);
-  const centerToken = knobProps.density === 'compact' ? knobProps.sizeToken : '$6';
+  const centerToken = knobProps.density === 'compact' ? knobProps.sizeToken : '6';
   const centerPx = Math.max(target, sizePxOf(centerToken) ?? 64);
   return {
     target,
@@ -391,9 +390,13 @@ export const PlayerChrome = (allProps: PlayerChromeProps) => {
           onFocusCapture: () => {
             onFocusChange(true);
           },
-          onBlurCapture: (e: { currentTarget?: Node; nativeEvent?: { relatedTarget?: EventTarget | null } }) => {
-            const next = e.nativeEvent?.relatedTarget;
-            if (next instanceof Node && e.currentTarget?.contains(next) === true) {
+          onBlurCapture: ({ currentTarget, nativeEvent }: { currentTarget?: unknown; nativeEvent?: unknown }) => {
+            const next =
+              // oxlint-disable-next-line anti-slop/no-runtime-typeof -- the web blur event arrives untyped through the RN-flavored prop; this probes for relatedTarget
+              typeof nativeEvent === 'object' && nativeEvent !== null && 'relatedTarget' in nativeEvent
+                ? nativeEvent.relatedTarget
+                : null;
+            if (next instanceof Node && currentTarget instanceof Node && currentTarget.contains(next)) {
               return;
             }
             onFocusChange(false);
@@ -417,7 +420,7 @@ export const PlayerChrome = (allProps: PlayerChromeProps) => {
                   height={centerPx}
                   alignItems="center"
                   justifyContent="center"
-                  backgroundColor="$color3"
+                  backgroundColor="color3"
                   borderRadius={radius}
                   {...INHERIT_INK}>
                   <PlayIcon
@@ -440,7 +443,7 @@ export const PlayerChrome = (allProps: PlayerChromeProps) => {
             right={0}
             bottom={0}
             left={0}
-            backgroundColor="$color1"
+            backgroundColor="color1"
             opacity={0.72}
             pointerEvents="none"
           />
@@ -463,7 +466,7 @@ export const PlayerChrome = (allProps: PlayerChromeProps) => {
             />
             <SizableText
               {...knobProps.label}
-              color="$color12"
+              color="color12"
               minWidth={36}
               textAlign="right"
               {...TABULAR_NUMS}>
@@ -478,7 +481,7 @@ export const PlayerChrome = (allProps: PlayerChromeProps) => {
             />
             <SizableText
               {...knobProps.label}
-              color="$color12"
+              color="color12"
               minWidth={36}
               {...TABULAR_NUMS}>
               {formatPlayerTime(duration)}

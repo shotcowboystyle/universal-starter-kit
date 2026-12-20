@@ -47,10 +47,11 @@ const renderInk = (overrides: Partial<Parameters<typeof StarInk>[0]> = {}, { mot
 const layer = (container: HTMLElement, which: 'empty' | 'filled') =>
   container.querySelector<HTMLElement>(`[data-rating-ink='${which}']`);
 
-/** Tamagui emits opacity as the atomic class `_o-<value>`, not inline style. */
+/** Painted opacity (v3 atomic class names are hashed, so read the computed value). */
 const opacityOf = (container: HTMLElement, which: 'empty' | 'filled'): number | null => {
-  const match = layer(container, which)?.className.match(/(?:^|\s)_o-(?<opacity>[\d.]+)(?:\s|$)/u);
-  return match?.groups ? Number(match.groups.opacity) : null;
+  const el = layer(container, which);
+  const opacity = el === null ? '' : getComputedStyle(el).opacity;
+  return opacity === '' ? null : Number(opacity);
 };
 
 describe('StarInk (native) motion props', () => {

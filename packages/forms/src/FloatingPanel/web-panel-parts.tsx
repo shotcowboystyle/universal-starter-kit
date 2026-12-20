@@ -27,11 +27,7 @@ export const PANEL_FOCUSABLE =
 /** The panel/sheet frame is not a control. Auto-focus on open must
  *  not paint a ring on the chrome; the first inner control rings only when
  *  the open was keyboard-origin. */
-export const panelChromeFocus = {
-  outlineWidth: 0,
-  focusStyle: { outlineWidth: 0 },
-  focusVisibleStyle: { outlineWidth: 0 },
-} as const;
+export const panelChromeFocus = { outlineWidth: 0 } as const;
 
 export type PointerOpenEvent = PanelActionEvent & { button?: number; target?: EventTarget | null };
 

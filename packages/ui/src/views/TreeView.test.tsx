@@ -115,7 +115,7 @@ describe('TreeView suite', () => {
     it('row labels are T-VALUE primary ink, never a secondary ramp step', () => {
       expect(treeViewSource).not.toMatch(/componentColors\.text\.(?:secondary|muted)/u);
       expect(treeViewSource).toMatch(
-        /color=\{isSelected && isNonEmpty\(look\.onAccentLabel\) \? look\.onAccentLabel : ['"]\$color['"]\}/u,
+        /color=\{isSelected && isNonEmpty\(look\.onAccentLabel\) \? look\.onAccentLabel : ['"]color['"]\}/u,
       );
     });
   });

@@ -280,7 +280,7 @@ const MultiStepRegistration = () => {
   return (
     <ScrollView>
       <View
-        padding="$4"
+        padding="4"
         maxWidth={600}
         alignSelf="center">
         <Form form={form}>
@@ -304,7 +304,7 @@ const InputComposition = () => {
   return (
     <ScrollView>
       <View
-        padding="$4"
+        padding="4"
         maxWidth={600}
         alignSelf="center">
         <FormSection
@@ -400,19 +400,19 @@ const InputComposition = () => {
             </Input>
 
             <Input>
-              <Input.Label color="$blue11">Styled Label</Input.Label>
+              <Input.Label color="blue11">Styled Label</Input.Label>
               <Input.Box>
                 <Input.Area placeholder="With custom label styling" />
               </Input.Box>
             </Input>
 
             <Input error>
-              <Input.Label color="$red11">Error State (compound)</Input.Label>
+              <Input.Label color="red11">Error State (compound)</Input.Label>
               <Input.Box>
                 <Input.Area placeholder="Something went wrong" />
               </Input.Box>
               <Input.Info
-                color="$red11"
+                color="red11"
                 role="alert">
                 This value must match the expected format
               </Input.Info>

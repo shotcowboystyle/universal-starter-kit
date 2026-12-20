@@ -476,10 +476,10 @@ const defaultExportFormats = (iconPx: number): ExportFormat[] => [
 ];
 
 const popoverMinWidthFor = (sizeToken: string): number => {
-  if (sizeToken === '$3') {
+  if (sizeToken === '3') {
     return 240;
   }
-  if (sizeToken === '$5') {
+  if (sizeToken === '5') {
     return 360;
   }
   return 300;
@@ -542,7 +542,7 @@ const ExportOptionsPanel = ({
       disabled={disabled}
       scrollable>
       <YStack
-        gap="$4"
+        gap="4"
         minWidth={popoverMinWidth}
         data-dismiss-class="compose">
         <Text
@@ -552,7 +552,7 @@ const ExportOptionsPanel = ({
         </Text>
 
         {/* Filename */}
-        <YStack gap="$2">
+        <YStack gap="2">
           <Text
             {...knobProps.label}
             fontWeight="400">
@@ -583,14 +583,14 @@ const ExportOptionsPanel = ({
         />
 
         {/* Column Selection */}
-        <YStack gap="$2">
+        <YStack gap="2">
           <Text
             {...knobProps.label}
             fontWeight="400">
             Select Columns ({selectedColumns.size} of {availableColumns.length})
           </Text>
           <ScrollView maxHeight={200}>
-            <YStack gap="$1">
+            <YStack gap="1">
               {availableColumns.map((col) => (
                 <Checkbox
                   key={col.key}
@@ -618,7 +618,7 @@ const ExportOptionsPanel = ({
         <Separator />
 
         {/* Export Formats */}
-        <YStack gap="$2">
+        <YStack gap="2">
           <Text
             {...knobProps.label}
             fontWeight="400">
@@ -635,15 +635,15 @@ const ExportOptionsPanel = ({
                 onExport(format);
               }}
               icon={format.icon}>
-              <YStack gap="$1">
+              <YStack gap="1">
                 <Text
                   {...knobProps.label}
                   fontWeight="400">
                   {format.label}
                 </Text>
                 <Text
-                  fontSize="$2"
-                  color="$color10">
+                  fontSize="2"
+                  color="color10">
                   {format.description}
                 </Text>
               </YStack>
@@ -652,8 +652,8 @@ const ExportOptionsPanel = ({
                   flexGrow={1}
                   justifyContent="flex-end">
                   <Text
-                    fontSize="$2"
-                    color="$accentColor">
+                    fontSize="2"
+                    color="accent-color">
                     ...
                   </Text>
                 </XStack>
@@ -678,8 +678,8 @@ const ExportOptionsPanel = ({
               flexGrow={1}
               justifyContent="flex-end">
               <Text
-                fontSize="$2"
-                color="$accentColor">
+                fontSize="2"
+                color="accent-color">
                 ...
               </Text>
             </XStack>
@@ -777,7 +777,7 @@ export const DataTableExport = <T = unknown,>(props: DataTableExportProps<T>) =>
 
   return (
     <XStack
-      gap="$2"
+      gap="2"
       alignItems="center"
       flexWrap="wrap">
       {/* Quick Export Buttons */}
@@ -828,8 +828,8 @@ export const DataTableExport = <T = unknown,>(props: DataTableExportProps<T>) =>
         <Text
           role="alert"
           aria-live="polite"
-          fontSize="$3"
-          color="$red11">
+          fontSize="3"
+          color="red11">
           {exportError}
         </Text>
       )}

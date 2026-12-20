@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { Preset } from '@repo/theme';
 import { cleanup } from '@testing-library/react';
@@ -6,15 +7,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { Badge } from './index';
 
-const atoms = (el: HTMLElement | null, prefixes: string[]): string[] => {
-  if (!el) {
-    return [];
-  }
-  return el.className
-    .split(' ')
-    .filter((c) => prefixes.some((p) => c.startsWith(p)))
-    .toSorted();
-};
+/** The declarations the element's own classes paint for each CSS property (unset ones dropped). */
+const atoms = (el: HTMLElement | null, props: string[]): string[] =>
+  el ? props.map((prop) => paintedDecl(el, prop)).filter((v): v is string => v !== undefined) : [];
 
 const countText = (container: HTMLElement): HTMLElement => {
   const pill = container.querySelector<HTMLElement>('[data-badge="count"]');
@@ -143,7 +138,7 @@ describe('Badge design-law — T-BODY count text (SB-M-101)', () => {
 
   it('pins count text at the badge-owned 600', () => {
     const { container } = renderWithProviders(<Badge count={5} />);
-    const weight = atoms(countText(container), ['_fow-']);
+    const weight = atoms(countText(container), ['font-weight']);
     expect(weight.length).toBeGreaterThan(0);
     expect(weight.join(' ')).toMatch(/600|weight-6|fow-6/u);
   });
@@ -154,7 +149,7 @@ describe('Badge design-law — T-BODY count text (SB-M-101)', () => {
         <Badge count={5} />
       </Preset>,
     );
-    const regularWeight = atoms(countText(regular.container), ['_fow-']).join(' ');
+    const regularWeight = atoms(countText(regular.container), ['font-weight']).join(' ');
     cleanup();
 
     const bold = renderWithProviders(
@@ -162,7 +157,7 @@ describe('Badge design-law — T-BODY count text (SB-M-101)', () => {
         <Badge count={5} />
       </Preset>,
     );
-    const boldWeight = atoms(countText(bold.container), ['_fow-']).join(' ');
+    const boldWeight = atoms(countText(bold.container), ['font-weight']).join(' ');
     expect(regularWeight).toMatch(/600|weight-6|fow-6/u);
     expect(boldWeight).toMatch(/600|weight-6|fow-6/u);
     expect(boldWeight).toStrictEqual(regularWeight);
@@ -174,7 +169,7 @@ describe('Badge design-law — T-BODY count text (SB-M-101)', () => {
         <Badge count={5} />
       </Preset>,
     );
-    const sansFamily = atoms(countText(sans.container), ['_ff-']);
+    const sansFamily = atoms(countText(sans.container), ['font-family']);
     const sansBodyFont = countText(sans.container).dataset.bodyFont;
     cleanup();
 
@@ -186,7 +181,7 @@ describe('Badge design-law — T-BODY count text (SB-M-101)', () => {
     const monoBodyFont = countText(mono.container).dataset.bodyFont;
     expect(sansFamily.length).toBeGreaterThan(0);
     expect(sansBodyFont).not.toBe(monoBodyFont);
-    expect(monoBodyFont).toBe('$mono');
+    expect(monoBodyFont).toBe('mono');
   });
 });
 
@@ -199,7 +194,7 @@ describe('Badge design-law — size geometry and R-PILL', () => {
         <Badge count={5} />
       </Preset>,
     );
-    const smallHeight = atoms(small.container.querySelector<HTMLElement>('[data-badge]'), ['_h-']);
+    const smallHeight = atoms(small.container.querySelector<HTMLElement>('[data-badge]'), ['height']);
     cleanup();
 
     const large = renderWithProviders(
@@ -208,7 +203,9 @@ describe('Badge design-law — size geometry and R-PILL', () => {
       </Preset>,
     );
     expect(smallHeight.length).toBeGreaterThan(0);
-    expect(atoms(large.container.querySelector<HTMLElement>('[data-badge]'), ['_h-'])).not.toStrictEqual(smallHeight);
+    expect(atoms(large.container.querySelector<HTMLElement>('[data-badge]'), ['height'])).not.toStrictEqual(
+      smallHeight,
+    );
   });
 
   it('stays a pill at borderRadius none (R-PILL, Axiom 3 does not square it)', () => {
@@ -219,7 +216,8 @@ describe('Badge design-law — size geometry and R-PILL', () => {
     );
     const pill = container.querySelector<HTMLElement>('[data-badge]');
     expect(pill?.dataset.radiusClass).toBe('R-PILL');
-    const radius = atoms(pill, ['_br-', '_btlr-']);
-    expect(radius.join(' ')).not.toMatch(/radius-0\b|_br-0(?:px)?\b|_btlr-t-radius-0/u);
+    const radius = atoms(pill, ['border-radius', 'border-top-left-radius']);
+    expect(radius.length).toBeGreaterThan(0);
+    expect(radius.join(' ')).not.toMatch(/radius-0\)|^0px$|\s0px\b/u);
   });
 });

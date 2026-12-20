@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -17,7 +18,7 @@ describe('selected tab ink follows its painted surface', () => {
         items={[{ value: 'one', label: 'Selected' }]}
       />,
     );
-    expect(result.getByText('Selected').className).toContain('_col-color');
+    expect(paintedDecl(result.getByText('Selected'), 'color')).toMatch(/^var\(--color/u);
   });
 
   it('keeps contrasting tint ink for the contained indicator', () => {
@@ -28,6 +29,6 @@ describe('selected tab ink follows its painted surface', () => {
         items={[{ value: 'one', label: 'Selected' }]}
       />,
     );
-    expect(result.getByText('Selected').className).not.toContain('_col-color');
+    expect(paintedDecl(result.getByText('Selected'), 'color') ?? '').not.toMatch(/^var\(--color/u);
   });
 });

@@ -24,7 +24,7 @@ const MountUnmountExample = () => {
   const [mounted, setMounted] = useState(true);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       alignItems="flex-start">
       <Button
         onPress={() => {
@@ -35,7 +35,7 @@ const MountUnmountExample = () => {
       <XStack
         height={48}
         alignItems="center">
-        {mounted ? <Spinner size="large" /> : <Paragraph size="$2">unmounted</Paragraph>}
+        {mounted ? <Spinner size="large" /> : <Paragraph size="2">unmounted</Paragraph>}
       </XStack>
     </YStack>
   );
@@ -47,66 +47,66 @@ export const Basic: Story = {
 
 export const Sizes: Story = {
   render: () => (
-    <YStack gap="$6">
+    <YStack gap="6">
       <XStack
-        gap="$6"
+        gap="6"
         alignItems="center">
         <YStack
-          gap="$2"
+          gap="2"
           alignItems="center">
           <Spinner size="small" />
-          <Paragraph size="$2">small</Paragraph>
+          <Paragraph size="2">small</Paragraph>
         </YStack>
         <YStack
-          gap="$2"
+          gap="2"
           alignItems="center">
           <Spinner size="large" />
-          <Paragraph size="$2">large</Paragraph>
+          <Paragraph size="2">large</Paragraph>
         </YStack>
         <YStack
-          gap="$2"
+          gap="2"
           alignItems="center">
           <Spinner
             size="small"
-            color="$red10"
+            color="red10"
           />
-          <Paragraph size="$2">custom color</Paragraph>
+          <Paragraph size="2">custom color</Paragraph>
         </YStack>
       </XStack>
       <XStack
-        gap="$6"
+        gap="6"
         alignItems="center">
         <YStack
-          gap="$2"
+          gap="2"
           alignItems="center">
           <Preset overrides={{ size: 'small' }}>
             <Spinner />
           </Preset>
-          <Paragraph size="$2">knob small</Paragraph>
+          <Paragraph size="2">knob small</Paragraph>
         </YStack>
         <YStack
-          gap="$2"
+          gap="2"
           alignItems="center">
           <Preset overrides={{ size: 'medium' }}>
             <Spinner />
           </Preset>
-          <Paragraph size="$2">knob medium</Paragraph>
+          <Paragraph size="2">knob medium</Paragraph>
         </YStack>
         <YStack
-          gap="$2"
+          gap="2"
           alignItems="center">
           <Preset overrides={{ size: 'large' }}>
             <Spinner />
           </Preset>
-          <Paragraph size="$2">knob large</Paragraph>
+          <Paragraph size="2">knob large</Paragraph>
         </YStack>
         <YStack
-          gap="$2"
+          gap="2"
           alignItems="center">
           <Preset overrides={{ animation: 'none' }}>
             <Spinner size="large" />
           </Preset>
-          <Paragraph size="$2">motion off</Paragraph>
+          <Paragraph size="2">motion off</Paragraph>
         </YStack>
       </XStack>
     </YStack>

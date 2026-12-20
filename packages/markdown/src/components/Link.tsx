@@ -35,28 +35,29 @@ export const Link = ({ href, title, children }: LinkProps) => {
     }
   };
 
+  // Text's props do not type the `a` render target's anchor attributes, so they ride a spread
+  const anchorProps = {
+    href: safeHref,
+    target: isExternal ? '_blank' : undefined,
+    rel: isExternal ? 'noopener noreferrer' : undefined,
+    title: title ?? undefined,
+  };
+
   return (
     <Text
       render="a"
-      // @ts-expect-error anchor attributes forwarded to the DOM element
-      href={safeHref}
-      target={isExternal ? '_blank' : undefined}
-      rel={isExternal ? 'noopener noreferrer' : undefined}
-      title={title ?? undefined}
+      {...anchorProps}
       {...knobProps.body}
-      color={markdownLinkColors.text.base}
+      color={`${markdownLinkColors.text.base} hover:${markdownLinkColors.text.hover}`}
       textDecorationLine="underline"
       cursor="pointer"
-      onPress={handlePress}
-      hoverStyle={{ color: markdownLinkColors.text.hover }}
-      focusVisibleStyle={{
-        outlineColor: '$outlineColor',
-        outlineWidth: 2,
-        outlineStyle: 'solid',
-        // LC-71 §4 halo: inline text link. Offset 0 puts the band across the
-        // line box, into the ascenders/descenders of the surrounding prose.
-        outlineOffset: FOCUS_RING_HALO_OFFSET,
-      }}>
+      outlineColor="focus-visible:outline-color"
+      outlineWidth="focus-visible:2px"
+      outlineStyle="focus-visible:solid"
+      // LC-71 §4 halo: inline text link. Offset 0 puts the band across the
+      // line box, into the ascenders/descenders of the surrounding prose.
+      outlineOffset={`focus-visible:${FOCUS_RING_HALO_OFFSET}px`}
+      onPress={handlePress}>
       {children}
     </Text>
   );

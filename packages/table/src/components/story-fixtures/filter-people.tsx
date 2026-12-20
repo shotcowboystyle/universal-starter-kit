@@ -58,7 +58,7 @@ export const FilterPeopleTable = ({
   initialFilters = NO_FILTERS,
 }: FilterPeopleTableProps) => (
   <YStack
-    padding="$4"
+    padding="4"
     width="100%">
     <DataTable
       data={people}

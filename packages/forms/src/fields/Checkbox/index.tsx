@@ -6,6 +6,7 @@ import type { ComponentRef, KeyboardEvent, PropsWithChildren } from 'react';
 import { forwardRef, useState } from 'react';
 import type { CheckedState, YStackProps } from 'tamagui';
 import {
+  createStyledHOC,
   Checkbox as TamaguiCheckbox,
   Group,
   H2,
@@ -18,6 +19,8 @@ import {
 } from 'tamagui';
 
 import { formSelectedColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
+import type { StyledHOCProps } from '../../shared/styled-hoc-props';
 
 import {
   CheckboxGlyphBox,
@@ -54,7 +57,7 @@ const FocusGroup = forwardRef<ComponentRef<typeof View>, RovingFocusGroupProps>(
   return (
     <RovingFocusGroup
       gap={knobProps.gap.gap}
-      focusable
+      tabIndex={0}
       outlineWidth={0}
       {...props}
       ref={ref}
@@ -73,8 +76,8 @@ const FocusGroupItem = forwardRef<ComponentRef<typeof RovingFocusGroup.Item>, Ro
     const { values, onValuesChange } = CheckboxesContext.useStyledContext();
     const [kbFocus, setKbFocus] = useState(false);
 
-    const combinedProps = {
-      focusable: true,
+    const combinedProps = flattenStateStyles({
+      tabIndex: 0,
       flexShrink: 1,
       ...(isWeb && {
         onFocus: () => {
@@ -100,7 +103,7 @@ const FocusGroupItem = forwardRef<ComponentRef<typeof RovingFocusGroup.Item>, Ro
       focusStyle: { zIndex: 1, outlineWidth: 0 },
       focusVisibleStyle: { outlineWidth: 0 },
       'data-checkbox-focus-item': 'true',
-    };
+    });
 
     return (
       <FocusItemContext.Provider
@@ -117,11 +120,11 @@ const FocusGroupItem = forwardRef<ComponentRef<typeof RovingFocusGroup.Item>, Ro
 
 const RadiusGroup = styled(Group, {
   orientation: 'vertical',
-  gap: '$2',
+  gap: '2',
 });
 
 const CheckboxesTitle = styled(H2, {
-  size: '$8',
+  size: '8',
 });
 
 export type CheckboxesProps<K extends string> = {
@@ -140,7 +143,7 @@ const CheckboxesImp = <K extends string>(checkboxesProps: PropsWithChildren<Chec
   );
 };
 
-const CheckboxesCheckbox = TamaguiCheckbox.styleable((checkboxProps, ref) => {
+const CheckboxesCheckbox = createStyledHOC(TamaguiCheckbox, (checkboxProps, ref) => {
   const props = checkboxProps;
   const { values, onValuesChange } = CheckboxesContext.useStyledContext();
   const { value: focusItemValue, kbFocus: itemKbFocus } = FocusItemContext.useStyledContext();
@@ -201,25 +204,28 @@ const CheckboxesCheckbox = TamaguiCheckbox.styleable((checkboxProps, ref) => {
   );
 });
 
-const CheckboxCard = CheckboxCardFrame.styleable<{ unstyled?: boolean; active?: boolean }>((cardProps, ref) => {
-  const { values } = CheckboxesContext.useStyledContext();
-  const { value } = FocusItemContext.useStyledContext();
-  const { knobProps } = useResolvedKnobs();
-  const selected = values[value];
-  const layout = getCheckboxCardLayout(knobProps.space);
+const CheckboxCard = createStyledHOC(
+  CheckboxCardFrame,
+  (cardProps: StyledHOCProps<typeof CheckboxCardFrame, { unstyled?: boolean; active?: boolean }>, ref) => {
+    const { values } = CheckboxesContext.useStyledContext();
+    const { value } = FocusItemContext.useStyledContext();
+    const { knobProps } = useResolvedKnobs();
+    const selected = values[value];
+    const layout = getCheckboxCardLayout(knobProps.space);
 
-  return (
-    <CheckboxCardFrame
-      ref={ref}
-      active={cardProps.active ?? selected}
-      {...layout}
-      borderRadius={knobProps.borderRadius.borderRadius}
-      {...cardProps}
-    />
-  );
-});
+    return (
+      <CheckboxCardFrame
+        ref={ref}
+        active={cardProps.active ?? selected}
+        {...layout}
+        borderRadius={knobProps.borderRadius.borderRadius}
+        {...cardProps}
+      />
+    );
+  },
+);
 
-const CheckboxCardDescriptionSized = CheckboxCardDescription.styleable((props, ref) => {
+const CheckboxCardDescriptionSized = createStyledHOC(CheckboxCardDescription, (props, ref) => {
   const { knobProps } = useResolvedKnobs();
   return (
     <CheckboxCardDescription
@@ -230,7 +236,7 @@ const CheckboxCardDescriptionSized = CheckboxCardDescription.styleable((props, r
   );
 });
 
-const CheckboxesIndicator = TamaguiCheckbox.Indicator.styleable((indicatorProps, ref) => {
+const CheckboxesIndicator = createStyledHOC(TamaguiCheckbox.Indicator, (indicatorProps, ref) => {
   const props = indicatorProps;
   const onMark = useReadableTextOn(formSelectedColors.mark);
   const { knobProps } = useResolvedKnobs();

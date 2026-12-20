@@ -1,9 +1,11 @@
 import { action } from '@repo/storybook';
 import { FOCUS_RING_CLIPPED_OFFSET, FOCUS_RING_MIN_CONTRAST, ensureFocusVisibleRing } from '@repo/theme';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { Activity, Airplay, Download, Trash } from '@tamagui/lucide-icons-2';
 import { useState } from 'react';
 import { Button as TamaguiButton, Paragraph, XStack, YStack, useTheme } from 'tamagui';
+
+import { Activity, Airplay, Download, Trash } from '../icons/lucide';
+import { flattenStateStyles } from '../shared/flat-states';
 
 import { Button } from './index';
 import type { ButtonProps } from './index';
@@ -98,7 +100,7 @@ export const Basic: Story = {
     theme: { control: 'text', description: 'Direct Tamagui theme name override' },
     size: {
       control: 'select',
-      options: ['$2', '$3', '$4', '$5', '$6'],
+      options: ['2', '3', '4', '5', '6'],
       description: 'Tamagui size token',
     },
     // The house fill channel is the `outlined` boolean. `variant="outlined"`
@@ -134,10 +136,10 @@ export const Intents: Story = {
   name: 'Intent variants',
   render: () => (
     <YStack
-      gap="$3"
-      padding="$4">
+      gap="3"
+      padding="4">
       <XStack
-        gap="$3"
+        gap="3"
         flexWrap="wrap">
         <Button onPress={pressed('default')}>Default</Button>
         <Button
@@ -164,7 +166,7 @@ export const Intents: Story = {
       {/* Outlined intents keep the label on the hue's readable text
           tier ($color11), never the solid sub-theme's on-fill foreground. */}
       <XStack
-        gap="$3"
+        gap="3"
         flexWrap="wrap">
         <Button
           outlined
@@ -197,11 +199,11 @@ export const Intents: Story = {
 export const CompoundPattern: Story = {
   render: () => (
     <XStack
-      gap="$3"
-      padding="$4">
+      gap="3"
+      padding="4">
       <Button
         accent
-        size="$4">
+        size="4">
         <Button.Icon>
           <Activity />
         </Button.Icon>
@@ -219,16 +221,16 @@ export const SizeLadder: Story = {
   name: 'Size ladder $2–$6',
   render: () => (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <XStack
-        gap="$3"
+        gap="3"
         alignItems="flex-end"
         flexWrap="wrap">
-        <Button size="$2">Restart</Button>
-        <Button size="$3">Restart</Button>
-        <Button size="$4">Restart</Button>
-        <Button size="$6">Restart</Button>
+        <Button size="2">Restart</Button>
+        <Button size="3">Restart</Button>
+        <Button size="4">Restart</Button>
+        <Button size="6">Restart</Button>
       </XStack>
     </YStack>
   ),
@@ -238,23 +240,23 @@ export const Anatomy: Story = {
   name: 'Anatomy (size / density / selected / nested)',
   render: () => (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <XStack
-        gap="$3"
+        gap="3"
         alignItems="center"
         flexWrap="wrap">
-        <Button size="$3">Small</Button>
-        <Button size="$4">Medium</Button>
-        <Button size="$5">Large</Button>
+        <Button size="3">Small</Button>
+        <Button size="4">Medium</Button>
+        <Button size="5">Large</Button>
         <Button
-          size="$4"
+          size="4"
           compact>
           Compact pad
         </Button>
       </XStack>
       <XStack
-        gap="$3"
+        gap="3"
         alignItems="center"
         flexWrap="wrap">
         <Button outlined>Rest</Button>
@@ -275,7 +277,7 @@ export const Anatomy: Story = {
         </Button>
       </XStack>
       <XStack
-        gap="$3"
+        gap="3"
         alignItems="center"
         flexWrap="wrap">
         <Button>Page</Button>
@@ -318,16 +320,16 @@ export const Comparison: Story = {
   },
   render: () => (
     <XStack
-      gap="$6"
+      gap="6"
       alignItems="flex-start"
-      padding="$4"
+      padding="4"
       flexWrap="wrap">
       <YStack
-        gap="$3"
+        gap="3"
         width={200}>
         <Paragraph
-          size="$2"
-          color="$placeholderColor">
+          size="2"
+          color="placeholder-color">
           Custom Button
         </Paragraph>
         <Button onPress={pressed('custom.default')}>Default</Button>
@@ -351,16 +353,16 @@ export const Comparison: Story = {
           disabledReason="Needs a completed draft">
           Disabled
         </Button>
-        <Button size="$3">Small</Button>
-        <Button size="$5">Large</Button>
+        <Button size="3">Small</Button>
+        <Button size="5">Large</Button>
       </YStack>
 
       <YStack
-        gap="$3"
+        gap="3"
         width={200}>
         <Paragraph
-          size="$2"
-          color="$placeholderColor">
+          size="2"
+          color="placeholder-color">
           Tamagui Button
         </Paragraph>
         <TamaguiButton onPress={pressed('tamagui.default')}>Default</TamaguiButton>
@@ -380,8 +382,8 @@ export const Comparison: Story = {
           Outlined
         </TamaguiButton>
         <TamaguiButton disabled>Disabled</TamaguiButton>
-        <TamaguiButton size="$3">Small</TamaguiButton>
-        <TamaguiButton size="$5">Large</TamaguiButton>
+        <TamaguiButton size="sm">Small</TamaguiButton>
+        <TamaguiButton size="lg">Large</TamaguiButton>
       </YStack>
     </XStack>
   ),
@@ -422,21 +424,21 @@ const InsetRow = () => {
   });
   return (
     <XStack
-      gap="$3"
+      gap="3"
       alignItems="center"
       flexWrap="wrap">
       <Button
         testID="inset-accent"
         accent
         forceStyle="focusVisible"
-        focusVisibleStyle={inset}>
+        {...flattenStateStyles({ focusVisibleStyle: inset })}>
         Accent, offset -2
       </Button>
       <Button
         testID="inset-error"
         error
         forceStyle="focusVisible"
-        focusVisibleStyle={inset}>
+        {...flattenStateStyles({ focusVisibleStyle: inset })}>
         Error, offset -2
       </Button>
     </XStack>
@@ -464,11 +466,11 @@ export const StateFocus: Story = {
   render: () => (
     <YStack
       testID="focus-ring-board"
-      gap="$4"
-      padding="$4"
-      backgroundColor="$background">
+      gap="4"
+      padding="4"
+      backgroundColor="background">
       <XStack
-        gap="$3"
+        gap="3"
         alignItems="center"
         flexWrap="wrap">
         <Button testID="rest">Rest</Button>
@@ -479,7 +481,7 @@ export const StateFocus: Story = {
         </Button>
       </XStack>
       <XStack
-        gap="$3"
+        gap="3"
         alignItems="center"
         flexWrap="wrap">
         <Button

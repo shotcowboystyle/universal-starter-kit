@@ -28,7 +28,7 @@ import {
 import type { PageTitleScale } from '@repo/theme';
 import type { ReactNode } from 'react';
 import type { ScrollViewProps as TamaguiScrollViewProps, SpaceTokens, XStackProps, YStackProps } from 'tamagui';
-import { H1, H2, H3, H4, H5, H6, Paragraph, Separator, XStack, YStack, isWeb } from 'tamagui';
+import { Heading, Paragraph, Separator, XStack, YStack, isWeb } from 'tamagui';
 
 import { componentColors, sectionHeading } from '../component-colors';
 import { ScrollView } from '../ScrollView';
@@ -37,18 +37,22 @@ import { PageHeadingScope, usePageChromeInset, useRegisterPageHeading } from './
 import type { PageHeadingLevel } from './PageHeadingScope';
 
 /** Semantic level → tamagui heading component (runtime `tag` is not honored). */
-const PAGE_HEADING_TAGS = { 1: H1, 2: H2, 3: H3, 4: H4, 5: H5, 6: H6 } as const;
+// The title renders on the base Heading with the level's tag, not on H1-H6:
+// v3 drops a prop equal to the base Heading default (`size: '8'`), so on H1/H2
+// the `moderate` step lost to their own `unstyled` size ('10' / '9').
+const PAGE_HEADING_TAGS = { 1: 'h1', 2: 'h2', 3: 'h3', 4: 'h4', 5: 'h5', 6: 'h6' } as const;
 
-/** `$4` → `$-4` so PageHeader can cancel Screen's panel padding. */
-const negateSpaceToken = (token: string): `$-${string}` => `$-${token.startsWith('$') ? token.slice(1) : token}`;
+/** `4` → `-4` so PageHeader can cancel Screen's panel padding. */
+const negateSpaceToken = (token: string): `-${string}` => `-${token}`;
 
 /** Non-empty string check for optional text props. */
 const hasText = (text: string | null | undefined): text is string => text !== undefined && text !== null && text !== '';
 
 type PageHeaderKnobProps = ReturnType<typeof useResolvedKnobs>['knobProps'];
 
-/** Knob spacing values are always `$n` tokens; this narrows them for Tamagui space props. */
-const isSpaceToken = (value: string): value is SpaceTokens & string => value.startsWith('$');
+const SPACE_TOKEN = /^-?\d+(?:-\d+)?$/u;
+/** Knob spacing values are always bare `n` tokens; this narrows them for Tamagui space props. */
+const isSpaceToken = (value: string): value is SpaceTokens & string => SPACE_TOKEN.test(value);
 
 /** Negative horizontal margin that cancels the Screen's inset, or null when there is none. */
 const bleedProps = (insetToken: string | null) => {
@@ -141,7 +145,7 @@ const ScreenInner = ({
     return (
       <YStack
         flex={1}
-        backgroundColor="$background">
+        backgroundColor="background">
         {inner}
       </YStack>
     );
@@ -150,11 +154,9 @@ const ScreenInner = ({
   return (
     <ScrollView
       flex={1}
-      backgroundColor="$background"
-      // flexGrow lets flex:1 children (e.g. EmptyState centering) fill the
-      // viewport when the content is shorter than the screen.
-      contentContainerStyle={{ flexGrow: 1 }}
-      {...scrollViewProps}>
+      backgroundColor="background"
+      {...scrollViewProps}
+      contentContainerStyle={{ flexGrow: 1 }}>
       {inner}
     </ScrollView>
   );
@@ -257,7 +259,7 @@ const PageHeaderRow = ({
           flexGrow={1}
           flexShrink={1}
           minWidth={0}
-          gap="$1">
+          gap="1">
           {titleNode}
           {hasText(subtitle) ? (
             // T-HELPER on the shared body fragment — not a local size map.
@@ -308,10 +310,10 @@ const pageTitleNode = ({
   if (!hasText(title)) {
     return null;
   }
-  const TitleTag = PAGE_HEADING_TAGS[headingLevel];
   const titleSize = titleScale === undefined ? knobProps.pageTitle : resolvePageTitleScale(titleScale);
   return (
-    <TitleTag
+    <Heading
+      render={PAGE_HEADING_TAGS[headingLevel]}
       margin={0}
       {...titleSize}
       fontWeight={knobProps.heading.fontWeight}
@@ -323,7 +325,7 @@ const pageTitleNode = ({
       {...headingFamilyProps(knobProps)}
       data-font-weight-knob={knobProps.heading.fontWeight === '700' ? 'bold' : 'regular'}>
       {title}
-    </TitleTag>
+    </Heading>
   );
 };
 
@@ -477,16 +479,16 @@ export const PageSection = ({
   const headingFamily = headingFamilyProps(knobProps);
   // The sectionHeading spread pins the visual scale, so stepped levels only
   // change the semantic tag.
-  const SectionTag = PAGE_HEADING_TAGS[headingLevel];
   const headingNode =
     heading ??
     (hasText(title) ? (
-      <SectionTag
+      <Heading
+        render={PAGE_HEADING_TAGS[headingLevel]}
         margin={0}
         {...headingFamily}
         {...sectionHeading}>
         {title}
-      </SectionTag>
+      </Heading>
     ) : null);
 
   // Soft card surface: complete surface fragment (knob border width) +
@@ -504,7 +506,7 @@ export const PageSection = ({
   const hasHeading = Boolean(headingNode);
   const headerBlock =
     hasHeading || hasText(description) ? (
-      <YStack gap="$2">
+      <YStack gap="2">
         {headingNode}
         {hasText(description) ? (
           <Paragraph

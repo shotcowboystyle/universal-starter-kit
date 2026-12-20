@@ -116,12 +116,10 @@ const ModalCellTrigger = ({
       flexDirection="row"
       alignItems="center"
       width="100%"
-      paddingHorizontal="$1"
-      paddingVertical="$1"
-      hoverStyle={locked ? undefined : { backgroundColor: '$backgroundHover' }}
-      // LC-71: parent CellWrapper paints the one ring on the cell boundary.
-      outlineWidth={0}
-      focusVisibleStyle={{ outlineWidth: 0 }}
+      paddingHorizontal="1"
+      paddingVertical="1"
+      backgroundColor={locked ? undefined : 'hover:backgroundHover'}
+      outlineWidth="0px focus-visible:0px"
       {...(isWeb && !locked
         ? {
             role: 'button' as const,

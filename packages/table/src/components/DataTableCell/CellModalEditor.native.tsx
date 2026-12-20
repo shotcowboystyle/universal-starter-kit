@@ -44,8 +44,8 @@ export const CellModalEditor = <T,>(props: CellModalEditorProps<T>) => {
           flexDirection="row"
           alignItems="center"
           width="100%"
-          paddingHorizontal="$1"
-          paddingVertical="$1"
+          paddingHorizontal="1"
+          paddingVertical="1"
           {...(label !== undefined && label !== ''
             ? { accessibilityLabel: label, accessibilityRole: 'button' as const }
             : undefined)}>

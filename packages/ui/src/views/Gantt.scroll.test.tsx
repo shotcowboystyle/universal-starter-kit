@@ -8,34 +8,16 @@ import { GanttView } from './Gantt';
 import type { GanttTask } from './Gantt';
 import { addDays, computeGanttRange, dateToX, rangeDays, startOfDay } from './gantt-math';
 
-// Match the Carousel layout harness: RNW measures through ResizeObserver and
-// a deferred offsetWidth read. Keep prototype patches isolated to this file.
+// Match the Carousel layout harness: Tamagui v3 measures onLayout with
+// getBoundingClientRect on mount; its re-measure loop needs a real web target,
+// so `relayout` replays the scroller's onLayout with the current width.
 let viewportWidth = 178;
-const resizeCallbacks = new Map<Element, () => void>();
-vi.stubGlobal(
-  'ResizeObserver',
-  class {
-    private readonly onResize: ResizeObserverCallback;
-    constructor(onResize: ResizeObserverCallback) {
-      this.onResize = onResize;
-    }
-    observe(target: Element) {
-      const notify = () => {
-        this.onResize([{ target } as ResizeObserverEntry], this as unknown as ResizeObserver);
-      };
-      resizeCallbacks.set(target, notify);
-      notify();
-    }
-    // oxlint-disable-next-line eslint/class-methods-use-this -- ResizeObserver stub: the registry is module state, the instance holds none
-    unobserve(target: Element) {
-      resizeCallbacks.delete(target);
-    }
-    // oxlint-disable-next-line eslint/class-methods-use-this -- ResizeObserver stub: nothing to release
-    disconnect() {
-      // Nothing to release: the stub keeps no per-instance state.
-    }
-  },
-);
+Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', {
+  configurable: true,
+  writable: true,
+  value: () =>
+    ({ x: 0, y: 0, left: 0, top: 0, right: viewportWidth, bottom: 240, width: viewportWidth, height: 240 }) as DOMRect,
+});
 Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
   configurable: true,
   get: () => viewportWidth,
@@ -43,6 +25,23 @@ Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
 Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
   configurable: true,
   get: () => 240,
+});
+/** The onLayout event shape the tests replay. */
+interface LayoutPayload {
+  nativeEvent: { layout: { x: number; y: number; width: number; height: number } };
+}
+
+const scrollerLayout = vi.hoisted(() => ({ handler: undefined as ((event: LayoutPayload) => void) | undefined }));
+vi.mock<object>(import('../ScrollView'), async () => {
+  const { ScrollView } = await import('tamagui');
+  const { createElement } = await import('react');
+  type Props = Parameters<typeof ScrollView>[0];
+  return {
+    ScrollView: (props: Props) => {
+      scrollerLayout.handler = props.onLayout as ((event: LayoutPayload) => void) | undefined;
+      return createElement(ScrollView, props);
+    },
+  };
 });
 const scrollCalls: number[] = [];
 Object.defineProperty(HTMLElement.prototype, 'scroll', {
@@ -120,10 +119,10 @@ describe('Gantt.scroll suite', () => {
       );
       await flushLayout();
       viewportWidth = 178;
-      for (const notify of resizeCallbacks.values()) {
-        notify();
-      }
-      await flushLayout();
+      await act(async () => {
+        scrollerLayout.handler?.({ nativeEvent: { layout: { x: 0, y: 0, width: viewportWidth, height: 240 } } });
+        await delay(0);
+      });
       const markerLeft = anchorX + 12 - scrollCalls.at(-1)!;
       expect(markerLeft).toBeGreaterThanOrEqual(0);
       expect(markerLeft).toBeLessThan(viewportWidth);

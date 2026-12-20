@@ -339,8 +339,8 @@ const taskPermissions = (task: Task | undefined, userId: string | null) => {
 
 const LoadingTask = () => (
   <Text
-    paddingHorizontal="$2"
-    paddingVertical="$1.5">
+    paddingHorizontal="2"
+    paddingVertical="1-5">
     Loading...
   </Text>
 );
@@ -367,7 +367,7 @@ const EditTaskDialog = ({ open, onOpenChange, defaultValues, onSubmit, onCancel 
           width="90%"
           maxWidth={448}
           testID="edit-task-dialog">
-          <Dialog.Title size="$7">{t('editTaskTitle')}</Dialog.Title>
+          <Dialog.Title size="7">{t('editTaskTitle')}</Dialog.Title>
           <Dialog.Description>{t('editTaskDescription')}</Dialog.Description>
           <TaskForm
             defaultValues={defaultValues}
@@ -407,7 +407,7 @@ const TaskMenu = ({ canEdit, canDelete, onEdit, onDelete }: TaskMenuProps) => {
       ]}>
       <Button
         chromeless
-        size="$2"
+        size="2"
         icon={Ellipsis}
         aria-label={t('actions')}
         testID="task-actions-trigger"

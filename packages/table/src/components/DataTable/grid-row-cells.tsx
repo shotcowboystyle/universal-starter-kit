@@ -207,7 +207,7 @@ const renderRowNumberCell = <TData extends DataTableData>(g: GridModel<TData>, r
     cellLocation={g.enableRowSelection ? 'middle' : 'first'}>
     <Text
       fontSize={g.knobProps.sizeToken}
-      color="$color10">
+      color="color10">
       {rowIndex + 1}
     </Text>
   </Table.Cell>
@@ -231,7 +231,7 @@ const renderTreeGuides = <TData extends DataTableData>(g: GridModel<TData>, dept
           position="absolute"
           width={1}
           height="100%"
-          backgroundColor="$color6"
+          backgroundColor="color6"
           left={g.chrome.indent / 2}
         />
         {i === depth - 1 && (
@@ -239,7 +239,7 @@ const renderTreeGuides = <TData extends DataTableData>(g: GridModel<TData>, dept
             position="absolute"
             height={1}
             width={g.chrome.indent / 2}
-            backgroundColor="$color6"
+            backgroundColor="color6"
             left={g.chrome.indent / 2}
           />
         )}
@@ -262,12 +262,12 @@ const renderExpandToggle = <TData extends DataTableData>(g: GridModel<TData>, ro
         row.toggleExpanded();
       }}
       cursor={disabled ? CURSOR_NOT_ALLOWED : CURSOR_POINTER}
+      padding="1"
+      backgroundColor="hover:color4"
+      borderRadius="2"
       aria-disabled={disabled || undefined}
-      padding="$1"
       aria-expanded={row.getIsExpanded()}
-      aria-label={expandToggleLabel(t, row.getIsExpanded(), rowIndex + 1)}
-      hoverStyle={{ backgroundColor: '$color4' }}
-      borderRadius="$2">
+      aria-label={expandToggleLabel(t, row.getIsExpanded(), rowIndex + 1)}>
       <ExpandCaretIcon
         size={chrome.iconPx}
         style={{

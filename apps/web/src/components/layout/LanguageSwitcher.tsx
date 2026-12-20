@@ -46,7 +46,7 @@ const LanguageSwitcher = () => {
       ]}>
       <Button
         outlined
-        size="$3"
+        size="3"
         disabled={isPending}>
         {locale?.toUpperCase()}
       </Button>

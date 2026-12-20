@@ -15,17 +15,9 @@ import type { TamaguiElement } from 'tamagui';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { FieldLayout } from '../../FieldLayout';
+import { stateClauseValue } from '../../shared/flat-states';
 
 import { CheckboxFieldFrame } from './CheckboxFieldFrame';
-
-/** The slice of a Tamagui state style (or the frame's own defaults) this spec reads. */
-interface FrameStateBag {
-  backgroundColor: string;
-  borderColor: string;
-  outlineWidth: number;
-  borderWidth: number;
-  borderRadius: number;
-}
 
 const TRANSPARENT = new Set(['transparent', 'rgba(0, 0, 0, 0)', 'rgba(0,0,0,0)']);
 
@@ -98,14 +90,14 @@ describe('CheckboxFieldFrame hit target', () => {
     const { container } = renderWithProviders(
       <CheckboxFieldFrame
         checked={false}
-        size="$6"
+        size="6"
       />,
     );
     expect(cssOf(frame(container), 'border-top-left-radius') || '0px').toBe('0px');
   });
 
   it('keeps the radius at zero across the size ladder, not only at the default', () => {
-    for (const size of ['$2', '$4', '$6'] as const) {
+    for (const size of ['2', '4', '6'] as const) {
       const { container } = renderWithProviders(
         <CheckboxFieldFrame
           checked={false}
@@ -127,15 +119,16 @@ describe('CheckboxFieldFrame hit target', () => {
     // Asserted on the styled definition rather than by simulating five states:
     // these are the exact overrides that keep a wash off the group, and a
     // regression would be someone deleting one of them.
-    const defaults: Record<string, FrameStateBag> = CheckboxFieldFrame.staticConfig.defaultProps ?? {};
-    for (const state of ['hoverStyle', 'pressStyle', 'focusStyle', 'focusVisibleStyle', 'activeStyle']) {
-      const bag = defaults[state];
-      expect(bag, `${state} must be declared on the frame`).toBeTruthy();
-      expect(TRANSPARENT.has(bag.backgroundColor), state).toBe(true);
-      expect(TRANSPARENT.has(bag.borderColor), state).toBe(true);
+    // v3 carries each state as a clause on the prop itself (`'transparent hover:transparent'`).
+    // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- the assertion reads style keys off the styled definition's untyped defaults
+    const defaults: Record<string, unknown> = CheckboxFieldFrame.staticConfig.defaultProps ?? {};
+    for (const state of ['hover', 'press', 'focus', 'focus-visible']) {
+      expect(TRANSPARENT.has(String(stateClauseValue(defaults.backgroundColor, state))), state).toBe(true);
+      expect(TRANSPARENT.has(String(stateClauseValue(defaults.borderColor, state))), state).toBe(true);
     }
-    expect(defaults.focusStyle.outlineWidth).toBe(0);
-    expect(defaults.focusVisibleStyle.outlineWidth).toBe(0);
+    expect(defaults.activeStyle, 'activeStyle must be declared on the frame').toBeTruthy();
+    expect(stateClauseValue(defaults.outlineWidth, 'focus')).toBe('0px');
+    expect(stateClauseValue(defaults.outlineWidth, 'focus-visible')).toBe('0px');
     expect(defaults.borderWidth).toBe(0);
     expect(defaults.borderRadius).toBe(0);
   });

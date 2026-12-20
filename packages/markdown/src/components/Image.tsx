@@ -6,7 +6,7 @@ import type { ImageProps } from '../types';
 export const MarkdownImage = ({ src, alt, title }: ImageProps) => {
   const { knobProps } = useResolvedKnobs();
   return (
-    <View marginVertical="$2">
+    <View marginVertical="2">
       <TamaguiImage
         // src (string), not source: the RN source object never reaches the
         // DOM <img> src on web, so the image silently renders empty; tamagui

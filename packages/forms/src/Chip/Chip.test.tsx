@@ -3,9 +3,14 @@ import { Preset } from '@repo/theme';
 import { fireEvent } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { paintedDecl } from '../shared/painted-css.test-helper';
+
 import { CHIP_DISMISS_MIN_TARGET_FINE, Chip, chipDismissFloorOutset } from './index';
 
 type RadiusStop = 'none' | 'small' | 'large' | 'full';
+
+const RADIUS_PROPS = ['border-radius', 'border-top-left-radius'];
+const BORDER_WIDTH = ['border-width', 'border-top-width'];
 
 const radiusAtoms = (borderRadius: RadiusStop) => {
   const result = renderWithProviders(
@@ -15,7 +20,8 @@ const radiusAtoms = (borderRadius: RadiusStop) => {
   );
   const button = result.container.querySelector<HTMLElement>("[aria-label='Remove Tag']")!;
   const ring = button.querySelector<HTMLElement>('.mp-chip-dismiss-ring')!;
-  const found = [button, ring].map((el) => el.className.split(' ').filter((c) => c.startsWith('_btlr-')));
+  // v3 hashes the atomic class that used to spell the corner; read what it paints.
+  const found = [button, ring].map((el) => paintedDecl(el, RADIUS_PROPS));
   result.unmount();
   return found;
 };
@@ -68,14 +74,14 @@ describe(Chip, () => {
   });
 
   it('dismiss end-cap is CIRCULAR-AT-FULL: the token below full, a circle at full', () => {
-    expect(radiusAtoms('none')).toStrictEqual([['_btlr-0px'], ['_btlr-0px']]);
-    expect(radiusAtoms('small')).toStrictEqual([['_btlr-5px'], ['_btlr-5px']]);
-    expect(radiusAtoms('large')).toStrictEqual([['_btlr-16px'], ['_btlr-16px']]);
-    expect(radiusAtoms('full')).toStrictEqual([['_btlr-1000px'], ['_btlr-1000px']]);
+    expect(radiusAtoms('none')).toStrictEqual(['0px', '0px']);
+    expect(radiusAtoms('small')).toStrictEqual(['5px', '5px']);
+    expect(radiusAtoms('large')).toStrictEqual(['16px', '16px']);
+    expect(radiusAtoms('full')).toStrictEqual(['1000px', '1000px']);
   });
 
   // COLOR: the ✕ glyph must receive a RESOLVED ink. Passing the raw token
-  // string ("$color12") as the SVG fill attribute never resolved — invalid
+  // string ("color12") as the SVG fill attribute never resolved — invalid
   // CSS falls back to initial black, which measured 1.32:1 against the dark
   // chip tint (the "invisible ✕"). In-browser after-fix: 5.39:1 light /
   // 7.16:1 dark at the 0.7 rest opacity, 13:1 at full.
@@ -166,8 +172,7 @@ describe(Chip, () => {
       );
       const frame = result.container.querySelector<HTMLElement>('[data-mp-chip]')!;
       expect(frame).not.toBeNull();
-      expect(frame.className).toMatch(/bw-1|borderWidth-1/u);
-      expect(frame.className).not.toMatch(/bw-2|borderWidth-2/u);
+      expect(paintedDecl(frame, BORDER_WIDTH)).toBe('1px');
     }
   });
 
@@ -183,7 +188,7 @@ describe(Chip, () => {
     expect(frame.dataset.selected).toBe('true');
     // Selection is fill (data-selected), not a thicker outline — Tamagui
     // zeros borderWidth via class, not inline style.
-    expect(frame.className).toMatch(/bw-0|borderWidth-0/u);
+    expect(paintedDecl(frame, BORDER_WIDTH)).toBe('0px');
   });
 
   it('selected chip renders a leading check when no icon is passed', () => {

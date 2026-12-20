@@ -1,7 +1,9 @@
 import { useTouchSurface, isTouchSurface, sizeRecipeForToken, textFieldInset } from '@repo/theme';
-import type { SizeVariantSpreadFunction } from '@tamagui/web';
+import { createStyledHOC } from '@tamagui/web';
+import type { SizeTokens } from '@tamagui/web';
 import { TextArea as TamaguiTextArea, isWeb, styled } from 'tamagui';
-import type { GetProps } from 'tamagui';
+
+import { isNumber, isString } from './fields/field-helpers';
 
 /**
  * Tamagui's built-in TextArea has a `size` variant that sets `borderRadius`
@@ -18,21 +20,28 @@ import type { GetProps } from 'tamagui';
  * Tamagui's `.styleable()` Input breaks native HTML attribute forwarding
  * (e.g., `disabled`). Input-based components should use alternative approaches.
  *
- * Rows-based height needs `extras.props`, so this stays a `"...size"` function
+ * Rows-based height needs the other props, so this is a component resolver
  * that calls `sizeRecipeForToken` rather than the static type-variant map.
  */
 
-type TextAreaSizeProps = Partial<GetProps<typeof TamaguiTextArea>> & { touch?: boolean };
+interface TextAreaSizeProps {
+  size?: unknown;
+  touch?: unknown;
+  rows?: unknown;
+  numberOfLines?: unknown;
+  fontWeight?: unknown;
+}
 
-const textAreaSizeWithoutRadius: SizeVariantSpreadFunction<TextAreaSizeProps> = (val, extras) => {
-  const { props } = extras;
-  const recipe = sizeRecipeForToken(String(val === '' ? '$true' : val), {
-    touch: props.touch ?? (!isWeb && isTouchSurface()),
+const textAreaSizeWithoutRadius = (props: TextAreaSizeProps) => {
+  const { size } = props;
+  const token = isString(size) || isNumber(size) ? String(size) : '';
+  const recipe = sizeRecipeForToken(token === '' ? 'true' : token, {
+    touch: props.touch === true || props.touch === false ? props.touch : !isWeb && isTouchSurface(),
   });
   const inset = textFieldInset(recipe);
   const lineHeight = Math.round(recipe.fontSize * 1.25);
   const lines = props.rows ?? props.numberOfLines;
-  const height = lines === undefined || lines === 'unset' ? 'auto' : lines * lineHeight + recipe.gap * 2;
+  const height = isNumber(lines) ? lines * lineHeight + recipe.gap * 2 : 'auto';
   return {
     fontSize: recipe.fontSize,
     ...(isWeb ? { lineHeight } : undefined),
@@ -50,13 +59,15 @@ const ThemedTextAreaFrame = styled(TamaguiTextArea, {
   name: 'ThemedTextArea',
   variants: {
     touch: { true: {}, false: {} },
-    size: {
-      '...size': textAreaSizeWithoutRadius,
-    },
+    // Replaces the skin's xs–xl size table; given style by the resolver.
+    size: styled.dynamic<SizeTokens | number | false>(),
   } as const,
-});
+  defaultVariants: {
+    size: true,
+  },
+}).resolve(textAreaSizeWithoutRadius);
 
-export const ThemedTextArea = ThemedTextAreaFrame.styleable((props, ref) => {
+export const ThemedTextArea = createStyledHOC(ThemedTextAreaFrame, (props, ref) => {
   const touch = useTouchSurface();
   return (
     <ThemedTextAreaFrame

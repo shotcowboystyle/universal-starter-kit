@@ -223,7 +223,7 @@ export const InteractiveDemo: Story = {
       const { pagination, handlePaginationChange } = usePaginationDemo(samplePagination);
 
       return (
-        <YStack gap="$4">
+        <YStack gap="4">
           <DataTablePagination
             {...args}
             pagination={pagination}
@@ -231,12 +231,12 @@ export const InteractiveDemo: Story = {
           />
 
           <YStack
-            padding="$4"
-            backgroundColor="$gray2"
-            borderRadius="$4"
-            gap="$2">
+            padding="4"
+            backgroundColor="gray2"
+            borderRadius="4"
+            gap="2">
             <Text
-              fontSize="$5"
+              fontSize="5"
               fontWeight="600">
               Current State:
             </Text>
@@ -276,7 +276,7 @@ export const NavigationDemo: Story = {
       });
 
       return (
-        <YStack gap="$4">
+        <YStack gap="4">
           <DataTablePagination
             {...args}
             pagination={pagination}
@@ -285,11 +285,11 @@ export const NavigationDemo: Story = {
 
           <Card>
             <Text
-              fontSize="$5"
+              fontSize="5"
               fontWeight="600">
               Navigation Controls:
             </Text>
-            <XStack gap="$2">
+            <XStack gap="2">
               <Button
                 onPress={() => {
                   handlePaginationChange({
@@ -297,8 +297,8 @@ export const NavigationDemo: Story = {
                     pageSize: pagination.pageSize,
                   });
                 }}
-                size="$2"
-                padding="$1">
+                size="2"
+                padding="1">
                 First
               </Button>
               <Button
@@ -308,8 +308,8 @@ export const NavigationDemo: Story = {
                     pageSize: pagination.pageSize,
                   });
                 }}
-                size="$2"
-                padding="$1">
+                size="2"
+                padding="1">
                 Previous
               </Button>
               <Button
@@ -319,8 +319,8 @@ export const NavigationDemo: Story = {
                     pageSize: pagination.pageSize,
                   });
                 }}
-                size="$2"
-                padding="$1">
+                size="2"
+                padding="1">
                 Next
               </Button>
               <Button
@@ -330,8 +330,8 @@ export const NavigationDemo: Story = {
                     pageSize: pagination.pageSize,
                   });
                 }}
-                size="$2"
-                padding="$1">
+                size="2"
+                padding="1">
                 Last
               </Button>
             </XStack>
@@ -353,7 +353,7 @@ export const PageSizeDemo: Story = {
       const { pagination, handlePaginationChange } = usePaginationDemo(samplePagination);
 
       return (
-        <YStack gap="$4">
+        <YStack gap="4">
           <DataTablePagination
             {...args}
             pagination={pagination}
@@ -362,18 +362,18 @@ export const PageSizeDemo: Story = {
 
           <Card>
             <Text
-              fontSize="$5"
+              fontSize="5"
               fontWeight="600">
               Page Size Options:
             </Text>
-            <XStack gap="$2">
+            <XStack gap="2">
               {[5, 10, 20, 50, 100].map((size) => (
                 <Button
                   key={size}
                   onPress={() => {
                     handlePaginationChange({ pageIndex: 0, pageSize: size });
                   }}
-                  size="$2"
+                  size="2"
                   accent={pagination.pageSize === size}>
                   {size}
                 </Button>
@@ -413,7 +413,7 @@ export const PageJumpDemo: Story = {
       };
 
       return (
-        <YStack gap="$4">
+        <YStack gap="4">
           <DataTablePagination
             {...args}
             pagination={pagination}
@@ -422,12 +422,12 @@ export const PageJumpDemo: Story = {
 
           <Card>
             <Text
-              fontSize="$5"
+              fontSize="5"
               fontWeight="600">
               Page Jump:
             </Text>
             <XStack
-              gap="$2"
+              gap="2"
               alignItems="center">
               <Text>Go to page:</Text>
               <YStack width={110}>
@@ -447,8 +447,8 @@ export const PageJumpDemo: Story = {
                 onPress={() => {
                   handlePageJump(jumpValue);
                 }}
-                size="$2"
-                padding="$1">
+                size="2"
+                padding="1">
                 Go
               </Button>
             </XStack>
@@ -477,15 +477,15 @@ export const Accessibility: Story = {
     ...Basic.args,
   },
   render: (args) => (
-    <YStack gap="$4">
+    <YStack gap="4">
       <DataTablePagination {...args} />
       <Card>
         <Text
-          fontSize="$5"
+          fontSize="5"
           fontWeight="600">
           Accessibility Features:
         </Text>
-        <YStack paddingLeft="$5">
+        <YStack paddingLeft="5">
           <Text>• Navigation buttons have proper ARIA labels</Text>
           <Text>• Page size selector is keyboard accessible</Text>
           <Text>• Page jump input has proper labeling</Text>
@@ -565,17 +565,17 @@ export const EdgeCases: Story = {
     },
   },
   render: (args) => (
-    <YStack gap="$4">
+    <YStack gap="4">
       <YStack
-        padding="$4"
-        backgroundColor="$gray1"
-        borderRadius="$4">
+        padding="4"
+        backgroundColor="gray1"
+        borderRadius="4">
         <Text
-          fontSize="$5"
+          fontSize="5"
           fontWeight="600">
           Edge Cases:
         </Text>
-        <YStack paddingLeft="$5">
+        <YStack paddingLeft="5">
           <Text>• Empty data (0 total items)</Text>
           <Text>• Single page scenarios</Text>
           <Text>• Large datasets (1000+ pages)</Text>
@@ -728,7 +728,7 @@ const InfiniteLoaderDemo = ({
   );
 
   return (
-    <YStack gap="$4">
+    <YStack gap="4">
       <DataTable
         data={[]}
         columns={demoColumns as any}
@@ -741,18 +741,18 @@ const InfiniteLoaderDemo = ({
         aria-label="Infinite loader table"
       />
       <YStack
-        padding="$3"
-        backgroundColor="$color2"
-        borderRadius="$4"
-        {...({ 'data-testid': 'loader-log' } as any)}>
+        padding="3"
+        backgroundColor="color2"
+        borderRadius="4"
+        data-testid="loader-log">
         <Text fontWeight="600">Loader log (page requests):</Text>
         {log.map((entry, i) => (
           <Text
             // oxlint-disable-next-line react-doctor/no-array-index-as-key -- the log is append-only, so an entry's index never changes
             key={i}
-            fontFamily="$mono"
-            fontSize="$2"
-            {...({ 'data-log-entry': entry } as any)}>
+            fontFamily="mono"
+            fontSize="2"
+            data-log-entry={entry}>
             {entry}
           </Text>
         ))}

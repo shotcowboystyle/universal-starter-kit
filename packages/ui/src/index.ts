@@ -606,12 +606,10 @@ export {
   TamaguiTextArea,
   TamaguiToggleGroup,
   Theme,
-  Unspaced,
   useControllableState,
   useDidFinishSSR,
   useEvent,
   useMedia,
-  usePropsAndStyle,
   useTheme,
   useThemeName,
   View,
@@ -659,10 +657,10 @@ export type { ToastProps, ToastViewportProps } from './Toast';
 // create-menu are unused leftovers and stay off the house barrel.
 export { MenuIcon as Menu } from './icons/lucide';
 
-// Raw @tamagui/toast primitives for consumers that need the imperative
-// controller/state API or the unshadowed Toast compound (house Toast above
-// wins for the bare `Toast` name). Prefer useToast() for new code.
-export { Toast as TamaguiToast, useToastController, useToastState } from '@tamagui/toast';
+// Raw @tamagui/toast compound for consumers that need the unshadowed Toast
+// (house Toast above wins for the bare `Toast` name). Tamagui v3 dropped the
+// useToastController/useToastState hooks; use useToast() instead.
+export { Toast as TamaguiToast } from '@tamagui/toast';
 
 // Shadow tamagui Avatar / Fieldset with house gallery components.
 export { Avatar, getInitials } from './Avatar';

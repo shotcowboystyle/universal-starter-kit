@@ -66,10 +66,10 @@ const isObject = (value: unknown): value is object => typeof value === 'object' 
  */
 export const getScrubberGripRenderSize = (size?: string | number): number => {
   const token = String(size ?? 'medium');
-  if (token === 'small' || token === '$1' || token === '$2' || token === '$3') {
+  if (token === 'small' || token === '1' || token === '2' || token === '3') {
     return 16;
   }
-  if (token === 'large' || token === '$5' || token === '$6') {
+  if (token === 'large' || token === '5' || token === '6') {
     return 26;
   }
   return 20;

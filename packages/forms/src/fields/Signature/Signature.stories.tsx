@@ -24,7 +24,7 @@ const FormExample = () => {
     <Form
       form={form}
       maxWidth={520}>
-      <YStack gap="$4">
+      <YStack gap="4">
         <Signature
           label="Your Signature"
           name="signature"
@@ -42,7 +42,7 @@ const InteractiveExample = () => {
   const [value, setValue] = useState('');
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={520}>
       <Signature
         label="Sign Here"
@@ -79,7 +79,7 @@ const meta: Meta<typeof Signature> = {
     error: { control: 'text' },
     required: { control: 'boolean' },
     disabled: { control: 'boolean' },
-    size: { control: 'select', options: ['$2', '$3', '$4'] },
+    size: { control: 'select', options: ['2', '3', '4'] },
     penColor: { control: 'text', description: 'Pen color' },
     width: { control: 'number', description: 'Canvas width in pixels' },
     height: { control: 'number', description: 'Canvas height in pixels' },
@@ -156,26 +156,26 @@ export const WithError: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={520}>
       <Text fontWeight="bold">Size $2</Text>
       <Signature
         label="Small"
-        size="$2"
+        size="2"
         clearIcon=<EraserIcon size={16} />
         onChange={action('onChange')}
       />
       <Text fontWeight="bold">Size $3</Text>
       <Signature
         label="Medium"
-        size="$3"
+        size="3"
         clearIcon=<EraserIcon size={16} />
         onChange={action('onChange')}
       />
       <Text fontWeight="bold">Size $4</Text>
       <Signature
         label="Large"
-        size="$4"
+        size="4"
         clearIcon=<EraserIcon size={16} />
         onChange={action('onChange')}
       />

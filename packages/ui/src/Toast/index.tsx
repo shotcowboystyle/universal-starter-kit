@@ -1,7 +1,7 @@
 /**
- * Toast — themed feedback toasts on top of the @tamagui/toast machinery
- * (the theme provider already mounts a ToastProvider; this module brings the
- * house anatomy, knob wiring, stacking store and viewport).
+ * Toast — themed feedback toasts: house anatomy, knob wiring, stacking store
+ * and a self-contained viewport (no @tamagui/toast provider — Tamagui v3
+ * removed ToastProvider/ToastViewport, so the stack is rendered here).
  *
  * Usage:
  *   1. Mount <ToastViewport /> once (app shell or story). A second mounted
@@ -13,16 +13,16 @@
  * as Alert/Button): step-1 surface, step-9 accent edge, step-11 icon/action,
  * step-12 title. Semantic hues are tint-independent; accent rides the tint.
  * Expiry policy lives in ./store (per-intent defaults, error ceiling, sticky
- * opt-out); pause-on-hover/focus, swipe to dismiss, Escape and F8 come from
- * the `@tamagui/toast` package. Enter/exit honor the animation knob.
+ * opt-out); each viewport item owns its auto-dismiss timer (paused while
+ * hovered on web) and Escape dismisses a focused toast on web. Enter/exit
+ * ride `enter:`/`exit:` clauses + AnimatePresence and honor the animation knob.
  *
  * Layering: toasts are transient feedback, not modal chrome. On web the
  * whole viewport is contained in a stacking context at `zIndex.loading`
  * (1000) so modal overlays (sheet 100000 / dropdown 200000, portaled to the
- * root host) always paint — and hit-test — above it. On native the
- * `@tamagui/toast` wrapper + viewport are `pointerEvents="box-none"` all the
- * way down, so ONLY the toast card itself is ever interactive; taps beside
- * a toast reach whatever is underneath.
+ * root host) always paint — and hit-test — above it. The stack is
+ * `pointerEvents="box-none"`, so ONLY the toast card itself is ever
+ * interactive; taps beside a toast reach whatever is underneath.
  */
 
 import { CheckCircleIcon, InfoIcon, WarningCircleIcon, WarningIcon, XIcon } from '@phosphor-icons/react';
@@ -30,6 +30,7 @@ import { zIndex } from '@repo/forms';
 import {
   Intent,
   MIN_PRESS_TARGET,
+  elevationShadow,
   ensureCompositeFocusRing,
   pressTargetHitSlop,
   pressTargetStyle,
@@ -38,17 +39,11 @@ import {
   warnBannedErrorWords,
 } from '@repo/theme';
 import type { KnobProps } from '@repo/theme';
-import {
-  Toast as TamaguiToast,
-  ToastProvider as TamaguiToastProvider,
-  ToastViewport as TamaguiToastViewport,
-} from '@tamagui/toast';
-import type { SwipeDirection } from '@tamagui/toast';
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { AccessibilityInfo } from 'react-native';
-import { SizableText, View, XStack, YStack, isWeb, styled, useTheme } from 'tamagui';
-import type { ViewProps } from 'tamagui';
+import { AnimatePresence, SizableText, View, XStack, YStack, isWeb, styled, useTheme } from 'tamagui';
+import type { FontSizeTokens, ViewProps } from 'tamagui';
 
 import { useTranslation } from '../shared/i18n';
 
@@ -62,7 +57,6 @@ import {
   showToast,
   subscribeToasts,
   subscribeToastViewport,
-  TOAST_DEFAULT_MS,
 } from './store';
 import type { ToastActionOptions, ToastEntry, ToastIntent, ToastShowOptions } from './store';
 
@@ -130,20 +124,20 @@ const hasDocument = (): boolean => typeof document !== 'undefined';
 const themeColor = (token: { get: () => string } | undefined): string | undefined => token?.get();
 
 // Description steps one token below the label (floored at $1).
-const descFontSizeOf = (label: KnobProps['label']): string | number => {
+const descFontSizeOf = (label: KnobProps['label']): FontSizeTokens => {
   switch (String(label.fontSize)) {
-    case '$1':
-    case '$2': {
-      return '$1';
+    case '1':
+    case '2': {
+      return '1';
     }
-    case '$3': {
-      return '$2';
+    case '3': {
+      return '2';
     }
-    case '$4': {
-      return '$3';
+    case '4': {
+      return '3';
     }
-    case '$5': {
-      return '$4';
+    case '5': {
+      return '4';
     }
     default: {
       return label.fontSize;
@@ -186,16 +180,15 @@ const toastActionPressProps = (visualH: number) => {
 };
 
 // Overlay elevation is one step above the control token.
-// elevatedSurface.elevation is a Tamagui VARIANT — dropped on a
-// bare View, and on main it is still the $1 CONTROL stop. Bind the overlay
-// token explicitly onto XStack / TamaguiToast (both have the elevation
-// variant) so standalone and viewport paint the SAME overlay shadow.
+// Tamagui v3 removed the `elevation` style prop, so elevatedSurface's
+// `elevation` key is stripped and the overlay token is painted explicitly via
+// elevationShadow() so standalone and viewport paint the SAME overlay shadow.
 // W1-knob-res exposes `overlayElevation` on knobProps; prefer that when
 // present so this local step-up retires itself.
 const OVERLAY_ELEVATION_WEB = new Map<string, string>([
-  ['$1', '$2'],
-  ['$2', '$3'],
-  ['$4', '$5'],
+  ['1', '2'],
+  ['2', '3'],
+  ['4', '5'],
 ]);
 const OVERLAY_ELEVATION_NATIVE = new Map<number, number>([
   [20, 28],
@@ -263,10 +256,10 @@ const paintToastFrame = (
 };
 
 /**
- * Spoken confirm. Tamagui's ToastAnnounce portal is web-only
- * (`announceTextContent` is null off-web in ToastImpl), so native VoiceOver
- * never heard CopyField's "Copied to clipboard." Put the title on the
- * frame and announce it the same way field errors do.
+ * Spoken confirm. Web announces through the frame's live region; native
+ * VoiceOver needs an explicit announcement (CopyField's "Copied to
+ * clipboard."), so put the title on the frame and announce it the same way
+ * field errors do.
  */
 const spokenToastText = (title: ReactNode, description?: ReactNode): string | undefined => {
   const chunks: string[] = [];
@@ -295,7 +288,7 @@ export const nativeToastA11y = (text: string | undefined, hasControls: boolean, 
   if (web) {
     return {};
   }
-  // ToastImplFrame defaults to tabIndex:0, which Tamagui maps to accessible.
+  // The viewport item frame is tabIndex 0, which Tamagui maps to accessible.
   // Explicit false keeps native controls from disappearing inside that group.
   if (text === undefined || text === '' || hasControls) {
     return { accessible: false as const };
@@ -313,7 +306,7 @@ export const nativeToastControlA11y = (web = isWeb) => (web ? {} : { accessible:
 // Grown transparent press target. Stays UNPAINTED — the keyboard ring lives on the
 // inner pill via `.mp-chip-dismiss:focus-visible .mp-chip-dismiss-ring`.
 const ToastActionTarget = styled(View, {
-  name: 'ToastActionButton',
+  displayName: 'ToastActionButton',
   render: 'button',
   role: 'button',
   cursor: 'pointer',
@@ -327,23 +320,20 @@ const ToastActionTarget = styled(View, {
   // sitting straight on the toast fill, so it carries no headroom for a
   // multiplier: 0.9 composited every light intent under 4.5. Hover
   // and press read off the pill's own fill instead.
-  outlineWidth: 0,
-  pressStyle: { opacity: 0.95 },
-  focusStyle: { outlineWidth: 0 },
-  focusVisibleStyle: { outlineWidth: 0 },
+  outlineWidth: '0px focus:0px focus-visible:0px',
+  opacity: 'press:0.95',
 });
 
 const ToastActionPill = styled(View, {
-  name: 'ToastActionPill',
-  paddingHorizontal: '$2',
+  displayName: 'ToastActionPill',
+  paddingHorizontal: '2',
   alignItems: 'center',
   justifyContent: 'center',
-  hoverStyle: { backgroundColor: '$color4' },
-  pressStyle: { backgroundColor: '$color5' },
+  backgroundColor: 'hover:color4 press:color5',
 });
 
 const ToastCloseTarget = styled(View, {
-  name: 'ToastCloseButton',
+  displayName: 'ToastCloseButton',
   render: 'button',
   role: 'button',
   cursor: 'pointer',
@@ -353,25 +343,20 @@ const ToastCloseTarget = styled(View, {
   alignItems: 'center',
   justifyContent: 'center',
   flexShrink: 0,
-  opacity: 0.8,
-  outlineWidth: 0,
-  hoverStyle: { opacity: 1 },
-  pressStyle: { opacity: 0.9 },
-  focusStyle: { outlineWidth: 0 },
-  focusVisibleStyle: { opacity: 1, outlineWidth: 0 },
+  opacity: '0.8 hover:1 press:0.9 focus-visible:1',
+  outlineWidth: '0px focus:0px focus-visible:0px',
 });
 
 const ToastCloseRing = styled(View, {
-  name: 'ToastCloseRing',
-  padding: '$0.5',
+  displayName: 'ToastCloseRing',
+  padding: '0-5',
   alignItems: 'center',
   justifyContent: 'center',
   // Token-valued radius: the raw `1000` never made it into the emitted CSS
   // (square ring on an intended circle); $12 (50px) is a circle at this
   // button's ≤44px box and survives the style compiler.
-  borderRadius: '$12',
-  hoverStyle: { backgroundColor: '$color4' },
-  pressStyle: { backgroundColor: '$color5' },
+  borderRadius: '12',
+  backgroundColor: 'hover:color4 press:color5',
 });
 
 // ── Intent wrap ───────────────────────────────────────────────
@@ -423,16 +408,17 @@ const useToastVisuals = (intent: ToastIntent, compact: boolean | undefined) => {
   // useAccentOnSurface: the most chromatic accent step that still clears AA
   // 4.5:1 on color1/color2.
   const iconColor = themeColor(isAccent ? theme.accentColor : theme.color11);
-  const accentTextColor = isAccent ? accentOnSurface : '$color11';
+  const accentTextColor = isAccent ? accentOnSurface : 'color11';
   const { size } = knobProps;
   const iconPx = iconPxForSize(size);
   const closePx = closePxForSize(size);
   const nestedPx = knobProps.nestedControl.px;
   const descFontSize = descFontSizeOf(knobProps.label);
   const closeVisual = closePx + CLOSE_RING_INSET * 2;
-  const closeRadius = knobProps.pointy ? 0 : '$12';
-  // Its `elevation` is overridden by the overlay step in frameProps below.
-  const elevatedChrome = knobProps.elevatedSurface;
+  const closeRadius = knobProps.pointy ? 0 : '12';
+  // Its `elevation` key is replaced by the overlay step's shadow in frameProps below.
+  // oxlint-disable-next-line sonarjs/no-unused-vars -- elevation is pulled out only to keep it from the rest spread
+  const { elevation: _controlElevation, ...elevatedChrome } = knobProps.elevatedSurface;
   const overlayElevation = overlayElevationOf(knobProps);
   const edgeColor = themeColor(isAccent ? theme.accentBackground : theme.color9);
   // Intent accent edge (solid hue) — decorative, so no AA floor. Logical
@@ -450,7 +436,7 @@ const useToastVisuals = (intent: ToastIntent, compact: boolean | undefined) => {
     ? undefined
     : {
         borderStartWidth: TOAST_INTENT_EDGE_PX,
-        borderStartColor: isAccent ? '$accentBackground' : '$color9',
+        borderStartColor: isAccent ? 'accentBackground' : 'color9',
       };
   return {
     knobProps,
@@ -476,7 +462,7 @@ const useToastVisuals = (intent: ToastIntent, compact: boolean | undefined) => {
       ...elevatedChrome,
       ...knobProps.panelPadding,
       ...knobProps.gap,
-      elevation: overlayElevation,
+      ...elevationShadow(overlayElevation),
       ...nativeEdgeProps,
       width: 360,
       maxWidth: '100%',
@@ -492,7 +478,7 @@ interface ToastBodyProps {
   intent: ToastIntent;
   iconColor?: string;
   iconPx: number;
-  descFontSize: string | number;
+  descFontSize: FontSizeTokens;
   labelFontProps: KnobProps['label'];
   bodyFontProps: { fontFamily: string; fontWeight: string };
 }
@@ -535,22 +521,20 @@ const ToastBody = ({
       <YStack
         flexGrow={1}
         flexShrink={1}
-        gap="$1"
+        gap="1"
         minWidth={0}
         justifyContent="center">
         <SizableText
           {...labelFontProps}
           fontWeight="600"
-          color="$color12">
+          color="color12">
           {title}
         </SizableText>
         {description != null && description !== '' && (
           <SizableText
             {...bodyFontProps}
-            // SAFETY: descFontSize is a Tamagui font-size token ('$1'..'$4') or the label's own fontSize
-            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- token unions can't be derived from a runtime knob
-            fontSize={descFontSize as never}
-            color="$color11">
+            fontSize={descFontSize}
+            color="color11">
             {description}
           </SizableText>
         )}
@@ -766,86 +750,149 @@ interface ToastItemProps {
   compact?: boolean;
 }
 
-/** Viewport-item policy: enter/exit offset, expiry (0 = sticky, never auto-expires) and announcement urgency. */
+// Enter/exit clauses (fade + slide in from the stack edge + slight scale).
+const ENTER_EXIT_TOP = {
+  opacity: 'enter:0 exit:0',
+  y: 'enter:-16px exit:-16px',
+  scale: 'enter:0.97 exit:0.97',
+} as const;
+const ENTER_EXIT_BOTTOM = {
+  opacity: 'enter:0 exit:0',
+  y: 'enter:16px exit:16px',
+  scale: 'enter:0.97 exit:0.97',
+} as const;
+
+/** Viewport-item policy: enter/exit clauses and announcement urgency. */
 const toastItemPolicy = (entry: ToastEntry, isTop: boolean) => ({
-  enterExit: { opacity: 0, y: isTop ? -16 : 16, scale: 0.97 },
-  duration: entry.duration === 0 ? Number.POSITIVE_INFINITY : entry.duration,
+  enterExit: isTop ? ENTER_EXIT_TOP : ENTER_EXIT_BOTTOM,
   assertive: entry.intent === 'error' || entry.intent === 'warning',
 });
 
-const ToastItemAction = ({ action, visuals }: { action: NonNullable<ToastEntry['action']>; visuals: ToastVisuals }) => (
-  <TamaguiToast.Action
-    altText={action.altText ?? action.label}
-    asChild>
-    <ToastActionTarget
-      {...nativeToastControlA11y()}
-      className="mp-chip-dismiss"
-      {...toastActionPressProps(visuals.nestedPx)}
-      // Toast.Action defaults to aria-label "Close"; announce the action.
-      aria-label={action.altText ?? action.label}
-      onPress={() => {
-        action.onPress();
-      }}>
-      <ToastActionContent
-        label={action.label}
-        visuals={visuals}
-      />
-    </ToastActionTarget>
-  </TamaguiToast.Action>
+/**
+ * Auto-dismiss for one viewport item (`duration` 0 = sticky, never expires).
+ * Hover pauses the countdown and resumes with the time that was left, so
+ * reading a toast never restarts it; re-showing the same id resets it.
+ */
+const useToastAutoDismiss = (entry: ToastEntry, paused: boolean) => {
+  const remainingRef = useRef(entry.duration);
+  // Declared before the timer effect: on a re-show its reset runs after the
+  // timer cleanup has subtracted the elapsed time.
+  useEffect(() => {
+    remainingRef.current = entry.duration;
+  }, [entry]);
+  useEffect(() => {
+    if (!entry.open || entry.duration === 0 || paused) {
+      // oxlint-disable-next-line unicorn/no-useless-undefined -- the effect returns a cleanup on other paths; a bare return trips consistent-return
+      return undefined;
+    }
+    const startedAt = Date.now();
+    const timer = setTimeout(() => {
+      dismissToast(entry.id);
+    }, remainingRef.current);
+    return () => {
+      clearTimeout(timer);
+      remainingRef.current = Math.max(0, remainingRef.current - (Date.now() - startedAt));
+    };
+  }, [entry, paused]);
+};
+
+const webToastItemAria = (spoken: string | undefined, assertive: boolean) =>
+  isWeb
+    ? {
+        role: assertive ? ('alert' as const) : ('status' as const),
+        'aria-live': assertive ? ('assertive' as const) : ('polite' as const),
+        'aria-atomic': true,
+        'aria-label': spoken,
+      }
+    : {};
+
+const ToastItemAction = ({
+  entryId,
+  action,
+  visuals,
+}: {
+  entryId: string;
+  action: NonNullable<ToastEntry['action']>;
+  visuals: ToastVisuals;
+}) => (
+  <ToastActionTarget
+    {...nativeToastControlA11y()}
+    className="mp-chip-dismiss"
+    {...toastActionPressProps(visuals.nestedPx)}
+    aria-label={action.altText ?? action.label}
+    onPress={() => {
+      action.onPress();
+      dismissToast(entryId);
+    }}>
+    <ToastActionContent
+      label={action.label}
+      visuals={visuals}
+    />
+  </ToastActionTarget>
 );
 
 const ToastItemClose = ({
+  entryId,
   hasAction,
   alignSelf,
   visuals,
 }: {
+  entryId: string;
   hasAction: boolean;
   alignSelf: typeof ALIGN_START | 'center';
   visuals: ToastVisuals;
 }) => {
   const { t } = useTranslation();
   return (
-    <TamaguiToast.Close asChild>
-      <ToastCloseTarget
-        {...nativeToastControlA11y()}
-        className="mp-chip-dismiss"
-        aria-label={t('Dismiss notification')}
-        {...toastClosePressProps(hasAction, visuals.closeVisual)}
-        alignSelf={alignSelf}>
-        <ToastCloseContent visuals={visuals} />
-      </ToastCloseTarget>
-    </TamaguiToast.Close>
+    <ToastCloseTarget
+      {...nativeToastControlA11y()}
+      className="mp-chip-dismiss"
+      aria-label={t('Dismiss notification')}
+      {...toastClosePressProps(hasAction, visuals.closeVisual)}
+      alignSelf={alignSelf}
+      onPress={() => {
+        dismissToast(entryId);
+      }}>
+      <ToastCloseContent visuals={visuals} />
+    </ToastCloseTarget>
   );
 };
 
 const ToastItemInner = ({ entry, isTop, compact }: ToastItemProps) => {
   const visuals = useToastVisuals(entry.intent, compact);
   const { knobProps, frameProps, dataAttrs, intentEdgeStyle } = visuals;
-  const { enterExit, duration, assertive } = toastItemPolicy(entry, isTop);
+  const { enterExit, assertive } = toastItemPolicy(entry, isTop);
+  const [hovered, setHovered] = useState(false);
+  useToastAutoDismiss(entry, hovered);
   const hasDescription = Boolean(entry.description);
   const crossAlign = hasDescription ? ALIGN_START : 'center';
   const spoken = spokenToastText(entry.title, entry.description);
   useAnnounceToast(entry.open ? spoken : undefined);
   const frameRef = usePaintedToastFrame(visuals);
   return (
-    <TamaguiToast
-      open={entry.open}
-      onOpenChange={(open) => {
-        if (!open) {
-          dismissToast(entry.id);
-        }
-      }}
-      duration={duration}
-      type={assertive ? 'foreground' : 'background'}
-      {...(isWeb ? { 'aria-label': spoken } : {})}
+    <XStack
+      {...webToastItemAria(spoken, assertive)}
+      // Keyboard-reachable so Escape can dismiss it (web).
+      tabIndex={0}
       {...nativeToastA11y(spoken, entry.action != null || entry.dismissible)}
       className="mp-toast"
+      pointerEvents="auto"
       transition={knobProps.transition}
-      enterStyle={enterExit}
-      exitStyle={enterExit}
+      {...enterExit}
       {...frameProps}
       alignItems={crossAlign}
       {...dataAttrs}
+      onMouseEnter={() => {
+        setHovered(true);
+      }}
+      onMouseLeave={() => {
+        setHovered(false);
+      }}
+      onKeyDown={(event: { key: string }) => {
+        if (event.key === 'Escape') {
+          dismissToast(entry.id);
+        }
+      }}
       // SAFETY: web host ref is an HTMLElement; Tamagui's ref type is the cross-platform TamaguiElement
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- RefObject<HTMLElement> isn't assignable to Ref<TamaguiElement>
       ref={frameRef as never}
@@ -858,18 +905,20 @@ const ToastItemInner = ({ entry, isTop, compact }: ToastItemProps) => {
       />
       {entry.action && (
         <ToastItemAction
+          entryId={entry.id}
           action={entry.action}
           visuals={visuals}
         />
       )}
       {entry.dismissible && (
         <ToastItemClose
+          entryId={entry.id}
           hasAction={entry.action != null}
           alignSelf={crossAlign}
           visuals={visuals}
         />
       )}
-    </TamaguiToast>
+    </XStack>
   );
 };
 
@@ -886,11 +935,17 @@ export type ToastPlacement = 'top' | 'top-left' | 'top-right' | 'bottom' | 'bott
 export interface ToastViewportProps {
   /** Where toasts stack. Default: bottom-right on web, top on native. */
   placement?: ToastPlacement;
-  /** Default auto-dismiss in ms for toasts without an explicit duration */
+  /**
+   * @deprecated No effect: every toast resolves its own duration from the
+   * store's per-intent policy at show time.
+   */
   duration?: number;
-  /** Screen-reader label prefix for each toast */
+  /** Screen-reader label for the toast region (web) */
   label?: string;
-  /** Hotkey that focuses the viewport (default F8) */
+  /**
+   * @deprecated No effect: the F8 focus hotkey came from the @tamagui/toast
+   * viewport that Tamagui v3 removed.
+   */
   hotkey?: string[];
   /**
    * Compact density override for every stacked toast. Omit to follow the
@@ -911,29 +966,15 @@ const placementStyles: Record<
   'bottom-right': { bottom: 16, right: 16 },
 };
 
-const placementSwipeDirection = (placement: ToastPlacement): SwipeDirection => {
-  if (placement.endsWith('left')) {
-    return 'left';
-  }
-  if (placement.endsWith('right')) {
-    return 'right';
-  }
-  return placement.startsWith('top') ? 'up' : 'down';
-};
-
 /**
- * Toast host: mounts the @tamagui/toast provider + viewport and renders the
- * store's stacked toasts. Mount once (app shell / story); a second mounted
- * viewport renders nothing (DEV warn) and takes over when the first
- * unmounts, so screen-level hosts stay safe under a shell-level one.
- * Pause-on-hover, focus management and the F8 hotkey come from the
- * underlying viewport.
+ * Toast host: renders the store's open toasts in a positioned stack. Mount
+ * once (app shell / story); a second mounted viewport renders nothing (DEV
+ * warn) and takes over when the first unmounts, so screen-level hosts stay
+ * safe under a shell-level one.
  */
 export const ToastViewport = ({
   placement = isWeb ? 'bottom-right' : 'top',
-  duration = TOAST_DEFAULT_MS,
   label: labelProp,
-  hotkey,
   compact,
 }: ToastViewportProps) => {
   const { t } = useTranslation();
@@ -957,46 +998,49 @@ export const ToastViewport = ({
     return null;
   }
 
-  const content = (
-    <TamaguiToastProvider
-      duration={duration}
-      label={label}
-      swipeDirection={placementSwipeDirection(placement)}>
-      {toasts.map((entry) => (
-        <ToastItem
-          key={entry.id}
-          entry={entry}
-          isTop={isTop}
-          compact={compact}
-        />
-      ))}
-      <TamaguiToastViewport
-        multipleToasts
-        {...(hotkey ? { hotkey } : undefined)}
-        flexDirection={isTop ? 'column-reverse' : 'column'}
-        {...knobProps.gap}
-        {...placementStyles[placement]}
-      />
-    </TamaguiToastProvider>
+  // Closed entries linger in the store for TOAST_EXIT_MS; AnimatePresence
+  // keeps them mounted while exitStyle plays, so only open ones render here.
+  const stack = (
+    <YStack
+      {...(isWeb ? { role: 'region' as const, 'aria-label': label } : {})}
+      position={isWeb ? 'fixed' : 'absolute'}
+      zIndex={zIndex.loading}
+      pointerEvents="box-none"
+      flexDirection={isTop ? 'column-reverse' : 'column'}
+      {...knobProps.gap}
+      {...placementStyles[placement]}>
+      <AnimatePresence>
+        {toasts.flatMap((entry) =>
+          entry.open
+            ? [
+                <ToastItem
+                  key={entry.id}
+                  entry={entry}
+                  isTop={isTop}
+                  compact={compact}
+                />,
+              ]
+            : [],
+        )}
+      </AnimatePresence>
+    </YStack>
   );
 
   if (!isWeb) {
-    return content;
+    return stack;
   }
 
-  // Web layering: the @tamagui/toast wrapper hardcodes zIndex 1e5 — the same
-  // tier as sheet frames and ABOVE sheet overlays (1e5-1), so a toast card
-  // could swallow scrim taps. Containing it in a zero-size stacking context
-  // at the house toast tier (zIndex.loading = 1000) flattens the inner 1e5:
-  // modal surfaces portaled to the root host (sheet 1e5 / dropdown 2e5)
-  // paint and hit-test above every toast. position:fixed geometry inside is
-  // unaffected — only paint order is contained.
+  // Web layering: a zero-size stacking context at the house toast tier
+  // (zIndex.loading = 1000) contains the fixed stack, so modal surfaces
+  // portaled to the root host (sheet 1e5 / dropdown 2e5) paint and hit-test
+  // above every toast. position:fixed geometry inside is unaffected — only
+  // paint order is contained.
   return (
     <View
       position="absolute"
       zIndex={zIndex.loading}
       data-testid="toast-layer">
-      {content}
+      {stack}
     </View>
   );
 };

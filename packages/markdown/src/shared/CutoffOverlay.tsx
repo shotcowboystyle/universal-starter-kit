@@ -24,7 +24,7 @@ export const CutoffOverlay = ({ colors, height, onShowMore }: CutoffOverlayProps
     />
     <XStack
       position="absolute"
-      bottom="$4"
+      bottom="4"
       left={0}
       right={0}
       justifyContent="center"

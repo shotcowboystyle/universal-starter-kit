@@ -415,7 +415,7 @@ describe('Stepper currency', () => {
       />,
     );
     expect(currencyGlyph(container)?.textContent).toBe('$');
-    expect(currencyInput(container).className).toMatch(/_ta-right/u);
+    expect(getComputedStyle(currencyInput(container)).textAlign).toBe('right');
   });
 
   it('resolves a bare currency symbol to its glyph', () => {
@@ -439,6 +439,6 @@ describe('Stepper currency', () => {
       />,
     );
     expect(currencyGlyph(container)).toBeNull();
-    expect(currencyInput(container).className).toMatch(/_ta-center/u);
+    expect(getComputedStyle(currencyInput(container)).textAlign).toBe('center');
   });
 });

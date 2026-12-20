@@ -49,9 +49,9 @@ export interface TooltipPadRecipe {
 }
 
 export const tooltipPadRecipes: Record<'small' | 'medium' | 'large', TooltipPadRecipe> = {
-  small: { paddingHorizontal: '$1.5', paddingVertical: '$1' },
-  medium: { paddingHorizontal: '$2', paddingVertical: '$1.5' },
-  large: { paddingHorizontal: '$3', paddingVertical: '$2' },
+  small: { paddingHorizontal: '1-5', paddingVertical: '1' },
+  medium: { paddingHorizontal: '2', paddingVertical: '1-5' },
+  large: { paddingHorizontal: '3', paddingVertical: '2' },
 };
 
 /** Spectrum container padding so the bubble stays inside the viewport. */
@@ -106,30 +106,22 @@ export const useTooltipSkipDelay = (delay: number): number => {
 };
 
 export const TooltipContent = styled(TamaguiTooltip.Content, {
-  name: 'TooltipContent',
+  displayName: 'TooltipContent',
   // Surface, radius, elevation, pad, and type come from knob recipes on
   // the instance. enterStyle/exitStyle need a transition token.
-  opacity: 1,
-  enterStyle: {
-    opacity: 0,
-    y: -4,
-    scale: 0.96,
-  },
-  exitStyle: {
-    opacity: 0,
-    y: -4,
-    scale: 0.96,
-  },
+  opacity: '1 enter:0 exit:0',
+  y: 'enter:-4px exit:-4px',
+  scale: 'enter:0.96 exit:0.96',
 });
 
 export const TooltipArrow = styled(TamaguiTooltip.Arrow, {
-  name: 'TooltipArrow',
-  backgroundColor: '$color1',
-  borderColor: '$color1',
+  displayName: 'TooltipArrow',
+  backgroundColor: 'color1',
+  borderColor: 'color1',
 });
 
 export const TooltipText = styled(Text, {
-  name: 'TooltipText',
+  displayName: 'TooltipText',
 });
 
 /**
@@ -162,8 +154,9 @@ export const resolveThemeColor = (
   return raw;
 };
 
-export const preventTooltipFocus = (event: { preventDefault?: () => void }) => {
-  event.preventDefault?.();
+/** Cancels the focus scope's open/close auto-focus (v3 change details). */
+export const preventTooltipFocus = (details: { cancel: () => void }) => {
+  details.cancel();
 };
 
 export interface TooltipTriggerProps {
@@ -189,7 +182,7 @@ export const warnIfTriggerDisabled = (children: ReactNode): void => {
 export const useTooltipChrome = () => {
   const { knobProps } = useResolvedKnobs({ component: 'Tooltip' });
   const theme = useTheme();
-  const surfaceFill = resolveThemeColor(theme.color1, '$color1');
+  const surfaceFill = resolveThemeColor(theme.color1, 'color1');
   const pad = resolveTooltipPadRecipe(knobProps.space);
   const sizeRecipe = resolveTooltipSizeRecipe(knobProps.size);
   return { knobProps, surfaceFill, pad, sizeRecipe };

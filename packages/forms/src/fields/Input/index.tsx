@@ -10,6 +10,7 @@ import { resolveFieldInputProps } from '../../field-defaults';
 import { Field, FieldLayout } from '../../FieldLayout';
 import { Input as InputParts, useForwardFocus } from '../../InputParts';
 import { formCommonColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
 import {
   getFieldError,
   getFieldHeight,
@@ -121,18 +122,19 @@ export interface InputProps {
 
 const COPY_LABEL = 'Copy to clipboard';
 
-const chromelessBoxProps = (control: ReturnType<typeof useFormField>['control']) => ({
-  borderWidth: 0,
-  backgroundColor: 'transparent' as const,
-  hoverStyle: {
-    borderColor: 'transparent' as const,
-    ...control.hoverKnobProps,
-  },
-  focusStyle: {
-    borderColor: 'transparent' as const,
-    ...control.focusKnobProps,
-  },
-});
+const chromelessBoxProps = (control: ReturnType<typeof useFormField>['control']) =>
+  flattenStateStyles({
+    borderWidth: 0,
+    backgroundColor: 'transparent' as const,
+    hoverStyle: {
+      borderColor: 'transparent' as const,
+      ...control.hoverKnobProps,
+    },
+    focusStyle: {
+      borderColor: 'transparent' as const,
+      ...control.focusKnobProps,
+    },
+  });
 
 const resolveAreaName = (hasVisibleLabel: boolean, ariaLabel: string | undefined) =>
   hasVisibleLabel || ariaLabel === undefined || ariaLabel === '' ? undefined : { 'aria-label': ariaLabel };
@@ -187,7 +189,7 @@ const renderReadOnly = (ctx: InputBoxContext, inputValue: string | undefined, ha
           aria-invalid={flag(hasError)}
           {...areaName}
           {...identifierProps}
-          color="$color">
+          color="color">
           {inputValue ?? ''}
         </Text>
       </LinkCell>
@@ -296,7 +298,6 @@ const renderCopyButton = (ctx: InputBoxContext, activateCopy: () => void): React
       disabled={disabled}
       tabIndex={isDisabled ? -1 : 0}
       aria-label={COPY_LABEL}
-      accessibilityLabel={COPY_LABEL}
       hitSlop={belowFloor ? pressTargetHitSlop(visualHeight) : undefined}
       onPress={isDisabled ? undefined : activateCopy}
       // Button types onKeyDown as a no-arg handler, but on web it receives the key event.
@@ -378,7 +379,7 @@ const resolveLabelNames = (label: ReactNode, ariaLabel: string | undefined, labe
 
 /** Identifier values (tokens, URLs) ride the mono register. */
 const IDENTIFIER_PROPS = {
-  fontFamily: '$mono',
+  fontFamily: 'mono',
   letterSpacing: 0,
   'data-register': 'identifier',
 } as const;

@@ -79,7 +79,7 @@ export const Default: Story = {
   render: (args) => (
     <YStack
       minHeight={340}
-      paddingTop="$4"
+      paddingTop="4"
       alignItems="center">
       <DropdownMenu
         {...args}
@@ -95,7 +95,7 @@ export const IconsAndShortcuts: Story = {
   render: (args) => (
     <YStack
       minHeight={380}
-      paddingTop="$4"
+      paddingTop="4"
       alignItems="center">
       <DropdownMenu {...args}>
         <DropdownMenu.Trigger asChild>
@@ -140,7 +140,7 @@ const CheckableDemo = (args: DropdownMenuProps) => {
   return (
     <YStack
       minHeight={340}
-      paddingTop="$4"
+      paddingTop="4"
       alignItems="center">
       <DropdownMenu {...args}>
         <DropdownMenu.Trigger asChild>
@@ -180,7 +180,7 @@ export const Destructive: Story = {
   render: (args) => (
     <YStack
       minHeight={300}
-      paddingTop="$4"
+      paddingTop="4"
       alignItems="center">
       <DropdownMenu
         {...args}
@@ -206,7 +206,7 @@ export const LongListScroll: Story = {
   render: (args) => (
     <YStack
       minHeight={380}
-      paddingTop="$4"
+      paddingTop="4"
       alignItems="center">
       <DropdownMenu
         {...args}
@@ -229,9 +229,9 @@ const RadioStyleNavigationDemo = () => {
   return (
     <YStack
       minHeight={340}
-      paddingTop="$4"
+      paddingTop="4"
       alignItems="center"
-      gap="$3">
+      gap="3">
       <DropdownMenu
         closeOnSelect
         items={views.map((candidate) => ({
@@ -245,8 +245,8 @@ const RadioStyleNavigationDemo = () => {
         <Button iconAfter=<CaretDownIcon size={14} />>{view}</Button>
       </DropdownMenu>
       <Text
-        color="$color11"
-        fontSize="$2"
+        color="color11"
+        fontSize="2"
         data-testid="current-view">
         Current view: {view}
       </Text>
@@ -273,11 +273,11 @@ const ControlledDemo = () => {
   return (
     <YStack
       minHeight={340}
-      paddingTop="$4"
+      paddingTop="4"
       alignItems="center"
-      gap="$3">
+      gap="3">
       <XStack
-        gap="$3"
+        gap="3"
         alignItems="center">
         <DropdownMenu
           open={open}
@@ -306,8 +306,8 @@ const ControlledDemo = () => {
         </Button>
       </XStack>
       <Text
-        color="$color11"
-        fontSize="$2">
+        color="color11"
+        fontSize="2">
         {last === null ? 'No action selected yet' : `Last action: ${last}`}
       </Text>
     </YStack>

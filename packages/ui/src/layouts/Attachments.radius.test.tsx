@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { Preset } from '@repo/theme';
 import type { Knobs } from '@repo/theme';
@@ -14,27 +15,32 @@ const items: AttachmentItem[] = [
   { id: 'b', fileName: 'topology.txt', fileUrl: '/b.txt', fileSize: 812_000 },
 ];
 
-const rowAtoms = (overrides: Partial<Knobs>) => {
+const CORNERS = ['start-start', 'start-end', 'end-start', 'end-end'] as const;
+
+/** The logical corner radii each row's own atomic rules paint. */
+const rowRadii = (overrides: Partial<Knobs>) => {
   renderWithProviders(
     <Preset overrides={overrides}>
       <Attachments items={items} />
     </Preset>,
   );
-  return screen.getAllByRole('listitem').map((row) => (row.getAttribute('class') ?? '').split(/\s+/u));
+  return screen
+    .getAllByRole('listitem')
+    .map((row) => Object.fromEntries(CORNERS.map((corner) => [corner, paintedDecl(row, `border-${corner}-radius`)])));
 };
 
 describe('Attachments rows are a CONTAINER-CAP stack', () => {
   afterEach(cleanup);
 
   it('caps the outer corners at the row padding at full', () => {
-    const [first, last] = rowAtoms({ borderRadius: 'full', space: 'medium' });
-    expect(first).toStrictEqual(expect.arrayContaining(['_borderStartStartRadius-18px', '_borderStartEndRadius-18px']));
-    expect(last).toStrictEqual(expect.arrayContaining(['_borderEndStartRadius-18px', '_borderEndEndRadius-18px']));
+    const [first, last] = rowRadii({ borderRadius: 'full', space: 'medium' });
+    expect(first).toMatchObject({ 'start-start': '18px', 'start-end': '18px' });
+    expect(last).toMatchObject({ 'end-start': '18px', 'end-end': '18px' });
   });
 
   it('caps large at 13 under space small, where 16 would exceed the padding', () => {
-    const [first] = rowAtoms({ borderRadius: 'large', space: 'small' });
-    expect(first).toStrictEqual(expect.arrayContaining(['_borderStartStartRadius-13px', '_borderStartEndRadius-13px']));
+    const [first] = rowRadii({ borderRadius: 'large', space: 'small' });
+    expect(first).toMatchObject({ 'start-start': '13px', 'start-end': '13px' });
   });
 
   it('declares each row a StackedRow cap with the stops it resolved', () => {
@@ -56,10 +62,9 @@ describe('Attachments rows are a CONTAINER-CAP stack', () => {
   });
 
   it('squares every corner at none', () => {
-    for (const row of rowAtoms({ borderRadius: 'none' })) {
-      const corners = row.filter((a) => /^_border(?:Start|End)(?:Start|End)Radius-(?:\d+px|t-radius-\d+)$/u.test(a));
-      expect(corners).toHaveLength(4);
-      expect(corners.filter((a) => !/-(?:0px|t-radius-0)$/u.test(a))).toStrictEqual([]);
+    for (const row of rowRadii({ borderRadius: 'none' })) {
+      expect(Object.values(row).filter((r) => r !== '0px' && r !== 'var(--c-radius-0)')).toStrictEqual([]);
+      expect(Object.values(row)).toHaveLength(4);
     }
   });
 });

@@ -65,7 +65,7 @@ const meta: Meta<typeof GraphNode> = {
   decorators: [
     (Story) => (
       <ReactFlowProvider>
-        <YStack padding="$4">
+        <YStack padding="4">
           <Story />
         </YStack>
       </ReactFlowProvider>
@@ -88,14 +88,14 @@ export const Main: Story = {
 export const Intents: Story = {
   render: () => (
     <XStack
-      gap="$5"
+      gap="5"
       flexWrap="wrap">
       {[undefined, 'accent', 'error', 'warning', 'success'].map((intent) => (
         <YStack
           key={intent ?? 'default'}
-          gap="$2">
+          gap="2">
           <SizableText
-            size="$2"
+            size="2"
             opacity={0.6}>
             {intent ?? 'no intent'}
           </SizableText>
@@ -115,7 +115,7 @@ export const Intents: Story = {
 export const Ports: Story = {
   render: () => (
     <XStack
-      gap="$5"
+      gap="5"
       alignItems="flex-start"
       flexWrap="wrap">
       {(
@@ -128,9 +128,9 @@ export const Ports: Story = {
       ).map(([label, ports]) => (
         <YStack
           key={label}
-          gap="$2">
+          gap="2">
           <SizableText
-            size="$2"
+            size="2"
             opacity={0.6}>
             {label}
           </SizableText>
@@ -154,16 +154,16 @@ export const Ports: Story = {
 export const Overflow: Story = {
   render: () => (
     <XStack
-      gap="$8"
+      gap="8"
       alignItems="flex-start">
       {(['small', 'medium', 'large', 'full'] as const).map((borderRadius) => (
         <Preset
           key={borderRadius}
           cascade={false}
           overrides={{ borderRadius }}>
-          <YStack gap="$2">
+          <YStack gap="2">
             <SizableText
-              size="$2"
+              size="2"
               opacity={0.6}>
               borderRadius: {borderRadius}
             </SizableText>
@@ -178,7 +178,7 @@ export const Overflow: Story = {
                 width={20}
                 height={20}
                 borderRadius={9999}
-                backgroundColor="$color10"
+                backgroundColor="color10"
               />
             </GraphNode>
           </YStack>
@@ -247,12 +247,12 @@ const fuzzCombos = [
 const FuzzColumn = ({ scheme, children }: { scheme: 'light' | 'dark'; children: ReactNode }) => (
   <Theme name={scheme}>
     <YStack
-      gap="$4"
-      padding="$4"
-      backgroundColor="$background"
-      borderRadius="$4">
+      gap="4"
+      padding="4"
+      backgroundColor="background"
+      borderRadius="4">
       <SizableText
-        size="$2"
+        size="2"
         opacity={0.6}>
         {scheme}
       </SizableText>
@@ -272,7 +272,7 @@ export const KnobFuzz: Story = {
   },
   render: () => (
     <XStack
-      gap="$5"
+      gap="5"
       alignItems="flex-start"
       flexWrap="wrap">
       {(['light', 'dark'] as const).map((scheme) => (
@@ -287,9 +287,9 @@ export const KnobFuzz: Story = {
               <Surface
                 size="medium"
                 density="comfortable">
-                <YStack gap="$2">
+                <YStack gap="2">
                   <SizableText
-                    size="$1"
+                    size="1"
                     opacity={0.6}>
                     {combo.label}
                   </SizableText>
@@ -323,8 +323,8 @@ const ProbeRow = ({ label, probe }: { label: string; probe: FaceProbe | null }) 
   if (!probe) {
     return (
       <SizableText
-        size="$2"
-        fontFamily="$mono">
+        size="2"
+        fontFamily="mono">
         {label}: measuring…
       </SizableText>
     );
@@ -332,21 +332,21 @@ const ProbeRow = ({ label, probe }: { label: string; probe: FaceProbe | null }) 
   const matchVerdict = probe.matched ? 'MATCHED — first family painted' : 'MISS — first family never painted';
   const verdict = probe.conclusive ? matchVerdict : 'INCONCLUSIVE';
   return (
-    <YStack gap="$1">
+    <YStack gap="1">
       <SizableText
-        size="$2"
-        fontFamily="$mono">
+        size="2"
+        fontFamily="mono">
         {label}: {verdict}
       </SizableText>
       <SizableText
-        size="$1"
-        fontFamily="$mono"
+        size="1"
+        fontFamily="mono"
         opacity={0.7}>
         stack {probe.widthStack.toFixed(2)}px · first-corrupted {probe.widthFirstCorrupted.toFixed(2)}px
       </SizableText>
       <SizableText
-        size="$1"
-        fontFamily="$mono"
+        size="1"
+        fontFamily="mono"
         opacity={0.5}>
         {probe.stack}
       </SizableText>
@@ -446,7 +446,7 @@ const FontProofPanel = () => {
   if (!hasDom) {
     return (
       <YStack
-        gap="$4"
+        gap="4"
         maxWidth={560}>
         <GraphNode
           id="font-proof"
@@ -455,24 +455,24 @@ const FontProofPanel = () => {
           ports={inOut}
         />
         <YStack
-          gap="$2"
-          padding="$3"
-          backgroundColor="$background"
-          borderRadius="$4">
+          gap="2"
+          padding="3"
+          backgroundColor="background"
+          borderRadius="4">
           <SizableText
-            size="$2"
-            fontFamily="$mono">
+            size="2"
+            fontFamily="mono">
             probe not run — there is no DOM here
           </SizableText>
           <SizableText
-            size="$1"
+            size="1"
             opacity={0.7}>
             The node above is the real Tamagui body, resolved through the real knob stack. The corrupted-first-family
             control needs a document and a canvas measurer, so on device it runs inside the WebView instead and its
             result arrives on the canvas&apos;s ready event.
           </SizableText>
           <SizableText
-            size="$1"
+            size="1"
             opacity={0.7}>
             Read it at NodeGraph → Diagnostics → Live.
           </SizableText>
@@ -484,7 +484,7 @@ const FontProofPanel = () => {
   return (
     <YStack
       ref={hostRef as never}
-      gap="$4">
+      gap="4">
       <GraphFaces
         assetUris={{
           'inter-400': '/fonts/inter-400.woff2',
@@ -505,10 +505,10 @@ const FontProofPanel = () => {
         AaBbGgQqRrWw0123456789
       </span>
       <YStack
-        gap="$3"
-        padding="$3"
-        backgroundColor="$background"
-        borderRadius="$4">
+        gap="3"
+        padding="3"
+        backgroundColor="background"
+        borderRadius="4">
         <ProbeRow
           label="GraphNode title (real cascade)"
           probe={real}
@@ -517,12 +517,12 @@ const FontProofPanel = () => {
           label="control, first family absent"
           probe={absent}
         />
-        <YStack gap="$1">
+        <YStack gap="1">
           {statuses.map((status) => (
             <SizableText
               key={status.id}
-              size="$1"
-              fontFamily="$mono"
+              size="1"
+              fontFamily="mono"
               opacity={0.7}>
               {status.id} · {status.family} {status.weight} · delivered by {status.source}
             </SizableText>

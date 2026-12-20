@@ -1,9 +1,8 @@
 import { Button } from '@repo/forms';
-import { hairline } from '@repo/theme';
+import { elevationShadow, hairline } from '@repo/theme';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ScrollView as RNScrollView } from 'react-native';
 import { AnimatePresence, Text, XStack, YStack, isWeb, styled } from 'tamagui';
-import type { YStackProps } from 'tamagui';
+import type { ScrollViewRef, YStackProps } from 'tamagui';
 
 import { sectionHeading } from '../component-colors';
 import { ViewSwitcher } from '../layouts/ViewSwitcher';
@@ -90,18 +89,33 @@ const isCalendarView = (value: string): value is CalendarViewType =>
   value === 'month' || value === 'week' || value === 'day';
 
 /**
- * Slide-capable body surface for view/period switches. AnimatePresence picks
- * the variant per transition (`enterVariant`/`exitVariant`) so enter and exit
- * are PAIRED and the exiting period animates with the direction
- * chosen at nav time — not a stale style captured on its own render.
+ * Slide-capable body surface for view/period switches. AnimatePresence hands
+ * the `slide` variant ("<enter> <exit>", each fromStart|fromEnd|fade) to every
+ * child through `custom`, so enter and exit are PAIRED and the exiting period
+ * animates with the direction chosen at nav time — not a stale style
+ * captured on its own render. v3 dropped `enterVariant`/`exitVariant`; the
+ * variant resolves to `enter:`/`exit:` clauses instead.
  * Offsets are physical px; the caller mirrors them with `useDirection` so
  * "next" always enters from the reading-direction end (RTL-correct).
  */
+const slideOffset = (edge: string): number => {
+  if (edge === 'fromStart') {
+    return -24;
+  }
+  return edge === 'fromEnd' ? 24 : 0;
+};
+
 const CalendarSlide = styled(YStack, {
   variants: {
-    fromStart: { true: { x: -24, opacity: 0 } },
-    fromEnd: { true: { x: 24, opacity: 0 } },
-    fade: { true: { opacity: 0 } },
+    slide: {
+      ':string': (pair: string) => {
+        const [enter = 'fade', exit = 'fade'] = pair.split(' ');
+        return {
+          x: `0 enter:${slideOffset(enter)} exit:${slideOffset(exit)}`,
+          opacity: '1 enter:0 exit:0',
+        };
+      },
+    },
   } as const,
 });
 
@@ -138,7 +152,7 @@ const CalendarNavigation = ({
   ctx: { t, knobProps },
 }: Pick<CalendarHeaderProps, 'onPrevious' | 'onToday' | 'onNext' | 'ctx'>) => (
   <XStack
-    gap="$2"
+    gap="2"
     alignItems="center">
     <Button
       size={knobProps.sizeToken}
@@ -181,7 +195,7 @@ const CalendarHeader = ({
       alignItems="center"
       justifyContent="space-between"
       {...hairline.bottom}
-      borderColor="$borderColor">
+      borderColor="border-color">
       {showNavigation && (
         <CalendarNavigation
           onPrevious={onPrevious}
@@ -261,10 +275,9 @@ const CalendarFrame = ({
       height={height}
       position="relative"
       overflow="hidden"
-      backgroundColor="$background"
-      // Panel-tier lift follows the elevation knob (the calendar frame
-      // is a themed surface, same as Dashboard cards / Kanban columns).
-      elevation={knobProps.elevation}
+      backgroundColor="background"
+      {...elevationShadow(knobProps.elevation)}
+      {...stackProps}
       ref={
         nativeDragEnabled
           ? (node: MeasurableDayNode | null) => {
@@ -273,8 +286,7 @@ const CalendarFrame = ({
             }
           : undefined
       }
-      onLayout={nativeDragEnabled ? refreshContainerOffset : undefined}
-      {...stackProps}>
+      onLayout={nativeDragEnabled ? refreshContainerOffset : undefined}>
       <CalendarHeader {...header} />
 
       {/* aria-live region: period + focus announcements (visually hidden) */}
@@ -303,10 +315,13 @@ const CalendarFrame = ({
         position="relative">
         <AnimatePresence
           initial={false}
-          custom={{ enterVariant: bodyEnterVariant, exitVariant: bodyExitVariant }}>
+          custom={
+            bodyEnterVariant === undefined ? undefined : { slide: `${bodyEnterVariant} ${bodyExitVariant ?? 'fade'}` }
+          }>
           <CalendarSlide
             key={motionKey}
-            fullscreen
+            position="absolute"
+            inset={0}
             x={0}
             opacity={1}
             transition={transition}
@@ -425,7 +440,7 @@ export const Calendar = (props: CalendarProps) => {
     openEditor: interactions.openEditor,
   });
 
-  const timeGridScrollRef = useRef<RNScrollView>(null);
+  const timeGridScrollRef = useRef<ScrollViewRef>(null);
   useEffect(() => {
     if (view === 'month') {
       return;

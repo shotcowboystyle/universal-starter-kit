@@ -8,10 +8,6 @@ export type SkeletonVariant = 'text' | 'circular' | 'rectangular' | 'rounded';
 
 export interface SkeletonProps extends Omit<GetProps<typeof SkeletonFrame>, 'variant'> {
   variant?: SkeletonVariant;
-  /** Width of the skeleton. Can be a number (pixels) or string (e.g., "100%") */
-  width?: number | string;
-  /** Height of the skeleton. Can be a number (pixels) or string */
-  height?: number | string;
   /** Whether to animate the skeleton */
   animate?: boolean;
 }
@@ -20,12 +16,11 @@ export interface SkeletonProps extends Omit<GetProps<typeof SkeletonFrame>, 'var
 
 const SkeletonFrame = styled(View, {
   name: 'Skeleton',
-  backgroundColor: '$color5',
-
+  backgroundColor: 'color5',
   variants: {
     variant: {
       text: {
-        borderRadius: '$2',
+        borderRadius: '2',
         height: 16,
       },
       circular: {
@@ -35,11 +30,10 @@ const SkeletonFrame = styled(View, {
         borderRadius: 0,
       },
       rounded: {
-        borderRadius: '$3',
+        borderRadius: '3',
       },
     },
   } as const,
-
   defaultVariants: {
     variant: 'text',
   },
@@ -50,11 +44,11 @@ const SkeletonFrame = styled(View, {
 // is the token's recipe fontSize + 2px of line-box rounding (medium keeps
 // the previous 16px line), and a circle bone is the medallion one height
 // step above the control ramp (medium keeps the previous 40px circle).
-const SKELETON_SIZE_TOKENS = new Set(['$3', '$4', '$5']);
+const SKELETON_SIZE_TOKENS = new Set(['3', '4', '5']);
 const skeletonCircleTokenUp = new Map([
-  ['$3', '$4'],
-  ['$4', '$5'],
-  ['$5', '$6'],
+  ['3', '4'],
+  ['4', '5'],
+  ['5', '6'],
 ]);
 
 const skeletonTextHeight = (sizeToken: string): number | undefined => {
@@ -65,12 +59,12 @@ const skeletonTextHeight = (sizeToken: string): number | undefined => {
 };
 
 const skeletonCircleSize = (sizeToken: string): number =>
-  sizeRecipeForToken(skeletonCircleTokenUp.get(sizeToken) ?? '$5').height;
+  sizeRecipeForToken(skeletonCircleTokenUp.get(sizeToken) ?? '5').height;
 // SP-GAP: text-line gap follows the space knob; medium keeps $2.
 const skeletonGapMap = new Map([
-  ['small', '$1'],
-  ['medium', '$2'],
-  ['large', '$3'],
+  ['small', '1'],
+  ['medium', '2'],
+  ['large', '3'],
 ]);
 
 // Self-contained pulse keyframes: the app root layout injects the same rule,
@@ -143,7 +137,7 @@ export const SkeletonText = ({
   lastLineWidth?: string | number;
 }) => {
   const { knobProps } = useResolvedKnobs();
-  const gap = gapProp ?? skeletonGapMap.get(knobProps.space) ?? '$2';
+  const gap = gapProp ?? skeletonGapMap.get(knobProps.space) ?? '2';
   if (lines === 1) {
     return (
       <Skeleton

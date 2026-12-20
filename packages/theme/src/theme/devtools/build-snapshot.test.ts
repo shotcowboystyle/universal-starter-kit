@@ -70,7 +70,7 @@ describe(buildSnapshot, () => {
     );
     expect(result).toContain('### light mode');
     expect(result).toContain('### dark mode');
-    expect(result).toContain('$color1');
-    expect(result).toContain('$color12');
+    expect(result).toContain('color1');
+    expect(result).toContain('color12');
   });
 });

@@ -6,7 +6,7 @@
 
 import { PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react';
 import { Button } from '@repo/forms';
-import { useResolvedKnobs } from '@repo/theme';
+import { elevationShadow, useResolvedKnobs } from '@repo/theme';
 import type { Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import { useCallback, useEffect, useState } from 'react';
@@ -92,30 +92,30 @@ export const MathBubble = ({ editor }: MathBubbleProps) => {
       shouldShow={({ editor: e }) => e.isActive('inlineMath')}
       options={{ placement: 'top', offset: 6 }}>
       <XStack
-        backgroundColor="$background"
+        backgroundColor="background"
         borderWidth={1}
-        borderColor="$borderColor"
+        borderColor="border-color"
         borderRadius={knobProps.borderRadius.borderRadius}
-        padding="$1.5"
-        gap="$1.5"
+        padding="1-5"
+        gap="1-5"
         alignItems="center"
-        elevation={knobProps.elevation}>
+        {...elevationShadow(knobProps.elevation)}>
         {editing ? (
-          <YStack gap="$1.5">
+          <YStack gap="1-5">
             <Input
-              size="$2"
+              size="2"
+              minWidth={220}
+              fontFamily="mono"
               placeholder="x^2 + y^2"
               value={latex}
               onChangeText={handleLatexChange}
               onSubmitEditing={handleSave}
               aria-label={t('TeX expression')}
               autoFocus
-              minWidth={220}
-              fontFamily="$mono"
             />
             {error !== null && error !== '' ? (
               <Text
-                color="$red11"
+                color="red11"
                 fontSize={11}
                 maxWidth={260}
                 role="alert">
@@ -123,10 +123,10 @@ export const MathBubble = ({ editor }: MathBubbleProps) => {
               </Text>
             ) : null}
             <XStack
-              gap="$1"
+              gap="1"
               justifyContent="flex-end">
               <Button
-                size="$2"
+                size="2"
                 onPress={() => {
                   setEditing(false);
                 }}
@@ -134,7 +134,7 @@ export const MathBubble = ({ editor }: MathBubbleProps) => {
                 {t('Cancel')}
               </Button>
               <Button
-                size="$2"
+                size="2"
                 theme="active"
                 onPress={handleSave}
                 aria-label={t('Save math')}>
@@ -146,10 +146,10 @@ export const MathBubble = ({ editor }: MathBubbleProps) => {
           <>
             <Text
               fontSize={12}
-              fontFamily="$mono"
+              fontFamily="mono"
               maxWidth={220}
               numberOfLines={1}
-              color="$color11">
+              color="color11">
               {editor.getAttributes('inlineMath').latex ?? t('empty')}
             </Text>
             <ToolbarButton

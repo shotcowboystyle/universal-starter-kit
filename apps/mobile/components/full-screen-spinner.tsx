@@ -6,7 +6,7 @@ export const FullScreenSpinner = () => (
     flex={1}
     alignItems="center"
     justifyContent="center"
-    backgroundColor="$background">
+    backgroundColor="background">
     <ActivityIndicator size="large" />
   </View>
 );

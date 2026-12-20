@@ -18,7 +18,7 @@
  * Design: docs/design/node-graph-editor.md section 6.2.
  */
 
-import { MIN_PRESS_TARGET, hairlineWidth } from '@repo/theme';
+import { MIN_PRESS_TARGET, hairlineWidth, isResolvableThemeValue } from '@repo/theme';
 import type { ResolvedKnobs } from '@repo/theme';
 
 // ── Theme access ─────────────────────────────────────────────────────────────
@@ -100,22 +100,22 @@ export interface GraphCssVarsOptions {
  * Tamagui space tokens as px.
  *
  * `knobProps.gap.gap` and `knobProps.panelPadding.padding` are TOKEN strings
- * (`"$4"`), and a CSS custom property whose value is `$4` is dead — it is
+ * (`"4"`), and a CSS custom property whose value is a bare token name is dead — it is
  * exactly the silent no-op the repo's own token lints exist to catch. The
  * numbers are mirrored here the way `resolveKnobs.ts:148-162` mirrors them, and
  * `graph-vars.test.ts` asserts the mirror against the INSTALLED
- * `@tamagui/themes` table, which is the drift check resolveKnobs' own mirror
+ * `@tamagui/config/v5` table, which is the drift check resolveKnobs' own mirror
  * does not have.
  */
 // oxlint-disable-next-line anti-slop/no-known-value-widening -- looked up by arbitrary runtime strings (knob values, var names); the open index type is the contract
 export const spaceTokenPx: Readonly<Record<string, number>> = {
-  $0: 0,
-  $1: 2,
-  $2: 7,
-  $3: 13,
-  $4: 18,
-  $5: 24,
-  $6: 32,
+  '0': 0,
+  '1': 2,
+  '2': 7,
+  '3': 13,
+  '4': 18,
+  '5': 24,
+  '6': 32,
 };
 
 /**
@@ -251,15 +251,15 @@ export const withAlpha = (color: string | undefined, alpha: number): string | un
   );
 };
 
-/** `"$color9"` / `"color9"` resolve through the theme; anything else is already CSS. */
+/**
+ * A theme key (`"color9"`) resolves through the theme; a CSS color passes
+ * through. v3 keys are bare, so an unknown key must not leak as CSS.
+ */
 const toCss = (value: string | undefined, theme: GraphThemeAccess): string | undefined => {
   if (value === undefined || value === '') {
     return undefined;
   }
-  if (value.startsWith('$')) {
-    return theme.css(value.slice(1));
-  }
-  return value;
+  return theme.css(value) ?? (isResolvableThemeValue(value) ? value : undefined);
 };
 
 /**
@@ -301,7 +301,8 @@ export const elevationBoxShadow = (resolved: ResolvedKnobs, theme: GraphThemeAcc
   if (chrome.shadowColor === undefined || chrome.shadowColor === '' || chrome.shadowRadius == null) {
     return { css: 'none', colors: [] };
   }
-  const raw = chrome.shadowColor.startsWith('$') ? theme.raw(chrome.shadowColor.slice(1)) : chrome.shadowColor;
+  const raw =
+    theme.raw(chrome.shadowColor) ?? (isResolvableThemeValue(chrome.shadowColor) ? chrome.shadowColor : undefined);
   const tinted = withAlpha(raw, chrome.shadowOpacity ?? 0.15);
   if (tinted === undefined) {
     warnOnce(

@@ -2,7 +2,17 @@ import { Intent } from '@repo/theme';
 import type { KnobProps } from '@repo/theme';
 import { getSize } from '@tamagui/get-token';
 import type { ComponentProps, ReactNode } from 'react';
-import { Progress as TamaguiProgress, Text, View, XStack, getVariableValue, isWeb, styled, useTheme } from 'tamagui';
+import {
+  Progress as TamaguiProgress,
+  Text,
+  Theme,
+  View,
+  XStack,
+  getVariableValue,
+  isWeb,
+  styled,
+  useTheme,
+} from 'tamagui';
 import type { LabelProps, SizeTokens, ProgressProps as TamaguiProgressProps } from 'tamagui';
 
 import { Field, FieldLayout, useFieldDescribedBy } from '../../FieldLayout';
@@ -19,6 +29,7 @@ import {
 } from '../../shared/utils';
 import { Skeleton } from '../../Skeleton';
 import type { AnyFormApi } from '../../types';
+import { hasElevationProp } from '../field-helpers';
 
 type BlurHandler = NonNullable<ComponentProps<typeof FieldLayout>['onBlur']>;
 
@@ -184,12 +195,24 @@ const ProgressFill = ({ intent, knobProps }: ProgressFillProps) => {
   // `accent` rides the base theme's `$accentBackground` — the exact
   // fill the bespoke XP bar used (the "accent" sub-theme is the SOLID
   // ramp, wrong for a fill; same reasoning as Gantt bars / Toast).
-  // undefined keeps the styled default (gray form ramp) untouched.
+  if (intent === 'accent') {
+    return (
+      <ProgressIndicator
+        backgroundColor="accentBackground"
+        {...indicatorMotion(knobProps.transition)}
+      />
+    );
+  }
+  // Default fill: `$background` of the house ProgressIndicator theme — what
+  // v2 painted via its auto-applied component theme. v3 dropped component
+  // themes, so scope it explicitly.
   return (
-    <ProgressIndicator
-      backgroundColor={intent === 'accent' ? '$accentBackground' : undefined}
-      {...indicatorMotion(knobProps.transition)}
-    />
+    <Theme name="ProgressIndicator">
+      <ProgressIndicator
+        backgroundColor="background"
+        {...indicatorMotion(knobProps.transition)}
+      />
+    </Theme>
   );
 };
 
@@ -248,7 +271,7 @@ const ProgressTrack = (props: ProgressTrackProps) => {
     </ProgressFrame>
   );
 
-  const hasElevation = elevationWrapperProps.elevation !== undefined && elevationWrapperProps.elevation !== 0;
+  const hasElevation = hasElevationProp(elevationWrapperProps);
   const bar = (
     <View
       {...(hasElevation ? { ...elevationWrapperProps, borderRadius: knobProps.borderRadius.borderRadius } : undefined)}

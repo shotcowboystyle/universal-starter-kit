@@ -58,7 +58,7 @@ const StatusOption = ({ label, selected, onPress }: StatusOptionProps) => {
       }}>
       <Text
         fontWeight="500"
-        color={selected ? '$primaryForeground' : '$color'}>
+        color={`${selected ? "primaryForeground" : "color"}`}>
         {label}
       </Text>
     </Pressable>

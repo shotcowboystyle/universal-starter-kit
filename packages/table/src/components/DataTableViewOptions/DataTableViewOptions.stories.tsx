@@ -83,10 +83,10 @@ export const Default = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         View Options Demo
       </Text>
@@ -104,22 +104,22 @@ export const Default = () => {
       />
 
       <Card
-        padding="$4"
-        borderRadius="$4">
-        <YStack gap="$2">
+        padding="4"
+        borderRadius="4">
+        <YStack gap="2">
           <Text
-            fontSize="$3"
+            fontSize="3"
             fontWeight="500">
             Current Settings:
           </Text>
           <Text
-            fontSize="$2"
-            color="$gray11">
+            fontSize="2"
+            color="gray11">
             Density: {density}
           </Text>
           <Text
-            fontSize="$2"
-            color="$gray11">
+            fontSize="2"
+            color="gray11">
             Visible Columns: {Object.keys(columnVisibility).length || 'All'}
           </Text>
         </YStack>
@@ -135,10 +135,10 @@ export const Compact = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         Compact (DropdownMenu)
       </Text>
@@ -157,8 +157,8 @@ export const Compact = () => {
       />
 
       <Text
-        fontSize="$2"
-        color="$gray11">
+        fontSize="2"
+        color="gray11">
         Visible: {columns.filter((col) => col.visible).length} of {columns.length}
       </Text>
     </YStack>
@@ -170,10 +170,10 @@ export const WithPageSizeControls = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         With Page Size Controls
       </Text>
@@ -189,12 +189,12 @@ export const WithPageSizeControls = () => {
       />
 
       <Card
-        padding="$3"
-        borderRadius="$4"
-        backgroundColor="$blue2">
+        padding="3"
+        borderRadius="4"
+        backgroundColor="blue2">
         <Text
-          fontSize="$3"
-          color="$blue11">
+          fontSize="3"
+          color="blue11">
           Current page size: {pageSize} items per page
         </Text>
       </Card>
@@ -204,10 +204,10 @@ export const WithPageSizeControls = () => {
 
 export const ManyColumns = () => (
   <YStack
-    gap="$4"
-    padding="$4">
+    gap="4"
+    padding="4">
     <Text
-      fontSize="$4"
+      fontSize="4"
       fontWeight="600">
       Many Columns Example
     </Text>
@@ -229,8 +229,8 @@ export const ManyColumns = () => (
     />
 
     <Text
-      fontSize="$3"
-      color="$gray11">
+      fontSize="3"
+      color="gray11">
       Toggle column visibility to customize your table view.
     </Text>
   </YStack>
@@ -241,10 +241,10 @@ export const DensityOptions = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         Density Options
       </Text>
@@ -261,19 +261,19 @@ export const DensityOptions = () => {
       />
 
       <Card
-        padding="$4"
-        borderRadius="$4">
-        <YStack gap="$3">
+        padding="4"
+        borderRadius="4">
+        <YStack gap="3">
           <Text
-            fontSize="$3"
+            fontSize="3"
             fontWeight="500">
             Current Density: {density}
           </Text>
 
-          <YStack gap="$2">
+          <YStack gap="2">
             <XStack
               alignItems="center"
-              gap="$2">
+              gap="2">
               <View
                 style={{
                   width: 20,
@@ -283,15 +283,15 @@ export const DensityOptions = () => {
                 }}
               />
               <Text
-                fontSize="$2"
-                color="$gray11">
+                fontSize="2"
+                color="gray11">
                 Compact: Tighter row spacing
               </Text>
             </XStack>
 
             <XStack
               alignItems="center"
-              gap="$2">
+              gap="2">
               <View
                 style={{
                   width: 20,
@@ -301,15 +301,15 @@ export const DensityOptions = () => {
                 }}
               />
               <Text
-                fontSize="$2"
-                color="$gray11">
+                fontSize="2"
+                color="gray11">
                 Comfortable: Balanced spacing
               </Text>
             </XStack>
 
             <XStack
               alignItems="center"
-              gap="$2">
+              gap="2">
               <View
                 style={{
                   width: 20,
@@ -319,8 +319,8 @@ export const DensityOptions = () => {
                 }}
               />
               <Text
-                fontSize="$2"
-                color="$gray11">
+                fontSize="2"
+                color="gray11">
                 Spacious: More generous row spacing
               </Text>
             </XStack>
@@ -337,10 +337,10 @@ export const DensityOptions = () => {
 // record of that gap until the owner adds a disabled API on demand.
 export const NoDisabledApi = () => (
   <YStack
-    gap="$4"
-    padding="$4">
+    gap="4"
+    padding="4">
     <Text
-      fontSize="$4"
+      fontSize="4"
       fontWeight="600">
       No Disabled API
     </Text>
@@ -356,8 +356,8 @@ export const NoDisabledApi = () => (
     />
 
     <Text
-      fontSize="$3"
-      color="$gray11">
+      fontSize="3"
+      color="gray11">
       DataTableViewOptions has no `disabled` prop yet — this panel is fully interactive. When the table itself is
       disabled, DataTableRoot wraps its chrome in the LC-40 fragment instead.
     </Text>
@@ -370,10 +370,10 @@ export const MinimalColumns = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         Minimal Columns
       </Text>
@@ -389,8 +389,8 @@ export const MinimalColumns = () => {
       />
 
       <Text
-        fontSize="$3"
-        color="$gray11">
+        fontSize="3"
+        color="gray11">
         Example with only a few columns to manage.
       </Text>
     </YStack>
@@ -404,10 +404,10 @@ export const AllOptionsCombined = () => {
 
   return (
     <YStack
-      gap="$6"
-      padding="$4">
+      gap="6"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         All View Options Combined
       </Text>
@@ -426,56 +426,56 @@ export const AllOptionsCombined = () => {
       />
 
       <Card
-        padding="$4"
-        borderRadius="$4">
-        <YStack gap="$3">
+        padding="4"
+        borderRadius="4">
+        <YStack gap="3">
           <Text
-            fontSize="$3"
+            fontSize="3"
             fontWeight="500">
             Current Configuration:
           </Text>
 
           <XStack
-            gap="$4"
+            gap="4"
             flexWrap="wrap">
-            <YStack gap="$1">
+            <YStack gap="1">
               <Text
-                fontSize="$2"
+                fontSize="2"
                 fontWeight="500"
-                color="$gray12">
+                color="gray12">
                 Density
               </Text>
               <Text
-                fontSize="$3"
-                color="$blue11">
+                fontSize="3"
+                color="blue11">
                 {density}
               </Text>
             </YStack>
 
-            <YStack gap="$1">
+            <YStack gap="1">
               <Text
-                fontSize="$2"
+                fontSize="2"
                 fontWeight="500"
-                color="$gray12">
+                color="gray12">
                 Page Size
               </Text>
               <Text
-                fontSize="$3"
-                color="$green11">
+                fontSize="3"
+                color="green11">
                 {pageSize} items
               </Text>
             </YStack>
 
-            <YStack gap="$1">
+            <YStack gap="1">
               <Text
-                fontSize="$2"
+                fontSize="2"
                 fontWeight="500"
-                color="$gray12">
+                color="gray12">
                 Visible Columns
               </Text>
               <Text
-                fontSize="$3"
-                color="$purple11">
+                fontSize="3"
+                color="purple11">
                 {Object.keys(columnVisibility).filter((key) => columnVisibility[key]).length ||
                   transformedColumns.length}{' '}
                 of {transformedColumns.length}
@@ -513,10 +513,10 @@ export const WithSavedViews = () => {
 
   return (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Text
-        fontSize="$4"
+        fontSize="4"
         fontWeight="600">
         Saved Views
       </Text>

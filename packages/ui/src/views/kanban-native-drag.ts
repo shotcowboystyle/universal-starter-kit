@@ -1,13 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import type {
-  GestureResponderEvent,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-  ScrollView as RNScrollView,
-} from 'react-native';
+import type { GestureResponderEvent, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { AccessibilityInfo, Animated } from 'react-native';
-import type { TamaguiElement } from 'tamagui';
+import type { ScrollViewRef, TamaguiElement } from 'tamagui';
 
 import { useTranslation } from '../shared/i18n';
 
@@ -61,7 +56,7 @@ interface HasMeasureInWindow {
   measureInWindow: (callback: (x: number, y: number, width: number, height: number) => void) => void;
 }
 
-type Measurable = TamaguiElement | RNScrollView | null;
+type Measurable = TamaguiElement | ScrollViewRef | null;
 
 /** Native host nodes expose `measureInWindow`; DOM nodes and null do not. */
 const canMeasureInWindow = (node: Measurable): node is Measurable & HasMeasureInWindow =>
@@ -84,7 +79,7 @@ const useNativeRefs = <T>() => ({
   columnHandles: useRef(new Map<string, NativeColumnHandle<T>>()),
   containerNodeRef: useRef<TamaguiElement | null>(null),
   containerOffsetRef: useRef<Point>({ x: 0, y: 0 }),
-  boardScrollRef: useRef<RNScrollView>(null),
+  boardScrollRef: useRef<ScrollViewRef>(null),
   boardScrollXRef: useRef(0),
   boardLayoutRef: useRef<BoardLayout | null>(null),
   fingerRef: useRef<Point>({ x: 0, y: 0 }),

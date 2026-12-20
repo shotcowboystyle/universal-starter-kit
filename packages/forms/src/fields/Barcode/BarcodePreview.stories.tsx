@@ -71,10 +71,10 @@ export const Qr: Story = {
 /** Host owns the empty marker; the preview paints nothing. */
 export const Empty: Story = {
   render: () => (
-    <YStack gap="$2">
+    <YStack gap="2">
       <Text
-        fontSize="$2"
-        color="$color10">
+        fontSize="2"
+        color="color10">
         empty value — preview is null
       </Text>
       <BarcodePreview
@@ -95,16 +95,16 @@ export const Empty: Story = {
 export const ThemedPolarity: Story = {
   render: () => (
     <XStack
-      gap="$6"
+      gap="6"
       flexWrap="wrap"
-      padding="$4"
+      padding="4"
       alignItems="flex-end">
       <YStack
-        gap="$2"
+        gap="2"
         alignItems="center">
         <Text
-          fontSize="$2"
-          color="$color10">
+          fontSize="2"
+          color="color10">
           QR (pinned dark-on-light)
         </Text>
         <BarcodePreview
@@ -115,11 +115,11 @@ export const ThemedPolarity: Story = {
         />
       </YStack>
       <YStack
-        gap="$2"
+        gap="2"
         alignItems="center">
         <Text
-          fontSize="$2"
-          color="$color10">
+          fontSize="2"
+          color="color10">
           Code 128 (themed)
         </Text>
         <BarcodePreview

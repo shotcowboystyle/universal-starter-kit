@@ -45,7 +45,7 @@ export const Default: Story = {
 export const Tiers: Story = {
   render: () => (
     <XStack
-      gap="$4"
+      gap="4"
       flexWrap="wrap">
       {(['content', 'elevated', 'feature'] as const).map((tier) => (
         <Card
@@ -70,7 +70,7 @@ export const WithHeaderFooter: Story = {
       </Card.Header>
       <Paragraph>Main content between header and footer.</Paragraph>
       <Card.Footer>
-        <XStack gap="$2">
+        <XStack gap="2">
           <Button>Cancel</Button>
           <Button>Confirm</Button>
         </XStack>
@@ -122,7 +122,7 @@ export const LongContent: Story = {
     <Card
       {...args}
       maxWidth={420}>
-      <YStack gap="$2">
+      <YStack gap="2">
         {Array.from({ length: 12 }).map((_, i) => (
           <Paragraph key={i}>Long content line {i + 1} to stretch the card vertically.</Paragraph>
         ))}

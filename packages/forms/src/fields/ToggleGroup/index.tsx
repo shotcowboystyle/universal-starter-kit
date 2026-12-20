@@ -14,10 +14,12 @@ import type { ComponentProps, Dispatch, ReactNode, SetStateAction } from 'react'
 import { useState } from 'react';
 import type { LabelProps, SizeTokens } from 'tamagui';
 import { SizableText, ToggleGroup as TamaguiToggleGroup, View, isWeb, styled } from 'tamagui';
+import { ToggleGroup as UnstyledToggleGroup } from 'tamagui/unstyled';
 
 import { Field, FieldLayout } from '../../FieldLayout';
 import { formButtonColors, formCommonColors, formInputColors } from '../../shared/color-ramps';
 import { warnBareDisabled } from '../../shared/dev-warn';
+import { flattenStateStyles } from '../../shared/flat-states';
 import { choiceItemA11y, composeA11yName } from '../../shared/native-a-11y';
 import {
   getElevationWrapperProps,
@@ -37,22 +39,20 @@ type ToggleValue = string | string[];
 // margin:-1 on EVERY segment (collapsed-border ButtonGroup). Segmented
 // controls (Apple / Carbon / Polaris) mark selection with FILL on
 // the chosen item only; the frame owns the one border.
-const ToggleItemFrame = styled(TamaguiToggleGroup.Item, {
-  unstyled: true,
+// v2 `unstyled: true` = the unstyled behavior Item (tamagui's Item adds the skin).
+const ToggleItemFrame = styled(UnstyledToggleGroup.Item, {
   cursor: 'pointer',
   userSelect: 'none',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
   flexDirection: 'row',
-  backgroundColor: 'transparent',
+  backgroundColor: 'transparent focus:transparent',
   borderColor: 'transparent',
   borderWidth: 0,
   margin: 0,
-  outlineWidth: 0,
+  outlineWidth: '0px focus:0px focus-visible:0px',
   position: 'relative',
-  focusStyle: { outlineWidth: 0, backgroundColor: 'transparent' },
-  focusVisibleStyle: { outlineWidth: 0 },
 });
 
 /** Theme animationConfig durations — unstyled ToggleFrame drops Tamagui's transition class. */
@@ -415,14 +415,16 @@ const ToggleSegmentLabel = ({
   const { knobProps, text, disabledState, onSelectedLabel } = shared;
   return (
     <SizableText
-      userSelect="none"
-      {...knobProps.controlType}
-      {...knobProps.body}
-      {...(selectedLive && hasText(onSelectedLabel) ? { color: onSelectedLabel } : undefined)}
-      {...(itemDisabled ? disabledState.textKnobProps : undefined)}
-      hoverStyle={text.hoverKnobProps}
-      pressStyle={text.pressKnobProps}
-      focusStyle={text.focusKnobProps}>
+      {...flattenStateStyles({
+        userSelect: 'none',
+        ...knobProps.controlType,
+        ...knobProps.body,
+        ...(selectedLive && hasText(onSelectedLabel) ? { color: onSelectedLabel } : undefined),
+        ...(itemDisabled ? disabledState.textKnobProps : undefined),
+        hoverStyle: text.hoverKnobProps,
+        pressStyle: text.pressKnobProps,
+        focusStyle: text.focusKnobProps,
+      })}>
       {label}
     </SizableText>
   );
@@ -466,7 +468,6 @@ const ToggleSegment = (props: ToggleSegmentProps) => {
       groupedRadius={groupedRadius}
       value={option.value}
       id={`${id}-${index}-${option.value}`}
-      unstyled
       {...webTabIndex(isTabStop)}
       width="auto"
       height={knobProps.control.height}
@@ -476,42 +477,44 @@ const ToggleSegment = (props: ToggleSegmentProps) => {
       flexBasis={isWeb ? 0 : undefined}
       paddingHorizontal={knobProps.control.paddingHorizontal}
       gap={knobProps.control.gap}
-      {...shared.segmentMotionStyle}
-      borderWidth={0}
-      borderColor="transparent"
-      margin={0}
-      outlineWidth={0}
-      transition={knobProps.transition}
-      disabled={itemDisabled}
-      {...(itemDescribedBy === undefined ? undefined : { 'aria-describedby': itemDescribedBy })}
-      // A disabled segment drops the live selected
-      // fill so the wash owns the chrome; a SELECTED disabled segment takes
-      // the recipe's stronger selected tier (Axiom 6).
-      {...(selectedLive ? activeColors : undefined)}
-      {...(itemDisabled ? disabledSurfaceFor(shared, selected) : undefined)}
-      {...(readOnly === true ? { pointerEvents: 'none' as const } : undefined)}
-      hoverStyle={segmentStateStyle(
-        shared,
-        state,
-        segmentFillState(control.hoverKnobProps),
-        formButtonColors.background.hover,
-      )}
-      pressStyle={segmentStateStyle(
-        shared,
-        state,
-        segmentFillState(control.pressKnobProps),
-        formButtonColors.background.active,
-      )}
-      // Ring rides the keyboard-focused item (inset, clipped
-      // group). Never a selection border. ToggleFrame's focus fill is
-      // re-asserted so the accent chip does not gray out on choose.
-      focusStyle={{
+      {...flattenStateStyles({
+        ...shared.segmentMotionStyle,
+        borderWidth: 0,
+        borderColor: 'transparent',
+        margin: 0,
+        outlineWidth: 0,
+        transition: knobProps.transition,
+        disabled: itemDisabled,
+        ...(itemDescribedBy === undefined ? undefined : { 'aria-describedby': itemDescribedBy }),
+        // A disabled segment drops the live selected
+        // fill so the wash owns the chrome; a SELECTED disabled segment takes
+        // the recipe's stronger selected tier (Axiom 6).
         ...(selectedLive ? activeColors : undefined),
-        ...focusRing,
-      }}
-      focusVisibleStyle={focusRing}
-      {...webFocusHandlers(shared, option.value)}
-      {...(kbFocusValue === option.value ? keyboardFocusRingProps : undefined)}
+        ...(itemDisabled ? disabledSurfaceFor(shared, selected) : undefined),
+        ...(readOnly === true ? { pointerEvents: 'none' as const } : undefined),
+        hoverStyle: segmentStateStyle(
+          shared,
+          state,
+          segmentFillState(control.hoverKnobProps),
+          formButtonColors.background.hover,
+        ),
+        pressStyle: segmentStateStyle(
+          shared,
+          state,
+          segmentFillState(control.pressKnobProps),
+          formButtonColors.background.active,
+        ),
+        // Ring rides the keyboard-focused item (inset, clipped
+        // group). Never a selection border. ToggleFrame's focus fill is
+        // re-asserted so the accent chip does not gray out on choose.
+        focusStyle: {
+          ...(selectedLive ? activeColors : undefined),
+          ...focusRing,
+        },
+        focusVisibleStyle: focusRing,
+        ...webFocusHandlers(shared, option.value),
+        ...(kbFocusValue === option.value ? keyboardFocusRingProps : undefined),
+      })}
       {...segmentA11yProps(shared, option, selected, itemDisabled)}>
       {option.icon}
       <ToggleSegmentLabel
@@ -681,8 +684,6 @@ const ToggleGroupView = (props: ToggleGroupViewProps) => {
     // container ring is square over the rounded frame and paints on mouse
     // via :focus-within. Segment rings are inset so they survive the clip.
     outlineWidth: 0,
-    focusStyle: { outlineWidth: 0 },
-    focusVisibleStyle: { outlineWidth: 0 },
     // Container clip: the group frame owns the
     // radius; clip so square interior seams stay inside the rounded
     // frame. Elevation is the one exception: per-segment shadow
@@ -726,7 +727,7 @@ const ToggleGroupView = (props: ToggleGroupViewProps) => {
         <SizableText
           key={reason}
           id={`${id}-item-reason-${index}`}
-          size="$1"
+          size="1"
           color={formCommonColors.muted}
           data-mp-disabled-reason="true">
           {reason}

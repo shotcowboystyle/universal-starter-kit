@@ -2,10 +2,11 @@ import { isWeb } from '@repo/platform';
 import { transitionProps, useResolvedKnobs } from '@repo/theme';
 import type { ReactNode, RefObject } from 'react';
 import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { LayoutChangeEvent } from 'react-native';
 // tamagui 2.0.0-rc dropped the StackProps alias; YStackProps is the same shape.
 import type { TamaguiElement, TransitionProp, YStackProps as StackProps } from 'tamagui';
 import { View } from 'tamagui';
+
+import type { ViewLayoutEvent } from '../shared/layout-event';
 
 /**
  * AnimateHeight — the house auto-height primitive.
@@ -280,7 +281,7 @@ const useHeightMeasure = ({
   });
 
   // Native: onLayout on the content wrapper is the measurement source.
-  const onInnerLayout = useCallback((event: LayoutChangeEvent) => {
+  const onInnerLayout = useCallback((event: ViewLayoutEvent) => {
     handleMeasuredRef.current(event.nativeEvent.layout.height);
   }, []);
 

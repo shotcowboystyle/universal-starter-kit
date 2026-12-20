@@ -30,10 +30,10 @@ export interface EdgeAppearance {
 
 /** Design §4.4's table, verbatim. */
 export const edgeAppearances: Readonly<Record<BuiltinEdgeKind, EdgeAppearance>> = {
-  flow: { path: 'smoothstep', stroke: '$color9', marker: 'arrowclosed' },
-  data: { path: 'bezier', stroke: '$color8', marker: 'arrow' },
-  error: { path: 'smoothstep', stroke: '$red9', dash: '6 4', marker: 'arrowclosed' },
-  conditional: { path: 'step', stroke: '$color8', dash: '2 4', marker: 'arrow' },
+  flow: { path: 'smoothstep', stroke: 'color9', marker: 'arrowclosed' },
+  data: { path: 'bezier', stroke: 'color8', marker: 'arrow' },
+  error: { path: 'smoothstep', stroke: 'red9', dash: '6 4', marker: 'arrowclosed' },
+  conditional: { path: 'step', stroke: 'color8', dash: '2 4', marker: 'arrow' },
 };
 
 /**
@@ -86,7 +86,7 @@ export interface EdgeStyleInput {
 }
 
 /**
- * `"$color9"` -> `"color9"`. The theme key, so a renderer can look the token up
+ * `"color9"` -> `"color9"`. The theme key, so a renderer can look the token up
  * without the appearance table ever holding a resolved color — which is what
  * keeps `edge-style.test.ts`'s hex ban meaningful.
  */

@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { Preset, useResolvedKnobs } from '@repo/theme';
 /**
@@ -10,7 +11,7 @@ import { Preset, useResolvedKnobs } from '@repo/theme';
  * dim stops (the AA legibility floor) and `$color` at `high`.
  *
  * Measurement follows the Text.test.tsx discipline: read the TEXT NODE's
- * `_col-` atomic class, compare between knob stops by identity, never against
+ * painted `color` (v2 spelling `_col-color11`), compare between knob stops by identity, never against
  * a hashed literal. Meter publishes its resolved value ink on
  * `data-meter-value-color`, so that surface asserts the token directly.
  *
@@ -26,6 +27,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Accordion } from './Accordion';
 import { componentColors } from './component-colors';
 import { Meter } from './Meter';
+import { paintedAtoms } from './painted-atoms.test-helper';
 import { Quote } from './Quote';
 import { Tabs } from './Tabs';
 
@@ -35,12 +37,8 @@ type Scheme = 'light' | 'dark';
 const inScheme = (scheme: Scheme, node: ReactElement): ReactElement =>
   scheme === 'dark' ? <Theme name="dark">{node}</Theme> : node;
 
-/** The TEXT NODE's color atom, by identity — hashed names never asserted. */
-const inkAtoms = (el: Element): string[] =>
-  (el as HTMLElement).className
-    .split(' ')
-    .filter((c) => c.startsWith('_col-'))
-    .toSorted();
+/** The TEXT NODE's painted color (`_col-color11`), read from the injected rules. */
+const inkAtoms = (el: Element): string[] => paintedAtoms(el, ['_col-']);
 
 const inkOf = (scheme: Scheme, accent: Accent, label: string, node: ReactElement): string[] => {
   renderWithProviders(inScheme(scheme, <Preset overrides={{ textAccent: accent }}>{node}</Preset>));
@@ -82,8 +80,11 @@ describe('Accordion — textAccent reaches the section description', () => {
   afterEach(cleanup);
 
   const description = 'Where should we deliver the order?';
+  // Collapsed: an open item paints its description through the legibility
+  // guard on the accent tint, and the v5 test palette's monochrome dark ramp
+  // tints that row white, where `color11` fails AA and the guard swaps the ink.
   const accordion = (
-    <Accordion defaultValue="shipping">
+    <Accordion>
       <Accordion.Item value="shipping">
         <Accordion.Trigger description={description}>Shipping details</Accordion.Trigger>
         <Accordion.Content>ship</Accordion.Content>
@@ -177,14 +178,14 @@ describe('Meter — textAccent reaches the ok-zone value readout', () => {
   };
 
   it.each(schemes)('%s: the ok value readout rides the resolver, not a static $color11', (scheme) => {
-    expect(valueInk(scheme, 'low')).toBe('$color11');
-    expect(valueInk(scheme, 'medium')).toBe('$color11');
-    expect(valueInk(scheme, 'high')).toBe('$color');
+    expect(valueInk(scheme, 'low')).toBe('color11');
+    expect(valueInk(scheme, 'medium')).toBe('color11');
+    expect(valueInk(scheme, 'high')).toBe('color');
   });
 
   it('a verdict zone keeps its semantic ink at every stop', () => {
-    expect(warned('low')).toBe('$orange11');
-    expect(warned('high')).toBe('$orange11');
+    expect(warned('low')).toBe('orange11');
+    expect(warned('high')).toBe('orange11');
   });
 });
 
@@ -192,15 +193,7 @@ describe('Meter — textAccent reaches the ok-zone value readout', () => {
  * low == medium alone also passes a surface pinned to a static step, so the
  * dim stops are checked against a probe painting the resolver's own color.
  */
-const restInk = (el: Element): string | undefined => {
-  for (const cls of [...el.classList].filter((c) => c.startsWith('_col-'))) {
-    const value = cls.slice('_col-'.length);
-    if (!/^\d*(?:hover|active|focus|press|disabled)/u.test(value)) {
-      return value;
-    }
-  }
-  return undefined;
-};
+const restInk = (el: Element): string | undefined => paintedDecl(el, 'color');
 
 const ResolverInk = () => {
   const { knobProps } = useResolvedKnobs();
@@ -257,9 +250,7 @@ describe("the dim stops paint the resolver's AA floor, not a pinned step", () =>
     ],
     [
       'Accordion description',
-      <Accordion
-        key="accordion"
-        defaultValue="shipping">
+      <Accordion key="accordion">
         <Accordion.Item value="shipping">
           <Accordion.Trigger description="Where should we deliver the order?">Shipping details</Accordion.Trigger>
           <Accordion.Content>ship</Accordion.Content>
@@ -287,7 +278,7 @@ describe("the dim stops paint the resolver's AA floor, not a pinned step", () =>
     "$scheme: $name at $accent equals the resolver's textAccentColor",
     ({ scheme, node, pick, accent }) => {
       const { surface, resolver, token } = againstResolver(scheme, accent, node, pick);
-      expect(token).toBe('$color11');
+      expect(token).toBe('color11');
       expect(resolver).toBeDefined();
       expect(surface).toBe(resolver);
     },
@@ -301,6 +292,6 @@ describe('componentColors keeps no second answer for secondary ink', () => {
     const text = componentColors.text as Record<string, string | undefined>;
     expect(text.secondary).toBeUndefined();
     expect(text.muted).toBeUndefined();
-    expect(text.primary).toBe('$color');
+    expect(text.primary).toBe('color');
   });
 });

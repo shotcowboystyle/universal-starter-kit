@@ -74,13 +74,13 @@ export const MermaidBlock = ({ children }: MermaidBlockProps) => {
   if (state.status === 'ok') {
     return (
       <View
-        {...(knobProps.borderRadiusNested ?? { borderRadius: '$4' })}
+        {...(knobProps.borderRadiusNested ?? { borderRadius: '4' })}
         backgroundColor={markdownCodeColors.background.base}
         borderWidth={1}
         borderColor={markdownCodeColors.border.base}
         paddingHorizontal={16}
         paddingVertical={12}
-        marginVertical="$2"
+        marginVertical="2"
         overflow="hidden">
         <div
           ref={svgHostRef}
@@ -95,10 +95,10 @@ export const MermaidBlock = ({ children }: MermaidBlockProps) => {
   }
 
   return (
-    <View paddingTop={state.status === 'error' ? '$2' : undefined}>
+    <View paddingTop={state.status === 'error' ? '2' : undefined}>
       {state.status === 'error' ? (
         <Text
-          color="$red11"
+          color="red11"
           fontSize={13}
           role="alert">
           {`Mermaid: ${state.error}`}

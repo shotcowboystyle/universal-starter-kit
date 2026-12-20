@@ -157,14 +157,14 @@ describe(useSpinnerStroke, () => {
   });
 
   it('resolves a $ token to a concrete color instead of leaking the token', () => {
-    const { container } = renderWithProviders(<Probe color="$color" />);
+    const { container } = renderWithProviders(<Probe color="color" />);
     const value = stroke(container);
     expect(value).toBeTruthy();
     expect(value?.startsWith('$')).toBe(false);
   });
 
   it('defaults to $color when no color is given, and still resolves it', () => {
-    const explicit = renderWithProviders(<Probe color="$color" />);
+    const explicit = renderWithProviders(<Probe color="color" />);
     const explicitValue = stroke(explicit.container);
     cleanup();
     const implicit = renderWithProviders(<Probe />);
@@ -172,7 +172,7 @@ describe(useSpinnerStroke, () => {
   });
 
   it('hands back the token itself when the theme has no such key, rather than throwing', () => {
-    const { container } = renderWithProviders(<Probe color="$definitelyNotAThemeKey" />);
-    expect(stroke(container)).toBe('$definitelyNotAThemeKey');
+    const { container } = renderWithProviders(<Probe color="definitelyNotAThemeKey" />);
+    expect(stroke(container)).toBe('definitelyNotAThemeKey');
   });
 });

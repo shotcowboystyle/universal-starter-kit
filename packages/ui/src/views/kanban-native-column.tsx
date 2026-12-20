@@ -1,5 +1,5 @@
 import { Spinner } from '@repo/forms';
-import { hairlineWidth, MIN_PRESS_TARGET, useResolvedKnobs } from '@repo/theme';
+import { elevationShadow, hairlineWidth, MIN_PRESS_TARGET, useResolvedKnobs } from '@repo/theme';
 import { FlashList } from '@shopify/flash-list';
 import type { FlashListRef } from '@shopify/flash-list';
 import React, { useCallback } from 'react';
@@ -96,21 +96,20 @@ const CardSlotView = <T,>(props: CardSlotViewProps<T>) => {
   const dragProps = dragPropsFor(getCardDragProps, item, column.id, index);
   return (
     <View
-      padding="$1"
+      padding="1"
       y={slot.offset}
       transition={isLiveDrag(drag) ? knobProps.transition : undefined}
       opacity={cardOpacity(slot)}
       {...cardDragSpread(dragProps)}>
       <Card
         id={`${kanbanId}-col-${columnIndex}-card-${index}`}
-        elevation={knobProps.elevation}
+        {...elevationShadow(knobProps.elevation)}
         minHeight={MIN_PRESS_TARGET}
         {...ghostSurface(slot.ghost)}
-        hoverStyle={{ backgroundColor: componentColors.interactive.background }}
-        pressStyle={{ scale: 0.98 }}
+        backgroundColor={`hover:${componentColors.interactive.background}`}
+        scale="press:0.98"
         overflow="hidden"
         data-kanban-card={cardDomKey(getItemKey, column.id, item, index)}
-        // With drag enabled the responders own the tap (handled on release).
         onPress={getCardDragProps ? undefined : () => onCardSelect?.(item, column.id)}>
         {props.renderCard(item)}
       </Card>
@@ -206,7 +205,7 @@ const SlotOutline = ({ height, y, empty, transition }: SlotOutlineProps) => {
       right={0}
       y={y}
       height={height}
-      padding="$1"
+      padding="1"
       pointerEvents="none"
       transition={transition}>
       <View

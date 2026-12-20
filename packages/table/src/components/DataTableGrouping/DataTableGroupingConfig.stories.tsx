@@ -43,8 +43,8 @@ const ConfigHarness = ({ initial, disabled = false }: { initial: GroupingConfig;
   const [config, setConfig] = useState<GroupingConfig>(initial);
   return (
     <YStack
-      gap="$3"
-      padding="$4"
+      gap="3"
+      padding="4"
       minHeight={420}
       alignItems="flex-start">
       <DataTableGroupingConfig
@@ -54,15 +54,15 @@ const ConfigHarness = ({ initial, disabled = false }: { initial: GroupingConfig;
         disabled={disabled}
       />
       {/* Echo the committed config so a screenshot proves the edit landed. */}
-      <YStack gap="$1">
+      <YStack gap="1">
         <Text
-          fontSize="$2"
-          color="$color11">
+          fontSize="2"
+          color="color11">
           Group by: {config.columns.length > 0 ? config.columns.join(', ') : '(none)'}
         </Text>
         <Text
-          fontSize="$2"
-          color="$color11">
+          fontSize="2"
+          color="color11">
           Aggregations:{' '}
           {config.aggregations.length > 0
             ? config.aggregations.map((a) => `${a.function}(${a.column})`).join(', ')
@@ -121,7 +121,7 @@ export const NoColumns = () => {
   const [config, setConfig] = useState<GroupingConfig>(emptyConfig);
   return (
     <XStack
-      padding="$4"
+      padding="4"
       minHeight={420}>
       <DataTableGroupingConfig
         columns={[]}

@@ -1,12 +1,17 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { createThemesBuilder, defaultAccentTheme, defaultBaseTheme, defaultBuilderOptions } from '@repo/theme';
-import { configWithoutAnimations } from '@tamagui/config';
+import { defaultConfig as configWithoutAnimations } from '@tamagui/config/v5';
 import { animationsCSS } from '@tamagui/config/v5-css';
 import { fireEvent, render } from '@testing-library/react';
 import { TamaguiProvider, createTamagui } from 'tamagui';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ProgressSteps } from './index';
+
+/** The resting background paints the accent mark (`accentBackground`, either spelling). */
+const ACCENT_FILL = /^var\(--accent-?(?:background|Background)\)$/u;
+const restingFill = (el: Element): string => paintedDecl(el, 'background-color') ?? '';
 
 const steps = [{ label: 'One' }, { label: 'Two' }, { label: 'Three' }];
 
@@ -52,7 +57,7 @@ describe(ProgressSteps, () => {
     );
     const current = container.querySelector<HTMLElement>('[aria-current="step"]')!;
     expect(current).toBeTruthy();
-    expect(current.className).toContain('_bg-accentBackg');
+    expect(restingFill(current)).toMatch(ACCENT_FILL);
   });
 
   it('keeps the dark current fill on $accentBackground now the build holds it to 4.5', () => {
@@ -69,7 +74,7 @@ describe(ProgressSteps, () => {
     );
     const current = container.querySelector<HTMLElement>('[aria-current="step"]')!;
     expect(current).toBeTruthy();
-    expect(current.className).toContain('_bg-accentBackg');
+    expect(restingFill(current)).toMatch(ACCENT_FILL);
   });
 
   it('calls onStepChange when jumping back to a completed step', () => {

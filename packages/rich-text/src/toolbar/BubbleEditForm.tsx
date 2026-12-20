@@ -26,28 +26,28 @@ export const BubbleEditForm = ({
   onCancel,
   saveLabel,
 }: BubbleEditFormProps) => (
-  <YStack gap="$1.5">
+  <YStack gap="1-5">
     {heading}
     <Input
-      size="$2"
+      size="2"
+      minWidth={220}
       placeholder={placeholder}
       value={value}
       onChangeText={onChangeText}
       onSubmitEditing={onSave}
       autoFocus
-      minWidth={220}
     />
     <XStack
-      gap="$1"
+      gap="1"
       justifyContent="flex-end">
       <Button
-        size="$2"
+        size="2"
         onPress={onCancel}
         aria-label={t('Cancel')}>
         {t('Cancel')}
       </Button>
       <Button
-        size="$2"
+        size="2"
         theme="active"
         onPress={onSave}
         aria-label={saveLabel}>

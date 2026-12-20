@@ -48,7 +48,7 @@ const SheetHarness = ({ long = false, startOpen = true }: { long?: boolean; star
         scrollable={long}
         header={<SizableText fontWeight="600">Sheet title</SizableText>}>
         {long ? (
-          <YStack gap="$2">
+          <YStack gap="2">
             {Array.from({ length: 40 }).map((_, i) => (
               <Paragraph key={i}>Sheet scroll line {i + 1}.</Paragraph>
             ))}

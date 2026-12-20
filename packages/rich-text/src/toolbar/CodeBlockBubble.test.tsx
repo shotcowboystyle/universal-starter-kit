@@ -87,7 +87,7 @@ const makeEditor = (opts: { language?: string | null; code?: string; active?: bo
 const render = (editor: any) =>
   renderWithProviders(
     <RichEditorContext.Provider
-      size="$true"
+      size
       compact={false}
       disabled={false}>
       <CodeBlockBubble editor={editor} />

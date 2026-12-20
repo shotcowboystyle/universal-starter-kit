@@ -201,7 +201,6 @@ const buildSuggestionChrome = (
     titleColor: color('color12', fallbackSuggestionChrome.titleColor),
     descriptionColor: color('color11', fallbackSuggestionChrome.descriptionColor),
     // SAFETY: tamagui token scales are records of Variables keyed by token name.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
     radius: resolvePx(tokens.radius as VariableRecord, radiusToken, fallbackSuggestionChrome.radius),
     shadow: hasShadows ? `0px 8px 28px ${shadowMain}, 0px 2px 6px ${shadowSoft}` : fallbackSuggestionChrome.shadow,
     motionMs,
@@ -209,7 +208,6 @@ const buildSuggestionChrome = (
     // its paddingHorizontal token to px here (theme scope) and push it.
     // SAFETY: tamagui token scales are records of Variables keyed by token name.
     rowPaddingX: resolvePx(
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
       tokens.space as VariableRecord,
       menuRowFrame.paddingHorizontal,
       fallbackSuggestionChrome.rowPaddingX,

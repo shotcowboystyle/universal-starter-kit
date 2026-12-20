@@ -30,7 +30,7 @@ const meta: Meta<typeof TextArea> = {
     readOnly: { control: 'boolean' },
     skeleton: { control: 'boolean' },
     compact: { control: 'boolean' },
-    size: { control: 'select', options: ['$2', '$3', '$4'] },
+    size: { control: 'select', options: ['2', '3', '4'] },
     maxLength: { control: 'number' },
     autoResize: { control: 'boolean' },
     value: { control: 'text' },
@@ -56,7 +56,7 @@ const FormExample = () => {
     <Form
       form={form}
       className="max-w-md">
-      <YStack gap="$4">
+      <YStack gap="4">
         <TextArea
           label="Title"
           name="title"
@@ -102,7 +102,7 @@ export const Standalone: Story = {
     maxLength: 500,
     disabled: false,
     required: false,
-    size: '$3',
+    size: '3',
   },
   render: (args) => <TextArea {...args} />,
 };
@@ -145,21 +145,21 @@ export const ReadOnly: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <TextArea
         label="Small"
-        size="$2"
+        size="2"
         textAreaProps={{ placeholder: 'Small textarea' }}
       />
       <TextArea
         label="Medium (default)"
-        size="$3"
+        size="3"
         textAreaProps={{ placeholder: 'Medium textarea' }}
       />
       <TextArea
         label="Large"
-        size="$4"
+        size="4"
         textAreaProps={{ placeholder: 'Large textarea' }}
       />
     </YStack>
@@ -178,17 +178,17 @@ const AutoResizeExample = () => {
   const [val, setVal] = useState('');
   return (
     <YStack
-      gap="$4"
-      padding="$4"
+      gap="4"
+      padding="4"
       maxWidth={500}>
       <Paragraph
-        size="$3"
+        size="3"
         fontWeight="bold">
         Auto-resize TextArea
       </Paragraph>
       <Paragraph
-        size="$2"
-        color="$placeholderColor">
+        size="2"
+        color="placeholder-color">
         This textarea grows as you type, up to the maxRows limit (6 rows). Try pasting or typing multiple lines.
       </Paragraph>
       <TextArea

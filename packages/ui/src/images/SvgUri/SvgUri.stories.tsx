@@ -63,7 +63,7 @@ export const HeightOnly: Story = {
 };
 
 export const DifferentSizes = () => (
-  <YStack gap="$4">
+  <YStack gap="4">
     <SvgUri
       uri="https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/typescript.svg"
       width={50}
@@ -83,7 +83,7 @@ export const DifferentSizes = () => (
 );
 
 export const MultipleSvgs = () => (
-  <YStack gap="$4">
+  <YStack gap="4">
     <SvgUri
       uri="https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/github.svg"
       width={80}
@@ -104,7 +104,7 @@ export const MultipleSvgs = () => (
 
 export const InvalidUri: Story = {
   render: () => (
-    <YStack gap="$4">
+    <YStack gap="4">
       <SvgUri
         uri="not-a-valid-url"
         width={100}

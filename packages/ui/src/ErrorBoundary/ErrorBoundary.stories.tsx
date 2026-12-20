@@ -35,7 +35,7 @@ const BuggyCounter = () => {
   }
 
   return (
-    <YStack gap="$4">
+    <YStack gap="4">
       <Text>Count: {count}</Text>
       <Button
         onPress={() => {
@@ -44,8 +44,8 @@ const BuggyCounter = () => {
         Increment
       </Button>
       <Text
-        fontSize="$2"
-        color="$color10">
+        fontSize="2"
+        color="color10">
         Click 5 times to trigger error
       </Text>
     </YStack>
@@ -65,7 +65,7 @@ export const WithError = () => {
   const [showBuggy, setShowBuggy] = useState(false);
 
   return (
-    <YStack gap="$4">
+    <YStack gap="4">
       <Button
         onPress={() => {
           setShowBuggy(!showBuggy);
@@ -81,9 +81,9 @@ export const WithError = () => {
 };
 
 export const CounterExample = () => (
-  <YStack gap="$4">
+  <YStack gap="4">
     <Text
-      fontSize="$6"
+      fontSize="6"
       fontWeight="bold">
       Counter with Error Boundary
     </Text>
@@ -94,9 +94,9 @@ export const CounterExample = () => (
 );
 
 export const MultipleChildren = () => (
-  <YStack gap="$4">
+  <YStack gap="4">
     <Text
-      fontSize="$6"
+      fontSize="6"
       fontWeight="bold">
       Error Boundary with Multiple Children
     </Text>
@@ -113,22 +113,22 @@ export const NestedBoundaries = () => {
   const [trigger2, setTrigger2] = useState(false);
 
   return (
-    <YStack gap="$4">
+    <YStack gap="4">
       <Text
-        fontSize="$6"
+        fontSize="6"
         fontWeight="bold">
         Nested Error Boundaries
       </Text>
 
       <ErrorBoundary>
         <YStack
-          gap="$2"
-          padding="$4"
-          backgroundColor="$blue2"
-          borderRadius="$4">
+          gap="2"
+          padding="4"
+          backgroundColor="blue2"
+          borderRadius="4">
           <Text fontWeight="bold">Outer Boundary</Text>
           <Button
-            size="$3"
+            size="3"
             onPress={() => {
               setTrigger1(!trigger1);
             }}>
@@ -138,13 +138,13 @@ export const NestedBoundaries = () => {
 
           <ErrorBoundary>
             <YStack
-              gap="$2"
-              padding="$4"
-              backgroundColor="$green2"
-              borderRadius="$4">
+              gap="2"
+              padding="4"
+              backgroundColor="green2"
+              borderRadius="4">
               <Text fontWeight="bold">Inner Boundary</Text>
               <Button
-                size="$3"
+                size="3"
                 onPress={() => {
                   setTrigger2(!trigger2);
                 }}>

@@ -205,8 +205,8 @@ const DatetimePickerBody = ({
               justifyContent="center"
               cursor={tabDisabled ? 'default' : 'pointer'}
               opacity={tabDisabled ? 0.5 : 1}
+              backgroundColor={active ? 'background' : 'transparent'}
               theme={active ? 'accent' : undefined}
-              backgroundColor={active ? '$background' : 'transparent'}
               onPress={() => {
                 if (!tabDisabled) {
                   setActiveTab(tab);

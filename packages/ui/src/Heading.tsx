@@ -42,7 +42,7 @@ import type { HeadingProps } from 'tamagui';
 export type { HeadingProps } from 'tamagui';
 
 /** Subordinate heading voice: mono, weight 400. Consumer props still eject. */
-const SUBORDINATE_FAMILY = '$mono';
+const SUBORDINATE_FAMILY = 'mono';
 const SUBORDINATE_WEIGHT = '400';
 
 type Weight = HeadingProps['fontWeight'];
@@ -65,6 +65,39 @@ const useHeadingVoice = (fontWeight: Weight) => {
   };
 };
 
+type RawLevel = typeof RawH1;
+
+type HeadingTag = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+
+/**
+ * v3 drops an instance `size` equal to the base Heading default (`'8'`), so
+ * `<H1 size="8">` painted H1's own `10` and `<H4 size="8">` its `7`. A sized
+ * level renders on the base Heading with the level's tag instead, where `'8'`
+ * IS the default; an unsized level keeps its own default size.
+ */
+const LEVEL_TAGS = new Map<RawLevel, HeadingTag>([
+  [RawH1, 'h1'],
+  [RawH2, 'h2'],
+  [RawH3, 'h3'],
+  [RawH4, 'h4'],
+  [RawH5, 'h5'],
+  [RawH6, 'h6'],
+]);
+
+const LevelFrame = ({ level, ...props }: HeadingProps & { level: RawLevel }) => {
+  const tag = LEVEL_TAGS.get(level);
+  if (props.size === undefined || tag === undefined) {
+    const Raw = level;
+    return <Raw {...props} />;
+  }
+  return (
+    <RawHeading
+      render={tag}
+      {...props}
+    />
+  );
+};
+
 export const Heading = ({ fontWeight, ...props }: HeadingProps) => {
   const { heading, weight } = useHeadingVoice(fontWeight);
   return (
@@ -79,7 +112,8 @@ export const Heading = ({ fontWeight, ...props }: HeadingProps) => {
 export const H1 = ({ fontWeight, ...props }: HeadingProps) => {
   const { heading, pageTitle, weight } = useHeadingVoice(fontWeight);
   return (
-    <RawH1
+    <LevelFrame
+      level={RawH1}
       {...pageTitle}
       {...heading}
       {...props}
@@ -91,7 +125,8 @@ export const H1 = ({ fontWeight, ...props }: HeadingProps) => {
 export const H2 = ({ fontWeight, ...props }: HeadingProps) => {
   const { heading, weight } = useHeadingVoice(fontWeight);
   return (
-    <RawH2
+    <LevelFrame
+      level={RawH2}
       {...heading}
       {...props}
       fontWeight={weight}
@@ -100,7 +135,8 @@ export const H2 = ({ fontWeight, ...props }: HeadingProps) => {
 };
 
 export const H3 = ({ fontWeight, ...props }: HeadingProps) => (
-  <RawH3
+  <LevelFrame
+    level={RawH3}
     fontFamily={SUBORDINATE_FAMILY}
     {...props}
     fontWeight={fontWeight ?? SUBORDINATE_WEIGHT}
@@ -108,7 +144,8 @@ export const H3 = ({ fontWeight, ...props }: HeadingProps) => (
 );
 
 export const H4 = ({ fontWeight, ...props }: HeadingProps) => (
-  <RawH4
+  <LevelFrame
+    level={RawH4}
     fontFamily={SUBORDINATE_FAMILY}
     {...props}
     fontWeight={fontWeight ?? SUBORDINATE_WEIGHT}
@@ -116,7 +153,8 @@ export const H4 = ({ fontWeight, ...props }: HeadingProps) => (
 );
 
 export const H5 = ({ fontWeight, ...props }: HeadingProps) => (
-  <RawH5
+  <LevelFrame
+    level={RawH5}
     fontFamily={SUBORDINATE_FAMILY}
     {...props}
     fontWeight={fontWeight ?? SUBORDINATE_WEIGHT}
@@ -124,7 +162,8 @@ export const H5 = ({ fontWeight, ...props }: HeadingProps) => (
 );
 
 export const H6 = ({ fontWeight, ...props }: HeadingProps) => (
-  <RawH6
+  <LevelFrame
+    level={RawH6}
     fontFamily={SUBORDINATE_FAMILY}
     {...props}
     fontWeight={fontWeight ?? SUBORDINATE_WEIGHT}

@@ -218,23 +218,28 @@ export const useSheetModalFocus = (
 const DIALOG_SHOW_FOCUS_EVENT = 'mp.dialogShowFocus';
 
 /**
- * Chromium and WebKit's `<dialog>.show()` focuses the first focusable
- * descendant, so a tabIndex -1 surface or field frame takes focus; Firefox and
- * the HTML spec take the first tab stop. Focus is then inside before tamagui's
- * FocusScope checks, and its open auto-focus never fires. When focus sits on
- * something that is not a tab stop, run `onOpenAutoFocus` against the content
- * the way FocusScope would. Call it inside the Dialog. The content is found by
- * its id because FocusScope clones it with its own ref, so a ref passed to
- * `Dialog.Content` never attaches on web. Passive effects run after the
- * portal's layout-effect `show()`, which is why this is not a layout effect.
+ * Open auto-focus for a Dialog's content. v3's FocusScope hands
+ * `onOpenAutoFocus` change details with no event, so a handler can no longer
+ * reach the content through `currentTarget`; this hook runs `onOpenAutoFocus`
+ * against the content itself, as a DOM event whose `currentTarget` is the
+ * content. It also covers Chromium and WebKit's `<dialog>.show()`, which
+ * focuses the first focusable descendant (a tabIndex -1 surface or field
+ * frame) before FocusScope checks. It runs unless focus already sits on a tab
+ * stop inside. Child effects run before FocusScope's, so focus placed here
+ * makes FocusScope skip its own first-tabbable focus; a handler that places
+ * nothing leaves that default in place. Call it inside the Dialog. The
+ * content is found by its id because FocusScope clones it with its own ref.
+ * Passive effects run after the portal's layout-effect `show()`, which is why
+ * this is not a layout effect.
  */
 export const useDialogShowFocus = (onOpenAutoFocus: (event: Event) => void) => {
   const { open, contentId } = useDialogContext();
   useEffect(() => {
     const content = open && contentId && canUseDom() ? document.querySelector(`[id="${contentId}"]`) : null;
     const focused = content === null ? null : document.activeElement;
-    const shouldRun =
-      content !== null && focused instanceof HTMLElement && content.contains(focused) && focused.tabIndex < 0;
+    const focusedOnTabStop =
+      focused instanceof HTMLElement && content?.contains(focused) === true && focused.tabIndex >= 0;
+    const shouldRun = content !== null && !focusedOnTabStop;
     if (shouldRun) {
       content.addEventListener(DIALOG_SHOW_FOCUS_EVENT, onOpenAutoFocus, { once: true });
       content.dispatchEvent(new CustomEvent(DIALOG_SHOW_FOCUS_EVENT, { cancelable: true }));

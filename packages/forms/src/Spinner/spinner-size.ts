@@ -19,10 +19,10 @@ export interface SpinnerProps {
  */
 export const spinnerSizeToken = (size: SpinnerSize | undefined, sizeToken: string): SizeTokens => {
   if (size === 'small') {
-    return '$1';
+    return '1';
   }
   if (size === 'large') {
-    return '$3';
+    return '3';
   }
   // SAFETY: callers pass knobProps.sizeToken, which is always a size-token key ($1..$N)
   return sizeToken as SizeTokens;

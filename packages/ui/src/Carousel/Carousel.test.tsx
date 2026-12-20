@@ -19,51 +19,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Carousel } from './index';
 
 // ── happy-dom layout plumbing ─────────────────────────────────
-// react-native-web's onLayout rides a module-level ResizeObserver singleton
-// captured on first use, so the stub must exist before the first render and
-// stay installed for the whole file. `observe` fires immediately (mount
-// measure); `fireResize` re-fires for every observed node (resize). The
-// measure callback itself reads offsetWidth via a setTimeout(0), hence the
-// prototype getter and the flushMeasure() helper.
+// Tamagui v3's onLayout measures the host with getBoundingClientRect
+// synchronously on mount; the stub below reads the mutable `layoutWidth`.
+// Its re-measure loop only runs under a real web target (TAMAGUI_TARGET=web
+// with a live IntersectionObserver), which this environment is not, so
+// `fireResize` replays the track's onLayout with the new width — the same
+// event the loop would deliver.
 
 let layoutWidth = 400;
 
-interface ObserverRecord {
-  cb: ResizeObserverCallback;
-  targets: Set<Element>;
-}
-const observerRecords: ObserverRecord[] = [];
-
-const makeEntry = (target: Element): ResizeObserverEntry =>
-  ({
-    target,
-    contentRect: { width: layoutWidth, height: 240 } as DOMRectReadOnly,
-    borderBoxSize: [],
-    contentBoxSize: [],
-    devicePixelContentBoxSize: [],
-  }) as unknown as ResizeObserverEntry;
-
-vi.stubGlobal(
-  'ResizeObserver',
-  class {
-    record: ObserverRecord;
-    constructor(onResize: ResizeObserverCallback) {
-      this.record = { cb: onResize, targets: new Set() };
-      observerRecords.push(this.record);
-    }
-    observe(target: Element) {
-      this.record.targets.add(target);
-      this.record.cb([makeEntry(target)], this as unknown as ResizeObserver);
-    }
-    unobserve(target: Element) {
-      this.record.targets.delete(target);
-    }
-    disconnect() {
-      this.record.targets.clear();
-    }
-  },
-);
-
+Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', {
+  configurable: true,
+  writable: true,
+  value: () =>
+    ({ x: 0, y: 0, left: 0, top: 0, right: layoutWidth, bottom: 240, width: layoutWidth, height: 240 }) as DOMRect,
+});
 Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
   configurable: true,
   get() {
@@ -77,6 +47,25 @@ Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
   },
 });
 
+/** The onLayout event shape the tests replay. */
+interface LayoutPayload {
+  nativeEvent: { layout: { x: number; y: number; width: number; height: number } };
+}
+
+const trackLayout = vi.hoisted(() => ({ handler: undefined as ((event: LayoutPayload) => void) | undefined }));
+
+vi.mock<object>(import('../ScrollView'), async () => {
+  const { ScrollView } = await import('tamagui');
+  const { createElement } = await import('react');
+  type Props = Parameters<typeof ScrollView>[0];
+  return {
+    ScrollView: (props: Props) => {
+      trackLayout.handler = props.onLayout as ((event: LayoutPayload) => void) | undefined;
+      return createElement(ScrollView, props);
+    },
+  };
+});
+
 // react-native-web's scrollTo lands on the DOM node's scroll(); capture it.
 const scrollCalls: { left?: number; top?: number; behavior?: string }[] = [];
 Object.defineProperty(HTMLElement.prototype, 'scroll', {
@@ -87,20 +76,19 @@ Object.defineProperty(HTMLElement.prototype, 'scroll', {
   },
 });
 
-/** Flush UIManager.measure's setTimeout(0) so onLayout commits. */
+/** Let the mount measure's state update commit. */
 const flushMeasure = async () => {
   await act(async () => {
     await sleep(0);
   });
 };
 
-const fireResize = (width: number) => {
+const fireResize = async (width: number) => {
   layoutWidth = width;
-  for (const record of observerRecords) {
-    for (const target of record.targets) {
-      record.cb([makeEntry(target)], undefined as unknown as ResizeObserver);
-    }
-  }
+  await act(async () => {
+    trackLayout.handler?.({ nativeEvent: { layout: { x: 0, y: 0, width, height: 240 } } });
+    await sleep(0);
+  });
 };
 
 const slides = (container: HTMLElement) => container.querySelectorAll('[data-carousel-slide]');
@@ -211,11 +199,11 @@ describe('Carousel geometry', () => {
   });
 
   it('resolves token gaps into the offset math', async () => {
-    const tokenGap = (getTokens().space as Record<string, { val?: number } | undefined>)?.$4?.val;
+    const tokenGap = (getTokens().space as Record<string, { val?: number } | undefined>)?.['4']?.val;
     expect(tokenGap).toBeTypeOf('number');
     expect(tokenGap!).toBeGreaterThan(0);
     const { container } = renderWithProviders(
-      <Carousel gap="$4">
+      <Carousel gap="4">
         {[0, 1, 2].map((index) => (
           <Slide
             key={index}
@@ -243,8 +231,7 @@ describe('Carousel geometry', () => {
     await flushMeasure();
     fireEvent.click(dots(container)[2]);
     expect(scrollCalls.at(-1)).toMatchObject({ left: 2 * (400 + 16), behavior: 'smooth' });
-    fireResize(600);
-    await flushMeasure();
+    await fireResize(600);
     // Same slide, new pitch, no animation.
     expect(scrollCalls.at(-1)).toMatchObject({ left: 2 * (600 + 16), behavior: 'auto' });
     expect(elementCarriesWidth(slides(container)[0] as HTMLElement, 600)).toBe(true);
@@ -399,7 +386,7 @@ describe('Carousel ring anatomy, size recipes, 44px floor', () => {
     // Arrow chrome follows the size recipe. The desktop
     // $4 recipe is the measured Tamagui 44, so visual and press target
     // coincide at the floor (touch lifts the recipe to 48).
-    const recipe = sizeRecipeForToken('$4', { touch: isTouchSurface() });
+    const recipe = sizeRecipeForToken('4', { touch: isTouchSurface() });
     expect(recipe.height).toBe(isTouchSurface() ? 48 : 44);
     expect(elementCarriesWidth(next!, Math.max(recipe.height, 44))).toBe(true);
     expect(elementCarriesWidth(visual!, recipe.height)).toBe(true);
@@ -425,7 +412,7 @@ describe('Carousel ring anatomy, size recipes, 44px floor', () => {
     const visual = arrowVisual(container, 'next');
     // The small recipe (desktop $3 height 28) paints the visual; the
     // outer press target stays floored at 44 (press-floor channel).
-    const smallPx = sizeRecipeForToken('$3', { touch: isTouchSurface() }).height;
+    const smallPx = sizeRecipeForToken('3', { touch: isTouchSurface() }).height;
     expect(smallPx).toBeLessThan(44);
     expect(elementCarriesWidth(visual!, smallPx)).toBe(true);
     expect(elementCarriesWidth(next!, 44)).toBe(true);

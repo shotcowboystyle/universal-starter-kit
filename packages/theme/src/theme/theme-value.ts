@@ -13,10 +13,11 @@
  * negative here fails an app's whole theme construction, which is far worse
  * than the paint bug it prevents, so anything CSS could plausibly resolve
  * passes and only the clearly-unresolvable fails.
+ *
+ * Token references (`$color5`, or bare `color5`) are NOT accepted: Tamagui v3
+ * writes a theme value into its CSS variable verbatim, so either reaches paint
+ * as an unknown word. Reference another theme key as `var(--color5)`.
  */
-
-/** Tamagui resolves a `$`-prefixed value against the token table, not CSS. */
-const TOKEN_REFERENCE = /^\$[\w.-]+$/u;
 
 /** #rgb, #rgba, #rrggbb, #rrggbbaa. */
 const HEX = /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/u;
@@ -88,9 +89,6 @@ export const isResolvableThemeValue = (value: unknown): boolean => {
   if (text === '') {
     return false;
   }
-  if (TOKEN_REFERENCE.test(text)) {
-    return true;
-  }
   if (HEX.test(text)) {
     return true;
   }
@@ -114,8 +112,8 @@ export const assertResolvableThemeValues = (entries: Record<string, unknown>, th
     if (value != null && !isResolvableThemeValue(value)) {
       throw new Error(
         `getTheme returned an unresolvable value for "${key}" in theme "${themeName}": ` +
-          `${JSON.stringify(value)}. A theme value must be a $token, a hex color, a CSS ` +
-          `color function, a CSS-wide keyword or a named color — anything else resolves to ` +
+          `${JSON.stringify(value)}. A theme value must be a hex color, a CSS color ` +
+          `function (var(--color5) for another theme key), a CSS-wide keyword or a named color — anything else resolves to ` +
           `nothing at paint and the element falls back to currentColor (10 B.3 item 3, MPO-23).`,
       );
     }

@@ -10,10 +10,10 @@ const ContentBox = ({ label, minHeight = 160, grow = true }: { label: string; mi
   <YStack
     flex={grow ? 1 : undefined}
     minHeight={minHeight}
-    padding="$4"
-    backgroundColor="$color3"
+    padding="4"
+    backgroundColor="color3"
     borderWidth={1}
-    borderColor="$borderColor"
+    borderColor="border-color"
     justifyContent="center"
     alignItems="center">
     <Paragraph fontWeight="400">{label}</Paragraph>

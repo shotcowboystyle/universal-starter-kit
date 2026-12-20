@@ -32,7 +32,7 @@ const FilterPill = ({ label, selected, theme, onPress }: FilterPillProps) => (
     <Text
       fontSize={14}
       fontWeight="500"
-      color={selected ? '$primaryForeground' : '$mutedForeground'}>
+      color={`${selected ? "primaryForeground" : "mutedForeground"}`}>
       {label}
     </Text>
   </Pressable>
@@ -62,7 +62,7 @@ const EmptyBoards = ({ message }: { message: string }) => (
     <Text
       textAlign="center"
       fontSize={18}
-      color="$mutedForeground">
+      color="mutedForeground">
       {message}
     </Text>
   </View>
@@ -81,12 +81,12 @@ const BoardSection = ({ title, description, boards, showOwner }: BoardSectionPro
       <Text
         fontSize={24}
         fontWeight="700"
-        color="$color">
+        color="color">
         {title}
       </Text>
       <Text
         fontSize={14}
-        color="$mutedForeground">
+        color="mutedForeground">
         {description}
       </Text>
     </View>
@@ -207,14 +207,14 @@ const BoardsScreen = () => {
               alignItems="center"
               justifyContent="center"
               borderRadius={8}
-              backgroundColor="$primary"
+              backgroundColor="primary"
               paddingHorizontal={16}
               paddingVertical={12}
               style={{ borderCurve: 'continuous' }}>
               <Text
                 fontSize={14}
                 fontWeight="500"
-                color="$primaryForeground">
+                color="primaryForeground">
                 {t('kanban.newBoard')}
               </Text>
             </View>

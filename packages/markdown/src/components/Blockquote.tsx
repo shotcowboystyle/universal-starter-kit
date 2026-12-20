@@ -9,8 +9,9 @@ export const Blockquote = ({ children }: BlockquoteProps) => {
   const { knobProps } = useResolvedKnobs();
   const theme = useTheme();
   const padToken = knobProps.panelPadding.padding;
-  const spaceTokens: Partial<Record<string, Variable<number | string>>> = getTokens().space;
-  const pad = spaceTokens[padToken]?.val ?? padToken;
+  const spaceTokens: Partial<Record<string, Variable>> = getTokens().space;
+  const padPx: unknown = spaceTokens[padToken]?.val;
+  const pad = padPx ?? padToken;
   const railWidth = knobProps.borderRadius.borderWidth;
   // Tamagui types a theme variable's resolved value as `any`; it is only forwarded into a DOM style.
   const railColor: unknown = theme.color8?.val ?? theme.borderColor?.val;
@@ -28,7 +29,7 @@ export const Blockquote = ({ children }: BlockquoteProps) => {
       // containerRadius fragment). Rail thickness rides borderWidth (0 hides).
       {...knobProps.containerRadius}
       paddingVertical={knobProps.gap.gap}
-      marginVertical="$3"
+      marginVertical="3"
       // CSS logical properties keep the border and padding on the logical
       // start side in RTL (SB-M-1215); tamagui borderStartWidth does not
       // compile to working CSS in this version. Native uses the RN logical

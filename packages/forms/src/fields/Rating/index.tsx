@@ -33,7 +33,7 @@ export { filledCount } from './rating-math';
 
 /** Visual glyph follows the size token (Material small/medium/large). Floor 16. */
 const starGlyphSize = (sizeToken: SizeTokens | undefined): number => {
-  const control = Number(getVariableValue(getSize(sizeToken ?? '$4')));
+  const control = Number(getVariableValue(getSize(sizeToken ?? '4')));
   if (!Number.isFinite(control) || control <= 0) {
     return 24;
   }
@@ -140,9 +140,7 @@ const ensureRatingInkStyles = () => {
 const StarWrapper = styled(View, {
   alignItems: 'center',
   justifyContent: 'center',
-  outlineWidth: 0,
-  focusStyle: { outlineWidth: 0 },
-  focusVisibleStyle: { outlineWidth: 0 },
+  outlineWidth: '0px focus:0px focus-visible:0px',
   variants: {
     // Material iconActive: only the hovered/focused star scales — never a
     // spin on every filled star.
@@ -469,12 +467,10 @@ const rowSemanticProps = ({
     'aria-disabled': disabled || undefined,
     'aria-readonly': readOnly ? true : undefined,
     'aria-describedby': describedBy,
+    ...(isWeb
+      ? undefined
+      : { accessible: true, accessibilityLabel: nativeLabel ?? valueLabel, accessibilityHint: nativeHint }),
   };
-  if (!isWeb) {
-    props.accessible = true;
-    props.accessibilityLabel = nativeLabel ?? valueLabel;
-    props.accessibilityHint = nativeHint;
-  }
   return props;
 };
 
@@ -751,10 +747,10 @@ const useStarColors = () => {
   // SAFETY: useTheme() is a proxy keyed by theme token name whose values are Tamagui Variables exposing get().
   const themeColors = theme as ThemeColorLookup;
   return {
-    filledColor: resolveThemeColor(themeColors, formSelectedColors.mark.slice(1)),
+    filledColor: resolveThemeColor(themeColors, formSelectedColors.mark),
     // WCAG 1.4.11: empty stars are graphical objects. $color7 is below
     // the 3:1 boundary floor; Radio's empty ring uses the same boundary token.
-    emptyColor: resolveThemeColor(themeColors, formControlColors.boundary.slice(1)),
+    emptyColor: resolveThemeColor(themeColors, formControlColors.boundary),
   };
 };
 

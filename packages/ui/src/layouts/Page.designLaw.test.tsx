@@ -6,16 +6,15 @@ import { Preset } from '@repo/theme';
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { paintedAtoms } from '../painted-atoms.test-helper';
+
 import { PageHeader, PageSection, Screen } from './Page';
 import { ListPageLayout } from './PageTemplates';
 
 const readSibling = (name: string) => readFileSync(path.join(import.meta.dirname, name), 'utf-8');
 
-const atoms = (el: HTMLElement, prefixes: string[]): string[] =>
-  el.className
-    .split(' ')
-    .filter((c) => prefixes.some((p) => c.startsWith(p)))
-    .toSorted();
+/** Painted atoms on the node (v2 spelling, `_fow-400`). */
+const atoms = paintedAtoms;
 
 describe('page layouts named exports', () => {
   it('page.tsx and PageTemplates export named functions only', () => {

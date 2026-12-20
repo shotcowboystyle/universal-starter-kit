@@ -71,7 +71,7 @@ describe(Pre, () => {
   describe('Styling', () => {
     it('should handle custom background color', () => {
       const { container } = renderPre({
-        backgroundColor: '$blue10',
+        backgroundColor: 'blue10',
       });
       const preElement = container.querySelector('pre');
       expect(preElement).toBeDefined();
@@ -79,7 +79,7 @@ describe(Pre, () => {
 
     it('should handle custom text color', () => {
       const { container } = renderPre({
-        color: '$color12',
+        color: 'color12',
       });
       const preElement = container.querySelector('pre');
       expect(preElement).toBeDefined();

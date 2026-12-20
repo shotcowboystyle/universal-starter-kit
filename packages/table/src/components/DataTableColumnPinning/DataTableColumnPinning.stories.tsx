@@ -25,20 +25,20 @@ interface Person {
   performance: number;
 }
 
-const PLAIN_BG = '$background';
+const PLAIN_BG = 'background';
 
 const performanceColor = (value: number): string => {
   if (value > 70) {
-    return '$green10';
+    return 'green10';
   }
-  return value > 40 ? '$yellow10' : '$red10';
+  return value > 40 ? 'yellow10' : 'red10';
 };
 
 const statusColor = (status: Person['status']): string => {
   if (status === 'active') {
-    return '$green10';
+    return 'green10';
   }
-  return status === 'inactive' ? '$red10' : '$yellow10';
+  return status === 'inactive' ? 'red10' : 'yellow10';
 };
 
 const pinnedTint = (
@@ -86,9 +86,9 @@ const PerformanceBar = ({ value }: { value: number }) => {
   return (
     <XStack
       alignItems="center"
-      gap="$2">
+      gap="2">
       <View
-        backgroundColor="$gray5"
+        backgroundColor="gray5"
         height={8}
         flex={1}
         {...knobProps.containerRadius}
@@ -99,7 +99,7 @@ const PerformanceBar = ({ value }: { value: number }) => {
           width={`${value}%`}
         />
       </View>
-      <Text fontSize="$1">{value}%</Text>
+      <Text fontSize="1">{value}%</Text>
     </XStack>
   );
 };
@@ -179,7 +179,7 @@ const PinSideIconButton = ({
   const isActive = pinning.getPinPosition(columnId) === side;
   return (
     <Button
-      size="$1"
+      size="1"
       icon={isActive ? PushPinSlashIcon : PushPinIcon}
       onPress={() => {
         pinning.togglePin(columnId, side);
@@ -201,15 +201,15 @@ const PinHeaderCell = ({ header, pinning }: { header: Header<Person, unknown>; p
   return (
     <View
       width={header.getSize()}
-      padding="$2"
+      padding="2"
       borderRightWidth={1}
-      borderColor="$borderColor"
-      backgroundColor={isPinned ? '$gray3' : PLAIN_BG}>
+      borderColor="border-color"
+      backgroundColor={isPinned ? 'gray3' : PLAIN_BG}>
       <XStack
         alignItems="center"
         justifyContent="space-between">
         <Text fontWeight="bold">{flexRender(columnHeader, header.getContext())}</Text>
-        <XStack gap="$1">
+        <XStack gap="1">
           <PinSideIconButton
             side="left"
             columnId={columnId}
@@ -226,8 +226,8 @@ const PinHeaderCell = ({ header, pinning }: { header: Header<Person, unknown>; p
       </XStack>
       {isPinned && (
         <Text
-          fontSize="$1"
-          color="$gray10">
+          fontSize="1"
+          color="gray10">
           Pinned: {pinning.getPinPosition(columnId)}
         </Text>
       )}
@@ -254,8 +254,8 @@ const BasicPinningExample = () => {
 
   return (
     <YStack
-      padding="$4"
-      gap="$4"
+      padding="4"
+      gap="4"
       height="100vh">
       <Card>
         <Card.Header>
@@ -266,8 +266,8 @@ const BasicPinningExample = () => {
         <Separator />
 
         <XStack
-          padding="$4"
-          gap="$2"
+          padding="4"
+          gap="2"
           flexWrap="wrap">
           <Text>Pinned Left: {pinning.pinnedLeftColumns.length}</Text>
           <Text>|</Text>
@@ -283,7 +283,7 @@ const BasicPinningExample = () => {
         <YStack>
           <XStack
             borderBottomWidth={1}
-            borderColor="$borderColor">
+            borderColor="border-color">
             {table.getHeaderGroups().map((headerGroup) => (
               <XStack key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
@@ -304,7 +304,7 @@ const BasicPinningExample = () => {
               <XStack
                 key={row.id}
                 borderBottomWidth={1}
-                borderColor="$borderColor">
+                borderColor="border-color">
                 {row.getVisibleCells().map((cell) => {
                   const isPinned = pinning.isPinned(cell.column.id);
 
@@ -312,10 +312,10 @@ const BasicPinningExample = () => {
                     <View
                       key={cell.id}
                       width={cell.column.getSize()}
-                      padding="$2"
+                      padding="2"
                       borderRightWidth={1}
-                      borderColor="$borderColor"
-                      backgroundColor={isPinned ? '$gray2' : PLAIN_BG}>
+                      borderColor="border-color"
+                      backgroundColor={isPinned ? 'gray2' : PLAIN_BG}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </View>
                   );
@@ -347,36 +347,36 @@ const AdvancedPinActions = ({
   pinColumn,
   unpinColumn,
 }: AdvancedPinProps & { columnId: string }) => (
-  <XStack gap="$1">
+  <XStack gap="1">
     {!pinnedState.left.includes(columnId) && (
       <Button
-        size="$1"
+        size="1"
         onPress={() => {
           pinColumn(columnId, 'left');
         }}
         disabled={pinnedState.left.length >= 3}
-        {...({ fontSize: '$1' } as any)}>
+        {...({ fontSize: '1' } as any)}>
         Pin Left
       </Button>
     )}
     {!pinnedState.right.includes(columnId) && (
       <Button
-        size="$1"
+        size="1"
         onPress={() => {
           pinColumn(columnId, 'right');
         }}
         disabled={pinnedState.right.length >= 3}
-        {...({ fontSize: '$1' } as any)}>
+        {...({ fontSize: '1' } as any)}>
         Pin Right
       </Button>
     )}
     {[...pinnedState.left, ...pinnedState.right].includes(columnId) && (
       <Button
-        size="$1"
+        size="1"
         onPress={() => {
           unpinColumn(columnId);
         }}
-        {...({ fontSize: '$1', color: '$red10' } as any)}>
+        {...({ fontSize: '1', color: 'red10' } as any)}>
         Unpin
       </Button>
     )}
@@ -386,18 +386,18 @@ const AdvancedPinActions = ({
 const AdvancedHeaderCell = ({ header, ...pinProps }: AdvancedPinProps & { header: Header<Person, unknown> }) => (
   <View
     width={header.getSize()}
-    padding="$3"
+    padding="3"
     borderRightWidth={1}
-    borderColor="$borderColor"
+    borderColor="border-color"
     backgroundColor={pinnedTint(
       pinProps.pinnedState.left.includes(header.column.id),
       pinProps.pinnedState.right.includes(header.column.id),
-      { left: '$blue3', right: '$purple3', none: '$gray3' },
+      { left: 'blue3', right: 'purple3', none: 'gray3' },
     )}>
-    <YStack gap="$1">
+    <YStack gap="1">
       <Text
         fontWeight="bold"
-        fontSize="$3">
+        fontSize="3">
         {flexRender(header.column.columnDef.header, header.getContext())}
       </Text>
       <AdvancedPinActions
@@ -429,8 +429,8 @@ const AdvancedPinningExample = () => {
 
   return (
     <YStack
-      padding="$4"
-      gap="$4"
+      padding="4"
+      gap="4"
       height="100vh">
       <Card>
         <Card.Header>
@@ -441,21 +441,21 @@ const AdvancedPinningExample = () => {
         <Separator />
 
         <XStack
-          padding="$4"
-          gap="$2"
+          padding="4"
+          gap="2"
           alignItems="center">
           <Button
             icon={ArrowCounterClockwiseIcon}
             onPress={resetPinning}
-            size="$3">
+            size="3">
             Reset Pinning
           </Button>
 
           <Separator vertical />
 
           <YStack>
-            <Text fontSize="$2">Left: {pinnedState.left.join(', ') || 'None'}</Text>
-            <Text fontSize="$2">Right: {pinnedState.right.join(', ') || 'None'}</Text>
+            <Text fontSize="2">Left: {pinnedState.left.join(', ') || 'None'}</Text>
+            <Text fontSize="2">Right: {pinnedState.right.join(', ') || 'None'}</Text>
           </YStack>
         </XStack>
       </Card>
@@ -466,9 +466,9 @@ const AdvancedPinningExample = () => {
           showsHorizontalScrollIndicator>
           <YStack minWidth="100%">
             <XStack
-              backgroundColor="$gray3"
+              backgroundColor="gray3"
               borderBottomWidth={2}
-              borderColor="$borderColor">
+              borderColor="border-color">
               {table.getHeaderGroups().map((headerGroup) => (
                 <XStack key={headerGroup.id}>
                   {headerGroup.headers.map((header) => (
@@ -489,8 +489,8 @@ const AdvancedPinningExample = () => {
                 <XStack
                   key={row.id}
                   borderBottomWidth={1}
-                  borderColor="$borderColor"
-                  hoverStyle={{ backgroundColor: '$gray2' }}>
+                  borderColor="border-color"
+                  backgroundColor="hover:gray2">
                   {row.getVisibleCells().map((cell) => {
                     const isPinnedLeft = pinnedState.left.includes(cell.column.id);
                     const isPinnedRight = pinnedState.right.includes(cell.column.id);
@@ -499,12 +499,12 @@ const AdvancedPinningExample = () => {
                       <View
                         key={cell.id}
                         width={cell.column.getSize()}
-                        padding="$2"
+                        padding="2"
                         borderRightWidth={1}
-                        borderColor="$borderColor"
+                        borderColor="border-color"
                         backgroundColor={pinnedTint(isPinnedLeft, isPinnedRight, {
-                          left: '$blue1',
-                          right: '$purple1',
+                          left: 'blue1',
+                          right: 'purple1',
                           none: PLAIN_BG,
                         })}>
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -527,7 +527,7 @@ export const Advanced: Story = {
 
 const MaxPinnedSideButton = ({ side, columnId, pinning }: { side: PinSide; columnId: string; pinning: Pinning }) => (
   <Button
-    size="$2"
+    size="2"
     onPress={() => {
       pinning.togglePin(columnId, side);
     }}
@@ -540,11 +540,11 @@ const MaxPinnedRow = ({ columnId, pinning }: { columnId: string; pinning: Pinnin
   <XStack
     alignItems="center"
     justifyContent="space-between"
-    padding="$2"
-    borderRadius="$2"
-    backgroundColor={pinning.isPinned(columnId) ? '$blue3' : '$gray2'}>
+    padding="2"
+    borderRadius="2"
+    backgroundColor={pinning.isPinned(columnId) ? 'blue3' : 'gray2'}>
     <Text>{columnId}</Text>
-    <XStack gap="$2">
+    <XStack gap="2">
       <MaxPinnedSideButton
         side="left"
         columnId={columnId}
@@ -577,8 +577,8 @@ const MaxPinnedColumnsExample = () => {
 
   return (
     <YStack
-      padding="$4"
-      gap="$4">
+      padding="4"
+      gap="4">
       <Card>
         <Card.Header>
           <H3>Max Pinned Columns (Limited to 2)</H3>
@@ -588,8 +588,8 @@ const MaxPinnedColumnsExample = () => {
 
       <Card>
         <YStack
-          padding="$4"
-          gap="$2">
+          padding="4"
+          gap="2">
           {table.getAllColumns().map((column) => (
             <MaxPinnedRow
               key={column.id}
@@ -602,8 +602,8 @@ const MaxPinnedColumnsExample = () => {
         <Separator />
 
         <XStack
-          padding="$4"
-          gap="$4">
+          padding="4"
+          gap="4">
           <Text>Left: {pinning.pinnedLeftColumns.length}/2</Text>
           <Text>Right: {pinning.pinnedRightColumns.length}/2</Text>
         </XStack>
@@ -633,8 +633,8 @@ const DisabledPinningExample = () => {
 
   return (
     <YStack
-      padding="$4"
-      gap="$4">
+      padding="4"
+      gap="4">
       <Card>
         <Card.Header>
           <H3>Disabled Column Pinning</H3>
@@ -643,16 +643,16 @@ const DisabledPinningExample = () => {
       </Card>
 
       <Card>
-        <YStack padding="$4">
-          <Text color="$gray10">Pin buttons are not rendered when allowPinning is false</Text>
+        <YStack padding="4">
+          <Text color="gray10">Pin buttons are not rendered when allowPinning is false</Text>
           {table.getAllColumns().map((column) => (
             <XStack
               key={column.id}
               alignItems="center"
               justifyContent="space-between"
-              padding="$3"
+              padding="3"
               borderBottomWidth={1}
-              borderColor="$borderColor">
+              borderColor="border-color">
               <Text>{column.id}</Text>
               <pinning.PinButton columnId={column.id} />
             </XStack>

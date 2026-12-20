@@ -36,7 +36,7 @@ export const Default = {
   render: () => (
     <YStack
       width={480}
-      padding="$4">
+      padding="4">
       <DataTableSearch
         data={data}
         columns={columns}

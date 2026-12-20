@@ -158,7 +158,7 @@ const WizardRule = () => (
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Tamagui View must render on native, where <hr> does not exist
     role="separator"
     height={1}
-    backgroundColor="$borderColor"
+    backgroundColor="border-color"
     alignSelf="stretch"
     flexGrow={0}
     flexShrink={0}
@@ -174,13 +174,13 @@ const WizardShell = forwardRef<TamaguiElement, GetProps<typeof YStack> & { compa
     <YStack
       ref={ref}
       data-wizard-shell=""
-      backgroundColor="$color3"
+      backgroundColor="color3"
       {...knobProps.containerRadius}
       {...knobProps.panelPadding}
       width="100%"
       {...props}
       borderWidth={1}
-      borderColor="$color5">
+      borderColor="color5">
       {children}
     </YStack>
   );
@@ -194,7 +194,7 @@ const WizardSkeleton = () => {
       width="100%"
       data-wizard-status="loading">
       <XStack
-        gap="$3"
+        gap="3"
         alignItems="center"
         width="100%">
         <Skeleton
@@ -282,12 +282,12 @@ export const WizardReview = ({ groups }: { groups?: WizardReviewGroup[] }) => {
           <XStack
             alignItems="baseline"
             justifyContent="space-between"
-            gap="$3"
+            gap="3"
             width="100%">
             <Text
               {...knobProps.label}
               {...knobProps.heading}
-              color="$color12">
+              color="color12">
               {group.label}
             </Text>
             <Button
@@ -307,19 +307,19 @@ export const WizardReview = ({ groups }: { groups?: WizardReviewGroup[] }) => {
             {group.rows.map((row) => (
               <XStack
                 key={row.name}
-                gap="$4"
+                gap="4"
                 alignItems="flex-start"
                 width="100%">
                 <Text
                   {...knobProps.body}
-                  color="$color10"
+                  color="color10"
                   width={176}
                   flexShrink={0}>
                   {row.label}
                 </Text>
                 <Text
                   {...knobProps.body}
-                  color="$color12"
+                  color="color12"
                   flex={1}
                   minWidth={0}>
                   {row.value ?? '—'}
@@ -672,10 +672,10 @@ const WizardErrorBanner = ({ w }: { w: WizardController }) => {
   return (
     <YStack
       data-error-summary=""
-      backgroundColor="$red3"
+      backgroundColor="red3"
       {...knobProps.borderRadius}
       borderWidth={1}
-      borderColor="$red9"
+      borderColor="red9"
       width="100%">
       <ErrorSummary
         errors={stepErrors}
@@ -749,7 +749,7 @@ const WizardFooter = ({ w }: { w: WizardController }) => {
       cancel={
         hasLeading ? (
           <XStack
-            gap="$2"
+            gap="2"
             flexWrap="wrap"
             alignItems="center">
             {onCancel ? (

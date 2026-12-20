@@ -62,7 +62,7 @@ const LIFT_SHADOW = {
   shadowOffset: { width: 0, height: 10 },
   shadowOpacity: 0.15,
   shadowRadius: 20,
-  elevation: 8,
+  elevationAndroid: 8,
 } as const;
 
 interface DragGhostProps<T> {
@@ -99,7 +99,7 @@ const DragGhost = <T,>({ drag, ghost, columnWidth, renderCard }: DragGhostProps<
         },
       ],
     }}>
-    <View padding="$1">
+    <View padding="1">
       <Card
         overflow="hidden"
         {...LIFT_SHADOW}>

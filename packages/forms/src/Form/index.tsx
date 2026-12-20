@@ -3,7 +3,7 @@ import { Preset, useResolvedKnobs } from '@repo/theme';
 import { useForm, useSelector } from '@tanstack/react-form';
 import type { AnyFormApi, FormOptions } from '@tanstack/react-form';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode, SyntheticEvent } from 'react';
+import type { ReactNode } from 'react';
 import { Form as TamaguiForm, XStack, YStack, isWeb } from 'tamagui';
 import type { TamaguiElement, FormProps as TamaguiFormProps } from 'tamagui';
 
@@ -182,12 +182,14 @@ const useFormAutofocus = (enabled: boolean, formElement: HTMLElement | null, chi
   }, [enabled, children, formElement]);
 };
 
-/** Submit through the controller, ignoring a second fire while a submission is in flight. */
+/**
+ * Submit through the controller, ignoring a second fire while a submission is in flight.
+ * v3's Tamagui Form already prevents the native submit and calls back with
+ * `(values, details)` rather than the event, so the handler takes no arguments.
+ */
 const useSubmitHandler = (form: AnyFormApi) =>
   useMemo(
-    () => (e?: SyntheticEvent) => {
-      e?.preventDefault();
-      e?.stopPropagation();
+    () => () => {
       // Guard against double-fire while a submission is already in flight
       if (form.state.isSubmitting) {
         return;

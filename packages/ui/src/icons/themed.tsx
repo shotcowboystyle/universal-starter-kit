@@ -1,6 +1,6 @@
 import { useTouchSurface, sizeRecipeForToken } from '@repo/theme';
 import type { ComponentType } from 'react';
-import { getVariable, useProps, useTheme } from 'tamagui';
+import { getVariable, useTheme } from 'tamagui';
 
 interface ThemedIconProps {
   color?: string;
@@ -17,7 +17,7 @@ export function themed<A extends ComponentType<never>>(Component: A): A;
 export function themed(Component: ComponentType<ThemedIconProps>): ComponentType<ThemedIconProps> {
   const Themed = (props: ThemedIconProps) => {
     const touch = useTouchSurface();
-    const { color, disableTheme, size } = useProps(props);
+    const { color, disableTheme, size } = props;
     const theme = useTheme();
     // SAFETY: the `in` check guarantees `color` is a key of the theme proxy.
     const fromTheme = color != null && color in theme ? theme[color as keyof typeof theme] : undefined;

@@ -1,4 +1,5 @@
 import { Button } from '@repo/forms';
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { OVERLAY_ANCHOR_GAP } from '@repo/theme';
 import { fireEvent, waitFor } from '@testing-library/react';
@@ -51,17 +52,16 @@ describe('ContextMenu component', () => {
     expect(selected).toBeTruthy();
     expect(selected?.getAttribute('aria-checked')).toBe('true');
 
-    // 44 tall ($4), padX 13 (`$3` → space-3), weight 400 — menuRowFrame.
-    expect(copy.className).toMatch(/_pl-t-space-3/u);
-    expect(copy.className).toMatch(/_pr-t-space-3/u);
+    // 44 tall ($4), padX 13 (`3` → var(--c-space-3)), weight 400 — menuRowFrame.
+    expect(paintedDecl(copy, ['padding-inline', 'padding-left'])).toBe('var(--c-space-3)');
     expect(copy.dataset.mpPadX).toBe('13');
     expect(copy.dataset.mpRowHeight).toBe('44');
     expect(copy.dataset.mpFontWeight).toBe('400');
-    expect(copy.className).toMatch(/_btlr-0px/u);
+    expect(paintedDecl(copy, ['border-radius', 'border-top-left-radius'])).toBe('0px');
 
     // Selected fill is $color2; hover is $color3; check trails the label.
-    expect(selected?.dataset.mpSelectedFill).toBe('$color2');
-    expect(copy.dataset.mpHoverFill).toBe('$color3');
+    expect(selected?.dataset.mpSelectedFill).toBe('color2');
+    expect(copy.dataset.mpHoverFill).toBe('color3');
     const check = selected?.querySelector<HTMLElement>('[data-mp-check]');
     expect(check?.dataset.mpCheck).toBe('trailing');
     expect(selected?.lastElementChild).toBe(check);

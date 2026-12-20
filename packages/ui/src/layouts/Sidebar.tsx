@@ -1,3 +1,4 @@
+import { flattenStateStyles } from '@repo/forms/shared/flat-states';
 import {
   ensureFocusVisibleRing,
   ensureKeyboardModalityTracking,
@@ -46,7 +47,7 @@ export interface SidebarProps {
   'aria-label'?: string;
 }
 
-const ACCENT_FILL = '$accentBackground';
+const ACCENT_FILL = 'accentBackground';
 
 const itemKeyOf = (sectionIdx: number, item: SidebarItem): string =>
   // oxlint-disable-next-line typescript/no-base-to-string -- value is an opaque `unknown` id; stringified exactly as before to keep existing keys stable
@@ -55,7 +56,10 @@ const itemKeyOf = (sectionIdx: number, item: SidebarItem): string =>
 const isNonEmpty = (text: string | undefined): text is string => text !== undefined && text !== '';
 
 const rowFill = (active: boolean, corners: ReturnType<typeof stackRadiusProps>) =>
-  ({
+  flattenStateStyles({
+    // Rest corners ride the fold too: a state-only corner value would
+    // replace the row's own corner props and drop their rest radius.
+    ...corners,
     backgroundColor: active ? ACCENT_FILL : 'transparent',
     hoverStyle: {
       backgroundColor: active ? ACCENT_FILL : componentColors.surface.background,
@@ -65,7 +69,7 @@ const rowFill = (active: boolean, corners: ReturnType<typeof stackRadiusProps>) 
       backgroundColor: active ? ACCENT_FILL : componentColors.interactive.background,
       ...corners,
     },
-  }) as const;
+  } as const);
 
 interface SidebarRowProps {
   item: SidebarItem;
@@ -84,13 +88,15 @@ const pressableRowProps = (
 ) => ({
   role: 'button' as const,
   tabIndex: 0,
-  outlineWidth: 0,
-  focusStyle: { outlineWidth: 0 },
-  // Rest and mouse-focus paint no ring.
-  // Keyboard-origin ring also rides focusVisibleStyle
-  // so Tamagui cannot zero outlineWidth on :focus-visible.
-  focusVisibleStyle: kbRing ?? { outlineWidth: 0 },
-  ...(kbRing ?? { outlineWidth: 0 }),
+  ...flattenStateStyles({
+    outlineWidth: 0,
+    focusStyle: { outlineWidth: 0 },
+    // Rest and mouse-focus paint no ring.
+    // Keyboard-origin ring also rides focusVisibleStyle
+    // so Tamagui cannot zero outlineWidth on :focus-visible.
+    focusVisibleStyle: kbRing ?? { outlineWidth: 0 },
+    ...(kbRing ?? { outlineWidth: 0 }),
+  }),
   onFocus: () => {
     if (wasKeyboardFocus()) {
       setKbFocused(true);
@@ -145,7 +151,7 @@ const SidebarRowBody = ({
           <Text
             {...knobProps.body}
             color={metaInk}
-            fontSize="$2"
+            fontSize="2"
             numberOfLines={1}>
             {item.subTitle}
           </Text>
@@ -154,7 +160,7 @@ const SidebarRowBody = ({
       {item.count === undefined ? null : (
         <Text
           color={metaInk}
-          fontSize="$2"
+          fontSize="2"
           flexShrink={0}>
           ({item.count})
         </Text>
@@ -177,7 +183,7 @@ const SidebarRow = ({ item, itemIdx, itemCount, knobProps, rowPad, onAccent }: S
   const kbRing = kbFocused
     ? ensureFocusVisibleRing({
         outlineOffset: -2,
-        outlineColor: activeInk ?? '$outlineColor',
+        outlineColor: activeInk ?? 'outlineColor',
       })
     : null;
   return (
@@ -237,11 +243,9 @@ export const Sidebar = ({ sections, width = 250, 'aria-label': ariaLabel = 'Side
       alignSelf="stretch"
       height="100%"
       minHeight={0}
-      // SF-CARD fill without a four-side control border (R-NONE). The end
-      // hairline is the panel divider (Axiom 15), stretched to the rail height.
       {...knobProps.surface}
       borderWidth={0}
-      borderColor="$borderColor"
+      borderColor="border-color"
       {...(isWeb
         ? {
             borderInlineEndWidth: hairlineWidth,
@@ -273,15 +277,13 @@ export const Sidebar = ({ sections, width = 250, 'aria-label': ariaLabel = 'Side
                     <Label
                       id={titleId}
                       size={knobProps.sizeToken}
-                      fontSize="$2"
+                      fontSize="2"
                       fontWeight="400"
                       textTransform="uppercase"
                       color={knobProps.textAccentColor}
-                      // Drop the size-derived control height — a section
-                      // caption should not consume a 44px row.
                       paddingHorizontal={0}
                       height="auto"
-                      lineHeight="$1">
+                      lineHeight="1">
                       {section.title}
                     </Label>
                   </YStack>

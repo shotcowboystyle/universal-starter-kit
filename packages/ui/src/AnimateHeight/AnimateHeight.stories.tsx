@@ -18,7 +18,7 @@ const Collapsible = () => {
   const [open, setOpen] = useState(false);
   return (
     <YStack
-      gap="$3"
+      gap="3"
       maxWidth={420}>
       <Button
         onPress={() => {
@@ -28,7 +28,7 @@ const Collapsible = () => {
       </Button>
       <AnimateHeight open={open}>
         <Card>
-          <YStack gap="$2">
+          <YStack gap="2">
             {lines.map((line) => (
               <Paragraph key={line}>{line}</Paragraph>
             ))}
@@ -43,7 +43,7 @@ const Follower = () => {
   const [count, setCount] = useState(1);
   return (
     <YStack
-      gap="$3"
+      gap="3"
       maxWidth={420}>
       <Button
         onPress={() => {
@@ -53,7 +53,7 @@ const Follower = () => {
       </Button>
       <AnimateHeight>
         <Card>
-          <YStack gap="$2">
+          <YStack gap="2">
             {lines.slice(0, count).map((line) => (
               <Paragraph key={line}>{line}</Paragraph>
             ))}

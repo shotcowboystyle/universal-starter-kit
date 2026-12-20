@@ -71,7 +71,7 @@ const defaultPresets: DurationPreset[] = [
 ];
 
 /** Preset chips stay on the $2 row (28px). The field size knob does not reach them. */
-export const DURATION_PRESET_SIZE = '$2' as const;
+export const DURATION_PRESET_SIZE = '2' as const;
 
 const SEGMENT_ARROW_STEPS = new Map<string, (value: number) => number>([
   ['ArrowUp', (value) => value + 1],
@@ -328,7 +328,6 @@ const DurationControl = (props: {
     <InputParts size={effectiveSize}>
       <InputParts.Box
         theme={hasError ? 'error' : undefined}
-        elevation={undefined}
         disabled={disabled}
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Box is a styled stack; swapping in a native fieldset would change its layout and default styling
         role="group"

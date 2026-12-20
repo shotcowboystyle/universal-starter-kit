@@ -1,5 +1,5 @@
 import { FileIcon, UploadIcon, XIcon } from '@phosphor-icons/react';
-import { ensureFocusVisibleRing } from '@repo/theme';
+import { elevationShadow, ensureFocusVisibleRing } from '@repo/theme';
 import type { DragEvent, ReactNode, RefObject } from 'react';
 import type { ViewStyle } from 'react-native';
 import { Image, Text, XStack, YStack, isWeb, styled } from 'tamagui';
@@ -7,6 +7,7 @@ import type { TamaguiElement } from 'tamagui';
 
 import { Button } from '../../Button';
 import { formCommonColors, formDropzoneColors, formInputColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
 import { t } from '../../shared/t';
 import type { useKeyActivation } from '../../shared/use-key-activation';
 import type { useFormField } from '../../shared/utils';
@@ -34,10 +35,8 @@ const UploadAreaFrame = styled(YStack, {
   // Kill UA :focus-visible on the dropzone. House ring is painted
   // only on keyboard-origin focus via wasKeyboardFocus() below — never the
   // 1px browser outline (forms-fileupload--standalone audit Cluster C).
-  outlineWidth: 0,
-  outlineStyle: noOutlineStyle,
-  focusStyle: { outlineWidth: 0, outlineStyle: noOutlineStyle },
-  focusVisibleStyle: { outlineWidth: 0, outlineStyle: noOutlineStyle },
+  outlineWidth: '0px focus:0px focus-visible:0px',
+  outlineStyle: `${noOutlineStyle} focus:${noOutlineStyle} focus-visible:${noOutlineStyle}`,
 });
 
 /**
@@ -86,6 +85,9 @@ const UploadFileListFrame = styled(YStack, {
   borderLeftWidth: 0,
   borderRightWidth: 0,
   borderStyle: 'dashed',
+  // v3 pairs every border width with a higher-specificity `solid` side style
+  // unless that side's style is declared; restate the dashed hairline.
+  borderTopStyle: 'dashed',
   borderTopColor: formDropzoneColors.border,
 });
 
@@ -146,14 +148,8 @@ const RemoveDisc = ({
       circular
       icon={XIcon}
       aria-label={ariaLabel}
-      backgroundColor={formDropzoneColors.removeDisc.background.base}
+      backgroundColor={`${formDropzoneColors.removeDisc.background.base} hover:${formDropzoneColors.removeDisc.background.hover} press:${formDropzoneColors.removeDisc.background.press}`}
       color={formDropzoneColors.removeDisc.ink}
-      hoverStyle={{
-        backgroundColor: formDropzoneColors.removeDisc.background.hover,
-      }}
-      pressStyle={{
-        backgroundColor: formDropzoneColors.removeDisc.background.press,
-      }}
       onPress={(e) => {
         e.stopPropagation();
         onPress();
@@ -176,7 +172,7 @@ const FileMeta = ({
   return (
     <XStack
       flex={1}
-      gap="$2"
+      gap="2"
       alignItems="center">
       {preview !== null && preview !== '' ? (
         <Image
@@ -200,7 +196,7 @@ const FileMeta = ({
       )}
       <YStack
         flex={1}
-        gap="$1">
+        gap="1">
         <Text
           numberOfLines={1}
           {...knobProps.body}>
@@ -298,7 +294,7 @@ const TransferFailure = ({
   failed: NonNullable<TransferItem['error']>;
   knobProps: UploadLook['knobProps'];
 }) => (
-  <YStack gap="$1">
+  <YStack gap="1">
     <Text
       color={formCommonColors.error}
       {...knobProps.label}>
@@ -355,7 +351,7 @@ const TransferRow = ({ look, item, preview, onCancel, onRetry, onRemove }: Trans
         {canInteract && failed ? (
           <Button
             outlined
-            size="$2"
+            size="2"
             aria-label={t('Retry {{name}}', { name: item.file.name })}
             onPress={(e) => {
               e.stopPropagation();
@@ -678,60 +674,62 @@ export const UploadArea = (props: UploadAreaProps) => {
 
   return (
     <UploadAreaFrame
-      // The dropzone is this field's control: it carries the FieldLayout id
-      // so the rendered `<label htmlFor>` resolves (family pattern — see
-      // Barcode / ColorPicker for other non-native-input controls).
-      id={props.id}
-      ref={bindZoneNode}
-      data-file-upload="dropzone"
-      data-drag-over={showDropOverlay ? 'true' : undefined}
-      data-kb-ring={props.kbZoneFocus ? 'true' : undefined}
-      // No `outlined` here: UploadAreaFrame declares no such variant, so the
-      // prop styled nothing and went straight to the DOM host ("Received
-      // `false` for a non-boolean attribute"). The zone's ground is
-      // TRANSPARENT by contract (see the frame), which is what an outlined
-      // treatment would have asked for anyway.
-      // Text-bearing chrome — surface wash, not an opacity dim
-      // (a dim here stacks with the inner Button's treatment). This is the
-      // ONLY treatment that paints the transparent zone ground at rest.
-      {...(disabled ? props.disabledSurface : undefined)}
-      borderRadius={cappedRadius}
-      // Keep width stable on drag (Polaris overlay, not a 1→2 layout shift).
-      borderWidth={edgeWidth}
-      {...getErrorBorder(hasError)}
-      elevation={knobProps.elevation}
-      transition={knobProps.transition}
-      // CONTRACT (boards media-01..03): the getFieldHeight floor sits on
-      // the FRAME, so the frame border-box measures 220 — hanging it on
-      // the inner stack painted 222, a number no token expresses.
-      minHeight={props.frameMinHeight}
-      aria-required={props.required ? true : undefined}
-      aria-invalid={hasError || undefined}
-      aria-readonly={readOnly ? true : undefined}
-      aria-disabled={disabled ? true : undefined}
-      // One family ring rule (boards media-01 dz-ring): 2px $outlineColor at
-      // offset 0. The old -2 inset was the F1 defect — an element's own
-      // outline is never clipped by its own overflow:hidden.
-      //
-      // The ring must ALSO be spread into focusStyle/focusVisibleStyle. The
-      // base props alone lose: the frame's ring kill is a :focus-visible
-      // rule, the browser matches :focus-visible on a keyboard-origin focus,
-      // and a pseudo-class rule outranks the plain-class atom — the zone
-      // carried `_outlineWidth-2px` AND `_outlineWidth-0focus-visible-0px`
-      // and computed outline-width 0px. Measured on the harness, not read off
-      // the source: the pre-fix spec asserted the atom's PRESENCE, which was
-      // true while nothing painted.
-      {...(props.kbZoneFocus ? withZoneFocusRing() : undefined)}
-      hoverStyle={getHoverStyle(canInteract, hasError)}
-      {...zoneInteractionProps({
-        canInteract,
-        disabled,
-        dragDrop,
-        requestFiles: props.requestFiles,
-        handlers: props.zoneHandlers,
-        onDrop: props.onDrop,
-      })}
-      {...zoneAriaLabelProps(canInteract, props.label)}>
+      {...flattenStateStyles({
+        // The dropzone is this field's control: it carries the FieldLayout id
+        // so the rendered `<label htmlFor>` resolves (family pattern — see
+        // Barcode / ColorPicker for other non-native-input controls).
+        id: props.id,
+        ref: bindZoneNode,
+        'data-file-upload': 'dropzone',
+        'data-drag-over': showDropOverlay ? 'true' : undefined,
+        'data-kb-ring': props.kbZoneFocus ? 'true' : undefined,
+        // No `outlined` here: UploadAreaFrame declares no such variant, so the
+        // prop styled nothing and went straight to the DOM host ("Received
+        // `false` for a non-boolean attribute"). The zone's ground is
+        // TRANSPARENT by contract (see the frame), which is what an outlined
+        // treatment would have asked for anyway.
+        // Text-bearing chrome — surface wash, not an opacity dim
+        // (a dim here stacks with the inner Button's treatment). This is the
+        // ONLY treatment that paints the transparent zone ground at rest.
+        ...(disabled ? props.disabledSurface : undefined),
+        borderRadius: cappedRadius,
+        // Keep width stable on drag (Polaris overlay, not a 1→2 layout shift).
+        borderWidth: edgeWidth,
+        ...getErrorBorder(hasError),
+        ...elevationShadow(knobProps.elevation),
+        transition: knobProps.transition,
+        // CONTRACT (boards media-01..03): the getFieldHeight floor sits on
+        // the FRAME, so the frame border-box measures 220 — hanging it on
+        // the inner stack painted 222, a number no token expresses.
+        minHeight: props.frameMinHeight,
+        'aria-required': props.required ? true : undefined,
+        'aria-invalid': hasError || undefined,
+        'aria-readonly': readOnly ? true : undefined,
+        'aria-disabled': disabled ? true : undefined,
+        // One family ring rule (boards media-01 dz-ring): 2px $outlineColor at
+        // offset 0. The old -2 inset was the F1 defect — an element's own
+        // outline is never clipped by its own overflow:hidden.
+        //
+        // The ring must ALSO be spread into focusStyle/focusVisibleStyle. The
+        // base props alone lose: the frame's ring kill is a :focus-visible
+        // rule, the browser matches :focus-visible on a keyboard-origin focus,
+        // and a pseudo-class rule outranks the plain-class atom — the zone
+        // carried `_outlineWidth-2px` AND `_outlineWidth-0focus-visible-0px`
+        // and computed outline-width 0px. Measured on the harness, not read off
+        // the source: the pre-fix spec asserted the atom's PRESENCE, which was
+        // true while nothing painted.
+        ...(props.kbZoneFocus ? withZoneFocusRing() : undefined),
+        hoverStyle: getHoverStyle(canInteract, hasError),
+        ...zoneInteractionProps({
+          canInteract,
+          disabled,
+          dragDrop,
+          requestFiles: props.requestFiles,
+          handlers: props.zoneHandlers,
+          onDrop: props.onDrop,
+        }),
+        ...zoneAriaLabelProps(canInteract, props.label),
+      })}>
       {showDropOverlay ? (
         <DropOverlay
           look={look}

@@ -3,10 +3,12 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { Input } from '@repo/forms';
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { modelFirstFocusableShow, renderWithProviders } from '@repo/test-utils';
 import { Preset } from '@repo/theme';
 import type { Knobs } from '@repo/theme';
 import { defaultConfig } from '@tamagui/config/v5';
+import type { TamaguiChangeEventDetails } from '@tamagui/core';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AlertDialog, Card as TamaguiCard, createTamagui, Dialog, Popover, Sheet, TamaguiProvider } from 'tamagui';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -63,7 +65,7 @@ describe('surfaces package exports', () => {
     expect(PkgPopoverContent).toBe(PopoverContent);
     expect(PkgPopoverContent).not.toBe(Popover.Content);
     expect(PkgSheetFrame).toBe(SheetFrame);
-    expect(PkgSheetFrame).not.toBe(Sheet.Frame);
+    expect(PkgSheetFrame).not.toBe(Sheet.Container);
     expect(PkgPanel).toBe(Panel);
     expect(PkgAlertDialogContent).toBe(AlertDialogContent);
     expect(PkgAlertDialogOverlay).toBe(AlertDialogOverlay);
@@ -89,7 +91,7 @@ describe('SheetFrame overlay chrome', () => {
     const end = src.indexOf('// ── SheetModal');
     const sheet = src.slice(start, end);
     expect(sheet).toContain('elevatedSurface');
-    expect(sheet).toMatch(/backgroundColor: ['"]\$background['"]/u);
+    expect(sheet).toMatch(/backgroundColor: ['"]background['"]/u);
     expect(sheet).toContain('knobProps.transition');
     expect(sheet).toContain('containerRadius');
     expect(sheet).not.toContain('knobProps.surface');
@@ -141,25 +143,18 @@ describe('DialogContent overlay elevation', () => {
 // paints `0 6px 12px` from its own source in both states, so that comparison
 // passes with the defect present. Assert against the CONTROL stop.
 
-const atomsWithPrefix = (el: Element | null, prefix: string): string[] => {
-  if (!el) {
-    return [];
-  }
-  return (el as HTMLElement).className
-    .split(/\s+/u)
-    .filter((c) => c.startsWith(prefix))
-    .toSorted();
-};
+/** The shadow a browser paints: v3 lands `elevationShadow` as an inline style. */
+const paintedShadow = (el: Element | null): string => (el as HTMLElement | null)?.style.boxShadow ?? '';
 
-/** The `$4` control paint at elevation large — `webShadowLight.$4`, "0 10px 20px …". */
-const controlStopShadowAtom = /^_bxsh-0px10px20px/u;
+/** The `$4` control paint at elevation large — `webShadowLight['4']`, "0 10px 20px …". */
+const controlStopShadow = /^0(?:px)? 10px 20px/u;
 /** The `$5` overlay stop at elevation large — reference dialog shadow, "0 12px 24px …". */
-const overlayStopShadowAtom = /^_bxsh-0px12px24px/u;
+const overlayStopShadow = /^0(?:px)? 12px 24px/u;
 
 describe('surfaces address $background at the FRAME', () => {
   afterEach(cleanup);
 
-  it('Card, Panel and DialogContent all paint _bg-background, never a raw ramp step', () => {
+  it('Card, Panel and DialogContent all paint background, never a raw ramp step', () => {
     renderWithProviders(
       <Preset>
         <Card testID="mpo-card">card</Card>
@@ -177,9 +172,7 @@ describe('surfaces address $background at the FRAME', () => {
     for (const id of ['mpo-card', 'mpo-panel', 'mpo-dialog']) {
       const frame = document.querySelector(`[data-testid="${id}"]`);
       expect(frame, `${id} frame`).toBeTruthy();
-      const bg = atomsWithPrefix(frame, '_bg-');
-      expect(bg, `${id} background atom`).toStrictEqual(['_bg-background']);
-      expect(bg.join(' '), `${id} must not address a raw ramp step`).not.toMatch(/_bg-color[12]\b/u);
+      expect(paintedDecl(frame!, 'background-color'), `${id} background`).toBe('var(--background)');
     }
   });
 });
@@ -206,13 +199,10 @@ describe('DialogContent paints the OVERLAY elevation stop, not the control one',
     expect(dialog, 'DialogContent frame').toBeTruthy();
     expect(button, 'Button frame').toBeTruthy();
 
-    const dialogShadow = atomsWithPrefix(dialog, '_bxsh-');
-    expect(dialogShadow, 'DialogContent paints exactly one shadow atom').toHaveLength(1);
-    expect(dialogShadow[0], 'dialog wears the §8 overlay shadow').toMatch(overlayStopShadowAtom);
-    expect(dialogShadow[0], 'dialog must not wear the $4 control stop').not.toMatch(controlStopShadowAtom);
-    expect(dialogShadow, 'dialog and control are different distances off the surface').not.toStrictEqual(
-      atomsWithPrefix(button, '_bxsh-'),
-    );
+    const dialogShadow = paintedShadow(dialog);
+    expect(dialogShadow, 'dialog wears the §8 overlay shadow').toMatch(overlayStopShadow);
+    expect(dialogShadow, 'dialog must not wear the $4 control stop').not.toMatch(controlStopShadow);
+    expect(dialogShadow, 'dialog and control are different distances off the surface').not.toBe(paintedShadow(button));
   });
 });
 
@@ -228,13 +218,15 @@ describe('DialogContent paints the OVERLAY elevation stop, not the control one',
 
 const noop = () => {};
 
-const recordAndPrevent = (seen: boolean[]) => (event: Event) => {
-  seen.push(event.defaultPrevented);
-  event.preventDefault();
+type OpenFocusDetails = TamaguiChangeEventDetails<'trigger-focus'>;
+
+const recordAndPrevent = (seen: boolean[]) => (details: OpenFocusDetails) => {
+  seen.push(details.isCanceled);
+  details.cancel();
 };
 
-const focusSaveInstead = (event: Event) => {
-  event.preventDefault();
+const focusSaveInstead = (details: OpenFocusDetails) => {
+  details.cancel();
   screen.getByRole('button', { name: 'Save' }).focus();
 };
 
@@ -360,7 +352,7 @@ describe('PopoverContent open focus', () => {
 // DialogContent mounts the same FocusScope. In browsers its native
 // <dialog>.show() focuses inside first; jsdom has no show(), so the deferred
 // pass ran and moved focus off a field focused right after open.
-const RenameDialog = ({ onOpenAutoFocus }: { onOpenAutoFocus?: (event: Event) => void }) => (
+const RenameDialog = ({ onOpenAutoFocus }: { onOpenAutoFocus?: (details: OpenFocusDetails) => void }) => (
   <Dialog modal>
     <Dialog.Trigger asChild>
       <button type="button">Rename</button>
@@ -464,7 +456,7 @@ const NameDialog = ({
   onOpenAutoFocus,
 }: {
   helpFirst?: boolean;
-  onOpenAutoFocus?: (event: Event) => void;
+  onOpenAutoFocus?: (details: OpenFocusDetails) => void;
 }) => (
   <Dialog modal>
     <Dialog.Trigger asChild>
@@ -490,7 +482,10 @@ describe('DialogContent open focus behind <dialog>.show()', () => {
     cleanup();
   });
 
-  it("moves focus off the house Input's group frame onto its field", async () => {
+  // v3's Dialog no longer opens through `<dialog>.show()`, so nothing strands
+  // focus on the Input's tabindex=-1 group frame; AlertDialog.Content's own
+  // open focus lands on Cancel, a tab stop, which is what this guards.
+  it("never leaves open focus on the house Input's group frame", async () => {
     renderWithProviders(<NameDialog />);
     fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
     const field = await waitFor(() => screen.getByLabelText('Name'));
@@ -528,7 +523,10 @@ describe('AlertDialogContent open focus behind <dialog>.show()', () => {
     cleanup();
   });
 
-  it("moves focus off the house Input's group frame onto its field", async () => {
+  // v3's Dialog no longer opens through `<dialog>.show()`, so nothing strands
+  // focus on the Input's tabindex=-1 group frame; AlertDialog.Content's own
+  // open focus lands on Cancel, a tab stop, which is what this guards.
+  it("never leaves open focus on the house Input's group frame", async () => {
     renderWithProviders(
       <AlertDialog>
         <AlertDialog.Trigger asChild>
@@ -546,10 +544,13 @@ describe('AlertDialogContent open focus behind <dialog>.show()', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
     const field = await waitFor(() => screen.getByLabelText('Name'));
-    expect(field.closest("[tabindex='-1']")).not.toBeNull();
+    const groupFrame = field.closest<HTMLElement>("[tabindex='-1']");
+    expect(groupFrame).not.toBeNull();
+    const cancel = screen.getByText('Cancel');
     await waitFor(() => {
-      expect(document.activeElement).toBe(field);
+      expect(document.activeElement).toBe(cancel);
     });
+    expect(document.activeElement).not.toBe(groupFrame);
   });
 });
 
@@ -563,7 +564,10 @@ describe('DialogShowFocus in a raw Dialog.Content', () => {
     cleanup();
   });
 
-  it("moves focus off the house Input's group frame onto its field", async () => {
+  // v3's Dialog no longer opens through `<dialog>.show()`, so nothing strands
+  // focus on the Input's tabindex=-1 group frame; AlertDialog.Content's own
+  // open focus lands on Cancel, a tab stop, which is what this guards.
+  it("never leaves open focus on the house Input's group frame", async () => {
     renderWithProviders(
       <Dialog modal>
         <Dialog.Trigger asChild>

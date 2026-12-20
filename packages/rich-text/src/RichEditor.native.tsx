@@ -104,19 +104,19 @@ try {
 
 const TentapUnavailableMessage = ({ detail }: { detail?: string | null }) => (
   <YStack
-    gap="$2"
+    gap="2"
     alignItems="center"
     justifyContent="center"
-    padding="$3">
+    padding="3">
     <Text
-      color="$orange10"
+      color="orange10"
       fontSize={14}
       fontWeight="700"
       textAlign="center">
       {t('Rich text editor unavailable')}
     </Text>
     <Text
-      color="$color11"
+      color="color11"
       fontSize={12}
       textAlign="center">
       {detail ?? t('TentapEditor failed to load (requires @10play/tentap-editor)')}
@@ -128,13 +128,13 @@ const TentapUnavailableMessage = ({ detail }: { detail?: string | null }) => (
 const TentapUnavailableEditor = (props: { minHeight?: number }) => (
   <View
     minHeight={props.minHeight ?? 150}
-    padding="$4"
+    padding="4"
     justifyContent="center"
     alignItems="center"
-    backgroundColor="$orange2"
+    backgroundColor="orange2"
     borderWidth={1}
-    borderColor="$orange8"
-    borderRadius="$3"
+    borderColor="orange8"
+    borderRadius="3"
     accessibilityRole="alert"
     aria-label={t('Rich text editor unavailable')}>
     <TentapUnavailableMessage detail={tentapLoadError} />
@@ -183,18 +183,19 @@ const spanDecoration = (span: PreviewSpan): TextStyle['textDecorationLine'] => {
 const when = <T extends string>(value: T, on = false): T | undefined => (on ? value : undefined);
 
 const spanProps = (span: PreviewSpan) => ({
-  color: when('$color12', span.code),
+  color: when('color12', span.code),
   fontWeight: when('700', span.bold),
   fontStyle: when('italic', span.italic),
-  backgroundColor: when('$color4', span.code),
+  backgroundColor: when('color4', span.code),
   textDecorationLine: spanDecoration(span),
 });
 
 const PreviewSpanText = ({ span }: { span: PreviewSpan }) => <Text {...spanProps(span)}>{span.text}</Text>;
 
-const BODY_TEXT = { fontSize: 14, lineHeight: 20, numberOfLines: 4 } as const;
-const QUOTE_TEXT = { color: '$color11', fontStyle: 'italic' } as const;
-const PLAIN_TEXT = { color: '$color12' } as const;
+// v3 reads a bare lineHeight number as a ratio on native too; px keeps 14/20.
+const BODY_TEXT = { fontSize: 14, lineHeight: '20px', numberOfLines: 4 } as const;
+const QUOTE_TEXT = { color: 'color11', fontStyle: 'italic' } as const;
+const PLAIN_TEXT = { color: 'color12' } as const;
 
 /** Headings are larger and clamp to two lines; everything else is body text. */
 const blockTextLayout = (kind: PreviewBlockKind) => {
@@ -227,8 +228,8 @@ const PreviewBlockText = ({ block }: { block: PreviewBlock }) => {
       // RN logical props so the quote rail flips with I18nManager in RTL
       <XStack
         borderStartWidth={3}
-        borderStartColor="$color6"
-        paddingStart="$2">
+        borderStartColor="color6"
+        paddingStart="2">
         {body}
       </XStack>
     );
@@ -245,8 +246,7 @@ const GENERIC_FAMILY_TAIL =
 
 const isFontCategory = (key: string): key is keyof typeof fontCategoryStacks => Object.hasOwn(fontCategoryStacks, key);
 
-const resolveNativeFontFamily = (fonts: ReturnType<typeof getConfig>['fonts'] | undefined, token?: string): string => {
-  const key = token?.replace(/^\$/u, '') ?? 'body';
+const resolveNativeFontFamily = (fonts: ReturnType<typeof getConfig>['fonts'] | undefined, key = 'body'): string => {
   const configured = fonts?.[key]?.family;
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- a Tamagui font family may be a theme Variable; only a literal string names a CSS stack
   const family = typeof configured === 'string' ? configured.trim() : undefined;
@@ -261,7 +261,7 @@ const resolveNativeFontFamily = (fonts: ReturnType<typeof getConfig>['fonts'] | 
 };
 
 // Same resolver as the web RichEditor: the knob names a registered font
-// token ($body / $heading); the WebView needs its concrete CSS family
+// token (body / heading); the WebView needs its concrete CSS family
 // string, which only the Tamagui config knows (MPO-187).
 const useNativeFontFamilies = (bodyToken: string | undefined, headingToken: string | undefined) =>
   useMemo(() => {
@@ -374,17 +374,17 @@ const ModalHeader = ({
   <XStack
     alignItems="center"
     justifyContent="space-between"
-    paddingHorizontal="$2"
-    paddingVertical="$1.5"
+    paddingHorizontal="2"
+    paddingVertical="1-5"
     borderBottomWidth={1}
-    borderBottomColor="$color6">
+    borderBottomColor="color6">
     <Button
       chromeless
       size={sizeToken}
       compact={compact}
       onPress={onCancel}
       aria-label={t('Cancel')}>
-      <Text color="$color11">{t('Cancel')}</Text>
+      <Text color="color11">{t('Cancel')}</Text>
     </Button>
     <Button
       chromeless
@@ -393,7 +393,7 @@ const ModalHeader = ({
       onPress={onDone}
       aria-label={t('Done')}>
       <Text
-        color="$color12"
+        color="color12"
         fontWeight="700">
         {t('Done')}
       </Text>
@@ -418,8 +418,8 @@ const ModalEditor = ({
         flex={1}
         justifyContent="center"
         alignItems="center"
-        padding="$4"
-        backgroundColor="$orange2"
+        padding="4"
+        backgroundColor="orange2"
         accessibilityRole="alert">
         <TentapUnavailableMessage detail={tentapLoadError} />
       </View>
@@ -466,7 +466,7 @@ const FullscreenEditModal = ({
     {open && (
       <YStack
         flex={1}
-        backgroundColor="$background">
+        backgroundColor="background">
         <KeyboardAvoidingView
           style={styles.flex}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -525,9 +525,9 @@ const PreviewContent = ({ html, placeholder }: Pick<PreviewSurfaceProps, 'html' 
     <>
       {preview.blocks.length === 0 && (
         <Text
-          color="$color10"
+          color="color10"
           fontSize={14}
-          lineHeight={20}>
+          lineHeight="20px">
           {placeholder ?? t('Start writing...')}
         </Text>
       )}
@@ -540,7 +540,7 @@ const PreviewContent = ({ html, placeholder }: Pick<PreviewSurfaceProps, 'html' 
       ))}
       {preview.truncated && (
         <Text
-          color="$color10"
+          color="color10"
           fontSize={14}>
           …
         </Text>
@@ -550,12 +550,12 @@ const PreviewContent = ({ html, placeholder }: Pick<PreviewSurfaceProps, 'html' 
 };
 
 const EditGlyph = ({ size }: { size: number }) => {
-  const color = useGlyphColor('$color11');
+  const color = useGlyphColor('color11');
   return (
     <View
       position="absolute"
-      top="$2.5"
-      right="$2.5">
+      top="2-5"
+      right="2-5">
       <Pencil
         color={color}
         size={size}
@@ -594,19 +594,19 @@ const PreviewSurface = ({
       hasError={hasError}
       borderRadius={cappedRadius}
       borderWidth={borderWidth}
-      borderColor={hasError === true ? '$red10' : '$color6'}
-      disabled={disabled}
+      borderColor={hasError === true ? 'red10' : 'color6'}
       minHeight={Math.min(minHeight, 120)}
       maxHeight={maxHeight ?? 240}
-      pointerEvents="none">
+      pointerEvents="none"
+      disabled={disabled}>
       <YStack
         padding={padding}
-        paddingRight="$6"
-        gap="$1.5"
+        paddingRight="6"
+        gap="1-5"
         flex={1}>
         {!TentapEditor && (
           <Text
-            color="$orange10"
+            color="orange10"
             fontSize={12}
             fontWeight="600">
             {t('Editor unavailable — tap for details')}
@@ -783,7 +783,7 @@ const InlineEditor = ({
     hasError={hasError}
     borderRadius={clampRadiusForLargeComponent(knobProps.borderRadius.borderRadius, 4)}
     borderWidth={knobProps.borderRadius.borderWidth}
-    borderColor={hasError === true ? '$red10' : '$color6'}
+    borderColor={hasError === true ? 'red10' : 'color6'}
     disabled={!editable}>
     {showToolbar && editable && (
       <FixedToolbar
@@ -810,7 +810,7 @@ const InlineEditor = ({
         padding={knobProps.panelPadding.padding}
         justifyContent="center"
         alignItems="center"
-        backgroundColor="$orange2"
+        backgroundColor="orange2"
         accessibilityRole="alert">
         <TentapUnavailableMessage detail={tentapLoadError} />
       </View>
@@ -883,9 +883,8 @@ const useNativeEditorShell = ({
   );
 
   const disabled = !editable;
-  const sizeKey = knobProps.sizeToken ?? '$true';
-  // SAFETY: knobs resolve sizeToken to a `$`-prefixed size key, which every font-size scale shares.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
+  const sizeKey = knobProps.sizeToken ?? 'true';
+  // SAFETY: knobs resolve sizeToken to a bare size key, which every font-size scale shares.
   const sizeToken = sizeKey as FontSizeTokens;
 
   return {

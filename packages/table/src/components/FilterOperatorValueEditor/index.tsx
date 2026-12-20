@@ -92,7 +92,7 @@ export const FilterOperatorValueEditor = ({
       />
 
       {needsValueInput && (
-        <YStack gap="$1">
+        <YStack gap="1">
           {pickOptions ? (
             <Select
               label={t('Value')}

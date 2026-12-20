@@ -20,7 +20,7 @@ const NotFoundScreen = () => (
         style={{ marginTop: 16, paddingVertical: 16 }}>
         <Text
           fontSize={14}
-          color="$blue500">
+          color="blue500">
           Go to home screen!
         </Text>
       </Link>

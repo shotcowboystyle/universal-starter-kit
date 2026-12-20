@@ -189,7 +189,7 @@ const ConfirmBody = ({ description, knobProps }: { description: ReactNode; knobP
         <Paragraph
           {...knobProps.body}
           {...knobProps.label}
-          color="$color12">
+          color="color12">
           {description}
         </Paragraph>
       ) : (
@@ -232,11 +232,11 @@ const useConfirmDialogWarnings = ({
 /** Returns Radix's `onOpenAutoFocus` handler and runs the fallback focus effect. */
 const useOpenFocus = (open: boolean, contentRef: RefObject<TamaguiElement | null>) => {
   const handleOpenAutoFocus = useCallback(
-    (event: Event) => {
+    (details: { cancel: () => void }) => {
       if (!isWeb) {
         return;
       }
-      event.preventDefault();
+      details.cancel();
       const panel = panelNode(contentRef.current);
       if (panel) {
         applyOpenFocus(panel);
@@ -403,9 +403,7 @@ export const ConfirmDialog = (allProps: ConfirmDialogProps) => {
           tabIndex={-1}
           // The frame is not a control. Own the no-ring contract here
           // so panel auto-focus cannot paint even if DialogContent changes.
-          outlineWidth={0}
-          focusStyle={{ outlineWidth: 0 }}
-          focusVisibleStyle={{ outlineWidth: 0 }}
+          outlineWidth="0px focus:0px focus-visible:0px"
           // Test / automation hook for confirm tone (theme class names vary by runtime).
           data-tone={confirmTone(destructive, warning)}
           data-mp-confirm-dialog=""
@@ -413,17 +411,17 @@ export const ConfirmDialog = (allProps: ConfirmDialogProps) => {
           data-size={knobProps.size}
           // Blocking confirm: no light-dismiss. Escape still cancels via
           // Dialog's default escape → onOpenChange(false).
-          onPointerDownOutside={(e) => {
-            e.preventDefault();
+          onPointerDownOutside={(details) => {
+            details.cancel();
           }}
-          onInteractOutside={(e) => {
-            e.preventDefault();
+          onInteractOutside={(details) => {
+            details.cancel();
           }}
           onOpenAutoFocus={handleOpenAutoFocus}>
           <Dialog.Title
             {...knobProps.label}
             {...knobProps.heading}
-            color="$color12">
+            color="color12">
             {title}
           </Dialog.Title>
           <ConfirmBody

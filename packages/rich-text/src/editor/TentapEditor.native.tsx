@@ -431,9 +431,9 @@ const useEditorStateSubscription = (editor: EditorBridge, onStateChange: TentapE
 
 const surfaceBackground = (fill: boolean, disabled: boolean): string => {
   if (disabled) {
-    return '$color3';
+    return 'color3';
   }
-  return fill ? '$background' : '$color2';
+  return fill ? 'background' : 'color2';
 };
 
 interface TentapSurfaceProps {

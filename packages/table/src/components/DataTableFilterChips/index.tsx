@@ -98,8 +98,8 @@ export const DataTableFilterChips = () => {
     <XStack
       flexWrap="wrap"
       alignItems="center"
-      gap="$2"
-      paddingVertical="$1.5"
+      gap="2"
+      paddingVertical="1-5"
       aria-label={t('Active filters')}>
       {chips.map((chip) => (
         <FilterChip
@@ -111,7 +111,7 @@ export const DataTableFilterChips = () => {
       ))}
       {chips.length >= 2 && (
         <Button
-          size="$2"
+          size="2"
           chromeless
           compact
           onPress={handleClearAll}>

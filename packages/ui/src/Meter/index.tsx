@@ -40,11 +40,11 @@ export {
 export type { MeterFormat, MeterLayout, MeterZone } from './meter';
 
 const MeterRoot = styled(YStack, {
-  name: 'Meter',
+  displayName: 'Meter',
 });
 
 const Rail = styled(View, {
-  name: 'MeterRail',
+  displayName: 'MeterRail',
   position: 'relative',
   overflow: 'hidden',
   width: '100%',
@@ -52,7 +52,7 @@ const Rail = styled(View, {
 });
 
 const Fill = styled(View, {
-  name: 'MeterFill',
+  displayName: 'MeterFill',
   position: 'absolute',
   top: 0,
   bottom: 0,
@@ -60,7 +60,7 @@ const Fill = styled(View, {
 });
 
 const Tick = styled(View, {
-  name: 'MeterTick',
+  displayName: 'MeterTick',
   position: 'absolute',
   top: 0,
   bottom: 0,
@@ -68,7 +68,7 @@ const Tick = styled(View, {
 });
 
 const Segment = styled(View, {
-  name: 'MeterSegment',
+  displayName: 'MeterSegment',
   flexShrink: 0,
 });
 
@@ -326,12 +326,12 @@ interface MeterReadoutProps {
 const MeterReadout = ({ visible, valueInk, labelProps }: MeterReadoutProps) => (
   <Text
     {...labelProps}
-    fontFamily="$mono"
+    fontFamily="mono"
     color={valueInk}
     whiteSpace="nowrap"
+    {...(isWeb ? { style: { fontVariantNumeric: 'tabular-nums' } } : null)}
     data-meter-value=""
-    data-meter-value-color={valueInk}
-    {...(isWeb ? { style: { fontVariantNumeric: 'tabular-nums' } } : null)}>
+    data-meter-value-color={valueInk}>
     {visible}
   </Text>
 );
@@ -365,7 +365,7 @@ export const Meter = (allProps: MeterProps) => {
   const { trackH, railRadius } = useMeterSizing();
   const { outlined } = knobProps;
   // Spread the fragment (AGENTS.md). Hardcoded 1px ignored the borderWidth knob.
-  const outlineChrome = outlined ? { ...knobProps.inputSurface, borderColor: '$color6' as const } : { borderWidth: 0 };
+  const outlineChrome = outlined ? { ...knobProps.inputSurface, borderColor: 'color6' as const } : { borderWidth: 0 };
   const paintedBorder = outlined ? knobProps.inputSurface.borderWidth : 0;
   const state = resolveMeterState({ value, min, max, low, high, optimum, segments });
   const paint = METER_ZONE_PAINT[state.zone];

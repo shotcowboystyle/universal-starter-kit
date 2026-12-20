@@ -36,16 +36,16 @@ const MapFallback = ({
     minHeight={minHeight}
     alignItems="center"
     justifyContent="center"
-    backgroundColor="$backgroundHover"
-    gap="$1">
+    backgroundColor="background-hover"
+    gap="1">
     <Text
-      color="$color11"
-      fontSize="$2">
+      color="color11"
+      fontSize="2">
       {t('Map preview unavailable — requires expo-maps')}
     </Text>
     <Text
-      color="$color11"
-      fontSize="$1">
+      color="color11"
+      fontSize="1">
       {hasValue === false ? t('No location set') : `${lat.toFixed(4)}, ${lng.toFixed(4)}`}
     </Text>
   </YStack>

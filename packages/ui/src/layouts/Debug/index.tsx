@@ -43,7 +43,8 @@ export const DebugLayout = <DebugViewProps,>({
 
   return (
     <YStack
-      fullscreen
+      position="absolute"
+      inset={0}
       pointerEvents="box-none"
       data-testid="debug-layout-root">
       {children}

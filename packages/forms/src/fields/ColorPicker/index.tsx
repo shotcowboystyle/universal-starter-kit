@@ -1,14 +1,15 @@
 import { useResolvedKnobs, useChartPalette, normalizeToHex } from '@repo/theme';
-import { Pipette } from '@tamagui/lucide-icons-2';
 import type { DeepKeys, DeepValue } from '@tanstack/form-core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
-import { View, XStack, YStack, isWeb, useProps, useTheme } from 'tamagui';
+import { View, XStack, YStack, isWeb, useTheme } from 'tamagui';
 import type { Popover, TamaguiElement } from 'tamagui';
 
 import { Button } from '../../Button';
 import { Field, FieldLayout } from '../../FieldLayout';
 import type { FormFieldProps } from '../../FieldLayout';
+// oxlint-disable-next-line react-doctor/no-barrel-import -- generated index of the few icons this package uses (tamagui CLI); pickers' tests mock it as one module
+import { Pipette } from '../../icons/lucide';
 import { Input as InputParts } from '../../InputParts';
 import { t } from '../../shared/t';
 import { useStandaloneValue } from '../../shared/use-standalone-value';
@@ -495,7 +496,7 @@ const ColorBody = (props: ColorBodyProps) => {
           height={previewSize}
           borderRadius={binaryRadius(knobProps.pointy, previewSize)}
           borderWidth={1}
-          borderColor="$color10"
+          borderColor="color10"
           backgroundColor={selectedColor}
           flexShrink={0}
         />
@@ -527,7 +528,7 @@ const ColorBody = (props: ColorBodyProps) => {
             }}
             cursor="pointer"
             aria-label={t('Eyedropper')}
-            hoverStyle={{ opacity: 0.7 }}
+            opacity="hover:0.7"
           />
         )}
       </XStack>
@@ -698,14 +699,14 @@ const ReadOnlyColorControl = ({
   return (
     <InputParts.Box theme={hasError ? 'error' : undefined}>
       <View
-        paddingInlineStart="$2"
+        paddingInlineStart="2"
         alignSelf="center">
         <View
           width={chipPx}
           height={chipPx}
           borderRadius={binaryRadius(knobProps.pointy, chipPx)}
           borderWidth={1}
-          borderColor="$color10"
+          borderColor="color10"
           backgroundColor={displayValue || 'transparent'}
         />
       </View>
@@ -927,7 +928,7 @@ export const ColorPicker = <
     skeleton,
     compact,
     id: idProp,
-  } = useProps(props);
+  } = props;
 
   const themePresets = useThemePresetColors();
   const presetColors = presetColorsProp ?? themePresets;

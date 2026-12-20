@@ -14,7 +14,9 @@ import { Fragment, useMemo, useRef, useState, memo } from 'react';
 import { Pressable as RNPressable } from 'react-native';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import type { ColorTokens, LabelProps, SizeTokens, TamaguiElement } from 'tamagui';
-import { Input as TInput, Text, View, XStack, YStack, isWeb, styled, useTheme } from 'tamagui';
+import { Text, View, XStack, YStack, isWeb, styled, useTheme } from 'tamagui';
+// v2 `unstyled` Input = the unstyled behavior primitive (tamagui's Input adds the skin).
+import { Input as TInput } from 'tamagui/unstyled';
 
 import { Button } from '../../Button';
 import { Chip } from '../../Chip';
@@ -26,6 +28,7 @@ import { PanelPortal } from '../../FloatingPanel/PanelPortal';
 import { Input as InputParts } from '../../InputParts';
 import { searchRowBoxProps } from '../../InputParts/search-row-props';
 import { formCommonColors, formInputColors, formSelectedColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
 import { SyncFocusToOpen, ScrollArrow } from '../../shared/floating-list';
 import { useTranslation } from '../../shared/i18n';
 import type { SelectionValue } from '../../shared/multi-value';
@@ -71,17 +74,17 @@ const rowBackground = (isActive: boolean, isSelected: boolean, fallback?: string
 
 const chipSizeFor = (sizeToken: string): ChipProps['size'] => {
   switch (sizeToken) {
-    case '$3': {
-      return '$2';
+    case '3': {
+      return '2';
     }
-    case '$4': {
-      return '$3';
+    case '4': {
+      return '3';
     }
-    case '$5': {
-      return '$4';
+    case '5': {
+      return '4';
     }
     default: {
-      return '$3';
+      return '3';
     }
   }
 };
@@ -99,7 +102,7 @@ const asTamaguiRef = <Element extends HTMLElement>(
 
 const toColorToken = (color: string): ColorTokens =>
   // SAFETY: Tamagui resolves raw color strings and `$token` names alike at runtime; the union only models the token form.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- ColorTokens is narrower than string by typing only
+  // SAFETY: ColorTokens is narrower than string by typing only
   color as ColorTokens;
 
 const floatingPanelStyle = {
@@ -123,25 +126,29 @@ const triggerOpenKeys = new Set(['Enter', ' ', 'ArrowDown', 'ArrowUp', 'j', 'k']
 // Virtual list navigation never DOM-focuses the row, so the keyboard ring is
 // painted from `keyboardFocusRingProps` on the active option (activedescendant),
 // same as TreeView. focusVisibleStyle remains for the rare real-focus path.
+// A variant fill replaces the frame's whole `backgroundColor` in v3, hover
+// clause included, so each fill restates the row hover.
+const ROW_HOVER = `hover:${formInputColors.background.focus}`;
+
 const ComboboxRow = styled(View, {
   name: 'ComboboxRow',
-  ...menuRowFrame,
-  gap: '$2',
-  cursor: 'default',
-  hoverStyle: { backgroundColor: formInputColors.background.focus },
-  focusVisibleStyle: ensureFocusVisibleRing({ outlineOffset: -2 }),
+  ...flattenStateStyles({
+    ...menuRowFrame,
+    gap: '2',
+    cursor: 'default',
+    hoverStyle: { backgroundColor: formInputColors.background.focus },
+    focusVisibleStyle: ensureFocusVisibleRing({ outlineOffset: -2 }),
+  }),
   variants: {
     selected: {
-      true: { backgroundColor: formInputColors.background.base },
-      false: { backgroundColor: 'transparent' },
+      true: { backgroundColor: `${formInputColors.background.base} ${ROW_HOVER}` },
+      false: { backgroundColor: `transparent ${ROW_HOVER}` },
     },
     active: {
-      true: { backgroundColor: formInputColors.background.focus },
+      true: { backgroundColor: `${formInputColors.background.focus} ${ROW_HOVER}` },
       false: {},
     },
-    size: {
-      '...size': (val: SizeTokens) => ({ height: val }),
-    },
+    size: styled.dynamic<SizeTokens>((val: SizeTokens) => ({ height: val })),
   } as const,
 });
 
@@ -162,9 +169,9 @@ const useThemeTokens = (): Readonly<Record<string, ThemeToken | undefined>> => u
 /**
  * Resolve the selected-mark token to a real paint.
  *
- * An earlier change put `formSelectedColors.mark` ("$accentBackground") on the tick, but a
+ * An earlier change put `formSelectedColors.mark` ("accentBackground") on the tick, but a
  * phosphor glyph is NOT a Tamagui styled component: its IconBase writes the
- * prop straight into `<svg fill>`. On web "$accentBackground" is not a valid
+ * prop straight into `<svg fill>`. On web "accentBackground" is not a valid
  * paint, so the declaration is dropped and `fill` falls back to its initial
  * value — an opaque BLACK tick, measured 1.19:1 against the `$color2` selected
  * row. On native the shim can only resolve a token the theme in scope actually
@@ -176,17 +183,17 @@ const useThemeTokens = (): Readonly<Record<string, ThemeToken | undefined>> => u
  */
 const useSelectedMarkColor = (): string => {
   const theme = useThemeTokens();
-  const entry = theme[formSelectedColors.mark.slice(1)];
+  const entry = theme[formSelectedColors.mark];
   return entry?.val ?? theme.color?.val ?? 'currentColor';
 };
 
 const GroupHeader = styled(Text, {
   name: 'ComboboxGroupHeader',
-  paddingHorizontal: '$3',
-  paddingVertical: '$2',
-  paddingTop: '$3',
+  paddingHorizontal: '3',
+  paddingBottom: '2',
+  paddingTop: '3',
   fontWeight: '600',
-  fontSize: '$2',
+  fontSize: '2',
   opacity: 0.6,
   numberOfLines: 1,
   userSelect: 'none',
@@ -340,20 +347,22 @@ const ComboboxItem = memo(function ComboboxItem({
       data-state={isSelected ? 'active' : 'inactive'}
       height={ctx.knobProps.control.height}
       {...listItemRingProps(Boolean(keyboardRing))}
-      {...(suppressHover
-        ? {
-            hoverStyle: {
-              backgroundColor: rowBackground(isActive, isSelected, 'transparent'),
+      {...flattenStateStyles(
+        suppressHover
+          ? {
+              hoverStyle: {
+                backgroundColor: rowBackground(isActive, isSelected, 'transparent'),
+              },
+              backgroundColor: rowBackground(isActive, isSelected),
+            }
+          : {
+              hoverStyle: {
+                backgroundColor: isSelected ? formInputColors.background.base : formInputColors.background.focus,
+              },
             },
-            backgroundColor: rowBackground(isActive, isSelected),
-          }
-        : {
-            hoverStyle: {
-              backgroundColor: isSelected ? formInputColors.background.base : formInputColors.background.focus,
-            },
-          })}
+      )}
       // Two-line rows need to grow past the size-variant height.
-      {...(hasText(option.description) ? { height: 'auto', paddingVertical: '$2' } : undefined)}
+      {...(hasText(option.description) ? { height: 'auto', paddingVertical: '2' } : undefined)}
       {...transitionProps(ctx.knobProps.transition)}>
       {hasText(option.description) ? (
         <YStack
@@ -368,7 +377,7 @@ const ComboboxItem = memo(function ComboboxItem({
           </Text>
           <Text
             fontFamily={ctx.knobProps.body.fontFamily}
-            fontSize="$2"
+            fontSize="2"
             color={formCommonColors.muted}
             numberOfLines={1}>
             {option.description}
@@ -435,15 +444,15 @@ const ComboboxTriggerValue = (props: ComboboxTriggerValueProps) => {
   return (
     <View
       flex={1}
-      paddingHorizontal="$3"
-      paddingVertical="$2"
+      paddingHorizontal="3"
+      paddingVertical="2"
       justifyContent={chipAlign}
       alignItems={chipAlign}>
       {showChips ? (
         <View
           flexDirection="row"
           flexWrap="nowrap"
-          gap="$1.5"
+          gap="1-5"
           alignItems="center"
           maxHeight={getFieldHeight(knobProps.sizeToken, 1, hydrationTouch) * 0.75}
           overflow="hidden"
@@ -537,7 +546,7 @@ const ListStatusRows = ({
     )}
     {showLoadMore && (
       <View
-        padding="$2"
+        padding="2"
         alignItems="center">
         <Spinner size="small" />
       </View>
@@ -635,8 +644,10 @@ const FloatingCustomTrigger = ({ props, c, boxProps }: FloatingTriggerProps) => 
       width={triggerSizing === 'content' ? 'auto' : '100%'}
       alignSelf="stretch"
       flexShrink={0}
-      outlineWidth={0}
-      focusVisibleStyle={ensureFocusVisibleRing({ outlineOffset: -2 })}
+      {...flattenStateStyles({
+        outlineWidth: 0,
+        focusVisibleStyle: ensureFocusVisibleRing({ outlineOffset: -2 }),
+      })}
       style={{
         display: 'flex',
         alignItems: 'stretch',
@@ -663,8 +674,7 @@ const ClearValueButton = ({ knobProps, label, onClear }: ClearValueButtonProps) 
     cursor="pointer"
     tabIndex={-1}
     aria-label={label}
-    opacity={0.6}
-    hoverStyle={{ opacity: 1 }}
+    opacity="0.6 hover:1"
     // useClick opens on mousedown at the trigger — swallow it so
     // clearing never toggles the dropdown.
     onMouseDown={(e: Pick<Event, 'stopPropagation' | 'preventDefault'>) => {
@@ -737,7 +747,7 @@ const FloatingDefaultTrigger = ({ props, c, boxProps, env }: FloatingTriggerProp
         />
       )}
       <View
-        paddingInlineEnd="$2"
+        paddingInlineEnd="2"
         alignSelf="center">
         <CaretDownIcon
           size={16}
@@ -892,9 +902,11 @@ const CreateOptionRow = ({
       data-combobox-index={index}
       data-active={isActive}
       {...listItemRingProps(isActive && keyboardRing)}
-      backgroundColor={isActive || solo ? activeFill : undefined}
-      hoverStyle={hoverStyle}
-      pressStyle={solo ? { backgroundColor: formInputColors.background.focus } : undefined}
+      {...flattenStateStyles({
+        backgroundColor: isActive || solo ? activeFill : undefined,
+        hoverStyle,
+        pressStyle: solo ? { backgroundColor: formInputColors.background.focus } : undefined,
+      })}
       onPress={onPress}
       {...transitionProps(knobProps.transition)}>
       <CreateRowContent
@@ -943,7 +955,7 @@ const FloatingOptionList = ({ props, c, handlers }: OptionListProps) => {
           alignItems="center">
           <Text
             color={formCommonColors.error}
-            fontSize="$3"
+            fontSize="3"
             fontFamily={knobProps.body.fontFamily}
             fontWeight={knobProps.body.fontWeight}>
             {searchError}
@@ -1020,16 +1032,16 @@ const FloatingComboboxPanel = ({ props, c }: FloatingViewProps) => {
             ref: panel.refs.setFloating,
             id: listboxId,
           })}
+          backgroundColor="background"
+          borderRadius={panel.dropdownRadius}
+          borderWidth={panel.hasBorder ? knobProps.borderRadius.borderWidth : 0}
+          borderColor={panel.hasBorder ? formInputColors.border.focus : 'transparent'}
           style={{
             ...floatingPanelStyle,
             opacity: panel.visible ? 1 : 0,
             transform: panel.visible ? 'scale(1)' : 'scale(0.96)',
             transformOrigin: panel.placement.startsWith('top') ? 'bottom left' : 'top left',
           }}
-          backgroundColor="$background"
-          borderRadius={panel.dropdownRadius}
-          borderWidth={panel.hasBorder ? knobProps.borderRadius.borderWidth : 0}
-          borderColor={panel.hasBorder ? formInputColors.border.focus : 'transparent'}
           data-testid="combobox-dropdown">
           {!hideSearch && (
             <FloatingSearchBar
@@ -1107,8 +1119,8 @@ const comboboxSearchHeader = (
 ) => (
   <XStack
     alignItems="center"
-    gap="$2"
-    paddingHorizontal="$3"
+    gap="2"
+    paddingHorizontal="3"
     height={knobProps.control.height}
     borderBottomWidth={1}
     borderBottomColor={formCommonColors.divider}>
@@ -1118,7 +1130,6 @@ const comboboxSearchHeader = (
     />
     <TInput
       ref={asTamaguiRef(inputRef)}
-      unstyled
       flex={1}
       placeholder={searchPlaceholder}
       // iOS VoiceOver: name the search box (placeholder alone is value-only).
@@ -1170,25 +1181,26 @@ const NativeCreateRow = ({
   <View
     flexDirection="row"
     alignItems="center"
-    gap="$2"
-    paddingHorizontal="$3"
+    gap="2"
+    paddingHorizontal="3"
     height={knobProps.control.height}
+    {...listItemRingProps(index === activeIndex && keyboardRing)}
+    {...flattenStateStyles({
+      hoverStyle:
+        activeIndex == null
+          ? { backgroundColor: formInputColors.background.focus }
+          : { backgroundColor: index === activeIndex ? formInputColors.background.focus : 'transparent' },
+      backgroundColor: index === activeIndex ? formInputColors.background.focus : 'transparent',
+      pressStyle: { backgroundColor: formInputColors.background.focus },
+    })}
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- listbox row on a Tamagui element; native <option> is only valid inside <select>
     role="option"
     aria-selected={false}
     id={id}
     data-combobox-index={index}
     data-active={index === activeIndex}
-    {...listItemRingProps(index === activeIndex && keyboardRing)}
     onPress={onPress}
-    onMouseEnter={onHover}
-    hoverStyle={
-      activeIndex == null
-        ? { backgroundColor: formInputColors.background.focus }
-        : { backgroundColor: index === activeIndex ? formInputColors.background.focus : 'transparent' }
-    }
-    backgroundColor={index === activeIndex ? formInputColors.background.focus : 'transparent'}
-    pressStyle={{ backgroundColor: formInputColors.background.focus }}>
+    onMouseEnter={onHover}>
     <CreateRowContent
       knobProps={knobProps}
       label={label}
@@ -1224,7 +1236,7 @@ const OptionLabel = ({
       </Text>
       <Text
         fontFamily={knobProps.body.fontFamily}
-        fontSize="$2"
+        fontSize="2"
         color={formCommonColors.muted}
         numberOfLines={1}>
         {option.description}
@@ -1263,31 +1275,32 @@ const NativeOptionRow = ({ props, n, option, index, markColor }: NativeOptionRow
     <View
       flexDirection="row"
       alignItems="center"
-      gap="$2"
-      paddingHorizontal="$3"
+      gap="2"
+      paddingHorizontal="3"
+      {...listItemRingProps(active && highlight.listKeyboardRing)}
+      {...(hasText(option.description)
+        ? { minHeight: knobProps.control.height, paddingVertical: '2' }
+        : { height: knobProps.control.height })}
+      {...(isWeb ? {} : { pointerEvents: 'none' as const })}
+      {...flattenStateStyles({
+        hoverStyle:
+          highlight.activeIndex == null
+            ? { backgroundColor: selected ? formInputColors.background.base : formInputColors.background.focus }
+            : { backgroundColor: rowBackground(active, selected, 'transparent') },
+        backgroundColor: rowBackground(active, selected, 'transparent'),
+        pressStyle: { backgroundColor: formInputColors.background.focus },
+      })}
       id={comboboxOptionId(id, index)}
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- listbox row on a Tamagui element; native <option> is only valid inside <select>
       role="option"
       aria-selected={selected}
       data-combobox-index={index}
       data-active={active}
-      {...listItemRingProps(active && highlight.listKeyboardRing)}
-      {...(hasText(option.description)
-        ? { minHeight: knobProps.control.height, paddingVertical: '$2' }
-        : { height: knobProps.control.height })}
       onPress={isWeb ? select : undefined}
       onMouseEnter={() => {
         highlight.setKeyboardNav(false);
         highlight.setActiveIndex(index);
-      }}
-      {...(isWeb ? {} : { pointerEvents: 'none' as const })}
-      hoverStyle={
-        highlight.activeIndex == null
-          ? { backgroundColor: selected ? formInputColors.background.base : formInputColors.background.focus }
-          : { backgroundColor: rowBackground(active, selected, 'transparent') }
-      }
-      backgroundColor={rowBackground(active, selected, 'transparent')}
-      pressStyle={{ backgroundColor: formInputColors.background.focus }}>
+      }}>
       <OptionLabel
         option={option}
         knobProps={knobProps}
@@ -1378,7 +1391,7 @@ const NativeOptionList = ({ props, n }: NativeViewProps) => {
           alignItems="center">
           <Text
             color={formCommonColors.error}
-            fontSize="$3"
+            fontSize="3"
             fontFamily={knobProps.body.fontFamily}
             fontWeight={knobProps.body.fontWeight}>
             {searchError}
@@ -1467,8 +1480,10 @@ const NativeCustomTrigger = ({ props, n, env }: NativeTriggerProps) => {
       width={triggerSizing === 'content' ? 'auto' : '100%'}
       alignSelf="stretch"
       flexShrink={0}
-      outlineWidth={0}
-      focusVisibleStyle={ensureFocusVisibleRing({ outlineOffset: -2 })}
+      {...flattenStateStyles({
+        outlineWidth: 0,
+        focusVisibleStyle: ensureFocusVisibleRing({ outlineOffset: -2 }),
+      })}
       style={{
         display: 'flex',
         alignItems: 'stretch',
@@ -1527,7 +1542,7 @@ const NativeDefaultTrigger = ({ props, n, env }: NativeTriggerProps) => {
         placeholder={placeholder}
       />
       <View
-        paddingInlineEnd="$2"
+        paddingInlineEnd="2"
         alignSelf="center">
         <CaretDownIcon
           size={16}
@@ -1583,7 +1598,7 @@ const NativeComboboxCore = (props: FloatingComboboxCoreProps) => {
   const env = useComboboxEnv();
   const fieldA11y = useFieldA11y();
   const theme = useThemeTokens();
-  const mutedColor = theme.color7?.val ?? '$color7';
+  const mutedColor = theme.color7?.val ?? 'color7';
   const { model, commit } = n;
   const { filter, setInternalFilter, filtered, selectedValues, selectedOption, getLabel } = model;
   const { showClear } = deriveTriggerState({
@@ -1727,8 +1742,8 @@ const ReadOnlyCombobox = ({ knobProps, text }: { knobProps: KnobProps; text: str
   <Text
     fontSize={knobProps.sizeToken}
     color={knobProps.textAccentColor}
-    paddingVertical="$2"
-    paddingHorizontal="$3"
+    paddingVertical="2"
+    paddingHorizontal="3"
     fontFamily={knobProps.body.fontFamily}
     fontWeight={knobProps.body.fontWeight}>
     {text}

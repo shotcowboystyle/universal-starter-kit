@@ -1,5 +1,6 @@
 import { splitNestedControl } from '@repo/forms';
-import { formatCurrency, formatNumber, formatPercent, useResolvedKnobs } from '@repo/theme';
+import { flattenStateStyles } from '@repo/forms/shared/flat-states';
+import { elevationShadow, formatCurrency, formatNumber, formatPercent, useResolvedKnobs } from '@repo/theme';
 import React, { useCallback, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Text, XStack, YStack, isWeb, H2, H3, H4, H5, H6 } from 'tamagui';
@@ -30,21 +31,21 @@ export type CardHeadingLevel = 2 | 3 | 4 | 5 | 6;
 
 const trendFill = (color: string): string => {
   if (color === componentColors.semantic.success) {
-    return '$green4';
+    return 'green4';
   }
   if (color === componentColors.semantic.error) {
-    return '$red4';
+    return 'red4';
   }
-  return '$color4';
+  return 'color4';
 };
 
 const trendInk = (color: string): string => {
   // Step 11 clears the page, but falls below AA on the status pill's step 4 wash.
   if (color === componentColors.semantic.success) {
-    return '$green12';
+    return 'green12';
   }
   if (color === componentColors.semantic.error) {
-    return '$red12';
+    return 'red12';
   }
   return color;
 };
@@ -257,7 +258,7 @@ const NestedIconWell = ({
     {...radius}
     alignItems="center"
     justifyContent="center"
-    backgroundColor={orDefault(color, '$accentBackground')}
+    backgroundColor={orDefault(color, 'accentBackground')}
     overflow="hidden"
     data-nested-px={px}>
     {children}
@@ -283,9 +284,9 @@ const TrendPill = ({
     height={px}
     minHeight={px}
     maxHeight={px}
-    paddingHorizontal="$2"
+    paddingHorizontal="2"
     alignItems="center"
-    gap="$1"
+    gap="1"
     backgroundColor={trendFill(color)}
     {...radius}
     data-nested-px={px}>
@@ -357,7 +358,7 @@ const KPITrendRow = ({
   const { previousValue } = config;
   return (
     <XStack
-      gap="$2"
+      gap="2"
       alignItems="center"
       flexWrap="wrap">
       <TrendPill
@@ -508,8 +509,8 @@ export const KPICard = ({ config, ...stackProps }: KPICardProps) => {
       />
 
       <Text
-        fontSize="$8"
-        color="$color"
+        fontSize="8"
+        color="color"
         {...knobProps.heading}>
         {formattedValue}
       </Text>
@@ -539,9 +540,8 @@ export const KPICard = ({ config, ...stackProps }: KPICardProps) => {
     return (
       <Card
         width="100%"
-        elevation={knobProps.elevation}
-        {...knobProps.surface}
-        {...interactive}
+        {...elevationShadow(knobProps.elevation)}
+        {...flattenStateStyles({ ...knobProps.surface, ...interactive })}
         {...stackProps}>
         {content}
       </Card>
@@ -555,15 +555,15 @@ export const KPICard = ({ config, ...stackProps }: KPICardProps) => {
       {({ action }) => (
         <Card
           width="100%"
-          elevation={knobProps.elevation}
+          {...elevationShadow(knobProps.elevation)}
           {...knobProps.surface}
           {...cardProps}>
           <YStack position="relative">
             <YStack
               {...knobProps.gap}
               {...knobProps.containerRadius}
-              {...interactive}
-              focusable={Boolean(onPress)}
+              {...flattenStateStyles({ ...interactive })}
+              tabIndex={onPress ? 0 : undefined}
               {...kpiNavigationProps(config.id, Boolean(onPress))}>
               {content}
             </YStack>
@@ -682,7 +682,7 @@ export const ChartCard = ({ config, colors, headingLevel = 2, ...stackProps }: C
         {action}
       </XStack>
       <Card
-        elevation={knobProps.elevation}
+        {...elevationShadow(knobProps.elevation)}
         {...knobProps.surface}>
         {renderChart()}
       </Card>
@@ -716,7 +716,7 @@ export const ProgressCard = ({ config, ...stackProps }: ProgressCardProps) => {
   return (
     <Card
       width="100%"
-      elevation={knobProps.elevation}
+      {...elevationShadow(knobProps.elevation)}
       {...knobProps.surface}
       {...stackProps}>
       <Meter
@@ -743,9 +743,8 @@ export const ShortcutCard = ({ config, ...stackProps }: ShortcutCardProps) => {
   return (
     <Card
       width="100%"
-      elevation={knobProps.elevation}
-      {...knobProps.surface}
-      {...interactive}
+      {...elevationShadow(knobProps.elevation)}
+      {...flattenStateStyles({ ...knobProps.surface, ...interactive })}
       hitSlop={config.onClick ? hitSlop : undefined}
       {...stackProps}>
       <XStack
@@ -773,10 +772,10 @@ export const ShortcutCard = ({ config, ...stackProps }: ShortcutCardProps) => {
             minHeight={px}
             maxHeight={px}
             minWidth={px}
-            paddingHorizontal="$2"
+            paddingHorizontal="2"
             alignItems="center"
             justifyContent="center"
-            backgroundColor="$color4"
+            backgroundColor="color4"
             {...knobProps.borderRadius}
             data-nested-px={px}>
             <Text
@@ -824,7 +823,7 @@ const ListCardRow = ({
       justifyContent="space-between"
       {...knobProps.gap}
       data-nested-px={px}
-      {...clickableProps}
+      {...flattenStateStyles({ ...clickableProps })}
       onPress={handlePress}>
       <Text
         {...knobProps.label}
@@ -865,7 +864,7 @@ export const ListCard = ({ config, headingLevel = 2, ...stackProps }: ListCardPr
         {config.title}
       </HeadingTag>
       <Card
-        elevation={knobProps.elevation}
+        {...elevationShadow(knobProps.elevation)}
         {...knobProps.surface}>
         {config.items.map((item) => (
           <ListCardRow

@@ -60,32 +60,24 @@ const ChromeBox = styled(View, {
   justifyContent: 'center',
   width: VISUAL_SIZE,
   height: VISUAL_SIZE,
-
-  hoverStyle: {
-    backgroundColor: '$color4',
-  },
-
   variants: {
-    active: {
-      true: {
-        backgroundColor: '$color5',
-      },
-    },
     stretch: {
       true: {
         width: 'auto',
-        paddingHorizontal: '$2',
-      },
-    },
-    // An aria-disabled control must not light up on hover like a pressable
-    // one (DG-ST-03 / LC-40 washed chrome).
-    unavailable: {
-      true: {
-        hoverStyle: { backgroundColor: 'transparent' },
+        paddingHorizontal: '2',
       },
     },
   } as const,
 });
+
+/**
+ * The chrome fill as one value: v3 variant fills replace the whole prop (hover
+ * clause included), so active and unavailable could not each own a piece.
+ * An aria-disabled control must not light up on hover like a pressable one
+ * (DG-ST-03 / LC-40 washed chrome); an active one keeps its fill.
+ */
+const chromeFill = (active: boolean, unavailable: boolean) =>
+  `${active ? 'color5 ' : ''}hover:${unavailable ? 'transparent' : 'color4'}`;
 
 // ===========================================================================
 // ToolbarButton (square)
@@ -123,17 +115,14 @@ export const ToolbarButton = ({
       minHeight={TARGET_SIZE}
       padding={0}
       borderWidth={0}
-      backgroundColor="transparent"
-      hoverStyle={{ backgroundColor: 'transparent' }}
-      pressStyle={{ backgroundColor: 'transparent' }}
+      backgroundColor="transparent hover:transparent press:transparent"
       {...(pressed === undefined ? undefined : { 'aria-pressed': pressed })}
       {...(active ? { theme: 'active' } : undefined)}
       {...props}>
       <ChromeBox
         {...knobProps.borderRadius}
         borderWidth={0}
-        active={!!active}
-        unavailable={isDisabled}>
+        backgroundColor={chromeFill(!!active, isDisabled)}>
         {children}
       </ChromeBox>
     </Button>
@@ -183,20 +172,17 @@ export const ToolbarDropdownButton = ({
       paddingHorizontal={0}
       paddingVertical={0}
       borderWidth={0}
-      backgroundColor="transparent"
-      hoverStyle={{ backgroundColor: 'transparent' }}
-      pressStyle={{ backgroundColor: 'transparent' }}
+      backgroundColor="transparent hover:transparent press:transparent"
       {...(active ? { theme: 'active' } : undefined)}
       {...props}>
       <ChromeBox
         {...knobProps.borderRadius}
         borderWidth={0}
-        active={!!active}
-        stretch
-        unavailable={isDisabled}>
+        backgroundColor={chromeFill(!!active, isDisabled)}
+        stretch>
         <XStack
           alignItems="center"
-          gap="$1">
+          gap="1">
           {children}
           <CaretDownIcon size={10} />
         </XStack>

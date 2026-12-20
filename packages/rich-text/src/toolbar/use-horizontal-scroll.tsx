@@ -225,7 +225,7 @@ export const HorizontalScrollArrow = ({
         left={0}
         right={0}
         bottom={0}
-        colors={isLeft ? ['$color3', 'transparent'] : ['transparent', '$color3']}
+        colors={isLeft ? ['color3', 'transparent'] : ['transparent', 'color3']}
         start={isLeft ? [0, 0] : [0.6, 0]}
         end={isLeft ? [0.6, 0] : [1, 0]}
       />

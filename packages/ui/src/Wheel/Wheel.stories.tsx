@@ -39,10 +39,10 @@ const WheelExample = () => {
   const [value, setValue] = useState(5);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       alignItems="center">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="400">
         Selected: {value}
       </Text>
@@ -62,18 +62,18 @@ const TimePickerExample = () => {
 
   return (
     <YStack
-      gap="$4"
+      gap="4"
       alignItems="center">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="400">
         {pad(hour)}:{pad(minute)}:{pad(second)}
       </Text>
       <XStack
         alignItems="center"
-        backgroundColor="$color2"
-        borderRadius="$4"
-        paddingVertical="$2">
+        backgroundColor="color2"
+        borderRadius="4"
+        paddingVertical="2">
         <Wheel
           items={hours24.map((h) => ({ value: h, label: pad(h) }))}
           value={hour}
@@ -84,10 +84,10 @@ const TimePickerExample = () => {
           highlightEdges="start"
         />
         <Text
-          fontSize="$8"
+          fontSize="8"
           fontWeight="400"
-          color="$color11"
-          px="$1">
+          color="color11"
+          px="1">
           :
         </Text>
         <Wheel
@@ -100,10 +100,10 @@ const TimePickerExample = () => {
           highlightEdges="none"
         />
         <Text
-          fontSize="$8"
+          fontSize="8"
           fontWeight="400"
-          color="$color11"
-          px="$1">
+          color="color11"
+          px="1">
           :
         </Text>
         <Wheel
@@ -126,18 +126,18 @@ const Hour12Example = () => {
 
   return (
     <YStack
-      gap="$4"
+      gap="4"
       alignItems="center">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="400">
         {hour}:00 {ampm}
       </Text>
       <XStack
         alignItems="center"
-        backgroundColor="$color2"
-        borderRadius="$4"
-        paddingVertical="$2">
+        backgroundColor="color2"
+        borderRadius="4"
+        paddingVertical="2">
         <Wheel
           items={hours12}
           value={hour}
@@ -174,10 +174,10 @@ const CustomExample = () => {
 
   return (
     <YStack
-      gap="$4"
+      gap="4"
       alignItems="center">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="400">
         Selected: {value}
       </Text>
@@ -191,18 +191,18 @@ const CustomExample = () => {
           const color = colors.find((c) => c.value === item)!;
           return (
             <XStack
-              gap="$2"
+              gap="2"
               alignItems="center">
               <YStack
                 width={20}
                 height={20}
-                borderRadius="$2"
+                borderRadius="2"
                 backgroundColor={color.hex}
               />
               <Text
-                fontSize="$4"
+                fontSize="4"
                 fontWeight="400"
-                color={isSelected ? '$color12' : '$color11'}>
+                color={isSelected ? 'color12' : 'color11'}>
                 {color.label}
               </Text>
             </XStack>
@@ -224,18 +224,18 @@ const DatePickerExample = () => {
 
   return (
     <YStack
-      gap="$4"
+      gap="4"
       alignItems="center">
       <Text
-        fontSize="$5"
+        fontSize="5"
         fontWeight="400">
         {months[month - 1]} {day}, {year}
       </Text>
       <XStack
         alignItems="center"
-        backgroundColor="$color2"
-        borderRadius="$4"
-        paddingVertical="$2">
+        backgroundColor="color2"
+        borderRadius="4"
+        paddingVertical="2">
         <Wheel
           items={months.map((m, i) => ({ value: i + 1, label: m }))}
           value={month}

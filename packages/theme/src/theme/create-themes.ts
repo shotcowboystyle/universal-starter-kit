@@ -112,11 +112,11 @@ import {
   yellowDark,
   yellowDarkA,
 } from '@tamagui/colors';
-import { createThemes as tamaguiCreateThemes } from '@tamagui/theme-builder';
-import type { CreateThemesProps } from '@tamagui/theme-builder';
-import { themes as tamaguiThemes } from '@tamagui/themes';
+import { createThemes as tamaguiCreateThemes } from '@tamagui/config-v5';
+import type { CreateThemesProps } from '@tamagui/config-v5';
 
 import { aaTextContrastRatio, contrastRatio, minContrastRatio, normalizeToHex, relativeLuminance } from './color-rules';
+import { legacyGrayThemes as tamaguiThemes, legacyHueThemes } from './defaults/legacy-stock-themes';
 
 /**
  * Radix aims a scale's step 11 at the AA text floor against ITS OWN
@@ -757,6 +757,7 @@ export const createThemesBuilder = (
         neutralizeTintText({
           ...grayTheme,
           ...tamaguiThemes,
+          ...legacyHueThemes,
           ...initialTheme,
         }),
       ),

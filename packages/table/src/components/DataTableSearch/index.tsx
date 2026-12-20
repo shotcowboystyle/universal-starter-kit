@@ -241,20 +241,20 @@ const SearchOptionsPanel = ({
 
           <XStack {...knobProps.gap}>
             <Button
-              size="$2"
+              size="2"
               compact
               onPress={handleSelectAllColumns}>
               {t('All')}
             </Button>
             <Button
-              size="$2"
+              size="2"
               compact
               onPress={handleSelectNoColumns}>
               {t('None')}
             </Button>
           </XStack>
 
-          <YStack gap="$1">
+          <YStack gap="1">
             {columns.map((col) => {
               const key = col.accessorKey ?? col.id ?? '';
               return (
@@ -288,10 +288,10 @@ const EMPTY_ROWS: never[] = [];
 const SEARCH_LANDMARK_PROPS: Record<string, string> = { role: 'search' };
 
 const searchMaxWidthForToken = (token: string): number => {
-  if (token === '$3') {
+  if (token === '3') {
     return 320;
   }
-  if (token === '$5') {
+  if (token === '5') {
     return 480;
   }
   return 400;
@@ -567,9 +567,9 @@ const highlightSegments = (text: string, global: RegExp): React.ReactNode[] => {
       <Text
         key={`highlight-${start}`}
         className={HIGHLIGHT_CLASS_NAME}
-        backgroundColor="$yellow3"
-        paddingHorizontal="$1"
-        borderRadius="$1"
+        backgroundColor="yellow3"
+        paddingHorizontal="1"
+        borderRadius="1"
         fontWeight="bold">
         {match[0]}
       </Text>,

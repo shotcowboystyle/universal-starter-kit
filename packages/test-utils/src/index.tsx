@@ -12,7 +12,8 @@
  * ```
  */
 
-import { configWithoutAnimations } from '@tamagui/config';
+import { withKebabThemeKeys } from '@repo/theme/src/theme/kebab-theme-keys.ts';
+import { defaultConfig as configWithoutAnimations } from '@tamagui/config/v5';
 import { animationsCSS } from '@tamagui/config/v5-css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, within } from '@testing-library/react';
@@ -61,7 +62,11 @@ const tamaguiConfig = (() => {
   try {
     // oxlint-disable-next-line unicorn/prefer-module, node/global-require -- deliberate CJS require: the static ESM import would reconfigure the ESM tamagui instance that setup.ts already initialized
     const { createTamagui } = require('tamagui');
-    return createTamagui({ ...configWithoutAnimations, animations: animationsCSS });
+    return createTamagui({
+      ...configWithoutAnimations,
+      themes: withKebabThemeKeys(configWithoutAnimations.themes),
+      animations: animationsCSS,
+    });
   } catch {
     return configWithoutAnimations;
   }
@@ -245,7 +250,7 @@ export const TestProviders = ({ children }: { children: ReactNode }) => (
     disableInjectCSS>
     <YStack
       flex={1}
-      backgroundColor="$background">
+      backgroundColor="background">
       {children}
     </YStack>
   </TamaguiProvider>
@@ -290,7 +295,7 @@ export const renderWithProviders = (
           disableInjectCSS>
           <YStack
             flex={1}
-            backgroundColor="$background">
+            backgroundColor="background">
             {content}
           </YStack>
         </TamaguiProvider>

@@ -8,7 +8,7 @@ type ResolvedKnobProps = ReturnType<typeof useResolvedKnobs>['knobProps'];
 
 // oxlint-disable-next-line react-doctor/only-export-components -- styled() frame is shared with index/index.native/types; consumers import it with VideoCaption from this module
 export const VideoFrame = styled(YStack, {
-  name: 'Video',
+  displayName: 'Video',
   width: '100%',
 });
 

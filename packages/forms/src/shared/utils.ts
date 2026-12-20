@@ -15,9 +15,11 @@ import { useFormContext, useFormValidate } from '../Form/form-context';
 import { remapValidatorsForTiming, resolveEffectiveValidateOn } from '../Form/validate-on';
 import type { AnyFormApi, SimpleFieldApi } from '../types';
 
+import { flattenStateStyles } from './flat-states';
+
 /**
  * Resolve a size token to its recipe height, optionally multiplied by a row count.
- * e.g. getFieldHeight("$4") → 32, getFieldHeight("$4", 3) → 96
+ * e.g. getFieldHeight("4") → 32, getFieldHeight("4", 3) → 96
  */
 export const getFieldHeight = (sizeToken: SizeTokens, rows = 1, touch = isTouchSurface()): number =>
   sizeRecipeForToken(String(sizeToken), { touch }).height * rows;
@@ -26,22 +28,23 @@ const clampRadius = (radiusToken: string | undefined, maxTokenNum: number, fallb
   if (radiusToken === undefined || radiusToken === '') {
     return fallback;
   }
-  if (radiusToken === '$0') {
+  if (radiusToken === '0') {
     return 0;
   }
-  if (radiusToken.startsWith('$')) {
-    const num = Math.trunc(Number(radiusToken.slice(1)));
-    return num > maxTokenNum ? `$${maxTokenNum}` : radiusToken;
+  if (/^\d+(?:-\d+)?$/u.test(radiusToken)) {
+    // v3 radius tokens are bare keys ("4", "1-5").
+    const num = Math.trunc(Number(radiusToken.replace('-', '.')));
+    return num > maxTokenNum ? String(maxTokenNum) : radiusToken;
   }
   return radiusToken;
 };
 
 /**
  * Clamp border radius token so controls (buttons, inputs, checkbox) don't become
- * fully circular/pill-shaped when knob is "full". Returns token string e.g. "$4".
+ * fully circular/pill-shaped when knob is "full". Returns token string e.g. "4".
  */
 export const clampRadiusForControl = (radiusToken: string | undefined, maxTokenNum = 6): string | 0 =>
-  clampRadius(radiusToken, maxTokenNum, '$4');
+  clampRadius(radiusToken, maxTokenNum, '4');
 
 /**
  * Clamp border radius for large multi-line components (TextArea, RichTextEditor,
@@ -51,7 +54,7 @@ export const clampRadiusForControl = (radiusToken: string | undefined, maxTokenN
  * Max default is $4 which provides subtle rounding without being excessive.
  */
 export const clampRadiusForLargeComponent = (radiusToken: string | undefined, maxTokenNum = 4): string | 0 =>
-  clampRadius(radiusToken, maxTokenNum, '$3');
+  clampRadius(radiusToken, maxTokenNum, '3');
 
 type OtpRadiusStop = keyof typeof borderRadiusMap;
 
@@ -88,19 +91,31 @@ export const getOTPCellRadius = (radiusToken: string | undefined, heightPx: numb
  * resolveKnobs — scheme-aware tint lives on `inputBackground` /
  * `elevatedSurface`, not here.
  */
+/** One android elevation value; v3 dropped the `elevation` style prop for `elevationAndroid`. */
+type AndroidElevation = ElevationChromeProps['elevation'];
+
+/**
+ * Wrapper props for v3: the chrome's shadow paint, `elevationAndroid` for the
+ * android depth, and hover/press/focus-visible depth folded into state clauses.
+ */
 // Pick (a mapped type) rather than the interface itself so the result keeps an implicit index signature for prop-bag consumers.
-export type ElevationWrapperProps = Pick<ElevationChromeProps, keyof ElevationChromeProps> & {
+export type ElevationWrapperProps = Pick<
+  Omit<ElevationChromeProps, 'elevation'>,
+  Exclude<keyof ElevationChromeProps, 'elevation'>
+> & {
   overflow?: 'visible';
-  hoverStyle?: ElevationStateProps;
-  pressStyle?: ElevationStateProps;
-  focusVisibleStyle?: ElevationStateProps;
-  animation?: NonNullable<KnobProps['transition']>;
+  elevationAndroid?: AndroidElevation | { default?: AndroidElevation; [state: string]: AndroidElevation };
+  transition?: NonNullable<KnobProps['transition']>;
 };
 
 type RadiusValue = string | number | undefined;
 
 const hasElevation = (elevation: RadiusValue): boolean =>
   elevation !== undefined && elevation !== '' && elevation !== 0;
+
+/** A state recipe's depth as an android elevation clause (`elevation` is the v2 key the recipes still use). */
+const stateElevation = (state: ElevationStateProps | undefined) =>
+  state?.elevation === undefined ? undefined : { elevationAndroid: state.elevation };
 
 export const getElevationWrapperProps = (
   knobProps: KnobProps,
@@ -115,23 +130,18 @@ export const getElevationWrapperProps = (
   ) {
     return {};
   }
-  const props: ElevationWrapperProps = {
+  const { elevation: androidElevation, ...paint } = knobProps.elevationChrome;
+  return flattenStateStyles({
     overflow: 'visible' as const,
-    ...knobProps.elevationChrome,
-  };
-  if (elevationRecipe.hoverKnobProps) {
-    props.hoverStyle = elevationRecipe.hoverKnobProps;
-  }
-  if (elevationRecipe.pressKnobProps) {
-    props.pressStyle = elevationRecipe.pressKnobProps;
-  }
-  if (elevationRecipe.focusVisibleKnobProps) {
-    props.focusVisibleStyle = elevationRecipe.focusVisibleKnobProps;
-  }
-  if (knobProps.transition !== undefined && knobProps.transition !== null) {
-    props.animation = knobProps.transition;
-  }
-  return props;
+    ...paint,
+    ...(androidElevation === undefined ? undefined : { elevationAndroid: androidElevation }),
+    hoverStyle: stateElevation(elevationRecipe.hoverKnobProps),
+    pressStyle: stateElevation(elevationRecipe.pressKnobProps),
+    focusVisibleStyle: stateElevation(elevationRecipe.focusVisibleKnobProps),
+    ...(knobProps.transition === undefined || knobProps.transition === null
+      ? undefined
+      : { transition: knobProps.transition }),
+  });
 };
 
 export const useFormField = (props: {

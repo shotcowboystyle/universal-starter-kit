@@ -16,6 +16,7 @@ import type { FontSizeTokens, SizeTokens, TamaguiElement, RadioGroupProps as Tam
 import type { BaseFieldProps } from '../../BoundFieldLayout';
 import { Field, FieldLayout } from '../../FieldLayout';
 import { formControlColors, formSelectedColors } from '../../shared/color-ramps';
+import { flattenStateStyles } from '../../shared/flat-states';
 import { choiceItemA11y, composeA11yName } from '../../shared/native-a-11y';
 import {
   getElevationWrapperProps,
@@ -34,6 +35,7 @@ import {
   getCardDescriptionSize,
   getCheckboxCardLayout,
 } from '../Checkbox/CheckboxCard';
+import { hasElevationProp } from '../field-helpers';
 
 /** Minimum pressable target for an individual radio control (WCAG 2.5.5 / SP-FIXED). */
 const radioTargetSize = 44;
@@ -60,8 +62,7 @@ interface RadioA11yRefs {
 const asKeyDownProp = (handler: (e: { key?: string }) => void): (() => void) => handler as unknown as () => void;
 
 // SAFETY: knobProps.sizeToken is always one of the theme's size token names
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see SAFETY above
-const toFontSizeToken = (token: string | number): FontSizeTokens => token as FontSizeTokens;
+const toFontSizeToken = (token: SizeTokens | number): FontSizeTokens => token as FontSizeTokens;
 
 /** Per-option accessible props: web carries an aria-label only when the option sets one; native gets the RN set. */
 const radioItemA11yProps = (
@@ -90,17 +91,13 @@ const RadioItemFrame = styled(TamaguiRadioGroup.Item, {
   padding: 0,
   borderWidth: 0,
   borderRadius: 1000,
-  backgroundColor: 'transparent',
+  // The 44px hit target never carries a ring. Ring lives on the glyph
+  // of the focused radio only (keyboard modality), never every sibling.
+  backgroundColor: 'transparent hover:transparent press:transparent focus:transparent focus-visible:transparent',
   alignItems: 'center',
   justifyContent: 'center',
   overflow: 'visible',
-  // The 44px hit target never carries a ring. Ring lives on the glyph
-  // of the focused radio only (keyboard modality), never every sibling.
-  outlineWidth: 0,
-  hoverStyle: { backgroundColor: 'transparent' },
-  pressStyle: { backgroundColor: 'transparent' },
-  focusStyle: { backgroundColor: 'transparent', outlineWidth: 0 },
-  focusVisibleStyle: { backgroundColor: 'transparent', outlineWidth: 0 },
+  outlineWidth: '0px focus:0px focus-visible:0px',
 });
 
 // Visual radio circle, sized like tamagui's radio item (size token * 0.5).
@@ -118,12 +115,10 @@ const RadioGlyph = styled(View, {
   // the press reach RadioItemFrame.
   pointerEvents: 'none',
   variants: {
-    size: {
-      '...size': (val: SizeTokens) => {
-        const glyphSize = Math.floor(getVariableValue(getSize(val)) * 0.5);
-        return { width: glyphSize, height: glyphSize };
-      },
-    },
+    size: styled.dynamic<SizeTokens>((val: SizeTokens) => {
+      const glyphSize = Math.floor(getVariableValue(getSize(val)) * 0.5);
+      return { width: glyphSize, height: glyphSize };
+    }),
     outlined: {
       true: { backgroundColor: 'transparent' },
     },
@@ -299,7 +294,7 @@ const RadioDisc = ({ selected, kbFocus, knobProps }: RadioDiscProps) => {
       {...transitionProps(knobProps.transition)}>
       <RadioIndicatorFrame
         borderRadius={radioDiscRadius}
-        backgroundColor={onMark ?? '$color1'}
+        backgroundColor={onMark ?? 'color1'}
         {...transitionProps(knobProps.transition)}
       />
     </RadioGlyph>
@@ -342,37 +337,29 @@ const RadioOptionItem = (componentProps: RadioOptionItemProps) => {
     <RadioItemFrame
       value={option.value}
       id={itemId}
-      // Roving tabindex (single tab stop): tamagui's vendored roving-focus
-      // item leaves tabIndex=0 on every radio, so a 3-option group was 3
-      // tab stops. Only the checked radio (or the first enabled one when
-      // none is checked) stays in the page tab order; arrows move + select.
       {...(isWeb && isTabStop !== undefined ? { tabIndex: isTabStop ? 0 : -1 } : undefined)}
-      borderRadius={radioDiscRadius}
-      transition={knobProps.transition}
+      {...flattenStateStyles({
+        borderRadius: radioDiscRadius,
+        transition: knobProps.transition,
+        ...(isDisabled ? disabledChrome : undefined),
+        pointerEvents: readOnly ? 'none' : undefined,
+        ...a11y,
+        ...radioItemA11yProps(option, nativeLabel, nativeHint, selected, isDisabled),
+        ...radioFrameStateStyles(control),
+        backgroundColor: 'focus-visible:transparent',
+        outlineWidth: 'focus-visible:0px',
+      })}
       disabled={isDisabled}
-      // Ring is text-free chrome — dim it while the
-      // sibling label stays readable (read-only never dims).
-      {...(isDisabled ? disabledChrome : undefined)}
-      pointerEvents={readOnly ? 'none' : undefined}
-      {...a11y}
-      // RN only exposes the radio when `accessible` is set, and the
-      // aria-* spellings this block used to carry never reached iOS at all:
-      // tamagui does not map them onto React Native's accessibility props, so
-      // options came back as bare StaticText with no role and no checked
-      // state. The RN prop names are the ones iOS actually reads.
-      {...radioItemA11yProps(option, nativeLabel, nativeHint, selected, isDisabled)}
-      {...radioFrameStateStyles(control)}
-      focusVisibleStyle={{ backgroundColor: 'transparent', outlineWidth: 0 }}
       ref={isWeb ? frameRef : undefined}>
-      {elevationWrapperProps.elevation === undefined ? (
-        glyph
-      ) : (
+      {hasElevationProp(elevationWrapperProps) ? (
         <View
           {...elevationWrapperProps}
           borderRadius={radioDiscRadius}
           pointerEvents="none">
           {glyph}
         </View>
+      ) : (
+        glyph
       )}
     </RadioItemFrame>
   );
@@ -468,11 +455,11 @@ const RadioGroupSkeleton = ({ id, label, size, knobProps, optionCount, orientati
       label={label}
       size={size}
       knobProps={knobProps}>
-      <Container gap="$2">
+      <Container gap="2">
         {Array.from({ length: optionCount }, (_, i) => (
           <XStack
             key={i}
-            gap="$2"
+            gap="2"
             alignItems="center">
             {/* Mirror the 44px pressable target box around the 20px glyph */}
             <View
@@ -506,7 +493,7 @@ interface RadioOptionsShared {
   disabled: boolean | undefined;
   readOnly: boolean | undefined;
   disabledChrome: DisabledChromeProps | undefined;
-  resolvedSize: string | number;
+  resolvedSize: SizeTokens | number;
   renderRadioItem: (
     option: RadioGroupOption,
     itemId: string,
@@ -597,7 +584,7 @@ const RadioPlainOption = ({ shared, option, index, selected, isTabStop }: RadioO
   const accent = knobProps.textAccentColor;
   return (
     <XStack
-      gap="$2"
+      gap="2"
       alignItems="center">
       {renderRadioItem(option, itemId, undefined, selected, isTabStop)}
       <Label
@@ -608,11 +595,13 @@ const RadioPlainOption = ({ shared, option, index, selected, isTabStop }: RadioO
         {...nativeHiddenLabelProps()}
         size={toFontSizeToken(resolvedSize)}
         {...knobProps.body}
-        color={accent}
-        hoverStyle={{ color: accent, ...text.hoverKnobProps }}
-        pressStyle={{ color: accent, ...text.pressKnobProps }}
-        focusStyle={{ color: accent, ...text.focusKnobProps }}
-        focusVisibleStyle={{ color: accent, ...text.focusVisibleKnobProps }}>
+        {...flattenStateStyles({
+          color: accent,
+          hoverStyle: { color: accent, ...text.hoverKnobProps },
+          pressStyle: { color: accent, ...text.pressKnobProps },
+          focusStyle: { color: accent, ...text.focusKnobProps },
+          focusVisibleStyle: { color: accent, ...text.focusVisibleKnobProps },
+        })}>
         {option.label}
       </Label>
     </XStack>
@@ -753,7 +742,7 @@ export const RadioGroup = (props: RadioGroupProps) => {
     const OptionView = card ? RadioCardOption : RadioPlainOption;
 
     return (
-      <Container gap="$2">
+      <Container gap="2">
         {options.map((option, index) => (
           <OptionView
             // oxlint-disable-next-line react-doctor/no-array-index-as-key -- option values may repeat; the index disambiguates the key

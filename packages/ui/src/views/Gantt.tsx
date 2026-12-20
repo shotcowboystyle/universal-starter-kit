@@ -1,9 +1,9 @@
-import { ensureKeyboardModalityTracking, hairline, useResolvedKnobs } from '@repo/theme';
+import { elevationShadow, ensureKeyboardModalityTracking, hairline, useResolvedKnobs } from '@repo/theme';
 import { useCallback, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode, RefObject } from 'react';
 import { ScrollView as RNScrollView } from 'react-native';
 import { Text, XStack, YStack, isWeb } from 'tamagui';
-import type { YStackProps } from 'tamagui';
+import type { ScrollViewRef, YStackProps } from 'tamagui';
 
 import { componentColors } from '../component-colors';
 import { useDirection } from '../hooks/use-direction';
@@ -145,7 +145,7 @@ const GanttSkeleton = ({ labelWidth, rowHeight }: { labelWidth: number; rowHeigh
         height={rowHeight}
         alignItems="center"
         {...hairline.bottom}
-        borderColor="$borderColor">
+        borderColor="border-color">
         <XStack
           width={labelWidth}
           paddingHorizontal={edgePad}>
@@ -265,7 +265,7 @@ const trackKeyboardModality = () => {
 };
 
 interface CanvasScrollProps {
-  scrollRef: RefObject<RNScrollView | null>;
+  scrollRef: RefObject<ScrollViewRef | null>;
   scrollLocked: boolean;
   onScroll: ComponentProps<typeof CanvasScroller>['onScroll'];
   onLayout: ComponentProps<typeof CanvasScroller>['onLayout'];
@@ -467,17 +467,12 @@ export const GanttView = (props: GanttViewProps) => {
       <YStack
         height={metrics.height}
         overflow="hidden"
-        backgroundColor="$background"
-        // Panel-tier lift follows the elevation knob (the gantt frame
-        // is a themed surface, same as Calendar / Kanban columns).
-        elevation={knobProps.elevation}
-        // Container clip: the frame rounds and clips; rows stay square.
+        backgroundColor="background"
+        {...elevationShadow(knobProps.elevation)}
         {...knobProps.containerRadius}
-        {...{
-          'data-gantt-view': zoom,
-          'data-size': knobProps.size,
-          'data-density': knobProps.density,
-        }}>
+        data-gantt-view={zoom}
+        data-size={knobProps.size}
+        data-density={knobProps.density}>
         <GanttHeader
           ctx={ctx}
           rangeLabel={scale.rangeLabel}

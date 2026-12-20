@@ -319,11 +319,11 @@ const OpenPopup = ({
   );
 };
 
-const shadowClasses = (el: Element): string[] =>
-  (el.getAttribute('class') ?? '')
-    .split(/\s+/u)
-    .filter((c) => c.startsWith('_bxsh-'))
-    .toSorted();
+/** The painted box-shadow ('' when none): v3 hashes atomic class names, so read the style. */
+const paintedShadow = (el: Element): string => {
+  const shadow = getComputedStyle(el).boxShadow;
+  return shadow === 'none' ? '' : shadow;
+};
 
 describe('pickAdaptivePopupFace (C22 / OVERLAY_BREAKPOINT)', () => {
   it('at the overlay breakpoint and below, any face is sheet', () => {
@@ -457,11 +457,9 @@ describe('AdaptivePopup drawer contract (overlay ground)', () => {
     });
     const button = document.querySelector('[data-testid="mpo-button-control"]');
     expect(button).toBeTruthy();
-    expect(surface()?.dataset.popupGround).toBe('$background');
-    const drawerShadow = shadowClasses(surface()!);
-    const buttonShadow = shadowClasses(button!);
-    expect(drawerShadow.length, 'drawer paints an overlay shadow').toBeGreaterThan(0);
-    expect(buttonShadow, 'a control paints no resting shadow at the default stop').toStrictEqual([]);
+    expect(surface()?.dataset.popupGround).toBe('background');
+    expect(paintedShadow(surface()!), 'drawer paints an overlay shadow').not.toBe('');
+    expect(paintedShadow(button!), 'a control paints no resting shadow at the default stop').toBe('');
   });
 
   it('pins to the inline-end viewport edge at zero gap', async () => {

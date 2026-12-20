@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { __resetDevWarnSeen, Preset } from '@repo/theme';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
@@ -14,11 +15,15 @@ const query = (root: ParentNode, selector: string): HTMLElement => {
   return el;
 };
 
-const atoms = (el: Element, prefixes: string[]): string[] =>
-  (el.getAttribute('class') ?? '')
-    .split(' ')
-    .filter((c) => prefixes.some((p) => c.startsWith(p)))
-    .toSorted();
+/** The declarations the element's own classes paint for each CSS property (unset ones dropped). */
+const atoms = (el: Element, props: string[]): string[] =>
+  props.map((prop) => paintedDecl(el, prop)).filter((v): v is string => v !== undefined);
+
+/** Non-transparent hover/press (`:active`) background paint on the element itself. */
+const statePaint = (el: Element): string[] =>
+  ['hover', 'active']
+    .map((state) => paintedDecl(el, 'background-color', state))
+    .filter((v): v is string => v !== undefined && v !== 'transparent');
 
 const renderFrame = (node: ReactElement) => {
   const result = renderWithProviders(node);
@@ -200,19 +205,17 @@ const renderDismissible = (onDismiss: () => void = () => {}) =>
 // In hover/press the element
 // carrying the press-target outset keeps `background-color: transparent` —
 // painted feedback lives on the glyph-scale ring inside it. jsdom never
-// applies :hover, but tamagui compiles state backgrounds into value-carrying
-// atomic classes (`_bg-0hover-color5`, `_bg-0active-color6`), so the paint
-// channel is asserted through the atoms each node carries — red on the old
+// applies :hover, but tamagui compiles state backgrounds into `:hover` /
+// `:active` rules behind each node's own classes, so the paint channel is
+// asserted through the rules each node carries — red on the old
 // anatomy (the floor carried both atoms), green only when the floor is
 // paint-free in every state.
 describe('Alert dismiss press-floor paint', () => {
-  const paintedStateAtom = /_bg-0(?:hover|active)-(?!transparent)/u;
-
   it('floor node carries no hover/press background paint', () => {
     const { container } = renderDismissible();
     const floor = query(container, '[aria-label="Dismiss"]');
     expect(floor).not.toBeNull();
-    expect(floor.className).not.toMatch(paintedStateAtom);
+    expect(statePaint(floor)).toStrictEqual([]);
   });
 
   it('positive control: the glyph-scale ring is where the hover fill lives', () => {
@@ -223,7 +226,7 @@ describe('Alert dismiss press-floor paint', () => {
     // Proves the atom detector can see hover paint in this harness (the
     // no-paint assert above is meaningless without this arm), and pins the
     // fill to the ring: icon + one space token, never the 44px floor.
-    expect(ring.className).toMatch(/_bg-0hover-color5/u);
+    expect(paintedDecl(ring, 'background-color', 'hover')).toBe('var(--color5)');
     expect(ring.querySelector('svg')).not.toBeNull();
   });
 
@@ -246,8 +249,6 @@ describe('Alert dismiss press-floor paint', () => {
 });
 
 describe('Alert nested action press-floor paint', () => {
-  const paintedStateAtom = /_bg-0(?:hover|active)-(?!transparent)/u;
-
   it('action floor is unpainted; hover fill lives on the nested pill', () => {
     const { container } = renderWithProviders(
       <Alert
@@ -258,9 +259,9 @@ describe('Alert nested action press-floor paint', () => {
     );
     const floor = query(container, '[aria-label="Retry"]');
     expect(floor).not.toBeNull();
-    expect(floor.className).not.toMatch(paintedStateAtom);
+    expect(statePaint(floor)).toStrictEqual([]);
     const pill = floor.firstElementChild as HTMLElement;
-    expect(pill.className).toMatch(/_bg-0hover-color5/u);
+    expect(paintedDecl(pill, 'background-color', 'hover')).toBe('var(--color5)');
   });
 
   it('action activates via Enter on the floor', () => {
@@ -357,10 +358,10 @@ describe('Alert action labels — weight 400 on the TEXT NODE', () => {
     const floor = query(document, '[aria-label="Retry"]');
     const textNode = screen.getByText('Retry');
     expect(textNode).not.toBe(floor);
-    const weight = atoms(textNode, ['_fow-']);
+    const weight = atoms(textNode, ['font-weight']);
     expect(weight.length).toBeGreaterThan(0);
     expect(weight.join(' ')).not.toMatch(/600|weight-6|fow-6/u);
-    expect(atoms(floor, ['_fow-'])).toHaveLength(0);
+    expect(atoms(floor, ['font-weight'])).toHaveLength(0);
   });
 
   it('keeps Open runbook and Mute 24h at weight 400 on their text nodes', () => {
@@ -376,7 +377,7 @@ describe('Alert action labels — weight 400 on the TEXT NODE', () => {
       const floor = query(document, `[aria-label="${label}"]`);
       const textNode = screen.getByText(label);
       expect(textNode).not.toBe(floor);
-      const weight = atoms(textNode, ['_fow-']);
+      const weight = atoms(textNode, ['font-weight']);
       expect(weight.length).toBeGreaterThan(0);
       expect(weight.join(' ')).not.toMatch(/600|weight-6|fow-6/u);
     }
@@ -386,10 +387,10 @@ describe('Alert action labels — weight 400 on the TEXT NODE', () => {
 describe('Alert density — padX and gap move, height holds', () => {
   afterEach(cleanup);
 
-  const padX = ['_px-', '_pl-', '_pr-'];
-  const padY = ['_py-', '_pt-', '_pb-'];
-  const gap = ['_gap-'];
-  const height = ['_h-', '_mih-', '_mah-'];
+  const padX = ['padding-inline', 'padding-left', 'padding-right'];
+  const padY = ['padding-block', 'padding-top', 'padding-bottom'];
+  const gap = ['gap', 'column-gap'];
+  const height = ['height', 'min-height', 'max-height'];
 
   it('density knob restyles padX and gap without changing height', () => {
     const comfortable = renderFrame(

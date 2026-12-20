@@ -48,7 +48,7 @@ export const TopAndBottom: Story = {
 
 export const CallerPadding: Story = {
   render: () => (
-    <SafeAreaWrapper padding="$4">
+    <SafeAreaWrapper padding="4">
       <Paragraph>Caller padding composes on the wrapper; insets stay platform-owned.</Paragraph>
     </SafeAreaWrapper>
   ),

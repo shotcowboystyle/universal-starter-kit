@@ -9,8 +9,8 @@
  * is the 0.5 hairline, and `large` is 2 for filled and outlined alike, so the
  * two keep the box parity the frame's comment promises.
  *
- * jsdom cannot cascade Tamagui CSS — assertions read the atomic border-width
- * class the FRAME emits, the same idiom as Button.filledBorder.test.tsx.
+ * Assertions read the border-width the FRAME's own rules declare, the same
+ * idiom as Button.filledBorder.test.tsx.
  */
 
 import { renderWithProviders } from '@repo/test-utils';
@@ -18,36 +18,37 @@ import { Preset } from '@repo/theme';
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { paintedDecl } from '../shared/painted-css.test-helper';
+
 import { Button } from './index';
+
+/** The painted declaration, `''` when none of `props` is set. */
+const declared = (el: Element, props: string | readonly string[], state?: string): string =>
+  paintedDecl(el, props, state) ?? '';
 
 const STOPS = ['none', 'small', 'medium', 'large'] as const;
 
-const widthAtoms = (): string[] =>
-  screen
-    .getByRole('button')
-    .className.split(/\s+/u)
-    .filter((c) => c.startsWith('_btw-'))
-    .toSorted();
+const edgeWidth = (): string => declared(screen.getByRole('button'), ['border-top-width', 'border-width']);
 
-const renderAt = (stop: (typeof STOPS)[number], outlined: boolean): string[] => {
+const renderAt = (stop: (typeof STOPS)[number], outlined: boolean): string => {
   renderWithProviders(
     <Preset overrides={{ fillStyle: outlined ? 'outlined' : 'filled', borderWidth: stop }}>
       <Button>Restart</Button>
     </Preset>,
   );
-  const atoms = widthAtoms();
+  const width = edgeWidth();
   cleanup();
-  return atoms;
+  return width;
 };
 
 describe('Button borderWidth ladder', () => {
   afterEach(cleanup);
 
   it('outlined walks the ladder: hairline at none and small, 1 at medium, 2 at large', () => {
-    expect(renderAt('none', true)).toStrictEqual(['_btw-0--5px']);
-    expect(renderAt('small', true)).toStrictEqual(['_btw-0--5px']);
-    expect(renderAt('medium', true)).toStrictEqual(['_btw-1px']);
-    expect(renderAt('large', true)).toStrictEqual(['_btw-2px']);
+    expect(renderAt('none', true)).toBe('0.5px');
+    expect(renderAt('small', true)).toBe('0.5px');
+    expect(renderAt('medium', true)).toBe('1px');
+    expect(renderAt('large', true)).toBe('2px');
   });
 
   it('outlined at none and at large no longer emit the same edge', () => {
@@ -55,10 +56,10 @@ describe('Button borderWidth ladder', () => {
   });
 
   it('filled walks the same ladder, chromeless at none', () => {
-    expect(renderAt('none', false)).toStrictEqual(['_btw-0px']);
-    expect(renderAt('small', false)).toStrictEqual(['_btw-0--5px']);
-    expect(renderAt('medium', false)).toStrictEqual(['_btw-1px']);
-    expect(renderAt('large', false)).toStrictEqual(['_btw-2px']);
+    expect(renderAt('none', false)).toBe('0px');
+    expect(renderAt('small', false)).toBe('0.5px');
+    expect(renderAt('medium', false)).toBe('1px');
+    expect(renderAt('large', false)).toBe('2px');
   });
 
   it('the outlined prop and a filled sibling share one width at every stop', () => {
@@ -68,16 +69,16 @@ describe('Button borderWidth ladder', () => {
           <Button outlined>Save draft</Button>
         </Preset>,
       );
-      const outlined = widthAtoms();
+      const outlined = edgeWidth();
       cleanup();
       renderWithProviders(
         <Preset overrides={{ borderWidth: stop }}>
           <Button>Publish</Button>
         </Preset>,
       );
-      const filled = widthAtoms();
+      const filled = edgeWidth();
       cleanup();
-      expect(outlined, stop).toStrictEqual(filled);
+      expect(outlined, stop).toBe(filled);
     }
   });
 });

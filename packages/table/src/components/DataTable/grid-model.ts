@@ -63,7 +63,7 @@ export interface GridModel<TData extends DataTableData> {
   // ---- sizing + chrome
   chrome: ReturnType<typeof dataTableChrome>;
   knobProps: GridKnobProps;
-  cellHeight: '$3' | '$4' | '$5';
+  cellHeight: '3' | '4' | '5';
   selectionColWidth: number;
   isCompact: boolean;
   hasToolbar: boolean;

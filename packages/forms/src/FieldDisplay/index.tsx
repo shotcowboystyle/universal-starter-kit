@@ -174,12 +174,12 @@ const toNumber = (value: CellValue): number => (isNumber(value) ? value : Number
 
 const chipSizeFor = (size: string): ChipSize => {
   if (size === 'small') {
-    return '$2';
+    return '2';
   }
   if (size === 'large') {
-    return '$4';
+    return '4';
   }
-  return '$3';
+  return '3';
 };
 
 const resolveChipColor = (
@@ -282,9 +282,9 @@ const ValueText = ({
       {...(wrap ? undefined : { numberOfLines: lines })}
       {...knobProps.body}
       {...knobProps.label}
-      fontFamily={mono ? '$mono' : knobProps.body.fontFamily}
+      fontFamily={mono ? 'mono' : knobProps.body.fontFamily}
       textAlign={align}
-      color={empty ? '$color10' : knobProps.textAccentColor}
+      color={empty ? 'color10' : knobProps.textAccentColor}
       userSelect="text"
       flexShrink={1}
       minWidth={0}
@@ -366,17 +366,16 @@ const InputDisplay = ({
         numberOfLines={1}
         {...knobProps.body}
         {...knobProps.label}
-        color="$accentColor"
+        color="accent-color"
         textDecorationLine="underline"
-        // Render as an anchor on web; `tag`/`href` are applied by Tamagui at
-        // runtime though the Text prop type omits them.
-        {...{ tag: 'a', href: link }}
-        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Text renders as an anchor via the runtime `tag` prop; the role keeps native and the type surface consistent
-        role="link"
+        // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- render target only: Text fills the anchor with the link text
+        render={<a href={link} />}
         cursor="pointer"
         userSelect="text"
         flexShrink={1}
-        minWidth={0}>
+        minWidth={0}
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Text renders as an anchor via `render` on web; the role keeps native and the type surface consistent
+        role="link">
         {text}
       </Text>
     );
@@ -547,7 +546,7 @@ const ColorDisplay = ({ value }: { value: CellValue }) => {
         height={glyphSize}
         {...knobProps.inputSurface}
         {...knobProps.borderRadius}
-        borderColor="$borderColor"
+        borderColor="border-color"
         backgroundColor={hex}
       />
       <ValueText mono>{hex.toUpperCase()}</ValueText>
@@ -625,7 +624,7 @@ const Thumb = ({ src, alt, knobProps }: { src: string; alt: string; knobProps: K
         width={px}
         height={px}
         {...knobProps.borderRadius}
-        backgroundColor="$color3"
+        backgroundColor="color3"
         alignItems="center"
         justifyContent="center"
         overflow="hidden">
@@ -639,7 +638,7 @@ const Thumb = ({ src, alt, knobProps }: { src: string; alt: string; knobProps: K
       height={px}
       {...knobProps.borderRadius}
       overflow="hidden"
-      backgroundColor="$color3">
+      backgroundColor="color3">
       <Image
         src={src}
         alt={alt}

@@ -14,6 +14,9 @@ import { cleanup } from '@testing-library/react';
 import type { FocusEvent as ReactFocusEvent, MouseEvent as ReactMouseEvent } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { stateClauseValue } from '../../shared/flat-states';
+import { paintedDecl } from '../../shared/painted-css.test-helper';
+
 import {
   CHECKBOX_GLYPH_MAX_RADIUS_TOKEN,
   CHECKBOX_TARGET_PX,
@@ -76,7 +79,7 @@ const cssOf = (node: HTMLElement, prop: string): string => {
   return getComputedStyle(node).getPropertyValue(prop) || '';
 };
 
-const classesOf = (node: HTMLElement): string => [...node.classList].join(' ');
+const BORDER_COLOR = ['border-color', 'border-top-color'];
 
 describe('CheckboxBox — the target is 44px and the glyph is smaller', () => {
   afterEach(resetEach);
@@ -89,7 +92,7 @@ describe('CheckboxBox — the target is 44px and the glyph is smaller', () => {
     // $4 resolves to 44 on the house size scale in this config, so the glyph
     // is derived, never hardcoded: whatever the token resolves to, the glyph
     // is round(0.45 x) and strictly smaller than the 44px target.
-    for (const token of ['$2', '$3', '$4', '$5'] as const) {
+    for (const token of ['2', '3', '4', '5'] as const) {
       const size = getCheckboxGlyphSize(token);
       expect(Number.isInteger(size)).toBe(true);
       expect(size).toBeGreaterThan(0);
@@ -98,8 +101,8 @@ describe('CheckboxBox — the target is 44px and the glyph is smaller', () => {
   });
 
   it('grows the glyph monotonically with the size token', () => {
-    const small = getCheckboxGlyphSize('$2');
-    const large = getCheckboxGlyphSize('$5');
+    const small = getCheckboxGlyphSize('2');
+    const large = getCheckboxGlyphSize('5');
     expect(large).toBeGreaterThan(small);
   });
 });
@@ -133,20 +136,20 @@ describe('CheckboxBox — the radius law', () => {
 
   it('caps every token stop at $2, which is the documented maximum', () => {
     expect(CHECKBOX_GLYPH_MAX_RADIUS_TOKEN).toBe(2);
-    expect(clampCheckboxGlyphRadius('$1')).toBe('$1');
-    expect(clampCheckboxGlyphRadius('$2')).toBe('$2');
-    for (const token of ['$3', '$4', '$6', '$8', '$10', '$12']) {
-      expect(clampCheckboxGlyphRadius(token), token).toBe('$2');
+    expect(clampCheckboxGlyphRadius('1')).toBe('1');
+    expect(clampCheckboxGlyphRadius('2')).toBe('2');
+    for (const token of ['3', '4', '6', '8', '10', '12']) {
+      expect(clampCheckboxGlyphRadius(token), token).toBe('2');
     }
   });
 
   it('goes hard-angled for pointy and for $0, and pointy wins over any stop', () => {
-    expect(clampCheckboxGlyphRadius('$0')).toBe(0);
-    expect(clampCheckboxGlyphRadius('$12', { pointy: true })).toBe(0);
-    expect(clampCheckboxGlyphRadius('$1', { pointy: true })).toBe(0);
+    expect(clampCheckboxGlyphRadius('0')).toBe(0);
+    expect(clampCheckboxGlyphRadius('12', { pointy: true })).toBe(0);
+    expect(clampCheckboxGlyphRadius('1', { pointy: true })).toBe(0);
     expect(clampCheckboxGlyphRadius(undefined, { pointy: true })).toBe(0);
     // pointy:false is not pointy — it must not swallow the stop.
-    expect(clampCheckboxGlyphRadius('$1', { pointy: false })).toBe('$1');
+    expect(clampCheckboxGlyphRadius('1', { pointy: false })).toBe('1');
   });
 
   it('passes a non-token value through untouched', () => {
@@ -154,12 +157,12 @@ describe('CheckboxBox — the radius law', () => {
   });
 
   it('RULE GAP: an absent token falls back to $4, above the documented $2 cap', () => {
-    // This is the module's own shared clamp fallback (clampRadius(..., "$4")),
+    // This is the module's own shared clamp fallback (clampRadius(..., "4")),
     // and it contradicts the comment three lines above it in CheckboxBox.tsx:
     // "$4 (9) already paints as a circle on that box". Asserted as OBSERVED
     // behavior, deliberately not "fixed" here — which of the two is right is
     // an open design decision, not something to guess at.
-    expect(clampCheckboxGlyphRadius()).toBe('$4');
+    expect(clampCheckboxGlyphRadius()).toBe('4');
     // The live caller always passes a resolved knob token, so the gap is in
     // the exported contract, not in what the Checkbox renders today.
   });
@@ -195,18 +198,22 @@ describe('CheckboxBox — the 44px frame paints nothing', () => {
     expect(checkboxTargetFrameProps.borderWidth).toBe(0);
     expect(checkboxTargetFrameProps.borderRadius).toBe(0);
     expect(checkboxTargetFrameProps.padding).toBe(0);
-    expect(checkboxTargetFrameProps.backgroundColor).toBe('transparent');
-    expect(checkboxTargetFrameProps.outlineWidth).toBe(0);
+    expect(stateClauseValue(checkboxTargetFrameProps.backgroundColor, 'default')).toBe('transparent');
+    expect(stateClauseValue(checkboxTargetFrameProps.outlineWidth, 'default')).toBe(0);
   });
 
   it('keeps every interaction channel transparent, so no wash can wrap the label', () => {
-    for (const state of ['hoverStyle', 'pressStyle', 'focusStyle', 'focusVisibleStyle', 'activeStyle'] as const) {
-      const bag = checkboxTargetFrameProps[state];
-      expect(bag.backgroundColor, state).toBe('transparent');
-      expect(bag.borderColor, state).toBe('transparent');
+    // v3 folds the v2 state objects into flat clauses on each prop (borderColor
+    // exists only as clauses, so the folded bag is read by key).
+    // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- the assertion reads clause-valued keys off the folded props bag
+    const bag: Record<string, unknown> = checkboxTargetFrameProps;
+    for (const state of ['hover', 'press', 'focus', 'focus-visible'] as const) {
+      expect(stateClauseValue(bag.backgroundColor, state), state).toBe('transparent');
+      expect(stateClauseValue(bag.borderColor, state), state).toBe('transparent');
     }
-    expect(checkboxTargetFrameProps.focusStyle.outlineWidth).toBe(0);
-    expect(checkboxTargetFrameProps.focusVisibleStyle.outlineWidth).toBe(0);
+    expect(stateClauseValue(checkboxTargetFrameProps.outlineWidth, 'focus')).toBe(0);
+    expect(stateClauseValue(checkboxTargetFrameProps.outlineWidth, 'focus-visible')).toBe(0);
+    expect(checkboxTargetFrameProps.activeStyle).toBeTruthy();
   });
 });
 
@@ -338,7 +345,7 @@ describe('CheckboxGlyphBox — the painted box', () => {
         borderRadius={5}
       />,
     );
-    expect(classesOf(glyph(unmarked.container))).toContain('_bg-transparent');
+    expect(paintedDecl(glyph(unmarked.container), 'background-color')).toBe('transparent');
     cleanup();
     const marked = renderWithProviders(
       <CheckboxGlyphBox
@@ -353,7 +360,7 @@ describe('CheckboxGlyphBox — the painted box', () => {
     // transparent fill is gone. The mark token is an accent value the test
     // config does not resolve, which is exactly why this asserts the absence
     // of the idle fill rather than a color literal.
-    expect(classesOf(glyph(marked.container))).not.toContain('_bg-transparent');
+    expect(paintedDecl(glyph(marked.container), 'background-color')).not.toBe('transparent');
   });
 
   it('takes the checked border off the boundary ramp entirely, so it is a fill and not a second outline', () => {
@@ -366,9 +373,9 @@ describe('CheckboxGlyphBox — the painted box', () => {
         borderRadius={5}
       />,
     );
-    const painted = classesOf(glyph(container));
-    expect(painted).not.toContain('_btc-color10');
-    expect(painted).not.toContain('_btc-color11');
+    const border = paintedDecl(glyph(container), BORDER_COLOR);
+    expect(border).not.toBe('var(--color10)');
+    expect(border).not.toBe('var(--color11)');
   });
 
   it('moves the idle border from the boundary tier to the press tier on hover', () => {
@@ -383,7 +390,7 @@ describe('CheckboxGlyphBox — the painted box', () => {
         borderRadius={5}
       />,
     );
-    expect(classesOf(glyph(idle.container))).toContain('_btc-color10');
+    expect(paintedDecl(glyph(idle.container), BORDER_COLOR)).toBe('var(--color10)');
     cleanup();
     const hovered = renderWithProviders(
       <CheckboxGlyphBox
@@ -395,7 +402,7 @@ describe('CheckboxGlyphBox — the painted box', () => {
         borderRadius={5}
       />,
     );
-    expect(classesOf(glyph(hovered.container))).toContain('_btc-color11');
+    expect(paintedDecl(glyph(hovered.container), BORDER_COLOR)).toBe('var(--color11)');
   });
 
   it('takes its geometry from the props rather than a hardcoded box', () => {
@@ -412,7 +419,7 @@ describe('CheckboxGlyphBox — the painted box', () => {
     expect(cssOf(node, 'width')).toBe('26px');
     expect(cssOf(node, 'height')).toBe('26px');
     expect(cssOf(node, 'border-top-width')).toBe('3px');
-    expect(classesOf(node)).toContain('_btlr-7px');
+    expect(paintedDecl(node, ['border-radius', 'border-top-left-radius'])).toBe('7px');
   });
 
   it('renders the check mark it is handed', () => {

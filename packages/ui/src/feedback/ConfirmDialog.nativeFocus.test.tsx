@@ -7,7 +7,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 const nativeHost = vi.hoisted(() => ({
   query: vi.fn<() => HTMLElement[]>(() => []),
   focus: vi.fn<() => void>(),
-  preventDefault: vi.fn<() => void>(),
+  cancel: vi.fn<() => void>(),
 }));
 
 vi.mock(import('tamagui'), async (original) => ({
@@ -20,7 +20,10 @@ vi.mock(import('../surfaces'), async (original) => {
   return {
     ...(await original()),
     DialogContent: React.forwardRef(function NativeContent(
-      { children, onOpenAutoFocus }: { children?: ReactNode; onOpenAutoFocus?: (event: Event) => void },
+      {
+        children,
+        onOpenAutoFocus,
+      }: { children?: ReactNode; onOpenAutoFocus?: (details: { cancel: () => void }) => void },
       ref: ForwardedRef<HTMLElement>,
     ) {
       React.useImperativeHandle(ref, () => {
@@ -31,7 +34,7 @@ vi.mock(import('../surfaces'), async (original) => {
         return host;
       }, []);
       React.useEffect(() => {
-        onOpenAutoFocus?.({ preventDefault: nativeHost.preventDefault } as unknown as Event);
+        onOpenAutoFocus?.({ cancel: nativeHost.cancel });
       }, [onOpenAutoFocus]);
       return <div>{children}</div>;
     }) as never,
@@ -49,6 +52,6 @@ describe('ConfirmDialog native focus ownership', () => {
     );
     expect(nativeHost.query).not.toHaveBeenCalled();
     expect(nativeHost.focus).not.toHaveBeenCalled();
-    expect(nativeHost.preventDefault).not.toHaveBeenCalled();
+    expect(nativeHost.cancel).not.toHaveBeenCalled();
   });
 });

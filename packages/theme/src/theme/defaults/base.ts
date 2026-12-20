@@ -7,7 +7,7 @@ export const defaultBaseTheme: BaseThemeBuilderDefinition = {
   // readable text (11-12).
   //
   // Step 10 (muted-ink tier) is the catalog's de-facto "muted text" step —
-  // placeholderColor, and ~20 components/stories set `color="$color10"` on
+  // placeholderColor, and ~20 components/stories set `color="color10"` on
   // hints, captions, counts, subtitles and placeholders (UX-P01/UX-015).
   // At its old lightness (light 52% / dark 48%) it measured 3.76–3.98:1 on
   // color1/color2 — under the AA 4.5:1 floor for normal text (Axiom 12

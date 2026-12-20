@@ -34,8 +34,8 @@ export const Default: Story = {
   name: 'Main',
   render: () => (
     <YStack
-      gap="$4"
-      padding="$4">
+      gap="4"
+      padding="4">
       <Breadcrumbs
         items={[
           { label: 'Home', href: '/' },
@@ -61,9 +61,9 @@ export const Overflow: Story = {
   name: 'Overflow',
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={480}
-      padding="$4">
+      padding="4">
       <Breadcrumbs
         items={deepItems}
         maxVisible={4}

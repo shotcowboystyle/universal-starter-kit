@@ -9,7 +9,7 @@ const Example = () => {
   const [value, setValue] = useState('mail');
   return (
     <YStack
-      gap="$4"
+      gap="4"
       width={320}>
       <Icon
         label="Workspace icon"

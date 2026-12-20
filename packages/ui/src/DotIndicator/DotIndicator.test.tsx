@@ -6,15 +6,20 @@
  * blocking activation.
  */
 
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { createThemesBuilder, defaultAccentTheme, defaultBaseTheme, defaultBuilderOptions } from '@repo/theme';
-import { configWithoutAnimations } from '@tamagui/config';
+import { defaultConfig as configWithoutAnimations } from '@tamagui/config/v5';
 import { animationsCSS } from '@tamagui/config/v5-css';
 import { fireEvent, render } from '@testing-library/react';
 import { TamaguiProvider, createTamagui } from 'tamagui';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DotIndicator } from './index';
+
+/** The resting background paints the accent mark (`accentBackground`, either spelling). */
+const ACCENT_FILL = /^var\(--accent-?(?:background|Background)\)$/u;
+const restingFill = (el: Element): string => paintedDecl(el, 'background-color') ?? '';
 
 // House builder themes for the selected-mark assertion — created at MODULE
 // scope: tamagui registers a config's theme variables globally at
@@ -210,8 +215,8 @@ describe(DotIndicator, () => {
     const idle = container.querySelector<HTMLElement>('[data-dot-state="idle"]')!;
     expect(active).toBeTruthy();
     expect(idle).toBeTruthy();
-    expect(active.className).toContain('_bg-accentBackg');
-    expect(idle.className).not.toContain('_bg-accentBackg');
+    expect(restingFill(active)).toMatch(ACCENT_FILL);
+    expect(restingFill(idle)).not.toMatch(ACCENT_FILL);
   });
 
   it('picks completed-check ink from luminance, never hardcoded white', () => {

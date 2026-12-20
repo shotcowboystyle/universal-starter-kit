@@ -13,6 +13,7 @@
  * the outer frame reproduces the measured zero. Device acceptance is the
  * parent's, on a real run.
  */
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { cleanup } from '@testing-library/react';
 import type { ReactElement } from 'react';
@@ -31,11 +32,30 @@ vi.mock(import('react-native-web'), async (importOriginal) => ({
   Modal: ({ children }: { children: ReactElement }) => children,
 }));
 
-/** Tamagui emits atomic classes; `flex: 1` is grow+shrink+basis together. */
-const flexOne = ['_fg-1', '_fs-1', '_fb-0px'];
-const minZero = '_mih-0px';
+// v3 hashes atomic class names, and happy-dom drops the body of a `flex`
+// shorthand rule, so the fill checks read the raw rule text Tamagui hands to
+// `insertRule` (the Tabs.test idiom). Each atomic rule is inserted once per
+// run, so the spy is never reset.
+const insertRuleSpy = vi.spyOn(CSSStyleSheet.prototype, 'insertRule');
 
-const classes = (element: HTMLElement) => element.className.split(/\s+/u);
+/** The raw `flex` value the element's own (non-pseudo) class rules set. */
+const rawFlex = (element: HTMLElement): string | undefined => {
+  const classes = [...element.classList];
+  let found: string | undefined;
+  for (const [rule] of insertRuleSpy.mock.calls) {
+    const brace = rule.indexOf('{');
+    const selector = rule.slice(0, brace);
+    if (!selector.includes(':') && classes.some((c) => new RegExp(`\\.${c}(?![\\w-])`, 'u').test(selector))) {
+      found = /(?:^|[{;\s])flex\s*:\s*(?<value>[^;}]+)/u.exec(rule.slice(brace))?.groups?.value?.trim() ?? found;
+    }
+  }
+  return found;
+};
+
+/** `flex: 1` is grow 1, shrink 1, basis 0px. */
+const grows = (element: HTMLElement): boolean => rawFlex(element) === '1 0px';
+
+const canCollapse = (element: HTMLElement): boolean => paintedDecl(element, 'min-height') === '0px';
 
 const renderNative = (props: Partial<SheetModalProps> = {}) =>
   renderWithProviders(
@@ -64,9 +84,9 @@ describe('native fill allocates the sheet body', () => {
   it('opens every link between the frame and the body, not just the outer one', () => {
     const view = renderNative({ fill: true });
     for (const id of ['sheet-modal-surface', 'sheet-modal-content']) {
-      const link = classes(view.getByTestId(id));
-      expect(link, `${id} grows`).toStrictEqual(expect.arrayContaining(flexOne));
-      expect(link, `${id} can collapse`).toContain(minZero);
+      const link = view.getByTestId(id);
+      expect(grows(link), `${id} grows`).toBe(true);
+      expect(canCollapse(link), `${id} can collapse`).toBe(true);
     }
     const body = view.getByTestId('sheet-modal-body');
     expect(body.style.flexGrow).toBe('1');
@@ -77,8 +97,8 @@ describe('native fill allocates the sheet body', () => {
     for (const props of [{}, { fill: false }]) {
       const view = renderNative(props);
       expect(view.queryByTestId('sheet-modal-body')).toBeNull();
-      expect(classes(view.getByTestId('sheet-modal-surface'))).not.toContain('_fg-1');
-      expect(classes(view.getByTestId('sheet-modal-content'))).not.toContain('_fg-1');
+      expect(grows(view.getByTestId('sheet-modal-surface'))).toBe(false);
+      expect(grows(view.getByTestId('sheet-modal-content'))).toBe(false);
       cleanup();
     }
   });
@@ -131,8 +151,8 @@ describe('web fill opens the body inside the snapped frame', () => {
     const filled = renderWeb({ fill: true }).getAllByTestId('sheet-modal-body');
     expect(filled.length).toBeGreaterThan(0);
     for (const slot of filled) {
-      expect(classes(slot)).toStrictEqual(expect.arrayContaining(flexOne));
-      expect(classes(slot)).toContain(minZero);
+      expect(grows(slot)).toBe(true);
+      expect(canCollapse(slot)).toBe(true);
     }
     cleanup();
     expect(renderWeb().queryAllByTestId('sheet-modal-body')).toHaveLength(0);

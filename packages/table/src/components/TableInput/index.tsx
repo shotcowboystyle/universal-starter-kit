@@ -24,7 +24,7 @@
 import { TrashIcon, PlusIcon } from '@phosphor-icons/react';
 import { Button, Skeleton } from '@repo/forms';
 import { Table } from '@repo/table-primitives';
-import { hairline } from '@repo/theme';
+import { elevationShadow, hairline } from '@repo/theme';
 import type { useResolvedKnobs } from '@repo/theme';
 import { SortableHandle, SortableSessionProvider, useSortableRows } from '@repo/ui';
 import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
@@ -98,7 +98,7 @@ const RowNumberCell = <TData extends DataTableData>(props: GridCellProps<TData>)
   const { knobProps } = gridMeta(props);
   return (
     <Text
-      color="$color10"
+      color="color10"
       fontSize={knobProps.label.fontSize}>
       {props.row.index + 1}
     </Text>
@@ -409,16 +409,10 @@ const renderDataRows = <TData extends DataTableData>({
         {...{ [childRowAttrs.rowId]: row.id }}
         {...{ [childRowAttrs.rowIndex]: String(row.index) }}
         {...{ [childRowAttrs.active]: isActive ? 'true' : undefined }}
-        backgroundColor={isActive ? '$color3' : undefined}
-        hoverStyle={{ backgroundColor: '$backgroundHover' }}
+        backgroundColor={isActive ? 'color3 hover:backgroundHover' : 'hover:backgroundHover'}
         transition={transition}
-        // onFocusCapture is a web-only capture-phase handler outside
-        // ThemedRowProps; the bag forwards it to the DOM <tr> (house
-        // Record cast). Tracks the active row as focus enters it.
-        {...{
-          onFocusCapture: () => {
-            onRowFocus(row.id);
-          },
+        onFocusCapture={() => {
+          onRowFocus(row.id);
         }}>
         {row.getVisibleCells().map((cell) => {
           const isData = !chromeColumnIds.has(cell.column.id);
@@ -446,7 +440,7 @@ const renderEmptyRow = (message: string) => (
     <Table.Cell
       cellWidth="auto"
       justifyContent="center">
-      <Text color="$color10">{message}</Text>
+      <Text color="color10">{message}</Text>
     </Table.Cell>
   </Table.Row>
 );
@@ -629,7 +623,7 @@ const TableInputInner = <TData extends DataTableData>(props: TableInputInnerProp
         ref={gridRef as never}
         {...knobProps.surface}
         {...knobProps.borderRadiusNested}
-        elevation={knobProps.elevation}
+        {...elevationShadow(knobProps.elevation)}
         overflow="hidden"
         // SAFETY: web-only DOM keydown; the handler reads only fields every DOM KeyboardEvent carries
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- tamagui types onKeyDown for its own event; see SAFETY above
@@ -639,7 +633,7 @@ const TableInputInner = <TData extends DataTableData>(props: TableInputInnerProp
           aria-busy={skeleton || undefined}
           borderWidth={0}
           borderRadius={0}
-          elevation={undefined}
+          elevation={0}
           {...(isEmpty ? { displayMode: 'flex' as const } : null)}>
           {renderGridHeader(table, isEmpty)}
           <Table.Body>{bodyRows}</Table.Body>

@@ -10,7 +10,7 @@ import { StatusBar } from './StatusBar';
 
 const withContext = (ui: React.ReactElement) => (
   <RichEditorContext.Provider
-    size="$true"
+    size
     compact={false}
     disabled={false}>
     {ui}
@@ -64,15 +64,12 @@ describe(StatusBar, () => {
         />,
       ),
     );
-    // Tamagui compiles the weight/color props to class tokens, so the
-    // rendered class list is where "active" is actually observable.
-    const classesOf = (label: string) => getByText(label).className;
+    // Tamagui v3 compiles the weight to hashed atomic classes, so read the
+    // weight the injected rules actually paint.
+    const weightOf = (label: string) => getComputedStyle(getByText(label)).fontWeight;
 
-    const activeClasses = classesOf('Rich text');
-    const idleClasses = classesOf('Markdown');
-    expect(activeClasses).not.toBe(idleClasses);
-    expect(activeClasses).toContain('_fow-600');
-    expect(idleClasses).toContain('_fow-400');
+    expect(weightOf('Rich text')).toBe('600');
+    expect(weightOf('Markdown')).toBe('400');
 
     rerender(
       withContext(
@@ -83,8 +80,8 @@ describe(StatusBar, () => {
         />,
       ),
     );
-    expect(classesOf('Markdown')).toBe(activeClasses);
-    expect(classesOf('Rich text')).toBe(idleClasses);
+    expect(weightOf('Markdown')).toBe('600');
+    expect(weightOf('Rich text')).toBe('400');
   });
 
   it('singularizes exactly at one word and one character', () => {

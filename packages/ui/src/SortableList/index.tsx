@@ -55,7 +55,7 @@ const rowOpacity = (pointerLifted: boolean, dimWhole: boolean): number => {
 
 const rowChromeProps = (pointerLifted: boolean, dimWhole: boolean) => ({
   opacity: rowOpacity(pointerLifted, dimWhole),
-  backgroundColor: pointerLifted ? '$color1' : 'transparent',
+  backgroundColor: pointerLifted ? 'color1' : 'transparent',
   borderWidth: pointerLifted ? 1 : 0,
   borderStyle: pointerLifted ? ('dashed' as const) : ('solid' as const),
 });
@@ -74,20 +74,20 @@ const SortableFlyRow = ({
     y={session.targetIndex * (session.size || MIN_PRESS_TARGET)}
     minHeight={MIN_PRESS_TARGET}
     alignItems="center"
-    paddingLeft="$2"
-    paddingRight="$3"
-    backgroundColor="$color2"
+    paddingLeft="2"
+    paddingRight="3"
+    backgroundColor="color2"
     {...knobProps.borderRadius}
     borderWidth={1}
-    borderColor="$borderColor"
+    borderColor="border-color"
     scale={LIFT_SCALE}
     {...LIFT_SHADOW}
     pointerEvents="none"
     zIndex={5}
-    {...{ 'data-sortable-fly': session.id }}>
+    data-sortable-fly={session.id}>
     <XStack
       alignItems="center"
-      gap="$2"
+      gap="2"
       minHeight={MIN_PRESS_TARGET}>
       <SortableHandle
         label={session.label}
@@ -165,7 +165,7 @@ const SortableRowLabel = ({
 }) => (
   <Text
     {...knobProps.body}
-    color="$color12"
+    color="color12"
     numberOfLines={1}
     flex={1}>
     {children}
@@ -204,13 +204,13 @@ const SortableRow = <T,>(allProps: SortableRowProps<T>) => {
       tabIndex={tabIndex}
       minHeight={MIN_PRESS_TARGET}
       alignItems="center"
-      gap="$2"
-      paddingLeft="$2"
-      paddingRight="$3"
+      gap="2"
+      paddingLeft="2"
+      paddingRight="3"
       {...rowChromeProps(pointerLifted, dimWhole)}
-      borderColor="$color7"
+      borderColor="color7"
       y={sortable.translateForIndex(index)}
-      hoverStyle={{ backgroundColor: '$color3' }}
+      backgroundColor="hover:color3"
       {...rowHostProps}>
       <SortableRowLeading
         canDrag={canDrag}
@@ -303,7 +303,7 @@ export const SortableList = <T,>(allProps: SortableListProps<T>) => {
           opacity={0.5}>
           <Text
             {...knobProps.body}
-            color="$color11">
+            color="color11">
             {emptyMessage}
           </Text>
         </YStack>

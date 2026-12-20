@@ -7,11 +7,10 @@
 
 import { radiusStopFromToken, resolveRadiusClass, sizeRecipeForToken } from '@repo/theme';
 import type { KeyboardEvent } from 'react';
-
-type SizeVal = string | number | null | undefined;
+import { styled } from 'tamagui';
 
 export const CHIP_RECIPE_FAMILY = 'controlCompact' as const;
-export const CHIP_SIZE_TOKENS = ['$2', '$3', '$4', '$5'] as const;
+export const CHIP_SIZE_TOKENS = ['2', '3', '4', '5'] as const;
 
 export const chipFrameGeometry = (token: string) => {
   const recipe = sizeRecipeForToken(token, { family: CHIP_RECIPE_FAMILY });
@@ -31,18 +30,17 @@ export const chipTextVariants = Object.fromEntries(
   ]),
 );
 
-/** `size` variant bodies for ChipFrame / ChipText: the token table plus the `...size` fallback. */
-export const chipFrameSizeVariants = {
-  ...chipFrameVariants,
-  '...size': (val: SizeVal) => chipFrameGeometry(String(val ?? '$3')),
-};
+type ChipSizeInput = string | number | boolean | null | undefined;
 
-export const chipTextSizeVariants = {
-  ...chipTextVariants,
-  '...size': (val: SizeVal) => ({
-    fontSize: sizeRecipeForToken(String(val ?? '$3'), { family: CHIP_RECIPE_FAMILY }).fontSize,
-  }),
-};
+/** A size value as its recipe token; `true` is the `'true'` (= `'4'`) row, as v2's spread passed it. */
+const chipToken = (val: ChipSizeInput): string => String(val ?? '3');
+
+/** `size` variants for ChipFrame / ChipText: every token resolves through the generated recipe. */
+export const chipFrameSizeVariants = styled.dynamic<ChipSizeInput>((val) => chipFrameGeometry(chipToken(val)));
+
+export const chipTextSizeVariants = styled.dynamic<ChipSizeInput>((val) => ({
+  fontSize: sizeRecipeForToken(chipToken(val), { family: CHIP_RECIPE_FAMILY }).fontSize,
+}));
 
 /** CIRCULAR-AT-FULL. At full, 1000 paints the same h/2 circle and stays a token the constraint audit reads as a pill. */
 export const resolveDismissRadius = (radius: string | number): string | number => {

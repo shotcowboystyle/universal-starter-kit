@@ -10,7 +10,7 @@
  * No native equivalent (10Tap does not support floating menus).
  */
 
-import { useResolvedKnobs } from '@repo/theme';
+import { elevationShadow, useResolvedKnobs } from '@repo/theme';
 import type { Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import { XStack } from 'tamagui';
@@ -84,14 +84,14 @@ export const BubbleToolbar = ({
         return true;
       }}>
       <XStack
-        backgroundColor="$background"
+        backgroundColor="background"
         borderWidth={1}
-        borderColor="$borderColor"
+        borderColor="border-color"
         borderRadius={knobProps.borderRadius.borderRadius}
-        padding="$1"
+        padding="1"
         gap={2}
         alignItems="center"
-        elevation={knobProps.elevation}>
+        {...elevationShadow(knobProps.elevation)}>
         {/* Inline formatting only */}
         <ToolbarButton
           active={state.isBold}

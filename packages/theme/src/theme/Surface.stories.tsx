@@ -47,7 +47,7 @@ export const main = {
   name: 'Main',
   render: () => (
     <XStack
-      gap="$4"
+      gap="4"
       flexWrap="wrap"
       alignItems="flex-start">
       <Probe label="outside" />
@@ -66,7 +66,7 @@ export const nestedClamp = {
   name: 'Nested clamp',
   render: () => (
     <XStack
-      gap="$4"
+      gap="4"
       flexWrap="wrap"
       alignItems="flex-start">
       <Surface size="small">
@@ -88,7 +88,7 @@ export const density = {
   name: 'Density',
   render: () => (
     <XStack
-      gap="$4"
+      gap="4"
       flexWrap="wrap"
       alignItems="flex-start">
       <Surface density="comfortable">

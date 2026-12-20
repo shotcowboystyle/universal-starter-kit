@@ -53,7 +53,7 @@ const measure = (node: ReactElement, scheme: 'light' | 'dark') => {
 };
 
 const schemes = ['light', 'dark'] as const;
-const headingSizes = ['$1', '$4', '$6', '$9'] as const;
+const headingSizes = ['1', '4', '6', '9'] as const;
 const knobWeights = [
   ['regular', '400'],
   ['bold', '700'],
@@ -107,9 +107,9 @@ describe('house headings keep their weight across headingFont', () => {
           <Preset overrides={{ fontWeight, headingFont }}>
             <H2
               margin={0}
-              size="$1"
+              size="1"
               fontWeight="700"
-              color="$color12">
+              color="color12">
               {LABEL}
             </H2>
           </Preset>,
@@ -133,7 +133,7 @@ describe('sized body voices take fontWeight and bodyFont together', () => {
     (scheme, _name, Voice) => {
       const m = measure(
         <Preset overrides={{ fontWeight: 'bold', bodyFont: 'serif' }}>
-          <Voice size="$3">{LABEL}</Voice>
+          <Voice size="3">{LABEL}</Voice>
         </Preset>,
         scheme,
       );

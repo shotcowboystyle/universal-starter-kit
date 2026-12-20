@@ -57,7 +57,7 @@ describe('Table.Cell body values follow the text knobs', () => {
   });
 
   it('a bare body value takes the bodyFont family', () => {
-    const expected = explicit('_ff-', { fontFamily: '$mono' });
+    const expected = explicit('_ff-', { fontFamily: 'mono' });
     renderTable({ bodyFont: 'mono' });
     expect(classes(screen.getByText('42 kg'), '_ff-')).toStrictEqual(expected);
   });

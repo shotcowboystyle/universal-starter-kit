@@ -1,4 +1,3 @@
-import { ToastProvider } from '@tamagui/toast';
 import { useEffect, useInsertionEffect, useMemo, useRef } from 'react';
 import type { PropsWithChildren } from 'react';
 import { useCookies } from 'react-cookie';
@@ -98,7 +97,7 @@ const KnobBridge = ({ children }: PropsWithChildren) => {
 };
 
 // ---------------------------------------------------------------------------
-// ThemeProvider (simplified — TamaguiProvider + scheme + ToastProvider)
+// ThemeProvider (simplified — TamaguiProvider + scheme)
 // ---------------------------------------------------------------------------
 
 export const ThemeProvider = <T extends CreateTamaguiProps>({
@@ -197,9 +196,7 @@ export const ThemeProvider = <T extends CreateTamaguiProps>({
       config={config?.tamagui}
       defaultTheme={activeTheme}
       disableInjectCSS={false}>
-      <ToastProvider>
-        <KnobBridge>{children}</KnobBridge>
-      </ToastProvider>
+      <KnobBridge>{children}</KnobBridge>
     </TamaguiProvider>
   );
 };

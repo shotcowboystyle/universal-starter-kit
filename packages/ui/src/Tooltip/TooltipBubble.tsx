@@ -37,8 +37,9 @@ export const TooltipBubble = ({ chrome, content, pointerEvents }: TooltipBubbleP
       {wrapTooltipContent(content, {
         ...knobProps.body,
         ...knobProps.label,
-        color: '$color12',
-        lineHeight: knobProps.label.fontSize,
+        color: 'color12',
+        // v3 font tables have no `true` key; `true` is step 4.
+        lineHeight: knobProps.label.fontSize === true ? '4' : knobProps.label.fontSize,
       })}
     </TooltipContent>
   );

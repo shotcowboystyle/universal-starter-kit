@@ -7,9 +7,9 @@
  */
 
 export const TREE_EDGE_ROW_PAD = {
-  small: { paddingHorizontal: '$1.5', paddingVertical: '$2' },
-  medium: { paddingHorizontal: '$2', paddingVertical: '$3' },
-  large: { paddingHorizontal: '$3', paddingVertical: '$4' },
+  small: { paddingHorizontal: '1-5', paddingVertical: '2' },
+  medium: { paddingHorizontal: '2', paddingVertical: '3' },
+  large: { paddingHorizontal: '3', paddingVertical: '4' },
 } as const;
 
 export type TreeEdgeRowPad = (typeof TREE_EDGE_ROW_PAD)[keyof typeof TREE_EDGE_ROW_PAD];
@@ -37,7 +37,7 @@ export const treeDefaultHeight = (nestedPx: number): number => nestedPx * TREE_V
  * knob. `$shadowColor` is the theme token — never a hex (design-audit).
  */
 export const TREE_LIFT_SHADOW = {
-  shadowColor: '$shadowColor',
+  shadowColor: 'shadowColor',
   shadowOffset: { width: 0, height: 10 },
   shadowOpacity: 0.15,
   shadowRadius: 20,

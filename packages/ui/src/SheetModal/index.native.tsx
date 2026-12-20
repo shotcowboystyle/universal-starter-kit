@@ -11,7 +11,7 @@
  */
 
 import { useDetentSheet } from '@repo/forms';
-import { useResolvedKnobs } from '@repo/theme';
+import { elevationShadow, useResolvedKnobs } from '@repo/theme';
 import { useCallback, useContext } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -195,7 +195,7 @@ export const SheetModal = (allProps: SheetModalProps) => {
           accessibilityLabel={t('Close')}>
           <View
             flex={1}
-            backgroundColor="$shadow6"
+            backgroundColor="shadow6"
           />
         </Pressable>
         <Animated.View
@@ -218,17 +218,14 @@ export const SheetModal = (allProps: SheetModalProps) => {
             {...knobProps.borderRadius}
             borderBottomLeftRadius={0}
             borderBottomRightRadius={0}
-            elevation={knobProps.elevation}
+            {...elevationShadow(knobProps.elevation)}
             maxHeight={maxHeight}
             flexShrink={1}
             minHeight={0}
             {...(fill ? fillSlot : null)}
-            paddingTop="$2"
+            paddingTop="2"
             paddingBottom={keyboardInset > 0 ? 8 : bottomInset}
             overflow="hidden"
-            // No focus or press pseudo on this surface: on native tamagui
-            // turns one into a touch-responder claim, and a responder here
-            // takes every drag from the ScrollView inside.
             accessibilityViewIsModal
             onAccessibilityEscape={close}>
             {/*
@@ -253,7 +250,7 @@ export const SheetModal = (allProps: SheetModalProps) => {
                 width={36}
                 height={5}
                 borderRadius={100}
-                backgroundColor="$color8"
+                backgroundColor="color8"
                 opacity={0.45}
                 accessible={false}
               />

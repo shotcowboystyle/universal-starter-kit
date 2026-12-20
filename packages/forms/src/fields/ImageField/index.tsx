@@ -79,9 +79,7 @@ const ImageFrame = styled(View, {
   alignItems: 'center',
   justifyContent: 'center',
   overflow: 'hidden',
-  outlineWidth: 0,
-  focusStyle: { outlineWidth: 0 },
-  focusVisibleStyle: { outlineWidth: 0 },
+  outlineWidth: '0px focus:0px focus-visible:0px',
 });
 
 interface ImageControlProps {
@@ -262,7 +260,7 @@ const FramePlaceholder = ({
       <Text
         color={formCommonColors.muted}
         textAlign="center"
-        fontSize="$1">
+        fontSize="1">
         {t('Image failed to load')}
       </Text>
     );
@@ -271,8 +269,8 @@ const FramePlaceholder = ({
     <View
       alignItems="center"
       justifyContent="center"
-      gap="$1"
-      padding="$1">
+      gap="1"
+      padding="1">
       <ImageSquareIcon
         size={iconSize}
         color="var(--color11)"
@@ -690,7 +688,7 @@ const ImageControl = (props: ImageControlProps) => {
       {removable && (
         <Button
           chromeless
-          size="$2"
+          size="2"
           icon={XIcon}
           aria-label={t('Remove image')}
           onPress={handleRemove}>

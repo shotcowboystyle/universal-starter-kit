@@ -95,7 +95,7 @@ describe('Separator — painted color (the regression this component exists for)
     const { container } = renderWithProviders(<Separator />);
     const separator = getSeparator(container);
     // PAINT: the declared background is the borderColor token, not transparent.
-    expect(declared(separator, 'background-color')).toStrictEqual(['var(--borderColor)']);
+    expect(declared(separator, 'background-color')).toStrictEqual(['var(--border-color)']);
     // GEOMETRY: exactly 1 CSS px tall — never 0.5.
     expect(declared(separator, 'height')).toStrictEqual(['1px']);
   });
@@ -119,7 +119,7 @@ describe('Separator — painted color (the regression this component exists for)
       </Theme>,
     );
     const separator = getSeparator(container);
-    expect(declared(separator, 'background-color')).toStrictEqual(['var(--borderColor)']);
+    expect(declared(separator, 'background-color')).toStrictEqual(['var(--border-color)']);
     expect(declared(separator, 'height')).toStrictEqual(['1px']);
   });
 });
@@ -132,7 +132,7 @@ describe('Separator — quiet variant (opacity 0.5, never a lighter color)', () 
     const separator = getSeparator(container);
     expect(declared(separator, 'opacity')).toStrictEqual(['0.5']);
     // Never a lighter color: the paint token is unchanged from the default.
-    expect(declared(separator, 'background-color')).toStrictEqual(['var(--borderColor)']);
+    expect(declared(separator, 'background-color')).toStrictEqual(['var(--border-color)']);
   });
 
   it('default separator carries no opacity dim', () => {
@@ -175,7 +175,7 @@ describe('Separator — consumer eject stays the last word (STD-EJECT-LAST)', ()
   afterEach(cleanup);
 
   it('an explicit backgroundColor prop wins over the house paint', () => {
-    const { container } = renderWithProviders(<Separator backgroundColor="$red9" />);
+    const { container } = renderWithProviders(<Separator backgroundColor="red9" />);
     const separator = getSeparator(container);
     expect(declared(separator, 'background-color')).toStrictEqual(['var(--red9)']);
   });

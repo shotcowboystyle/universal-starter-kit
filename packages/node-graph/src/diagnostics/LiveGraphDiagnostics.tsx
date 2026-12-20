@@ -111,8 +111,8 @@ export const LiveGraphDiagnostics = () => {
 
   return (
     <YStack
-      gap="$3"
-      padding="$3">
+      gap="3"
+      padding="3">
       <GraphFaces
         assetUris={webAssetUris}
         onStatus={onFaceStatus}
@@ -127,7 +127,7 @@ export const LiveGraphDiagnostics = () => {
         </NodeGraph>
       </YStack>
       <SizableText
-        size="$2"
+        size="2"
         opacity={0.6}>
         Every value below is read off the canvas above. Nothing here is a literal.
       </SizableText>

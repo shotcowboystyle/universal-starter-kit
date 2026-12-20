@@ -193,7 +193,7 @@ export const EmptyState = (allProps: EmptyStateProps) => {
       />
       <YStack
         alignItems="center"
-        gap="$1"
+        gap="1"
         {...readingWidthStyle()}>
         <EmptyStateTitle
           compact={compact}
@@ -205,7 +205,7 @@ export const EmptyState = (allProps: EmptyStateProps) => {
           <Paragraph
             key={key}
             {...knobProps.body}
-            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: textAccentColor is a theme color token name ($colorN) emitted by the knob recipe (textAccentColor is typed `string`; the color prop only accepts the color-token union)
+            // SAFETY: textAccentColor is a theme color token name ($colorN) emitted by the knob recipe (textAccentColor is typed `string`; the color prop only accepts the color-token union)
             color={knobProps.textAccentColor as ColorTokens}
             fontSize={knobProps.label.fontSize}
             textAlign="center"

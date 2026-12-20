@@ -40,8 +40,8 @@ export const Data: Story = {
   render: (args) => (
     <AsyncBoundary {...args}>
       <YStack
-        gap="$2"
-        padding="$3">
+        gap="2"
+        padding="3">
         <Text>Row A</Text>
         <Text>Row B</Text>
         <Text>Row C</Text>
@@ -108,8 +108,8 @@ export const HideBadgesOnFailure: Story = {
       errorTitle="Couldn't load notifications"
       chrome={
         <XStack
-          gap="$3"
-          padding="$3"
+          gap="3"
+          padding="3"
           alignItems="center">
           <Badge count={12}>
             <Text>Inbox</Text>
@@ -126,16 +126,16 @@ const InteractiveCycleDemo = () => {
   const [status, setStatus] = useState<AsyncStatus>('loading');
   return (
     <YStack
-      gap="$3"
-      padding="$3"
+      gap="3"
+      padding="3"
       minHeight={320}>
       <XStack
-        gap="$2"
+        gap="2"
         flexWrap="wrap">
         {(['loading', 'empty', 'error', 'data'] as const).map((s) => (
           <Button
             key={s}
-            size="$3"
+            size="3"
             onPress={() => {
               setStatus(s);
             }}>
@@ -157,7 +157,7 @@ const InteractiveCycleDemo = () => {
             <Text>Count</Text>
           </Badge>
         }>
-        <YStack gap="$2">
+        <YStack gap="2">
           <Text>Loaded item 1</Text>
           <Text>Loaded item 2</Text>
         </YStack>
@@ -174,16 +174,16 @@ const KeepPreviousOnRefetchDemo = () => {
   const [phase, setPhase] = useState<'data' | 'loading' | 'error'>('data');
   return (
     <YStack
-      gap="$3"
-      padding="$3"
+      gap="3"
+      padding="3"
       minHeight={320}>
       <XStack
-        gap="$2"
+        gap="2"
         flexWrap="wrap">
         {(['data', 'loading', 'error'] as const).map((s) => (
           <Button
             key={s}
-            size="$3"
+            size="3"
             onPress={() => {
               setPhase(s);
             }}>
@@ -200,8 +200,8 @@ const KeepPreviousOnRefetchDemo = () => {
           setPhase('loading');
         }}>
         <YStack
-          gap="$2"
-          padding="$3">
+          gap="2"
+          padding="3">
           <Text>Loaded item 1</Text>
           <Text>Loaded item 2</Text>
           <Text>Loaded item 3</Text>

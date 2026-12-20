@@ -68,9 +68,9 @@ describe('table chrome design-law (R7 + compact + recipes)', () => {
   });
 
   it('iconSizeForToken follows the size recipe, not a handwritten 14', () => {
-    const expected = sizeRecipeForToken('$4').iconSize;
-    expect(iconSizeForToken('$4')).toBe(expected);
-    expect(iconSizeForToken('$4')).not.toBe(14);
+    const expected = sizeRecipeForToken('4').iconSize;
+    expect(iconSizeForToken('4')).toBe(expected);
+    expect(iconSizeForToken('4')).not.toBe(14);
   });
 
   it('ColumnHeaderFilter title is the Filter: column label (R7)', () => {
@@ -96,6 +96,6 @@ describe('table chrome design-law (R7 + compact + recipes)', () => {
     expect(trigger).toBeDefined();
     const svg = trigger.querySelector('svg');
     expect(svg).not.toBeNull();
-    expect(Number(svg?.getAttribute('width'))).toBe(sizeRecipeForToken('$4').iconSize);
+    expect(Number(svg?.getAttribute('width'))).toBe(sizeRecipeForToken('4').iconSize);
   });
 });

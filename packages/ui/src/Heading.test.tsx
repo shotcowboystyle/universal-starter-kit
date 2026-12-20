@@ -1,3 +1,4 @@
+import { paintedDecl } from '@repo/forms/src/shared/painted-css.test-helper.ts';
 import { renderWithProviders } from '@repo/test-utils';
 import { Preset } from '@repo/theme';
 /**
@@ -23,19 +24,16 @@ import { Preset } from '@repo/theme';
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { H1, H2, H3, Heading } from './Heading';
+import { H1, H2, H3, H4, Heading } from './Heading';
+import { fontScope, paintedAtoms } from './painted-atoms.test-helper';
 
 const TITLE = 'Workspace Settings';
 
-const classesByPrefix = (el: Element, prefixes: string[]): string[] =>
-  (el as HTMLElement).className
-    .split(' ')
-    .filter((c) => prefixes.some((p) => c.startsWith(p)))
-    .toSorted();
+/** The text node's painted atoms (v2 spelling: `_fow-400`, `_col-color11`). */
+const classesByPrefix = paintedAtoms;
 
 /** Tamagui font-scope class on the TEXT NODE (`font_heading` / `font_mono` / …). */
-const fontScopeClass = (el: Element): string =>
-  (el as HTMLElement).className.split(' ').find((c) => c.startsWith('font_')) ?? '';
+const fontScopeClass = fontScope;
 
 /** Render, guard the text node's tag, read its prefixed classes, clean up. */
 const renderHeadingClasses = (node: React.ReactElement, prefixes: string[], expectedTag?: string): string[] => {
@@ -126,7 +124,7 @@ describe('house H3 — subordinate headings are mono 400 on the TEXT NODE', () =
     const byDefault = renderHeadingClasses(<H3>{TITLE}</H3>, ['_fow-'], 'H3');
     const explicit = renderHeadingClasses(
       <H3
-        fontFamily="$mono"
+        fontFamily="mono"
         fontWeight="400">
         {TITLE}
       </H3>,
@@ -152,7 +150,7 @@ describe('house H3 — subordinate headings are mono 400 on the TEXT NODE', () =
   it('consumer eject still wins over the house pin (STD-EJECT-LAST)', () => {
     const ejected = renderHeadingClasses(
       <H3
-        fontFamily="$heading"
+        fontFamily="heading"
         fontWeight="700">
         {TITLE}
       </H3>,
@@ -161,7 +159,7 @@ describe('house H3 — subordinate headings are mono 400 on the TEXT NODE', () =
     );
     const explicit = renderHeadingClasses(
       <H3
-        fontFamily="$heading"
+        fontFamily="heading"
         fontWeight="700">
         {TITLE}
       </H3>,
@@ -202,7 +200,7 @@ describe('house H1 — pageTitleScale reaches the title text node', () => {
     // pageTitleSizeMap). Identity against explicit size props pins the
     // fragment to the table without hardcoding hashed classes or px.
     const moderate = renderHeadingClasses(<H1>{TITLE}</H1>, ['_fos-', '_lh-'], 'H1');
-    const explicit8 = renderHeadingClasses(<H1 size="$8">{TITLE}</H1>, ['_fos-', '_lh-'], 'H1');
+    const explicit8 = renderHeadingClasses(<H1 size="8">{TITLE}</H1>, ['_fos-', '_lh-'], 'H1');
     const display = renderHeadingClasses(
       <Preset overrides={{ pageTitleScale: 'display' }}>
         <H1>{TITLE}</H1>
@@ -210,7 +208,7 @@ describe('house H1 — pageTitleScale reaches the title text node', () => {
       ['_fos-', '_lh-'],
       'H1',
     );
-    const explicit10 = renderHeadingClasses(<H1 size="$10">{TITLE}</H1>, ['_fos-', '_lh-'], 'H1');
+    const explicit10 = renderHeadingClasses(<H1 size="10">{TITLE}</H1>, ['_fos-', '_lh-'], 'H1');
     expect(moderate).toStrictEqual(explicit8);
     expect(display).toStrictEqual(explicit10);
   });
@@ -236,7 +234,7 @@ describe('house H1 — pageTitleScale reaches the title text node', () => {
   it('the per-instance eject still wins over the knob (PageHeader contract)', () => {
     const ejected = renderHeadingClasses(
       <Preset overrides={{ pageTitleScale: 'display' }}>
-        <H1 size="$8">{TITLE}</H1>
+        <H1 size="8">{TITLE}</H1>
       </Preset>,
       ['_fos-', '_lh-'],
       'H1',
@@ -251,3 +249,20 @@ describe('house H1 — pageTitleScale reaches the title text node', () => {
 // graph in which the knob overrides never reached the heading, so both sides
 // of the flip measured `_fow-400` and the assertion passed a knob-dead render.
 // A file-scoped `vi.mock` in its own spec file is one coherent graph.
+
+// v3 drops an instance size equal to the base Heading default ('8'), so a raw
+// <H1 size="8"> painted size 10 and <H4 size="8"> size 7.
+describe('sized heading levels keep the size they are given', () => {
+  afterEach(cleanup);
+
+  it.each([
+    ['H1', H1, 'H1'],
+    ['H2', H2, 'H2'],
+    ['H4', H4, 'H4'],
+  ] as const)('%s size="8" paints step 8 and keeps its tag', (_name, Level, tag) => {
+    renderWithProviders(<Level size="8">{TITLE}</Level>);
+    const node = screen.getByText(TITLE);
+    expect(node.tagName).toBe(tag);
+    expect(paintedDecl(node, 'font-size')).toBe('var(--f-size-8)');
+  });
+});

@@ -29,7 +29,7 @@ const chromeRadius = (overrides: Partial<Knobs>, dropdown = false) => {
   const { getByRole } = renderWithProviders(
     <Preset overrides={overrides}>
       <RichEditorContext.Provider
-        size="$true"
+        size
         compact={false}
         disabled={false}>
         {dropdown ? (
@@ -49,21 +49,29 @@ const chromeRadius = (overrides: Partial<Knobs>, dropdown = false) => {
     </Preset>,
   );
   const chrome = getByRole('button').firstElementChild;
-  const atom = (chrome?.getAttribute('class') ?? '').split(/\s+/u).find((c) => c.startsWith('_btlr-'));
+  // v3 hashes its atomic class names, so read the radius the injected rules
+  // declare for the chrome (custom-property values stay unresolved in happy-dom).
+  const radius = [...document.styleSheets]
+    .flatMap((sheet) => [...sheet.cssRules])
+    .filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule && chrome?.matches(rule.selectorText) === true)
+    .map(
+      (rule) => rule.style.getPropertyValue('border-top-left-radius') || rule.style.getPropertyValue('border-radius'),
+    )
+    .findLast((value) => value !== '');
   cleanup();
-  return atom;
+  return radius;
 };
 
 describe('toolbar chrome rides the borderRadius knob (DG-RAD-01, MPO-56)', () => {
   afterEach(cleanup);
 
   it('squares the visible chrome at none', () => {
-    expect(chromeRadius({ borderRadius: 'none' })).toBe('_btlr-t-radius-0');
-    expect(chromeRadius({ borderRadius: 'none' }, true)).toBe('_btlr-t-radius-0');
+    expect(chromeRadius({ borderRadius: 'none' })).toBe('var(--c-radius-0)');
+    expect(chromeRadius({ borderRadius: 'none' }, true)).toBe('var(--c-radius-0)');
   });
 
   it('follows the token scale above none', () => {
-    expect(chromeRadius({ borderRadius: 'medium' })).toBe('_btlr-t-radius-4');
-    expect(chromeRadius({ borderRadius: 'large' }, true)).toBe('_btlr-t-radius-6');
+    expect(chromeRadius({ borderRadius: 'medium' })).toBe('var(--c-radius-4)');
+    expect(chromeRadius({ borderRadius: 'large' }, true)).toBe('var(--c-radius-6)');
   });
 });

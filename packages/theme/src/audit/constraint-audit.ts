@@ -307,11 +307,11 @@ export const runConstraintAudit = (rootSelector?: string): AuditReport => {
     2,
     // Tamagui InputContainerFrame size-proportional gap
     3.9,
-    // $size.$0.5 sub-token used by Tamagui button internals
+    // $size['0'].5 sub-token used by Tamagui button internals
     4,
-    // $size.$1
+    // $size['1']
     5,
-    // $size.$2
+    // $size['2']
     9,
     ...Object.values(_GAP_KNOB),
     ...Object.values(_GAP_LG_KNOB),
@@ -320,7 +320,7 @@ export const runConstraintAudit = (rootSelector?: string): AuditReport => {
     0,
     // $space.1 Tamagui space token
     2,
-    // $size.$1.5 sub-token (button padding at $size.$2)
+    // $size['1'].5 sub-token (button padding at $size['2'])
     7,
     ...Object.values(_PANEL_PADDING_KNOB),
   ]);

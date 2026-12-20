@@ -6,6 +6,7 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { Button } from '../Button';
+import { paintedDecl } from '../shared/painted-css.test-helper';
 
 import { ControlGroup } from './index';
 
@@ -28,8 +29,9 @@ const fontWeightOf = (el: Element | null | undefined): string => {
   return /fw-400|fow-400|font-weight-400/u.test(el.className) ? '400' : '';
 };
 
-const radiusClasses = (el: HTMLElement | null): string[] =>
-  (el?.className ?? '').split(' ').filter((c) => c.startsWith('_btlr-'));
+/** The painted corner (v3 hashes the atomic class that used to spell it). */
+const radiusOf = (el: HTMLElement | null): string | undefined =>
+  el ? paintedDecl(el, ['border-radius', 'border-top-left-radius']) : undefined;
 
 describe(ControlGroup, () => {
   afterEach(cleanup);
@@ -43,7 +45,7 @@ describe(ControlGroup, () => {
         </ControlGroup>
       </Preset>,
     );
-    expect(radiusClasses(group(result.container))).toStrictEqual(['_btlr-t-radius-12']);
+    expect(radiusOf(group(result.container))).toBe('var(--c-radius-12)');
     const inners = result.container.querySelectorAll<HTMLElement>('[data-mp-group-position]');
     expect(inners).toHaveLength(2);
     for (const node of inners) {

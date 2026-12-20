@@ -37,7 +37,7 @@ export interface ElevationPaintProps {
 }
 
 export interface ElevationStateProps extends ElevationPaintProps {
-  /** Size token on web ("$1"); numeric tokens.size value on native (RN-safe). */
+  /** Size token on web ("1"); numeric tokens.size value on native (RN-safe). */
   elevation?: string | number;
   /** Dark-scheme surface tint (existing $color ramp). Light leaves this unset. */
   backgroundColor?: string;
@@ -176,7 +176,7 @@ export interface KnobProps {
    * the container's own inset. Spread after the radius-bearing fragment.
    */
   containerRadius: { borderRadius: string | number } & CornerSmoothingCarrier;
-  /** Size token on web ("$1"); numeric tokens.size value on native (RN-safe). */
+  /** Size token on web ("1"); numeric tokens.size value on native (RN-safe). */
   elevation: ElevationToken;
   /**
    * Overlay elevation token (dialogs, popovers, Panel). Distinct from
@@ -222,7 +222,7 @@ export interface KnobProps {
   gap: { gap: string };
   gapLg: { gap: string };
   /**
-   * Size-recipe KEY (string "$4"), not a height scalar. styled() variants
+   * Size-recipe KEY (string "4"), not a height scalar. styled() variants
    * switch on this token; control internals read `control` / `controlType` /
    * `controlIcon`. Radius is not on the recipe.
    */

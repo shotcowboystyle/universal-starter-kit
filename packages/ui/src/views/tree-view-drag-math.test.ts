@@ -307,7 +307,7 @@ describe(dragOverlayModel, () => {
 
 describe(overlayLift, () => {
   it('scales and shadows a carried row, flat while settling', () => {
-    expect(overlayLift('pointer')).toMatchObject({ scale: 1.03, shadowColor: '$shadowColor' });
+    expect(overlayLift('pointer')).toMatchObject({ scale: 1.03, shadowColor: 'shadowColor' });
     expect(overlayLift('settling')).toStrictEqual({ scale: 1 });
   });
 });

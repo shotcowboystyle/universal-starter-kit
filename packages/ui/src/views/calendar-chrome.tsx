@@ -34,7 +34,7 @@ const dayNumberColor = ({
   if (today) {
     return onAccent ?? ACCENT_COLOR;
   }
-  return inMonth ? '$color' : mutedInk;
+  return inMonth ? 'color' : mutedInk;
 };
 
 type NestedLabel = KnobProps['label'];
@@ -118,10 +118,10 @@ export const NowIndicator = ({ hourHeight }: { hourHeight: number }) => {
       right={0}
       top={y - 1}
       height={2}
-      backgroundColor="$accentBackground"
+      backgroundColor="accent-background"
       pointerEvents="none"
       zIndex={3}
-      {...{ 'data-calendar-now': 'true' }}>
+      data-calendar-now="true">
       <YStack
         {...radiusClassProps('R-PILL', 'Calendar now-marker dot')}
         position="absolute"
@@ -130,7 +130,7 @@ export const NowIndicator = ({ hourHeight }: { hourHeight: number }) => {
         width={8}
         height={8}
         borderRadius={4}
-        backgroundColor="$accentBackground"
+        backgroundColor="accent-background"
       />
     </XStack>
   );
@@ -174,13 +174,13 @@ export const SettleGhost = ({
       pointerEvents="none"
       {...borderRadius}
       backgroundColor={orDefault(settle.color, ACCENT_BACKGROUND)}
-      padding="$1"
+      padding="1"
       transition={transition}
       x={moved ? settle.to.x - settle.from.x : 0}
       y={moved ? settle.to.y - settle.from.y : 0}
       scale={moved ? 1 : 1.03}
       opacity={moved ? 0.6 : 0.95}
-      {...{ 'data-calendar-settle-ghost': 'true' }}
+      data-calendar-settle-ghost="true"
       {...webOnlyProps({
         style: {
           position: 'fixed',
@@ -192,7 +192,7 @@ export const SettleGhost = ({
         },
       })}>
       <Text
-        fontSize="$2"
+        fontSize="2"
         numberOfLines={1}
         color={eventChipTextColor(settle.color, onAccent)}>
         {settle.title}
@@ -215,10 +215,10 @@ export const DragGhost = ({
     pointerEvents="none"
     {...borderRadius}
     backgroundColor={orDefault(ghost.event.color, ACCENT_BACKGROUND)}
-    padding="$1"
+    padding="1"
     opacity={0.95}
     scale={1.03}
-    {...{ 'data-calendar-drag-ghost': true }}
+    data-calendar-drag-ghost={true}
     {...(isWeb
       ? webOnlyProps({
           style: {
@@ -238,14 +238,14 @@ export const DragGhost = ({
           top: ghost.y,
           zIndex: zIndex.sheet,
           maxWidth: 220,
-          shadowColor: '$shadowColor',
+          shadowColor: 'shadowColor',
           shadowOffset: { width: 0, height: 6 },
           shadowRadius: 12,
           shadowOpacity: 0.3,
-          elevation: 8,
+          elevationAndroid: 8,
         })}>
     <Text
-      fontSize="$2"
+      fontSize="2"
       numberOfLines={1}
       color={eventChipTextColor(ghost.event.color, onAccent)}>
       {ghost.event.title}

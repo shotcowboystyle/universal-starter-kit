@@ -46,6 +46,11 @@ const table = (raw: RawTable | undefined) =>
     }),
   );
 
+/** A font length table as px numbers: the era ships "15px", our Inter build ships 15. */
+const lengths = (raw: RawTable | undefined) =>
+  // oxlint-disable-next-line unicorn/prefer-number-coercion -- parseFloat on purpose: Number("23px") is NaN
+  Object.fromEntries(Object.entries(table(raw)).map(([key, value]) => [key, Number.parseFloat(String(value))]));
+
 const knobProps = (over: Partial<typeof defaultKnobs> = {}) => resolveKnobs({ ...defaultKnobs, ...over }).knobProps;
 
 type KnobFragment = ReturnType<typeof knobProps>[keyof ReturnType<typeof knobProps>];
@@ -69,8 +74,9 @@ describe('one Tamagui era, and it is load-bearing', () => {
   it("the config's tokens come from the pinned era and from nothing else", async () => {
     // The legacy `@tamagui/themes` tokens used to override `defaultConfig`'s.
     // Measured identical for every group the config actually uses, which is
-    // why nothing broke and why nobody noticed for a year.
-    const legacy = await import('@tamagui/themes');
+    // why nothing broke and why nobody noticed for a year. (Tamagui v3 moved
+    // them from the package root to `@tamagui/themes/v5`.)
+    const legacy = await import('@tamagui/themes/v5');
     for (const group of ['size', 'space', 'radius', 'zIndex'] as const) {
       expect(table(defaultConfig.tokens[group]), `tokens.${group}`).toStrictEqual(table(legacy.tokens[group]));
     }
@@ -86,22 +92,23 @@ describe("the type scale IS the era's, not a copy of it", () => {
       ['body', defaultBodyFont, defaultConfig.fonts.body],
       ['heading', defaultHeadingFont, defaultConfig.fonts.heading],
     ] as const) {
-      expect(table(ours.size), `${name}.size`).toStrictEqual(table(theirs.size));
-      expect(table(ours.lineHeight), `${name}.lineHeight`).toStrictEqual(table(theirs.lineHeight));
+      expect(lengths(ours.size), `${name}.size`).toStrictEqual(lengths(theirs.size));
+      expect(lengths(ours.lineHeight), `${name}.lineHeight`).toStrictEqual(lengths(theirs.lineHeight));
       expect(table(ours.weight), `${name}.weight`).toStrictEqual(table(theirs.weight));
     }
   });
 
-  it("body $true is v5's 15, not v4's 14", () => {
-    expect(table(defaultBodyFont.size).true).toBe(15);
+  // v3 has no `true` font key: `size={true}` reads step `4`.
+  it("body's default step 4 is v5's 15, not v4's 14", () => {
+    expect(lengths(defaultBodyFont.size)['4']).toBe(15);
   });
 
   it('body leading is the taper, so the ratio falls as the size grows', () => {
-    const size = table(defaultBodyFont.size);
-    const lineHeight = table(defaultBodyFont.lineHeight);
+    const size = lengths(defaultBodyFont.size);
+    const lineHeight = lengths(defaultBodyFont.lineHeight);
     // `size + 10` was never a ratio: 1.91 at 11px and 1.22 at 46px. The taper
     // holds ~1.5 at text sizes and eases toward ~1.42 at display sizes.
-    const ratioAt = (key: string) => Number(lineHeight[key]) / Number(size[key]);
+    const ratioAt = (key: string) => lineHeight[key] / size[key];
     expect(ratioAt('4')).toBeGreaterThan(1.45);
     expect(ratioAt('4')).toBeLessThan(1.56);
     expect(ratioAt('10')).toBeLessThan(ratioAt('4'));
@@ -117,8 +124,8 @@ describe("the type scale IS the era's, not a copy of it", () => {
     expect(weight['1']).toBe('600');
     expect(weight['6']).toBe('700');
     expect(weight['9']).toBe('800');
-    // H1 is $10: compact and heavy, where mpo used to draw 64px at 400.
-    expect(table(defaultHeadingFont.size)['10']).toBe(40);
+    // H1 is '10': compact and heavy, where mpo used to draw 64px at 400.
+    expect(lengths(defaultHeadingFont.size)['10']).toBe(40);
     expect(weight['10']).toBe('800');
   });
 
@@ -134,7 +141,7 @@ describe("a filled control's border is transparent, not $borderColor", () => {
   it('filled paints no visible border; outlined does', () => {
     const props = knobProps();
     expect(props.controlBorderFilled.borderColor).toBe('transparent');
-    expect(props.controlBorderOutlined.borderColor).toBe('$borderColor');
+    expect(props.controlBorderOutlined.borderColor).toBe('borderColor');
   });
 
   it('both keep the same width, so switching fill style never moves a layout', () => {
@@ -190,7 +197,7 @@ describe('surfaces address semantic tokens, so sub-themes work', () => {
   it('every surface fragment paints $background, never a raw ramp step', () => {
     const props = knobProps();
     for (const key of ['surface', 'cardSurface', 'elevatedSurface', 'featureSurface'] as const) {
-      expect((props[key] as { backgroundColor: string }).backgroundColor, `${key}.backgroundColor`).toBe('$background');
+      expect((props[key] as { backgroundColor: string }).backgroundColor, `${key}.backgroundColor`).toBe('background');
     }
   });
 
@@ -201,8 +208,8 @@ describe('surfaces address semantic tokens, so sub-themes work', () => {
     const painted = Object.values(knobProps())
       .map(backgroundColorOf)
       .filter((color): color is string => color !== undefined);
-    expect(painted).not.toContain('$color1');
-    expect(painted).not.toContain('$color2');
+    expect(painted).not.toContain('color1');
+    expect(painted).not.toContain('color2');
   });
 });
 
@@ -216,7 +223,7 @@ describe('the focus ring is inset only where a clip demands it', () => {
     const ring = ensureFocusVisibleRing({ outlineWidth: 0, outlineColor: 'transparent' });
     expect(ring.outlineWidth).toBe(2);
     expect(ring.outlineStyle).toBe('solid');
-    expect(ring.outlineColor).toBe('$outlineColor');
+    expect(ring.outlineColor).toBe('outlineColor');
   });
 
   it('a clipped call site names the inset instead of typing -2', () => {
@@ -262,13 +269,13 @@ describe("the breakpoint vocabulary covers Tamagui's", () => {
 describe('the nested radius is named for what it resolves to', () => {
   it('it is never LARGER than the frame it sits inside', () => {
     const radiusPx = {
-      $0: 0,
-      $2: 5,
-      $3: 7,
-      $4: 9,
-      $5: 10,
-      $6: 16,
-      $12: 50,
+      '0': 0,
+      '2': 5,
+      '3': 7,
+      '4': 9,
+      '5': 10,
+      '6': 16,
+      '12': 50,
     } as const satisfies Record<string, number>;
     for (const knob of ['none', 'small', 'medium', 'large', 'full'] as const) {
       const props = knobProps({ borderRadius: knob });

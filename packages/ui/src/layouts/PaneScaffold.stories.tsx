@@ -24,12 +24,12 @@ const PaneFill = ({ label, hint, muted }: { label: string; hint?: string; muted?
   <YStack
     flex={1}
     height="100%"
-    padding="$4"
-    backgroundColor={muted ? componentColors.surface.background : '$background'}
+    padding="4"
+    backgroundColor={muted ? componentColors.surface.background : 'background'}
     justifyContent="center"
-    gap="$2">
+    gap="2">
     <Paragraph fontWeight="600">{label}</Paragraph>
-    {hint !== undefined && hint !== '' ? <HouseText fontSize="$2">{hint}</HouseText> : null}
+    {hint !== undefined && hint !== '' ? <HouseText fontSize="2">{hint}</HouseText> : null}
   </YStack>
 );
 
@@ -51,8 +51,8 @@ const DemoListRow = ({
 }) => (
   <YStack
     {...stackRadiusProps(getGroupPosition(index, LIST_ITEMS.length), 0)}
-    padding="$3"
-    backgroundColor={selected ? '$accentBackground' : 'transparent'}>
+    padding="3"
+    backgroundColor={selected ? 'accent-background' : 'transparent'}>
     <Text
       fontWeight={selected ? '600' : '400'}
       color={rowInk(selected, onAccent)}>
@@ -62,7 +62,7 @@ const DemoListRow = ({
 );
 
 const DemoList = ({ active = 0 }: { active?: number }) => {
-  const onAccent = useReadableTextOn('$accentBackground');
+  const onAccent = useReadableTextOn('accentBackground');
   return (
     <YStack
       flex={1}
@@ -89,7 +89,7 @@ const FeedCards = () => {
         <YStack
           key={label}
           minHeight={120}
-          padding="$4"
+          padding="4"
           backgroundColor={componentColors.surface.background}
           justifyContent="center"
           {...knobProps.borderRadius}>
@@ -137,7 +137,7 @@ export const TwoPane: Story = {
   render: (args) => (
     <YStack
       height={400}
-      padding="$4">
+      padding="4">
       <SplitFrame>
         <PaneScaffold
           {...args}
@@ -168,7 +168,7 @@ export const CompactStacked: Story = {
   render: (args) => (
     <YStack
       height={400}
-      padding="$4">
+      padding="4">
       <SplitFrame>
         <PaneScaffold
           {...args}
@@ -197,7 +197,7 @@ export const NestedThreeRegion: Story = {
   render: (args) => (
     <YStack
       height={520}
-      padding="$4">
+      padding="4">
       <SplitFrame height={480}>
         <PaneScaffold
           {...args}
@@ -237,7 +237,7 @@ export const DockedEditor: Story = {
   render: (args) => (
     <YStack
       height={520}
-      padding="$4">
+      padding="4">
       <SplitFrame height={480}>
         <PaneScaffold
           {...args}
@@ -270,7 +270,7 @@ export const CompactActiveSecondary: Story = {
   render: (args) => (
     <YStack
       height={400}
-      padding="$4">
+      padding="4">
       <SplitFrame>
         <PaneScaffold
           {...args}
@@ -289,7 +289,7 @@ export const ListDetail: StoryObj<typeof ListDetailLayout> = {
   render: () => (
     <YStack
       height={400}
-      padding="$4">
+      padding="4">
       <SplitFrame>
         <ListDetailLayout
           sizeClass="expanded"
@@ -308,7 +308,7 @@ export const SupportingPane: StoryObj<typeof SupportingPaneLayout> = {
   render: () => (
     <YStack
       height={400}
-      padding="$4">
+      padding="4">
       <SplitFrame>
         <SupportingPaneLayout
           sizeClass="large"
@@ -329,7 +329,7 @@ export const SupportingPane: StoryObj<typeof SupportingPaneLayout> = {
 
 export const Feed: StoryObj<typeof FeedLayout> = {
   render: () => (
-    <YStack padding="$4">
+    <YStack padding="4">
       <FeedCards />
     </YStack>
   ),
@@ -338,8 +338,8 @@ export const Feed: StoryObj<typeof FeedLayout> = {
 export const ProseReadingWidth: StoryObj<typeof ReadingWidth> = {
   render: () => (
     <YStack
-      padding="$4"
-      gap="$3">
+      padding="4"
+      gap="3">
       <ReadingWidth>
         <Paragraph>
           ReadingWidth caps prose at ~70ch (DG-LAY-05). This paragraph should wrap near sixty-five to seventy-five

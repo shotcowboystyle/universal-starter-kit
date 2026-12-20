@@ -21,7 +21,7 @@ const FormExample = () => {
 
   return (
     <Form form={form}>
-      <YStack gap="$4">
+      <YStack gap="4">
         <Progress
           label="Profile completion"
           name="completion"
@@ -37,14 +37,14 @@ const InteractiveExample = () => {
   const [value, setValue] = useState(25);
 
   return (
-    <YStack gap="$4">
+    <YStack gap="4">
       <Progress
         label="Task progress"
         value={value}
         max={100}
         helperText="Use the buttons to update"
       />
-      <XStack gap="$2">
+      <XStack gap="2">
         <Button
           onPress={() => {
             const next = Math.max(0, value - 10);
@@ -82,7 +82,7 @@ const meta: Meta<typeof Progress> = {
       control: 'boolean',
       description: 'Show the percent beside the track (defaults on when labeled)',
     },
-    size: { control: 'select', options: ['$2', '$3', '$4'], description: 'Field size' },
+    size: { control: 'select', options: ['2', '3', '4'], description: 'Field size' },
     value: { control: { type: 'number', min: 0, max: 100 }, description: 'Progress value' },
     max: { control: 'number', description: 'Maximum value' },
     intent: {
@@ -142,23 +142,23 @@ export const WithError: Story = {
 export const Sizes: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Progress
         label="Small"
-        size="$2"
+        size="2"
         value={40}
         max={100}
       />
       <Progress
         label="Medium (default)"
-        size="$3"
+        size="3"
         value={60}
         max={100}
       />
       <Progress
         label="Large"
-        size="$4"
+        size="4"
         value={80}
         max={100}
       />
@@ -180,7 +180,7 @@ export const Sizes: Story = {
 export const Intents: Story = {
   render: () => (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={400}>
       <Progress
         label="Default (form ramp)"
@@ -241,15 +241,15 @@ export const Comparison: Story = {
   },
   render: () => (
     <XStack
-      gap="$6"
+      gap="6"
       alignItems="flex-start"
-      padding="$4">
+      padding="4">
       <YStack
-        gap="$3"
+        gap="3"
         width={300}>
         <Paragraph
-          size="$2"
-          color="$placeholderColor">
+          size="2"
+          color="placeholder-color">
           Custom Progress
         </Paragraph>
         <Progress
@@ -259,11 +259,11 @@ export const Comparison: Story = {
       </YStack>
 
       <YStack
-        gap="$3"
+        gap="3"
         width={300}>
         <Paragraph
-          size="$2"
-          color="$placeholderColor">
+          size="2"
+          color="placeholder-color">
           Tamagui Progress
         </Paragraph>
         <TamaguiProgress

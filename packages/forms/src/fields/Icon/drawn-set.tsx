@@ -160,7 +160,7 @@ const GEOM: Record<DrawnIconName, IconGeom> = {
  * near-black by draw order.
  *
  * A Tamagui token fails one step earlier for the same reason: react-native-svg
- * wants a color VALUE, so "$color11" would reach Core Graphics unparsed.
+ * wants a color VALUE, so "color11" would reach Core Graphics unparsed.
  */
 const drawnIconInkToken = 'color11';
 
@@ -169,8 +169,9 @@ const asPaint = (candidate: unknown): string | undefined => (typeof candidate ==
 
 const useDrawnInk = (color?: string): string => {
   const theme = useTheme();
-  const raw = color === undefined || color === '' || color === 'currentColor' ? `$${drawnIconInkToken}` : color;
-  const val = raw.startsWith('$') ? asPaint(theme[raw.slice(1)]?.val) : raw;
+  const raw = color === undefined || color === '' || color === 'currentColor' ? drawnIconInkToken : color;
+  // v3 tokens are bare theme keys: a known key resolves, anything else is a literal paint.
+  const val = theme[raw] === undefined ? raw : asPaint(theme[raw]?.val);
   // An unknown consumer token falls back to the active theme's readable ink.
   const fallback = asPaint(theme[drawnIconInkToken]?.val) ?? asPaint(theme.color?.val);
   // Outside a theme both lookups miss. Returning undefined was the original bug:

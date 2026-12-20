@@ -77,7 +77,7 @@ export const TaskForm = ({ defaultValues, onSubmit, onCancel, submitLabel = 'Sub
       />
       <XStack
         justifyContent="flex-end"
-        gap="$3">
+        gap="3">
         {onCancel && (
           <Button
             outlined

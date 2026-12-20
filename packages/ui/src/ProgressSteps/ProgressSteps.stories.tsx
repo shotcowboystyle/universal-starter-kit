@@ -56,14 +56,14 @@ const InteractiveDemo = () => {
   const [current, setCurrent] = useState(1);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={720}>
       <ProgressSteps
         steps={demoSteps}
         current={current}
         onStepChange={setCurrent}
       />
-      <XStack gap="$2">
+      <XStack gap="2">
         <Button
           compact
           disabled={current === 0}
@@ -149,7 +149,7 @@ const NonLinearDemo = () => {
   const [current, setCurrent] = useState(1);
   return (
     <YStack
-      gap="$4"
+      gap="4"
       maxWidth={720}>
       <ProgressSteps
         steps={demoSteps}

@@ -108,7 +108,7 @@ const showsMoreMenu = (sections: ToolbarSection[] | undefined): boolean =>
 const FullscreenToggle = ({ fullscreen, onToggle }: { fullscreen: boolean | undefined; onToggle: () => void }) => (
   <XStack
     alignItems="center"
-    paddingHorizontal="$1">
+    paddingHorizontal="1">
     <ToolbarButton
       active={fullscreen}
       onPress={onToggle}
@@ -176,8 +176,8 @@ export const FixedToolbar = ({
         aria-orientation="horizontal">
         <XStack
           alignItems="center"
-          gap="$1"
-          paddingHorizontal="$2">
+          gap="1"
+          paddingHorizontal="2">
           {/* History */}
           <ToolbarGroup visible={visible('history')}>
             <ToolbarButton

@@ -38,7 +38,7 @@ const meta: Meta<typeof RichTextEditor> = {
     fullscreen: { control: false },
     onFullscreenChange: { control: false },
     inlineEditing: { control: 'boolean' },
-    size: { control: 'select', options: ['$2', '$3', '$4'] },
+    size: { control: 'select', options: ['2', '3', '4'] },
     minHeight: { control: 'number' },
     maxHeight: { control: 'number' },
     sections: { control: false },
@@ -48,7 +48,7 @@ const meta: Meta<typeof RichTextEditor> = {
   decorators: [
     (Story) => (
       <View
-        padding="$4"
+        padding="4"
         maxWidth={800}>
         <Story />
       </View>
@@ -232,7 +232,7 @@ const InteractiveStory = () => {
   };
 
   return (
-    <YStack gap="$4">
+    <YStack gap="4">
       <RichEditor
         ref={editorRef}
         placeholder="Type here to see live updates..."
@@ -241,15 +241,15 @@ const InteractiveStory = () => {
         showBubbleToolbar
       />
       <XStack
-        gap="$4"
+        gap="4"
         alignItems="center">
         <Text
-          color="$color10"
-          fontSize="$2">
+          color="color10"
+          fontSize="2">
           Characters: {charCount}
         </Text>
         <Button
-          size="$3"
+          size="3"
           onPress={() => {
             const content = editorRef.current?.getHTML();
             console.log('HTML Content:', content);
@@ -257,28 +257,28 @@ const InteractiveStory = () => {
           Log HTML
         </Button>
         <Button
-          size="$3"
+          size="3"
           onPress={() => {
             editorRef.current?.setHTML('<p>Content set programmatically!</p>');
           }}>
           Set Content
         </Button>
         <Button
-          size="$3"
+          size="3"
           onPress={() => editorRef.current?.focus()}>
           Focus
         </Button>
       </XStack>
       {html && (
         <YStack
-          backgroundColor="$color3"
-          padding="$3"
-          borderRadius="$3"
+          backgroundColor="color3"
+          padding="3"
+          borderRadius="3"
           maxHeight={200}
           overflow="scroll">
           <Paragraph
-            size="$1"
-            fontFamily="$mono"
+            size="1"
+            fontFamily="mono"
             whiteSpace="pre-wrap">
             {html}
           </Paragraph>
@@ -309,7 +309,7 @@ const FormIntegratedExample = () => {
   });
 
   return (
-    <YStack gap="$4">
+    <YStack gap="4">
       <RichTextEditor
         form={form as any}
         name="content"
@@ -320,17 +320,16 @@ const FormIntegratedExample = () => {
         minHeight={250}
         showBubbleToolbar
       />
-      <XStack gap="$2">
+      <XStack gap="2">
         <Button
-          size="$3"
-          // oxlint-disable-next-line typescript/no-misused-promises -- Button ignores the returned promise; submit errors surface through form state
+          size="3"
           onPress={async () => {
             await form.handleSubmit();
           }}>
           Submit
         </Button>
         <Button
-          size="$3"
+          size="3"
           theme="gray"
           onPress={() => {
             form.reset();
@@ -338,7 +337,7 @@ const FormIntegratedExample = () => {
           Reset
         </Button>
       </XStack>
-      {submitted !== null && <Paragraph fontFamily="$mono">{submitted}</Paragraph>}
+      {submitted !== null && <Paragraph fontFamily="mono">{submitted}</Paragraph>}
     </YStack>
   );
 };
@@ -493,7 +492,7 @@ const MarkdownModeStory = () => {
   );
 
   return (
-    <YStack gap="$4">
+    <YStack gap="4">
       <RichEditor
         capabilities="markdown"
         initialContent={markdown}
@@ -504,18 +503,18 @@ const MarkdownModeStory = () => {
         showBubbleToolbar
       />
       <YStack
-        backgroundColor="$color3"
-        padding="$3"
-        borderRadius="$3"
+        backgroundColor="color3"
+        padding="3"
+        borderRadius="3"
         maxHeight={200}>
         <Text
-          color="$color11"
-          fontSize="$2">
+          color="color11"
+          fontSize="2">
           Serialized markdown (onChange):
         </Text>
         <Paragraph
-          size="$1"
-          fontFamily="$mono"
+          size="1"
+          fontFamily="mono"
           whiteSpace="pre-wrap">
           {markdown}
         </Paragraph>

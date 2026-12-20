@@ -67,7 +67,7 @@ describe('focusState tokens', () => {
   it('FOCUS_VISIBLE_RING meets ≥2px solid outline contract at offset 0 (F1)', () => {
     expect(FOCUS_VISIBLE_RING.outlineWidth).toBeGreaterThanOrEqual(FOCUS_RING_MIN_WIDTH);
     expect(FOCUS_VISIBLE_RING.outlineStyle).toBe('solid');
-    expect(FOCUS_VISIBLE_RING.outlineColor).toBe('$outlineColor');
+    expect(FOCUS_VISIBLE_RING.outlineColor).toBe('outlineColor');
     // Board verify pass F1: offset 0 — not −2 (band inside the fill, where it
     // measured 1.17–1.31:1 on solid intents) and not +2 (a gapped halo).
     expect(FOCUS_VISIBLE_RING.outlineOffset).toBe(0);
@@ -88,17 +88,17 @@ describe('focusState tokens', () => {
     });
     expect(clamped.outlineWidth).toBe(FOCUS_RING_MIN_WIDTH);
     expect(clamped.outlineStyle).toBe('solid');
-    expect(clamped.outlineColor).toBe('$outlineColor');
+    expect(clamped.outlineColor).toBe('outlineColor');
     expect(clamped.borderWidth).toBe(1);
   });
 
   it('ensureFocusVisibleRing allows thicker rings and preserves extras', () => {
     const thick = ensureFocusVisibleRing({
       outlineWidth: 4,
-      borderColor: '$borderColorFocus',
+      borderColor: 'borderColorFocus',
     });
     expect(thick.outlineWidth).toBe(4);
-    expect(thick.borderColor).toBe('$borderColorFocus');
+    expect(thick.borderColor).toBe('borderColorFocus');
   });
 
   it('ensureFocusVisibleRing reverts alpha-carrying ring colors', () => {
@@ -120,7 +120,7 @@ describe('focusState tokens', () => {
   it('withDefaultStateLayer fills background when unset; knob wins when set', () => {
     expect(withDefaultStateLayer({}, STATE_LAYER_HOVER)).toStrictEqual(STATE_LAYER_HOVER);
     expect(withDefaultStateLayer({ borderWidth: 2 }, STATE_LAYER_PRESS)).toStrictEqual({
-      backgroundColor: '$backgroundPress',
+      backgroundColor: 'backgroundPress',
       borderWidth: 2,
     });
     expect(withDefaultStateLayer({ backgroundColor: 'transparent' }, STATE_LAYER_HOVER)).toStrictEqual({
@@ -202,7 +202,7 @@ describe('the ring still paints inside a clipped / fused group (inset carve-out)
     expect(FOCUS_VISIBLE_RING_INSET).toMatchObject({
       outlineWidth: FOCUS_RING_MIN_WIDTH,
       outlineStyle: 'solid',
-      outlineColor: '$outlineColor',
+      outlineColor: 'outlineColor',
       outlineOffset: -2,
     });
     // The band spans [outlineOffset, outlineOffset + outlineWidth] from the
@@ -272,10 +272,10 @@ describe('resolveKnobs control recipes (W12)', () => {
     expect(control.focusVisibleKnobProps).toMatchObject({
       ...FOCUS_VISIBLE_RING,
       borderWidth: 2,
-      borderRadius: '$12',
+      borderRadius: '12',
     });
     expect(control.hoverKnobProps).toMatchObject({
-      backgroundColor: '$backgroundHover',
+      backgroundColor: 'backgroundHover',
       borderWidth: 2,
     });
     expect(control.pressKnobProps?.backgroundColor).toBe('transparent');
@@ -347,7 +347,7 @@ describe('the sanctioned focus-ring offset set is closed', () => {
     expect(FOCUS_VISIBLE_RING_HALO).toMatchObject({
       outlineWidth: FOCUS_RING_MIN_WIDTH,
       outlineStyle: 'solid',
-      outlineColor: '$outlineColor',
+      outlineColor: 'outlineColor',
       outlineOffset: FOCUS_RING_HALO_OFFSET,
     });
     // The band spans [outlineOffset, outlineOffset + outlineWidth] from the

@@ -44,7 +44,7 @@ const renderVariableHeightNode = (node: TreeNode) => {
       minHeight={tall ? 80 : 32}
       justifyContent="center">
       <Text>{node.label}</Text>
-      {tall && <Text fontSize="$2">Additional detail</Text>}
+      {tall && <Text fontSize="2">Additional detail</Text>}
     </YStack>
   );
 };
@@ -57,7 +57,7 @@ interface FixtureAction {
 /** A wrapping row of fixture buttons. */
 const ActionRow = ({ actions }: { actions: FixtureAction[] }) => (
   <XStack
-    gap="$2"
+    gap="2"
     flexWrap="wrap">
     {actions.map((action) => (
       <Button
@@ -216,7 +216,7 @@ const RevealFixture = (args: TreeViewProps) => {
   const { setExpandedIds, setPendingExpansion, setCompletion, setSelectedId } = fixture;
   return (
     <YStack
-      gap="$3"
+      gap="3"
       width="100%"
       maxWidth={700}>
       <RevealControls fixture={fixture} />
@@ -395,7 +395,7 @@ const RetainedScrollFixture = (args: TreeViewProps) => {
   const [expandedIds, setExpandedIds] = useState(['folders', 'archive', 'other']);
   return (
     <YStack
-      gap="$3"
+      gap="3"
       width="100%"
       maxWidth={700}>
       <Text>

@@ -65,7 +65,7 @@ const sampleViews: TableView[] = [
 ];
 
 const MainStory = () => (
-  <YStack padding="$4">
+  <YStack padding="4">
     <DataTable
       data={employees}
       columns={employeeColumns}
@@ -93,7 +93,7 @@ const SearchOnlyStory = () => {
   const [search, setSearch] = useState('');
   return (
     <YStack
-      padding="$4"
+      padding="4"
       maxWidth={560}>
       <DataTableToolbar
         globalFilter={search}
@@ -116,7 +116,7 @@ const WithViewsStory = () => {
   const [activeViewId, setActiveViewId] = useState('view-engineering');
   return (
     <YStack
-      padding="$4"
+      padding="4"
       maxWidth={640}>
       <DataTableToolbar
         globalFilter={search}
@@ -160,7 +160,7 @@ const WithCustomActionsStory = () => {
   const [search, setSearch] = useState('');
   return (
     <YStack
-      padding="$4"
+      padding="4"
       maxWidth={640}>
       <DataTableToolbar
         globalFilter={search}
@@ -169,14 +169,14 @@ const WithCustomActionsStory = () => {
           setSearch('');
         }}
         customActions={
-          <XStack gap="$2">
+          <XStack gap="2">
             <Button
-              size="$2"
+              size="2"
               onPress={() => action('refresh')()}>
               Refresh
             </Button>
             <Button
-              size="$2"
+              size="2"
               onPress={() => action('export')()}>
               Export
             </Button>

@@ -21,7 +21,9 @@ import './no-touch-polyfill';
 import '@testing-library/jest-dom';
 import './match-media-polyfill';
 
-import { config } from '@tamagui/config';
+import { withKebabThemeKeys } from '@repo/theme/src/theme/kebab-theme-keys.ts';
+import { defaultConfig } from '@tamagui/config/v5';
+import { animationsCSS } from '@tamagui/config/v5-css';
 import { cleanup } from '@testing-library/react';
 import { createTamagui } from 'tamagui';
 import { afterEach, beforeEach, vi } from 'vitest';
@@ -258,7 +260,7 @@ try {
 }
 
 // Initialize Tamagui with config
-createTamagui(config);
+createTamagui({ ...defaultConfig, themes: withKebabThemeKeys(defaultConfig.themes), animations: animationsCSS });
 
 // No-op localStorage for Node/vitest
 const noopStorage = createNoopStorage();

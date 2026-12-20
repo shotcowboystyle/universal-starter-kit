@@ -52,7 +52,7 @@ export const KanbanColumnHeader = <T,>({
       }
       size={knobProps.sizeToken}
       borderBottomWidth={hairlineWidth}
-      borderBottomColor="$borderColor"
+      borderBottomColor="border-color"
     />
   );
 };
